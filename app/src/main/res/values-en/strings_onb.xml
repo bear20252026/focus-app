@@ -13,6 +13,6 @@
 
     <!-- Onboarding: completion -->
     <string name="onb_done_title">All set</string>
-    <string name="onb_done_sub">Let&apos;s get focused!</string>
+    <string name="onb_done_sub">Let\'s get focused!</string>
     <string name="onb_open">Open Focus</string>
 </resources>
