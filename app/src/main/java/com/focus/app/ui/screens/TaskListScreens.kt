@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
@@ -41,7 +41,7 @@ import com.focus.app.core.SortMode
 import com.focus.app.core.Task
 import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
-import com.focus.app.core.isoDate
+import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
@@ -64,16 +64,16 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             CircleBtn(
                 onClick = { st.pop() },
-                mod = Modifier.semantics { contentDescription = stringResource(R.string.tasks_back_desc) },
+                mod = Modifier.a11y(R.string.tasks_back_desc),
             ) { Ico.Prev() }
             when {
                 config.trash -> CircleBtn(
                     onClick = { showDelete = true },
-                    mod = Modifier.semantics { contentDescription = stringResource(R.string.tasks_trash_desc) },
+                    mod = Modifier.a11y(R.string.tasks_trash_desc),
                 ) { Ico.Trash() }
                 config.modes.isNotEmpty() -> CircleBtn(
                     onClick = { showSort = true },
-                    mod = Modifier.semantics { contentDescription = stringResource(R.string.tasks_sort_desc) },
+                    mod = Modifier.a11y(R.string.tasks_sort_desc),
                 ) { Ico.Sort() }
                 else -> Spacer(Modifier.size(Tok.btnSize))
             }
@@ -84,7 +84,7 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
             modifier = Modifier.padding(top = 12.dp, bottom = if (config.sub != null) 7.dp else 18.dp),
         )
         if (config.sub != null) {
-            Text(stringResource(config.sub), fontSize = Tok.sub, color = Tok.sub,
+            Text(stringResource(config.sub), fontSize = Tok.fsSub, color = Tok.sub,
                 modifier = Modifier.padding(bottom = 16.dp))
         }
 
@@ -98,7 +98,7 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
                 TaskRow(d.title.ifEmpty { stringResource(R.string.tasks_untitled) }, true, false, true)
             }
         } else {
-            val today = isoDate(Date())
+            val today = LocaleHelper.isoDate(Date())
             val sorted = sortTasks(filterTasks(st, kind, today), st.sortFor(kind))
             sorted.forEach { t ->
                 TaskRow(t.title.ifEmpty { stringResource(R.string.tasks_untitled) },
@@ -119,7 +119,7 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
                 Text(stringResource(R.string.tasks_delete_confirm), fontSize = Tok.body, color = Tok.ink)
                 PressableRow(
                     onClick = { st.clearDeleted(); showDelete = false },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    mod = Modifier.fillMaxWidth().padding(top = 16.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.tasks_delete_action), color = Tok.danger, fontWeight = Tok.w600)
@@ -127,9 +127,6 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
                 }
             }
         }
-    }
-    if (config.fab) {
-        FabButton(onClick = {}, Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 190.dp))
     }
 }
 
@@ -150,7 +147,7 @@ internal fun PopOverlay(onDismiss: () -> Unit, content: @Composable () -> Unit) 
         val scrim = remember { MutableInteractionSource() }
         Box(
             Modifier.fillMaxSize().background(Tok.ink.copy(alpha = 0.16f))
-                .clickable(scrim, onClick = onDismiss),
+                .clickable(interactionSource = scrim, indication = null, onClick = onDismiss),
         )
         Box(
             Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 14.dp).width(250.dp)
@@ -166,7 +163,7 @@ private fun SortItem(label: String, checked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp))
             .background(if (pressed) Tok.chipBg else Color.Transparent)
-            .clickable(interaction, onClick = onClick).padding(horizontal = 12.dp),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
@@ -199,8 +196,8 @@ private fun TaskRow(title: String, muted: Boolean, done: Boolean, deleted: Boole
 
 @Composable
 private fun EmptyState(icon: @Composable () -> Unit, label: String) {
-    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.Center, verticalArrangement = Arrangement.spacedBy(15.dp)) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
             icon()
             Text(label, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
         }

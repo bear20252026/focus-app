@@ -6,7 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Alignment
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.LocalDensity
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -47,6 +47,8 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
+import com.focus.app.core.tab
+import androidx.compose.animation.core.tween
 
 /**
  * 底部导航 + 计时胶囊合并簇（唯一实现处）。
@@ -60,6 +62,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val compact = scroll.value > with(density) { Motion.mergeThreshold.toPx() }
 
     val morphSpec = TweenSpec<Dp>(durationMillis = Motion.morphMs, easing = Motion.morph)
+    val morphSpecF = TweenSpec<Float>(durationMillis = Motion.morphMs, easing = Motion.morph)
 
     val capStart by animateDpAsState(
         targetValue = if (compact) Tok.capCompactStart else Tok.capExpandedStart,
@@ -94,7 +97,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 .padding(
                     start = Tok.screenPadH,
                     end = Tok.screenPadH,
-                    bottom = Tok.navBottom + barsBottom,
+                    bottom = Tok.navBottom + with(density) { barsBottom.toDp() },
                 )
                 .height(Tok.navHeight),
             horizontalArrangement = Arrangement.spacedBy(Tok.navItemGap),
@@ -122,7 +125,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
         Row(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = capStart, end = capEnd, bottom = capBottom + barsBottom)
+                .padding(start = capStart, end = capEnd, bottom = capBottom + with(density) { barsBottom.toDp() })
                 .height(capHeight)
                 .clip(RoundedCornerShape(50))
                 .background(Tok.card),
@@ -168,7 +171,6 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     .weight(1f)
                     .padding(start = 12.dp),
                 horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = LocaleHelper.clock(st.timerLeftSec),
@@ -219,7 +221,7 @@ private fun NavItem(
     )
     val alpha by animateFloatAsState(
         targetValue = if (compact && !active) 0f else 1f,
-        animationSpec = morphSpec,
+        animationSpec = tween(Motion.morphMs, easing = Motion.morph),
     )
     val iconTint = when {
         compact && active -> palette.accent

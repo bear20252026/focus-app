@@ -3,7 +3,8 @@ package com.focus.app.ui.common
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathParser
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -11,21 +12,23 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.focus.app.core.Tok
 
 /** 单个绘制部件：填充路径或描边路径；alpha 映射原型 opacity。 */
 internal sealed interface Part {
     val alpha: Float
+    val d: String
 
     data class Fill(
-        val d: String,
+        override val d: String,
         override val alpha: Float = 1f,
         val color: Color? = null,
     ) : Part
 
     data class Stroke(
-        val d: String,
+        override val d: String,
         val w: Float = 2f,
         override val alpha: Float = 1f,
         val cap: StrokeCap = StrokeCap.Round,
@@ -50,15 +53,18 @@ internal fun rrect(x: Float, y: Float, w: Float, h: Float, rx: Float): String {
 @Composable
 internal fun Glyph(size: Dp, tint: Color, parts: List<Part>, desc: String? = null) {
     val mod = if (desc != null) Modifier.semantics { contentDescription = desc } else Modifier
+    // path 解析只做一次，避免每帧重建（41 个图标 × 每帧）
+    val paths = remember(parts) {
+        parts.map { PathParser().parsePathString(it.d).toPath() }
+    }
     Canvas(Modifier.size(size).then(mod)) {
         val s = size.toPx() / 24f
         scale(s, s) {
-            parts.forEach { p ->
-                val path = PathParser.parsePathString(p.d)
+            parts.forEachIndexed { i, p ->
                 when (p) {
-                    is Part.Fill -> drawPath(path, color = p.color ?: tint, alpha = p.alpha)
+                    is Part.Fill -> drawPath(paths[i], color = p.color ?: tint, alpha = p.alpha)
                     is Part.Stroke -> drawPath(
-                        path, color = p.color ?: tint, alpha = p.alpha,
+                        paths[i], color = p.color ?: tint, alpha = p.alpha,
                         style = Stroke(p.w, cap = p.cap, join = p.join),
                     )
                 }

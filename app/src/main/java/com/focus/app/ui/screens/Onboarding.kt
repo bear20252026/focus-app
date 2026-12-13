@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.RowScope
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
@@ -45,8 +46,9 @@ import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.Pill
 
 /** 引导页：三步——选主题色 / 选应用图标 / 完成态（原型 vOnboarding）。 */
+@Composable
 internal fun OnboardingScreen(st: AppState, mod: Modifier = Modifier) {
-    Column(mod = mod) {
+    Column(modifier = mod) {
         Box(Modifier.fillMaxSize()) {
             OnbDeco(Modifier.fillMaxWidth().height(230.dp))
             Column(
@@ -69,7 +71,7 @@ internal fun OnboardingScreen(st: AppState, mod: Modifier = Modifier) {
 @Composable
 private fun OnbDeco(mod: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Canvas(mod.semantics { contentDescription = null }) {
+    Canvas(mod) {
         drawRect(Tok.card)
         val xs = size.width / 390f
         val ys = size.height / 240f
@@ -111,7 +113,7 @@ private fun ColorStep(st: AppState) {
 }
 
 @Composable
-private fun Swatch(color: Color, selected: Boolean, desc: String, onClick: () -> Unit) {
+private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(22.dp)
@@ -122,7 +124,7 @@ private fun Swatch(color: Color, selected: Boolean, desc: String, onClick: () ->
                     .border(3.dp, Tok.card, shape) else Modifier,
             )
             .semantics { contentDescription = desc }
-            .clickable(interaction, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     )
 }
 
@@ -143,7 +145,7 @@ private fun IconStep(st: AppState) {
         Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.onb_icon_more),
-            fontSize = Tok.sub, color = Tok.sub, textAlign = TextAlign.Center,
+            fontSize = Tok.fsSub, color = Tok.sub, textAlign = TextAlign.Center,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
         )
@@ -152,7 +154,7 @@ private fun IconStep(st: AppState) {
 }
 
 @Composable
-private fun IconOption(
+private fun RowScope.IconOption(
     selected: Boolean, desc: String, onClick: () -> Unit, content: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -163,7 +165,7 @@ private fun IconOption(
             .border(1.dp, Tok.stroke, shape)
             .then(if (selected) Modifier.border(2.5.dp, palette.accentDark, shape) else Modifier)
             .semantics { contentDescription = desc }
-            .clickable(interaction, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -175,7 +177,10 @@ private fun AppIcon(kind: Int) {
     val white = kind == 1
     Box(
         Modifier.size(88.dp).clip(CircleShape)
-            .background(if (white) Tok.card else Brush.linearGradient(listOf(palette.accent, palette.accentDark)))
+            .then(
+                if (white) Modifier.background(Tok.card)
+                else Modifier.background(Brush.linearGradient(listOf(palette.accent, palette.accentDark))),
+            )
             .then(if (white) Modifier.border(1.dp, Tok.stroke, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

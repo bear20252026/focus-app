@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
@@ -56,11 +57,8 @@ internal fun DashboardScreen(st: AppState, mod: Modifier = Modifier) {
     val ctx = LocalContext.current
     val now = remember { Date() }
     Column(
-        mod = mod,
-        contentPadding = PaddingValues(
-            top = Tok.screenPadTop, start = Tok.screenPadH,
-            end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-        ),
+        modifier = mod.padding(PaddingValues(top = Tok.screenPadTop, start = Tok.screenPadH,
+            end = Tok.screenPadH, bottom = Tok.screenPadBottom,)),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -69,11 +67,11 @@ internal fun DashboardScreen(st: AppState, mod: Modifier = Modifier) {
         ) {
             CircleBtn(
                 onClick = { st.push(Route.Settings) },
-                mod = Modifier.semantics { contentDescription = stringResource(R.string.dash_desc_settings) },
+                mod = Modifier.a11y(R.string.dash_desc_settings),
             ) { Ico.User(tint = Tok.ink) }
             SquareBtn(
                 onClick = { st.push(Route.Settings) },
-                mod = Modifier.semantics { contentDescription = stringResource(R.string.dash_desc_settings) },
+                mod = Modifier.a11y(R.string.dash_desc_settings),
             ) { Ico.Grid(tint = Tok.ink) }
         }
         Text(
@@ -103,7 +101,7 @@ private fun QuoteCard() {
         )
         Text(
             stringResource(R.string.dash_quote_by),
-            fontSize = Tok.sub, color = Tok.sub,
+            fontSize = Tok.fsSub, color = Tok.sub,
             modifier = Modifier.align(Alignment.End).padding(top = 12.dp),
         )
     }
@@ -128,7 +126,7 @@ private fun OverviewCard(st: AppState) {
         )
         Box(
             Modifier.size(150.dp).padding(top = 8.dp, bottom = 22.dp)
-                .align(Alignment.Center).background(Tok.panelDeep, CircleShape),
+                .align(Alignment.CenterHorizontally).background(Tok.panelDeep, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(st.stats.sessions.toString(), fontSize = 34.sp, fontWeight = Tok.w700, color = Tok.sub)
@@ -182,12 +180,12 @@ private fun TimelineCard(st: AppState, ctx: Context, now: Date) {
         )
         Box(
             Modifier.fillMaxWidth().padding(top = 10.dp)
-                .height((END_HOUR - START_HOUR + 1) * ROW_H),
+                .height(ROW_H * (END_HOUR - START_HOUR + 1)),
         ) {
             for (h in START_HOUR..END_HOUR) {
                 Box(
                     Modifier.fillMaxWidth().height(ROW_H)
-                        .offset(y = (h - START_HOUR) * ROW_H),
+                        .offset(y = ROW_H * (h - START_HOUR)),
                 ) {
                     Box(
                         Modifier.fillMaxWidth().height(1.dp)
@@ -201,8 +199,8 @@ private fun TimelineCard(st: AppState, ctx: Context, now: Date) {
                 }
             }
             st.records.forEach { r ->
-                val top = ((r.startMin - MIN_DAY_MIN) / 60f) * ROW_H
-                val height = max(MIN_PILL_H, (r.sec / 3600f) * ROW_H)
+                val top = ROW_H * ((r.startMin - MIN_DAY_MIN) / 60f)
+                val height = maxOf(MIN_PILL_H, ROW_H * (r.sec / 3600f))
                 Box(
                     Modifier.fillMaxWidth().padding(start = GUTTER, end = 8.dp)
                         .offset(y = top).height(height)

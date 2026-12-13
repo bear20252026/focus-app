@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -47,6 +47,7 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Motion
 import com.focus.app.core.Record
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
@@ -140,10 +141,9 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
 @Composable
 internal fun BarCol(mod: Modifier, ctx: Context, now: Date, v: Int, maxW: Int, index: Int) {
     val palette = LocalPalette.current
-    val anim by animateFloatAsState(1f, tween(Motion.tabInMs, delayMillis = index * 45, easing = Motion.tabIn),
-        initialValue = 0f)
+    val anim = enterFloat(0f, 1f, delayMs = index * 45)
     val cal = remember(now, index) { Calendar.getInstance().apply { time = now; add(Calendar.DAY_OF_YEAR, -index) } }
-    val barHeight = max(4.dp, (v.toFloat() / maxW * 88f).dp * anim)
+    val barHeight = maxOf(4.dp, (v.toFloat() / maxW * 88f).dp * anim)
     Column(mod, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
         Box(Modifier.width(24.dp).height(barHeight)
             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
@@ -175,7 +175,7 @@ private fun TimelineRow(r: Record, ctx: Context) {
                     color = palette.accent, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f))
                 Text(stringResource(R.string.act_time_range, clockMin(r.startMin), clockMin(r.endMin)),
-                    fontSize = Tok.sub, color = Tok.sub)
+                    fontSize = Tok.fsSub, color = Tok.sub)
             }
             Text(durationText(ctx, r.sec), fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
                 modifier = Modifier.padding(top = 4.dp))
@@ -233,8 +233,8 @@ private fun PillBtn(ghost: Boolean, content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(999.dp))
         .background(if (ghost) Color.Transparent else if (pressed) palette.accentDark else palette.accent)
         .then(if (ghost) Modifier.border(1.dp, Tok.stroke, RoundedCornerShape(999.dp)) else Modifier)
-        .clickable(interaction, onClick = {}), horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.Center) { content() }
+        .clickable(interactionSource = interaction, indication = null, onClick = {}), horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically) { content() }
 }
 
 /** 当日分钟数 → HH:mm（纯数字补零，不涉及语言文案）。 */

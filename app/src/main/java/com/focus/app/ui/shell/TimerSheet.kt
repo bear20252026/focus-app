@@ -7,14 +7,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Alignment
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -25,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -45,9 +43,13 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.Motion
 import com.focus.app.core.Palette
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.enterDp
+import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.PointerInputChange
 
 private const val PHASE_COUNT = 4
 
@@ -59,16 +61,8 @@ internal fun TimerSheet(st: AppState) {
     var dragY by remember { mutableStateOf(0f) }
     var extOpen by remember { mutableStateOf(false) }
 
-    val scrimAlpha by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = TweenSpec(Motion.sheetInMs, Motion.sheetIn),
-        initialValue = 0f,
-    )
-    val sheetY by animateDpAsState(
-        targetValue = 0.dp,
-        animationSpec = TweenSpec(Motion.sheetInMs, Motion.sheetIn),
-        initialValue = 320.dp,
-    )
+    val scrimAlpha = enterFloat(0f, 1f, durationMs = Motion.sheetInMs, easing = Motion.sheetIn)
+    val sheetY = enterDp(320.dp, 0.dp, durationMs = Motion.sheetInMs, easing = Motion.sheetIn)
 
     val total = st.timerTotalSec.coerceAtLeast(1)
     val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
@@ -100,7 +94,7 @@ internal fun TimerSheet(st: AppState) {
                             dragY = 0f
                         },
                         onDragCancel = { dragY = 0f },
-                        onVerticalDrag = { _, delta -> dragY = (dragY + delta.y).coerceAtLeast(0f) },
+                        onVerticalDrag = { _: PointerInputChange, drag: Float -> dragY = (dragY + drag).coerceAtLeast(0f) },
                     )
                 },
         ) {

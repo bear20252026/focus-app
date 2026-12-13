@@ -24,6 +24,8 @@ import com.focus.app.ui.screens.OnboardingScreen
 import com.focus.app.ui.screens.SettingsScreen
 import com.focus.app.ui.screens.TaskListScreen
 import com.focus.app.ui.screens.TasksOverviewScreen
+import com.focus.app.ui.common.enterDp
+import com.focus.app.ui.common.enterFloat
 
 /**
  * 唯一屏幕容器：路由分发、滚动状态分发、转场、返回键、底部簇与计时面板挂载。
@@ -66,21 +68,13 @@ private fun ScreenHost(st: AppState, scroll: ScrollState) {
     // key(route)：路由一变即重建该组 remember 状态，animate*AsState 从 initialValue 重新起播；
     // 否则动画状态被同一 slot 记住，target 恒为终值，切换路由不会重播入场。
     key(route) {
-        val alpha by animateFloatAsState(
-            targetValue = 1f,
-            animationSpec = TweenSpec(durationMillis = duration, easing = easing),
-            initialValue = if (push) 0.6f else 0.35f,
-        )
-        val shift by animateDpAsState(
-            targetValue = 0.dp,
-            animationSpec = TweenSpec(durationMillis = duration, easing = easing),
-            initialValue = if (push) 28.dp else 8.dp,
-        )
+        val alpha = enterFloat(if (push) 0.6f else 0.35f, 1f, durationMs = duration, easing = easing)
+        val shift = enterDp(if (push) 28.dp else 8.dp, 0.dp, durationMs = duration, easing = easing)
 
         val screenMod = Modifier
             .fillMaxSize()
             .verticalScroll(scroll)
-            .graphicsLayer(alpha = alpha, translationY = shift)
+            .graphicsLayer { this.alpha = alpha; translationY = shift.toPx() }
 
         when (route) {
             Route.Onboarding -> OnboardingScreen(st, screenMod)

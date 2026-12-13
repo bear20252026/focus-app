@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
@@ -55,10 +55,12 @@ import java.util.Date
 internal fun ActivityScreen(st: AppState, mod: Modifier = Modifier) {
     val ctx = LocalContext.current
     val now = remember { Date() }
-    Column(mod = mod, contentPadding = PaddingValues(
-        top = Tok.screenPadTop, start = Tok.screenPadH,
-        end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-    )) {
+    Column(
+        modifier = mod.padding(PaddingValues(
+            top = Tok.screenPadTop, start = Tok.screenPadH,
+            end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+        )),
+    ) {
         ActivityTopBar(st)
         Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
             color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
@@ -80,7 +82,7 @@ private fun ActivityTopBar(st: AppState) {
     Row(Modifier.fillMaxWidth().padding(bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         CircleBtn(onClick = { st.push(Route.Settings) },
-            mod = Modifier.semantics { contentDescription = stringResource(R.string.act_desc_settings) }) {
+            mod = Modifier.a11y(R.string.act_desc_settings)) {
             Ico.User(tint = Tok.ink)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -101,7 +103,7 @@ private fun ToolBtn(desc: String, onClick: () -> Unit, content: @Composable () -
     val pressed by interaction.collectIsPressedAsState()
     Box(Modifier.size(width = 44.dp, height = 38.dp).clip(RoundedCornerShape(999.dp))
         .background(if (pressed) Tok.chipBg else Color.Transparent)
-        .semantics { contentDescription = desc }.clickable(interaction, onClick = onClick),
+        .semantics { contentDescription = desc }.clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) { content() }
 }
 
@@ -125,7 +127,7 @@ private fun RecentCard(st: AppState, ctx: Context, now: Date) {
         Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.Bottom) {
             val week = st.week
-            val maxW = max(1, week.maxOrNull() ?: 1)
+            val maxW = maxOf(1, week.maxOrNull() ?: 1)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 week.forEachIndexed { i, v -> BarCol(Modifier.weight(1f), ctx, now, v, maxW, i) }
             }
@@ -151,7 +153,7 @@ private fun RowScope.SegBtn(label: String, selected: Boolean) {
     val interaction = remember { MutableInteractionSource() }
     Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
         .background(if (selected) palette.accent else Color.Transparent)
-        .clickable(interaction, onClick = {}), contentAlignment = Alignment.Center) {
+        .clickable(interactionSource = interaction, indication = null, onClick = {}), contentAlignment = Alignment.Center) {
         Text(label, fontSize = 15.sp, fontWeight = if (selected) Tok.w600 else Tok.w400,
             color = if (selected) palette.onAccent else Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

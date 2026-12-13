@@ -1,6 +1,9 @@
 package com.focus.app.ui.common
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,8 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,11 +35,51 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.focus.app.core.Motion
 import com.focus.app.core.Tok
+
+
+/** 入场动画：首帧取 from，随后动画到 to。等价 `animate*AsState(initialValue=)` 且可重播。 */
+@Composable
+internal fun enterFloat(
+    from: Float,
+    to: Float,
+    delayMs: Int = 0,
+    durationMs: Int = Motion.tabInMs,
+    easing: Easing = Motion.tabIn,
+): Float {
+    var target by remember { mutableStateOf(from) }
+    LaunchedEffect(Unit) { target = to }
+    val v by animateFloatAsState(target, tween(durationMs, delayMs, easing), label = "enterFloat")
+    return v
+}
+
+/** Dp 版入场动画。 */
+@Composable
+internal fun enterDp(
+    from: Dp,
+    to: Dp,
+    delayMs: Int = 0,
+    durationMs: Int = Motion.tabInMs,
+    easing: Easing = Motion.tabIn,
+): Dp {
+    var target by remember { mutableStateOf(from) }
+    LaunchedEffect(Unit) { target = to }
+    val v by animateDpAsState(target, tween(durationMs, delayMs, easing), label = "enterDp")
+    return v
+}
+
+
+/** 无障碍标签：`stringResource` 必须在组合期取值，不能写进 semantics lambda。 */
+@Composable
+internal fun Modifier.a11y(id: Int): Modifier {
+    val d = stringResource(id)
+    return this.semantics { contentDescription = d }
+}
 
 /** 按压缩放：按钮 0.96，行内 0.98；统一走这里，屏幕不得自写反馈。 */
 @Composable
@@ -74,7 +120,7 @@ internal fun CircleBtn(
         mod.size(size).scale(scale).clip(CircleShape).background(Tok.card)
             .border(1.dp, Tok.stroke, CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
-            .clickable(interaction, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -94,7 +140,7 @@ internal fun SquareBtn(
         mod.size(size).scale(scale).clip(RoundedCornerShape(Tok.sqBtnRadius)).background(Tok.card)
             .border(1.dp, Tok.stroke, RoundedCornerShape(Tok.sqBtnRadius))
             .semantics { if (desc != null) contentDescription = desc }
-            .clickable(interaction, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -111,7 +157,7 @@ internal fun Pill(
     val interaction = remember { MutableInteractionSource() }
     val scale = if (action != null) pressScale(interaction, Motion.pressScale) else 1f
     val base = mod.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 14.dp, vertical = 8.dp)
-    val body = if (action != null) base.scale(scale).clickable(interaction, onClick = action) else base
+    val body = if (action != null) base.scale(scale).clickable(interactionSource = interaction, indication = null, onClick = action) else base
     Row(body, content = content)
 }
 
@@ -161,7 +207,7 @@ internal fun PressableRow(
             .clip(RoundedCornerShape(16.dp))
             .background(if (pressed) Tok.chipBg else Color.Transparent)
             .semantics { if (desc != null) contentDescription = desc }
-            .clickable(interaction, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 14.dp),
         content = content,
     )

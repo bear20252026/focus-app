@@ -49,7 +49,7 @@ class AppState(context: Context) {
     }
 
     // ---------- 语言 ----------
-    private val _lang = mutableStateOf(readSavedLang(context))
+    private val _lang = mutableStateOf(LocaleHelper.readSavedLang(context))
     val lang: Lang get() = _lang.value
 
     fun setLang(l: Lang) {
@@ -69,7 +69,7 @@ class AppState(context: Context) {
     private fun restoreTasks() {
         val saved = prefs.getString("tasks", null)
         if (saved.isNullOrEmpty()) {
-            tasks.add(Task(id = "t1", title = "", note = "", due = isoDate(Date()), minutes = 25))
+            tasks.add(Task(id = "t1", title = "", note = "", due = LocaleHelper.isoDate(Date()), minutes = 25))
             tasks.add(Task(id = "t2", title = "", note = "", due = null, minutes = 25))
             records.add(Record("t1", 719, 721, 105)); deleted.add(DeletedTask("d1", "", ""))
             return
@@ -96,7 +96,7 @@ class AppState(context: Context) {
     }
 
     fun count(kind: TaskKind): Int {
-        val today = isoDate(Date())
+        val today = LocaleHelper.isoDate(Date())
         return when (kind) {
             TaskKind.ALL -> tasks.size
             TaskKind.TODAY -> tasks.count { !it.done && it.due == today }

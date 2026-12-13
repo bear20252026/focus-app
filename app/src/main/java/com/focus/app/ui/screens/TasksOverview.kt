@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
@@ -56,7 +56,7 @@ internal fun TasksOverviewScreen(st: AppState, mod: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), Arrangement.End) {
             CircleBtn(
                 onClick = { st.push(Route.Settings) },
-                mod = Modifier.semantics { contentDescription = stringResource(R.string.tasks_settings_desc) },
+                mod = Modifier.a11y(R.string.tasks_settings_desc),
             ) { Ico.User() }
         }
         Text(
@@ -107,7 +107,7 @@ internal fun TasksOverviewScreen(st: AppState, mod: Modifier = Modifier) {
         }
         PressableRow(
             onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
-            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            mod = Modifier.fillMaxWidth().padding(top = 18.dp),
         ) {
             Ico.TrashFill(tint = Tok.trashFill)
             Text(
@@ -118,10 +118,9 @@ internal fun TasksOverviewScreen(st: AppState, mod: Modifier = Modifier) {
             Chevron()
         }
     }
-    FabButton(
-        onClick = {},
-        mod = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 190.dp),
-    )
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End) {
+        FabButton(onClick = {})
+    }
 }
 
 /** 彩色统计卡：固定底色，按压复用 Motion.pressScale，不另造通用圆钮。 */
@@ -141,7 +140,7 @@ private fun StatCard(
             .scale(if (pressed) Motion.pressScale else 1f)
             .clip(RoundedCornerShape(Tok.taskCardRadius))
             .background(bg)
-            .clickable(interaction, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -178,8 +177,8 @@ internal fun FabButton(onClick: () -> Unit, mod: Modifier = Modifier) {
             .shadow(10.dp, CircleShape, ambientColor = palette.accentShadow, spotColor = palette.accentShadow)
             .clip(CircleShape)
             .background(palette.accent)
-            .semantics { contentDescription = stringResource(R.string.tasks_fab_desc) }
-            .clickable(interaction, onClick = onClick),
+            .a11y(R.string.tasks_fab_desc)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Ico.Plus(tint = palette.onAccent)

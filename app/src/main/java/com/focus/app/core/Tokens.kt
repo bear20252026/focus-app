@@ -51,7 +51,7 @@ data class Palette(
                 accentRing = Color(mix(r, 0.80, 255), mix(g, 0.80, 255), mix(b, 0.80, 255)),
                 accentLight = Color(mix(r, 0.90, 255), mix(g, 0.90, 255), mix(b, 0.90, 255)),
                 onAccent = on,
-                accentShadow = Color(r, g, b, alpha = 0.35f),
+                accentShadow = Color(r, g, b).copy(alpha = 0.35f),
             )
         }
     }
@@ -131,7 +131,7 @@ object Tok {
     val h2 = 22.sp
     val cardTitle = 19.sp
     val body = 15.sp
-    val sub = 14.sp
+    val fsSub = 14.sp
     val capsuleTime = 20.sp
 
     // ---- 字重 ----

@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focus.app.core.Type
+import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.Lang
@@ -74,12 +76,11 @@ private val langOptions = listOf(
 internal fun SettingsScreen(st: AppState, mod: Modifier = Modifier) {
     val palette = LocalPalette.current
     Column(
-        mod = mod,
-        contentPadding = PaddingValues(top = 70.dp, start = Tok.screenPadH,
-            end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
+        modifier = mod.padding(PaddingValues(top = 70.dp, start = Tok.screenPadH,
+            end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav)),
     ) {
         CircleBtn(onClick = { st.pop() },
-            mod = Modifier.semantics { contentDescription = stringResource(R.string.common_close) }) {
+            mod = Modifier.a11y(R.string.common_close)) {
             Ico.X(tint = Tok.ink)
         }
         Text(stringResource(R.string.set_title), fontSize = Tok.h1, fontWeight = Tok.w800,
@@ -93,7 +94,7 @@ internal fun SettingsScreen(st: AppState, mod: Modifier = Modifier) {
             listOf(
                 RowSpec({ Ico.User(22.dp, Color.White) }, palette.accent, R.string.set_account),
                 RowSpec({ Ico.Star(tint = Color.White) }, BrandPurple, R.string.set_subscription),
-            ).forEachIndexed { i, spec -> SettingRow(spec, divider = i != lastIndex) }
+            ).let { rows -> rows.forEachIndexed { i, spec -> SettingRow(spec, divider = i != rows.lastIndex) } }
         }
 
         GroupHeader(stringResource(R.string.set_sync_group))
@@ -119,7 +120,7 @@ internal fun SettingsScreen(st: AppState, mod: Modifier = Modifier) {
                 RowSpec({ Ico.Sun(tint = Color.White) }, palette.accent, R.string.set_appearance),
                 RowSpec({ Ico.Realtime(tint = Color.White) }, palette.accent, R.string.set_live_activity),
                 RowSpec({ Ico.Alarm(tint = Color.White) }, BrandPurple, R.string.set_smart_reminder),
-            ).forEachIndexed { i, spec -> SettingRow(spec, divider = i != lastIndex) }
+            ).let { rows -> rows.forEachIndexed { i, spec -> SettingRow(spec, divider = i != rows.lastIndex) } }
             LangRow(st)
         }
 
@@ -127,7 +128,7 @@ internal fun SettingsScreen(st: AppState, mod: Modifier = Modifier) {
             listOf(
                 RowSpec({ Ico.Lock(tint = Color.White) }, palette.accent, R.string.set_privacy),
                 RowSpec({ Ico.Access(tint = Color.White) }, palette.accent, R.string.set_accessibility),
-            ).forEachIndexed { i, spec -> SettingRow(spec, divider = i != lastIndex) }
+            ).let { rows -> rows.forEachIndexed { i, spec -> SettingRow(spec, divider = i != rows.lastIndex) } }
         }
 
         SetGroup {
@@ -158,7 +159,7 @@ internal fun SettingsScreen(st: AppState, mod: Modifier = Modifier) {
 @Composable
 private fun GroupHeader(text: String) {
     Text(
-        text, fontSize = Tok.sub, fontWeight = Tok.w600, color = Tok.sub,
+        text, fontSize = Tok.fsSub, fontWeight = Tok.w600, color = Tok.sub,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 10.dp),
     )
 }
@@ -212,7 +213,7 @@ private fun LangSegment(st: AppState) {
             Box(
                 Modifier.clip(RoundedCornerShape(50))
                     .background(if (selected) palette.accent else Color.Transparent)
-                    .clickable(interaction) {
+                    .clickable(interactionSource = interaction, indication = null) {
                         st.setLang(option.lang)
                         (ctx as? Activity)?.recreate()
                     }
@@ -231,7 +232,7 @@ private fun PromoCard() {
         Modifier.fillMaxWidth().padding(bottom = 22.dp).clip(RoundedCornerShape(Tok.cardRadius))
             .background(Brush.linearGradient(listOf(PromoGoldFrom, PromoGoldTo))).padding(18.dp),
     ) {
-        Box(Modifier.align(Alignment.TopEnd).semantics { contentDescription = null }) {
+        Box(Modifier.align(Alignment.TopEnd)) {
             Ico.XCircle(tint = Color.White)
         }
         Column(Modifier.fillMaxWidth()) {
@@ -249,7 +250,7 @@ private fun PromoCard() {
                 Modifier.fillMaxWidth().padding(top = 16.dp).height(48.dp).clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.55f))
                     .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(50))
-                    .clickable(interaction, onClick = {}),
+                    .clickable(interactionSource = interaction, indication = null, onClick = {}),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(R.string.set_promo_action), fontSize = 15.sp,
