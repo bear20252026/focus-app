@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 任务总览标题 -->
+    <string name="tasks_title">任务</string>
+
+    <!-- 五个子页标题 -->
+    <string name="tasks_title_all">全部任务</string>
+    <string name="tasks_title_today">今日</string>
+    <string name="tasks_title_due">即将到期</string>
+    <string name="tasks_title_done">已完成</string>
+    <string name="tasks_title_deleted">已删除</string>
+
+    <!-- 子页副标题 -->
+    <string name="tasks_sub_today">今天到期或已逾期</string>
+    <string name="tasks_sub_due">未来到期</string>
+
+    <!-- 总览统计卡标签 -->
+    <string name="tasks_card_today">今日</string>
+    <string name="tasks_card_due">即将到期</string>
+    <string name="tasks_card_all">全部</string>
+    <string name="tasks_card_done">已完成</string>
+
+    <!-- 已删除入口行 -->
+    <string name="tasks_deleted">已删除</string>
+
+    <!-- 空态文案 -->
+    <string name="tasks_empty_all">无任务</string>
+    <string name="tasks_empty_today">无今日任务</string>
+    <string name="tasks_empty_due">无即将到期的任务</string>
+
+    <!-- 无标题任务占位 -->
+    <string name="tasks_untitled">新任务</string>
+
+    <!-- 排序选项 -->
+    <string name="tasks_sort_manual">手动</string>
+    <string name="tasks_sort_earliest">最早任务优先</string>
+    <string name="tasks_sort_latest">最近任务优先</string>
+    <string name="tasks_sort_name">名称</string>
+
+    <!-- 回收站清空确认 -->
+    <string name="tasks_delete_confirm">这将永久删除所有已删除的任务和相关的时间跟踪记录。此操作无法撤销。要继续吗？</string>
+    <string name="tasks_delete_action">删除</string>
+
+    <!-- 回收站分组标题 -->
+    <string name="tasks_group_today">今天</string>
+
+    <!-- 无障碍描述 -->
+    <string name="tasks_fab_desc">新建任务</string>
+    <string name="tasks_settings_desc">设置</string>
+    <string name="tasks_back_desc">返回</string>
+    <string name="tasks_sort_desc">排序</string>
+    <string name="tasks_trash_desc">删除</string>
+
+    <!-- 任务数量（复数） -->
+    <plurals name="tasks_task_count">
+        <item quantity="one">%1$d 个任务</item>
+        <item quantity="other">%1$d 个任务</item>
+    </plurals>
+</resources>

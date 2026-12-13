@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 引导页：选主题色 -->
+    <string name="onb_title_color">选择你的颜色</string>
+    <string name="onb_next">下一步</string>
+    <string name="onb_color_desc">颜色选项</string>
+
+    <!-- 引导页：选应用图标 -->
+    <string name="onb_title_icon">选择你的应用图标</string>
+    <string name="onb_icon_more">更多选项可在设置中找到。</string>
+    <string name="onb_icon_opt_desc">应用图标选项</string>
+    <string name="onb_app_icon_label">FOCUS</string>
+
+    <!-- 引导页：完成态 -->
+    <string name="onb_done_title">设置完成</string>
+    <string name="onb_done_sub">现在，让我们开始专注吧！</string>
+    <string name="onb_open">打开 Focus</string>
+</resources>

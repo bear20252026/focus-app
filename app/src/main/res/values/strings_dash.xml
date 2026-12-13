@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 顶栏 / 标题 -->
+    <string name="dash_title">仪表板</string>
+    <string name="dash_desc_settings">设置</string>
+
+    <!-- 引语卡（固定引文，暂不随语言翻译） -->
+    <string name="dash_quote_mark">“</string>
+    <string name="dash_quote_text">Your work is going to fill a large part of your life, and the only way to be truly satisfied is to do what you believe is great work.</string>
+    <string name="dash_quote_by">– Steve Jobs</string>
+
+    <!-- 活动概要 -->
+    <string name="dash_overview">活动概要</string>
+    <string name="dash_label_focus">FOCUS</string>
+    <string name="dash_label_break">休息</string>
+    <string name="dash_unit_min">分钟</string>
+
+    <!-- 时间线记录时长 -->
+    <string name="dash_duration_ms">%1$d 分钟 %2$d 秒</string>
+    <plurals name="dash_plural_second">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+</resources>

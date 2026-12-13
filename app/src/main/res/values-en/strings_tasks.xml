@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tasks overview title -->
+    <string name="tasks_title">Tasks</string>
+
+    <!-- Five list sub-page titles -->
+    <string name="tasks_title_all">All tasks</string>
+    <string name="tasks_title_today">Today</string>
+    <string name="tasks_title_due">Due soon</string>
+    <string name="tasks_title_done">Done</string>
+    <string name="tasks_title_deleted">Deleted</string>
+
+    <!-- Sub-page subtitles -->
+    <string name="tasks_sub_today">Due today or overdue</string>
+    <string name="tasks_sub_due">Upcoming</string>
+
+    <!-- Overview stat card labels -->
+    <string name="tasks_card_today">Today</string>
+    <string name="tasks_card_due">Due soon</string>
+    <string name="tasks_card_all">All</string>
+    <string name="tasks_card_done">Completed</string>
+
+    <!-- Deleted entry row -->
+    <string name="tasks_deleted">Deleted</string>
+
+    <!-- Empty states -->
+    <string name="tasks_empty_all">No tasks</string>
+    <string name="tasks_empty_today">No tasks today</string>
+    <string name="tasks_empty_due">No tasks due soon</string>
+
+    <!-- Placeholder for untitled task -->
+    <string name="tasks_untitled">New task</string>
+
+    <!-- Sort options -->
+    <string name="tasks_sort_manual">Manual</string>
+    <string name="tasks_sort_earliest">Earliest first</string>
+    <string name="tasks_sort_latest">Latest first</string>
+    <string name="tasks_sort_name">Name</string>
+
+    <!-- Trash clear confirmation -->
+    <string name="tasks_delete_confirm">Permanently delete all deleted tasks and their time tracking records. This action cannot be undone. Continue?</string>
+    <string name="tasks_delete_action">Delete</string>
+
+    <!-- Trash group header -->
+    <string name="tasks_group_today">Today</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="tasks_fab_desc">New task</string>
+    <string name="tasks_settings_desc">Settings</string>
+    <string name="tasks_back_desc">Back</string>
+    <string name="tasks_sort_desc">Sort</string>
+    <string name="tasks_trash_desc">Delete</string>
+
+    <!-- Task count (plurals) -->
+    <plurals name="tasks_task_count">
+        <item quantity="one">1 task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top bar / title -->
+    <string name="dash_title">Dashboard</string>
+    <string name="dash_desc_settings">Settings</string>
+
+    <!-- Quote card (fixed quote, kept in English for now) -->
+    <string name="dash_quote_mark">“</string>
+    <string name="dash_quote_text">Your work is going to fill a large part of your life, and the only way to be truly satisfied is to do what you believe is great work.</string>
+    <string name="dash_quote_by">– Steve Jobs</string>
+
+    <!-- Activity summary -->
+    <string name="dash_overview">Activity Summary</string>
+    <string name="dash_label_focus">FOCUS</string>
+    <string name="dash_label_break">Break</string>
+    <string name="dash_unit_min">min</string>
+
+    <!-- Timeline record duration -->
+    <string name="dash_duration_ms">%1$d min %2$d s</string>
+    <plurals name="dash_plural_second">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
+</resources>

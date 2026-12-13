@@ -1,0 +1,253 @@
+package com.focus.app.ui.shell
+
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.LocalDensity
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.focus.app.R
+import com.focus.app.core.AppState
+import com.focus.app.core.LocaleHelper
+import com.focus.app.core.LocalPalette
+import com.focus.app.core.Motion
+import com.focus.app.core.Palette
+import com.focus.app.core.Tok
+import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.PressableRow
+
+private const val PHASE_COUNT = 4
+
+/** 全屏计时器面板：上滑进入、下拉关闭；只读 st.timer*，操作走已冻结方法。 */
+@Composable
+internal fun TimerSheet(st: AppState) {
+    val palette = LocalPalette.current
+    val density = LocalDensity.current
+    var dragY by remember { mutableStateOf(0f) }
+    var extOpen by remember { mutableStateOf(false) }
+
+    val scrimAlpha by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = TweenSpec(Motion.sheetInMs, Motion.sheetIn),
+        initialValue = 0f,
+    )
+    val sheetY by animateDpAsState(
+        targetValue = 0.dp,
+        animationSpec = TweenSpec(Motion.sheetInMs, Motion.sheetIn),
+        initialValue = 320.dp,
+    )
+
+    val total = st.timerTotalSec.coerceAtLeast(1)
+    val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
+    val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
+    val currentLabel = stringResource(phaseRes(st.phaseKind(st.timerPhase)))
+    val nextLabel = stringResource(phaseRes(nextKind))
+    val sub = if (st.timerRunning) currentLabel else stringResource(R.string.timer_sub_next, nextLabel)
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Color.Black.copy(alpha = 0.32f))
+                .pointerInput(Unit) { detectTapGestures { st.closeTimer() } },
+        )
+
+        Column(
+            Modifier
+                .matchParentSize()
+                .padding(top = Tok.screenPadTop)
+                .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
+                .background(Tok.card)
+                .graphicsLayer { translationY = sheetY.toPx() + dragY }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = {},
+                        onDragEnd = {
+                            if (dragY > with(density) { 90.dp.toPx() }) st.closeTimer()
+                            dragY = 0f
+                        },
+                        onDragCancel = { dragY = 0f },
+                        onVerticalDrag = { _, delta -> dragY = (dragY + delta.y).coerceAtLeast(0f) },
+                    )
+                },
+        ) {
+            Box(
+                Modifier
+                    .padding(top = 9.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 40.dp, height = 5.dp)
+                    .clip(CircleShape)
+                    .background(Tok.line),
+            )
+
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleBtn(onClick = { st.closeTimer() }, size = 44.dp) {
+                    Ico.X(tint = Tok.ink)
+                }
+                Text(
+                    text = stringResource(R.string.timer_title),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 28.sp,
+                    fontWeight = Tok.w800,
+                    color = Tok.ink,
+                    maxLines = 1,
+                )
+                CircleBtn(onClick = { extOpen = !extOpen }, size = 44.dp) {
+                    Ico.Plus(tint = palette.accent)
+                }
+            }
+
+            if (extOpen) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(5, 10, 15, 20).forEach { mins ->
+                        PressableRow(
+                            onClick = { st.addMinutes(mins); extOpen = false },
+                            mod = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.timer_extend, mins),
+                                fontSize = Tok.body,
+                                color = palette.accent,
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Box(
+                Modifier
+                    .padding(top = 132.dp)
+                    .size(316.dp)
+                    .align(Alignment.CenterHorizontally),
+                contentAlignment = Alignment.Center,
+            ) {
+                TimerRing(progress, palette, Modifier.matchParentSize())
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = LocaleHelper.clock(st.timerLeftSec),
+                        fontSize = 58.sp,
+                        fontWeight = Tok.w800,
+                        color = palette.accent,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = sub,
+                        fontSize = 17.sp,
+                        fontWeight = Tok.w500,
+                        color = Tok.sub,
+                        maxLines = 2,
+                    )
+                }
+            }
+
+            Row(
+                Modifier.padding(top = 34.dp).align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                repeat(PHASE_COUNT) { i ->
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (i == st.timerPhase) palette.accent else Tok.line),
+                    )
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 44.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ControlBtn(
+                    onClick = { if (st.timerPhase != 0) st.setPhase(st.timerPhase - 1) },
+                    bg = Tok.chipBg,
+                ) { Ico.Prev(tint = Tok.sub) }
+                ControlBtn(onClick = { st.toggleTimer() }, bg = palette.accent) {
+                    if (st.timerRunning) Ico.Pause(tint = palette.onAccent)
+                    else Ico.Play(tint = palette.onAccent)
+                }
+                ControlBtn(
+                    onClick = { st.setPhase(st.timerPhase + 1) },
+                    bg = palette.accent.copy(alpha = 0.9f),
+                ) { Ico.Next(tint = palette.onAccent) }
+            }
+        }
+    }
+}
+
+/** 进度圆环：底色环 + accent 进度弧，12 点方向起笔。 */
+@Composable
+private fun TimerRing(progress: Float, palette: Palette, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 9.dp.toPx()
+        val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
+        val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
+        val ringStyle = Stroke(stroke, cap = StrokeCap.Round)
+        drawArc(palette.accentRing, 0f, 360f, false, topLeft, arcSize, style = ringStyle)
+        if (progress > 0f) {
+            drawArc(palette.accent, -90f, progress * 360f, false, topLeft, arcSize, style = ringStyle)
+        }
+    }
+}
+
+/** 阶段 kind → 资源键。 */
+private fun phaseRes(kind: String): Int = when (kind) {
+    "focus" -> R.string.timer_phase_focus
+    "break" -> R.string.timer_phase_break
+    "short" -> R.string.timer_phase_short
+    else -> R.string.timer_phase_long
+}
+
+/** 圆形控制钮：底色覆盖在白底按钮之上，保留统一按压缩放。 */
+@Composable
+private fun ControlBtn(
+    onClick: () -> Unit,
+    bg: Color,
+    icon: @Composable () -> Unit,
+) {
+    CircleBtn(onClick = onClick, size = 64.dp) {
+        Box(Modifier.matchParentSize().clip(CircleShape).background(bg))
+        icon()
+    }
+}

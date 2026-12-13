@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 顶栏 / 标题 -->
+    <string name="act_title">今天</string>
+    <string name="act_desc_settings">设置</string>
+    <string name="act_desc_calendar">日历</string>
+    <string name="act_desc_share">分享</string>
+    <string name="act_desc_add">添加</string>
+    <string name="act_desc_more">更多</string>
+
+    <!-- 每日目标卡 -->
+    <string name="act_daily_goal">每日目标</string>
+
+    <!-- 概要卡 -->
+    <string name="act_summary">概要</string>
+    <string name="act_stat_focus_session">Focus 时段</string>
+    <string name="act_stat_focus_time">专注时间</string>
+
+    <!-- 近期活动卡：分段 / 区间摘要 -->
+    <string name="act_recent">近期活动</string>
+    <string name="act_range_week">本周</string>
+    <string name="act_range_10d">过去 10 天</string>
+    <string name="act_range_month">本月</string>
+    <string name="act_summary_line">%1$s / %2$s</string>
+    <string name="act_range_label">%1$s至 %2$d</string>
+
+    <!-- 任务活动卡 -->
+    <string name="act_task_activity">任务活动</string>
+
+    <!-- 时间线卡 -->
+    <string name="act_timeline">时间线</string>
+    <string name="act_focus_session_label">⤴ Focus 时段</string>
+    <string name="act_duration_fmt">%1$d 分钟 %2$d 秒</string>
+    <string name="act_time_range">%1$s – %2$s</string>
+    <string name="act_trend_up">⌃</string>
+
+    <!-- 底部胶囊按钮 -->
+    <string name="act_share">分享</string>
+    <string name="act_edit">编辑活动</string>
+
+    <!-- 时段数量 / 秒数（复数） -->
+    <plurals name="act_focus_sessions">
+        <item quantity="other">%1$d 个 Focus 时段</item>
+    </plurals>
+    <plurals name="act_plural_second">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+</resources>
