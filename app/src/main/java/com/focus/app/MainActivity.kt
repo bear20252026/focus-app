@@ -54,8 +54,13 @@ class MainActivity : ComponentActivity() {
         val st = AppState(applicationContext)
         AppHolder.state = st
         requestNotificationPermissionIfNeeded()
-        // 按持久化的 appIcon 落一次桌面图标；后续在引导页切换时即时应用。
-        runCatching { LauncherIcon.apply(this, st.appIcon) }
+        // 冷启动只对账：持久化图标与系统当前启用的 alias 一致则跳过，启动阶段不碰 PackageManager；
+        // 不一致才走 LauncherIcon.apply（内部先启用目标、回读确认后再延迟禁用，杜绝零启用窗口）。
+        runCatching {
+            if (LauncherIcon.enabledAliasIndex(this) != st.appIcon) {
+                LauncherIcon.apply(this, st.appIcon)
+            }
+        }
         // 杀进程重启恢复：持久化里计时在跑，则重启前台服务继续后台计时。
         if (st.timerRunning) TimerService.start(this)
         setContent {

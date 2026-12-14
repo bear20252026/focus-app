@@ -1,0 +1,2739 @@
+==============================================================================
+ FocusApp 规范闸门 · 静态检查报告
+ 工程根：/home/user/Doubao/chats/38460199372331266/FocusApp
+ 时间：2026-12-15 00:38:22
+==============================================================================
+
+【1 文件清单比对】  WARN
+  WARN  AppHolder.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 AppHolder.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  TimerService.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 TimerService.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/ActivityRepository.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/ActivityRepository.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/Clock.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/Clock.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/CrashLog.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/CrashLog.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/Data.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/Data.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/Json.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/Json.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/LauncherIcon.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/LauncherIcon.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/Logger.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/Logger.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/OrgJson.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/OrgJson.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/SettingsRepository.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/SettingsRepository.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/Store.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/Store.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/TaskRepository.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/TaskRepository.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  core/TimerController.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 core/TimerController.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/common/Glass.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/common/Glass.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/common/Hint.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/common/Hint.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/common/Interactions.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/common/Interactions.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/screens/ActivityExtras.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/screens/ActivityExtras.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/screens/AddActivity.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/screens/AddActivity.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/screens/NewTask.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/screens/NewTask.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/screens/SearchScreen.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/screens/SearchScreen.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/screens/TaskDetail.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/screens/TaskDetail.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/screens/TaskSheets.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/screens/TaskSheets.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  ui/shell/UiBridge.kt
+        问题：发现未在 §8.1 登记的源码文件（私自扩范围）。
+        怎么改：删除 ui/shell/UiBridge.kt，或将该职责并入已登记文件；确需新文件先由 organizer 登记。
+  WARN  app/src/main/res/values/strings_hint.xml
+        问题：发现未在 §9.2 登记的 strings_*.xml 资源文件。
+        怎么改：删除或改名为 §9.2 六对文件之一；新模块先登记。
+  WARN  app/src/main/res/values-en/strings_hint.xml
+        问题：发现未在 §9.2 登记的 strings_*.xml 资源文件。
+        怎么改：删除或改名为 §9.2 六对文件之一；新模块先登记。
+
+【2 文件行数上限】  PASS
+  PASS  -
+        问题：行数 Top5：744 行 app/src/main/java/com/focus/app/ui/screens/ActivityExtras.kt；551 行 app/src/main/java/com/focus/app/ui/screens/AddActivity.kt；550 行 app/src/main/java/com/focus/app/ui/screens/TaskSheets.kt；508 行 app/src/main/java/com/focus/app/ui/screens/SettingsScreen.kt；495 行 app/src/main/java/com/focus/app/ui/shell/AppShell.kt
+
+【4 写死尺寸】  WARN
+  WARN  ui/common/Atoms.kt:105
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:184
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:184
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:197
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:198
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:207
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:241
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:245
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:245
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:261
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:262
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:278
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:278
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:297
+        问题：出现裸尺寸字面量 42.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:301
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:306
+        问题：出现裸尺寸字面量 14.5.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:337
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:347
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:348
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:366
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:389
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:389
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:399
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:427
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Atoms.kt:446
+        问题：出现裸尺寸字面量 28.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:104
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:104
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:104
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:107
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:107
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:107
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:110
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:110
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:110
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:113
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Glass.kt:113
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Hint.kt:71
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Hint.kt:76
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Hint.kt:76
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Hint.kt:88
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/common/Interactions.kt:54
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:134
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:156
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:157
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:158
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:169
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:176
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:177
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:189
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:190
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:191
+        问题：出现裸尺寸字面量 54.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:205
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:216
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:219
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:221
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:231
+        问题：出现裸尺寸字面量 26.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:232
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:246
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:248
+        问题：出现裸尺寸字面量 150.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:248
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:249
+        问题：出现裸尺寸字面量 150.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:250
+        问题：出现裸尺寸字面量 112.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:251
+        问题：出现裸尺寸字面量 76.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:252
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:266
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:269
+        问题：出现裸尺寸字面量 150.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:271
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:279
+        问题：出现裸尺寸字面量 112.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:280
+        问题：出现裸尺寸字面量 44.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:286
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:304
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:309
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:319
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:321
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:323
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:324
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:325
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:330
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:342
+        问题：出现裸尺寸字面量 252.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:350
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:362
+        问题：出现裸尺寸字面量 252.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:365
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:374
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:378
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:384
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:388
+        问题：出现裸尺寸字面量 64.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:394
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:400
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:410
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:416
+        问题：出现裸尺寸字面量 2.5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:424
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:424
+        问题：出现裸尺寸字面量 11.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:425
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:574
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:574
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:574
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:579
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:586
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:592
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:600
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:600
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:610
+        问题：出现裸尺寸字面量 20.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:616
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:617
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:620
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:624
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:627
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:631
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:633
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:639
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:645
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:647
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:653
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:673
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:673
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:682
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:682
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:686
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:686
+        问题：出现裸尺寸字面量 5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:701
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:706
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:713
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:714
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:714
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:714
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:731
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:733
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:734
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:734
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityExtras.kt:738
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:96
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:96
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:110
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:117
+        问题：出现裸尺寸字面量 11.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:119
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:119
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:121
+        问题：出现裸尺寸字面量 13.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:133
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:133
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:137
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:137
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:138
+        问题：出现裸尺寸字面量 190.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:140
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:147
+        问题：出现裸尺寸字面量 9.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:149
+        问题：出现裸尺寸字面量 44.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:161
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:163
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:164
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:164
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:170
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:170
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:182
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:183
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:184
+        问题：出现裸尺寸字面量 20.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:185
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:186
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:195
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:197
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:198
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:198
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:198
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:198
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:200
+        问题：出现裸尺寸字面量 11.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:201
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:209
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:213
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:223
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:223
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:224
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:224
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:227
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:232
+        问题：出现裸尺寸字面量 24.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:233
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:267
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:273
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:273
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:275
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:279
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:289
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:289
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityParts.kt:291
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:97
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:113
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:117
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:126
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:134
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:135
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:139
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:162
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:162
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:162
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:173
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:180
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:180
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:181
+        问题：出现裸尺寸字面量 13.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:182
+        问题：出现裸尺寸字面量 22.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:183
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:186
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:188
+        问题：出现裸尺寸字面量 120.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:188
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:192
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:203
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:203
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:204
+        问题：出现裸尺寸字面量 3.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:204
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:214
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:214
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:215
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:218
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:226
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:226
+        问题：出现裸尺寸字面量 120.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:226
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:226
+        问题：出现裸尺寸字面量 28.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:228
+        问题：出现裸尺寸字面量 11.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:238
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:241
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:242
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:254
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:256
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:257
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:259
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/ActivityScreen.kt:260
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:168
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:176
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:181
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:184
+        问题：出现裸尺寸字面量 30.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:186
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:192
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:196
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:196
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:206
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:219
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:221
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:227
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:228
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:232
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:284
+        问题：出现裸尺寸字面量 186.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:284
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:285
+        问题：出现裸尺寸字面量 200.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:291
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:292
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:313
+        问题：出现裸尺寸字面量 296.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:329
+        问题：出现裸尺寸字面量 240.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:329
+        问题：出现裸尺寸字面量 64.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:329
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:336
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:339
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:343
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:357
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:357
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:357
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:364
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:368
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:369
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:383
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:386
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:386
+        问题：出现裸尺寸字面量 9.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:403
+        问题：出现裸尺寸字面量 300.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:404
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:405
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:405
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:408
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:409
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:412
+        问题：出现裸尺寸字面量 30.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:413
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:418
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:419
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:420
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:421
+        问题：出现裸尺寸字面量 15.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:424
+        问题：出现裸尺寸字面量 13.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:428
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:429
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:430
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:436
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:437
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:438
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:453
+        问题：出现裸尺寸字面量 230.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:453
+        问题：出现裸尺寸字面量 132.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:453
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:458
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:459
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:487
+        问题：出现裸尺寸字面量 48.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:491
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:492
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:503
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:506
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:506
+        问题：出现裸尺寸字面量 13.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/AddActivity.kt:521
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:62
+        问题：出现裸尺寸字面量 56.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:63
+        问题：出现裸尺寸字面量 56.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:94
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:95
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:100
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:117
+        问题：出现裸尺寸字面量 43.2.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:119
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:119
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:165
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:165
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:170
+        问题：出现裸尺寸字面量 74.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:170
+        问题：出现裸尺寸字面量 44.4.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:177
+        问题：出现裸尺寸字面量 30.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:179
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:184
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:197
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:201
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:206
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:248
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:260
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:270
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:270
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:273
+        问题：出现裸尺寸字面量 150.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:273
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:273
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:281
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:301
+        问题：出现裸尺寸字面量 5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:305
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:309
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:313
+        问题：出现裸尺寸字面量 13.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:314
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:329
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:336
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:351
+        问题：出现裸尺寸字面量 13.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:358
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:360
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:366
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Dashboard.kt:367
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:65
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:67
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:67
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:67
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:74
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:81
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:83
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:83
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:87
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:114
+        问题：出现裸尺寸字面量 13.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:115
+        问题：出现裸尺寸字面量 42.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:117
+        问题：出现裸尺寸字面量 5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:120
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:136
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:138
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:142
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:146
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:160
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:161
+        问题：出现裸尺寸字面量 20.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:161
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:182
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/NewTask.kt:182
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:61
+        问题：出现裸尺寸字面量 230.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:66
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:66
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:66
+        问题：出现裸尺寸字面量 176.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:77
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:120
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:124
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:125
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:128
+        问题：出现裸尺寸字面量 30.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:146
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:150
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:151
+        问题：出现裸尺寸字面量 3.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:167
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:168
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:183
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:202
+        问题：出现裸尺寸字面量 96.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:205
+        问题：出现裸尺寸字面量 102.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:206
+        问题：出现裸尺寸字面量 99.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:223
+        问题：出现裸尺寸字面量 96.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:232
+        问题：出现裸尺寸字面量 30.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:236
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:252
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:254
+        问题：出现裸尺寸字面量 132.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:256
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:259
+        问题：出现裸尺寸字面量 38.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:264
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:266
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:279
+        问题：出现裸尺寸字面量 34.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:281
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:290
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:296
+        问题：出现裸尺寸字面量 4.5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:296
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:310
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:313
+        问题：出现裸尺寸字面量 999.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:316
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:316
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:325
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:326
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/Onboarding.kt:331
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:73
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:73
+        问题：出现裸尺寸字面量 120.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:83
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:87
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:89
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:89
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:94
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:96
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:96
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:114
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:114
+        问题：出现裸尺寸字面量 74.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:114
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:115
+        问题：出现裸尺寸字面量 56.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:120
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:122
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:124
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:128
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:133
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:145
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:145
+        问题：出现裸尺寸字面量 64.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:146
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:153
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:160
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:160
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:161
+        问题：出现裸尺寸字面量 52.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:185
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:186
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:189
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:189
+        问题：出现裸尺寸字面量 17.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:191
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:195
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:199
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:203
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SearchScreen.kt:208
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:94
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:99
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:103
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:103
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:110
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:176
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:176
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:181
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:181
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:198
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:198
+        问题：出现裸尺寸字面量 34.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:200
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:201
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:203
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:204
+        问题：出现裸尺寸字面量 3.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:207
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:208
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:217
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:236
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:242
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:253
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:255
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:268
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:268
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:270
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:282
+        问题：出现裸尺寸字面量 34.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:285
+        问题：出现裸尺寸字面量 9.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:288
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:289
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:297
+        问题：出现裸尺寸字面量 34.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:300
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:301
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:312
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:314
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:331
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:331
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:336
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:343
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:343
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:357
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:389
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:390
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:391
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:403
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:403
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:405
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:422
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:423
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:424
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:426
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:436
+        问题：出现裸尺寸字面量 32.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:440
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:447
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:449
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:465
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:467
+        问题：出现裸尺寸字面量 64.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:468
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:469
+        问题：出现裸尺寸字面量 3.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:481
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:482
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:487
+        问题：出现裸尺寸字面量 78.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:489
+        问题：出现裸尺寸字面量 34.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:491
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:492
+        问题：出现裸尺寸字面量 14.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:494
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:497
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:497
+        问题：出现裸尺寸字面量 48.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/SettingsScreen.kt:503
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:100
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:108
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:110
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:118
+        问题：出现裸尺寸字面量 20.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:127
+        问题：出现裸尺寸字面量 3.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:136
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:147
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:170
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:171
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:177
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:187
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:193
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:200
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:202
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:202
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskDetail.kt:202
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:72
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:96
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:96
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:96
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:100
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:107
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:107
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:151
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:151
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:155
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:168
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:168
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:174
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:182
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:189
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:190
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:217
+        问题：出现裸尺寸字面量 92.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:217
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:217
+        问题：出现裸尺寸字面量 250.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:217
+        问题：出现裸尺寸字面量 9.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:218
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:230
+        问题：出现裸尺寸字面量 52.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:230
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:232
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:235
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:236
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:238
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:257
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:259
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:266
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:269
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskListScreens.kt:293
+        问题：出现裸尺寸字面量 15.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:68
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:69
+        问题：出现裸尺寸字面量 48.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:90
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:90
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:98
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:107
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:107
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:110
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:112
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:112
+        问题：出现裸尺寸字面量 5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:117
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:131
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:134
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:157
+        问题：出现裸尺寸字面量 3.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:165
+        问题：出现裸尺寸字面量 38.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:184
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:219
+        问题：出现裸尺寸字面量 132.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:225
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:241
+        问题：出现裸尺寸字面量 18.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:290
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:292
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:295
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:298
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:305
+        问题：出现裸尺寸字面量 32.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:310
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:312
+        问题：出现裸尺寸字面量 32.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:317
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:320
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:325
+        问题：出现裸尺寸字面量 12.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:374
+        问题：出现裸尺寸字面量 36.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:380
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:422
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:424
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:424
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:429
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:431
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:448
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:494
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:494
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:496
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:498
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:499
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:500
+        问题：出现裸尺寸字面量 16.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:507
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:523
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:525
+        问题：出现裸尺寸字面量 22.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:526
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:526
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:530
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:532
+        问题：出现裸尺寸字面量 22.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:533
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:533
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:533
+        问题：出现裸尺寸字面量 18.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:538
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:540
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TaskSheets.kt:540
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:62
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:63
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:64
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:77
+        问题：出现裸尺寸字面量 43.2.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:82
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:82
+        问题：出现裸尺寸字面量 20.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:84
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:88
+        问题：出现裸尺寸字面量 27.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:96
+        问题：出现裸尺寸字面量 27.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:103
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:104
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:110
+        问题：出现裸尺寸字面量 27.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:118
+        问题：出现裸尺寸字面量 27.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:126
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:126
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:126
+        问题：出现裸尺寸字面量 49.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:138
+        问题：出现裸尺寸字面量 52.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:139
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:145
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:145
+        问题：出现裸尺寸字面量 80.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:147
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:149
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:153
+        问题：出现裸尺寸字面量 15.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:185
+        问题：出现裸尺寸字面量 98.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:191
+        问题：出现裸尺寸字面量 26.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:194
+        问题：出现裸尺寸字面量 15.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:194
+        问题：出现裸尺寸字面量 13.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:196
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:196
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:201
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:201
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:202
+        问题：出现裸尺寸字面量 30.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:209
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:209
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/screens/TasksOverview.kt:210
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:341
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:342
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:408
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:424
+        问题：出现裸尺寸字面量 46.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:434
+        问题：出现裸尺寸字面量 88.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:436
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/AppShell.kt:436
+        问题：出现裸尺寸字面量 24.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:125
+        问题：出现裸尺寸字面量 86.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:125
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:126
+        问题：出现裸尺寸字面量 92.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:126
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:127
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:127
+        问题：出现裸尺寸字面量 92.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:128
+        问题：出现裸尺寸字面量 64.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:128
+        问题：出现裸尺寸字面量 47.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:129
+        问题：出现裸尺寸字面量 10.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:129
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:130
+        问题：出现裸尺寸字面量 4.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:130
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:131
+        问题：出现裸尺寸字面量 52.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:132
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:133
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:133
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:149
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:150
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:151
+        问题：出现裸尺寸字面量 21.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:153
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:155
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:160
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:161
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:193
+        问题：出现裸尺寸字面量 62.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:212
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:224
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:232
+        问题：出现裸尺寸字面量 56.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:233
+        问题：出现裸尺寸字面量 2.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:233
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:259
+        问题：出现裸尺寸字面量 34.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:259
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:275
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:279
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:341
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:378
+        问题：出现裸尺寸字面量 52.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:378
+        问题：出现裸尺寸字面量 92.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:399
+        问题：出现裸尺寸字面量 14.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/BottomCluster.kt:399
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:81
+        问题：出现裸尺寸字面量 320.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:152
+        问题：出现裸尺寸字面量 12.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:157
+        问题：出现裸尺寸字面量 9.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:159
+        问题：出现裸尺寸字面量 40.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:159
+        问题：出现裸尺寸字面量 5.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:166
+        问题：出现裸尺寸字面量 22.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:166
+        问题：出现裸尺寸字面量 6.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:172
+        问题：出现裸尺寸字面量 28.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:177
+        问题：出现裸尺寸字面量 44.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:184
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:185
+        问题：出现裸尺寸字面量 8.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:205
+        问题：出现裸尺寸字面量 132.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:206
+        问题：出现裸尺寸字面量 316.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:215
+        问题：出现裸尺寸字面量 58.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:222
+        问题：出现裸尺寸字面量 17.sp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:231
+        问题：出现裸尺寸字面量 30.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:232
+        问题：出现裸尺寸字面量 9.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:237
+        问题：出现裸尺寸字面量 7.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:246
+        问题：出现裸尺寸字面量 34.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:246
+        问题：出现裸尺寸字面量 16.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:272
+        问题：出现裸尺寸字面量 9.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+  WARN  ui/shell/TimerSheet.kt:298
+        问题：出现裸尺寸字面量 64.dp。
+        怎么改：尺寸应引用 Tokens.kt 令牌（间距/字号/圆角）；0.dp、1.dp、Dp.Hairline 与组件签名默认参数除外。
+
+【6 重复实现】  WARN
+  WARN  ui/screens/ActivityExtras.kt:178
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityExtras.kt:249
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityExtras.kt:250
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityExtras.kt:251
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityExtras.kt:279
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityExtras.kt:409
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityExtras.kt
+        问题：白底 + clickable 组合，疑似自造可点卡片/行。
+        怎么改：复用 PressableRow / Card / CircleBtn，不要在屏幕里自写按压反馈。
+  WARN  ui/screens/ActivityParts.kt:119
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityParts.kt:147
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityParts.kt:224
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/ActivityScreen.kt:259
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:184
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:228
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:339
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:363
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:366
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:429
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/AddActivity.kt:515
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/Dashboard.kt:248
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/Onboarding.kt:223
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/Onboarding.kt:254
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/Onboarding.kt:296
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SearchScreen.kt:147
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SearchScreen.kt:162
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SearchScreen.kt:196
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SettingsScreen.kt:198
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SettingsScreen.kt:236
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SettingsScreen.kt:297
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SettingsScreen.kt:436
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/SettingsScreen.kt:487
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/TaskDetail.kt:137
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/TaskListScreens.kt:259
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/TaskSheets.kt:113
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/TaskSheets.kt:129
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/TaskSheets.kt:290
+        问题：写死 26dp 圆角，疑似自造卡片。
+        怎么改：复用 Atoms.kt 的 Card；圆角令牌收口到 Tokens.kt。
+  WARN  ui/screens/TaskSheets.kt:375
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/screens/TaskSheets.kt:429
+        问题：写死 26dp 圆角，疑似自造卡片。
+        怎么改：复用 Atoms.kt 的 Card；圆角令牌收口到 Tokens.kt。
+  WARN  ui/screens/TasksOverview.kt:191
+        问题：写死 26dp 圆角，疑似自造卡片。
+        怎么改：复用 Atoms.kt 的 Card；圆角令牌收口到 Tokens.kt。
+  WARN  ui/shell/BottomCluster.kt:307
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/shell/BottomCluster.kt:342
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/shell/TimerSheet.kt:238
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+  WARN  ui/shell/TimerSheet.kt:299
+        问题：手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。
+        怎么改：优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。
+
+【10 可访问性】  WARN
+  WARN  ui/screens/ActivityExtras.kt:270
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/screens/ActivityExtras.kt:410
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/screens/ActivityExtras.kt:424
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/screens/ActivityExtras.kt:488
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/screens/ActivityParts.kt:139
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/screens/Onboarding.kt:96
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/shell/BottomCluster.kt:278
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+  WARN  ui/shell/TimerSheet.kt:271
+        问题：Canvas 调用缺少 contentDescription。
+        怎么改：传 contentDescription；装饰性图标传 null，并确认按钮可点区域 ≥ 44dp。
+
+【14 符号引用弱校验】  WARN
+  WARN  ui/shell/UiBridge.kt
+        问题：用到 remember 但既无 import 也未在本文件定义（疑似漏导包，尽力而为，可能漏报）。
+        怎么改：补充 import（如 androidx.compose.runtime.remember）；若为自定义符号请确认拼写。
+
+【18 资源键前缀】  WARN
+  WARN  app/src/main/res/values/strings_common.xml
+        问题：键 app_icon_switched 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_common.xml
+        问题：键 notif_channel_finish 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_common.xml
+        问题：键 notif_channel_finish_desc 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_common.xml
+        问题：键 notif_channel_status 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_common.xml
+        问题：键 notif_channel_status_desc 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_common.xml
+        问题：键 app_icon_switched 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_common.xml
+        问题：键 notif_channel_finish 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_common.xml
+        问题：键 notif_channel_finish_desc 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_common.xml
+        问题：键 notif_channel_status 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_common.xml
+        问题：键 notif_channel_status_desc 不符合 strings_common.xml 允许前缀 common_/nav_/timer_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_activity 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_activity_all 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_chip_alloc 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_chip_due 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_chip_dur 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_label_note 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_label_title 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_placeholder_note 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_placeholder_title 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_stat_min 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_stat_min_val 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_stat_seg 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_stat_seg_val 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 detail_title 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_close_desc 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_empty 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_filter_all 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_filter_done 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_filter_open 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_mic_desc 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_placeholder 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 search_recent 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_alloc_hour_unit 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_alloc_min_unit 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_alloc_question 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_alloc_seg 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_alloc_time 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_alloc_title 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_close_desc 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_due_title 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_dur_desc1 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_dur_desc2 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_dur_focus 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_dur_title 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 sheet_ok_desc 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_fri 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_mon 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_sat 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_sun 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_thu 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_tue 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values/strings_tasks.xml
+        问题：键 task_week_wed 不符合 strings_tasks.xml 允许前缀 tasks_（中侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_activity 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_activity_all 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_chip_alloc 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_chip_due 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_chip_dur 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_label_note 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_label_title 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_placeholder_note 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_placeholder_title 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_stat_min 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_stat_min_val 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_stat_seg 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_stat_seg_val 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 detail_title 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_close_desc 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_empty 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_filter_all 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_filter_done 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_filter_open 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_mic_desc 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_placeholder 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 search_recent 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_alloc_hour_unit 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_alloc_min_unit 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_alloc_question 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_alloc_seg 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_alloc_time 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_alloc_title 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_close_desc 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_due_title 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_dur_desc1 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_dur_desc2 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_dur_focus 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_dur_title 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 sheet_ok_desc 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_fri 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_mon 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_sat 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_sun 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_thu 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_tue 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+  WARN  app/src/main/res/values-en/strings_tasks.xml
+        问题：键 task_week_wed 不符合 strings_tasks.xml 允许前缀 tasks_（英侧）。
+        怎么改：按 §9.2 改键名前缀，避免并行开发同名覆盖。
+
+------------------------------------------------------------------------------
+ 汇总表（按 owner）
+------------------------------------------------------------------------------
+ Owner     文件    缺失    超行    FAIL  WARN  strings 中/英   说明
+ Foundation7     0     0     0     66    47/47         图标数据已拆分到 Glyphs.kt
+ Shell     3     0     0     0     75    0/0           
+ A         1     0     0     0     359   11/11         
+ B         1     0     0     0     39    30/30         
+ C         2     0     0     0     153   75/75         
+ D         2     0     0     0     97    68/68         
+ E         1     0     0     0     73    34/34         
+
+------------------------------------------------------------------------------
+ 结论：FAIL 0 项，WARN 866 项；退出码 0（无 FAIL）
+------------------------------------------------------------------------------
+
+ 无法静态校验项（人工验收清单）：
+   1. 合并动效正反向可逆：胶囊/导航在展开与收起之间来回滚动，start/end/bottom/height 四个量平滑往返，无跳变、无卡帧。
+   2. 合并动效视觉一致性：展开/收起两态与 HTML 原型逐值对照（88/14/72、64/14、86/92/64、56dp 阈值）。
+   3. 主题色联动：切换 12 色主题后，强调色、色环、按钮、onAccent 文字对比度全部联动，无残留旧色。
+   4. 五个 tab 全部可达：Onboarding/Dashboard/Tasks/Activity/Settings 路径通；BackHandler 按栈正确回退，无死链。
+   5. 任务卡配色固定：今日/即将到期/全部/已完成 四色不随主题变化。
+   6. tab 入场动效：alpha 0.35→1 + translateY 8dp→0，220ms，未用淡入淡出替代。
+   7. 按压反馈一致性：0.96 缩放 / 0.98 行反馈全局统一，无各屏自写 clickable 反馈。
+   8. 按钮可点区域 ≥ 44dp；装饰图标 contentDescription 为 null。
+   9. 后台恢复：计时离开后台再回来，按开始时间戳 + 总时长重算 left，不跳秒、不多扣。
+  10. 原型对照自检：视觉/交互/动效逐条对照 focus-app.html，差异写入 docs/README.md。
+  11. 未实现范围（§8.2）：详情/搜索/各编辑弹层/年度概览均无半成品入口，Route.Detail 未注册跳转。
+  12. 编译声明诚实性：未实际执行 ./gradlew assembleDebug 不得声称已编译通过/已运行。
+  13. 语言切换即时生效：切换语言后整体刷新（底栏、胶囊副标题、日期、星期、空态文案），无残留旧语言。
+  14. 英文排版不截断：底栏三 tab（Dashboard/Tasks/Activity）完整显示；长文案 weight(1f)+maxLines(2)+Ellipsis，未缩字号。
+  15. 中英双跑：引导/仪表板/任务总览/任务子页/活动/设置/计时面板/底栏收起态，无空文案、无中英混排。
+  16. 数量复数：plurals 英文侧单复数正确；中文侧 %1$d 拼接符合习惯。
+
+================================================================================
+收尾验收记录（spec 闸门 FAIL 清零）
+================================================================================
+
+基线：FAIL 15 / WARN 868 / 退出码 1
+本次：FAIL 0  / WARN 866 / 退出码 0
+
+说明：工程内不存在独立的 core/Motion.kt，动效令牌集中在 core/Tokens.kt 的
+`Motion` 对象中（本证据所称 Motion.* 均指该对象）。本次未删规则、未降 WARN、
+未使用任何单行豁免（豁免计数 0），未执行任何 git 写操作。
+
+--------------------------------------------------------------------------------
+一、新增 / 迁移令牌（原值 → 令牌 → 令牌内数值，零漂移）
+--------------------------------------------------------------------------------
+
+【动效 · Motion 对象（core/Tokens.kt）】
+  原 AppShell 本地常量                      新令牌                令牌内数值
+  ─────────────────────────────────────────────────────────────────────────────
+  PushInEasing  CubicBezierEasing(0.32f,0.72f,0f,1f)  Motion.pushIn        CubicBezierEasing(0.32f,0.72f,0f,1f)
+  PushInMs = 340                                     Motion.pushInMs      340
+  PushOutEasing CubicBezierEasing(0.4f,0f,0.6f,1f)    Motion.pushOut       CubicBezierEasing(0.4f,0f,0.6f,1f)
+  PushOutMs = 260                                     Motion.pushOutMs     260
+  TabInEasing  CubicBezierEasing(0.25f,0.8f,0.35f,1f) Motion.tabInSlide    CubicBezierEasing(0.25f,0.8f,0.35f,1f)
+  NavWidthEasing CubicBezierEasing(0.3f,0.9f,0.3f,1f) Motion.navWidth      CubicBezierEasing(0.3f,0.9f,0.3f,1f)
+  NavWidthMs = 340                                    Motion.navWidthMs    340
+  AddActivity tween(300)                              Motion.overlayInMs   300
+  AddActivity tween(160)                              Motion.overlayOutMs  160
+  （旧 TabInMs 原为 Motion.tabInMs 的别名，值 220；身体未引用，已随本地块一并移除，未留第二套数值。）
+
+【字距 · Tok 对象（core/Tokens.kt）—— 本次新增 4 个】
+  令牌             数值
+  ─────────────────────────
+  Tok.lsClock      (-0.5).sp
+  Tok.lsQuoteMark   (-4).sp
+  Tok.lsQuoteBody    0.1.sp
+  Tok.lsStatLabel    0.4.sp
+
+【字距 · Type 对象新增入口】
+  Type.spacing(role: LsRole): TextUnit —— 静态字距唯一入口；
+  LsRole 枚举：H1, CardTitle, DayTitle, StatNum, Clock, QuoteMark, QuoteBody, StatLabel。
+
+--------------------------------------------------------------------------------
+二、9 处字距替换对照（原值 → 角色 → 令牌数值）
+--------------------------------------------------------------------------------
+
+  文件:行（最终行号）                  原字面量/原令牌            Type.spacing 角色   Tok 令牌            数值
+  ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ui/shell/AppShell.kt:462             Tok.lsCardTitle            CardTitle          Tok.lsCardTitle   -0.2.sp
+  ui/shell/BottomCluster.kt:241        (-0.5).sp                 Clock              Tok.lsClock       -0.5.sp
+  ui/screens/Dashboard.kt:118          Tok.lsH1                   H1                 Tok.lsH1          -1.0.sp
+  ui/screens/Dashboard.kt:171          (-4).sp                    QuoteMark          Tok.lsQuoteMark   -4.sp
+  ui/screens/Dashboard.kt:177          0.1.sp                     QuoteBody          Tok.lsQuoteBody    0.1.sp
+  ui/screens/Dashboard.kt:268          Tok.lsDayTtl               DayTitle           Tok.lsDayTtl      -0.8.sp
+  ui/screens/Dashboard.kt:306          0.4.sp                     StatLabel          Tok.lsStatLabel    0.4.sp
+  ui/screens/TasksOverview.kt:79       Tok.lsH1                   H1                 Tok.lsH1          -1.0.sp
+  ui/screens/TasksOverview.kt:204      Tok.lsScNum                StatNum            Tok.lsScNum       -0.6.sp
+
+动效替换：
+  ui/screens/AddActivity.kt:320  tween(300, easing = Motion.morph) → tween(Motion.overlayInMs, easing = Motion.morph)
+  ui/screens/AddActivity.kt:321  fadeOut(tween(160)) → fadeOut(tween(Motion.overlayOutMs))
+  ui/shell/BottomCluster.kt:120  durationMillis = NavWidthMs / easing = NavWidthEasing → Motion.navWidthMs / Motion.navWidth
+  ui/shell/AppShell.kt           本地 PushIn/PushOut/TabIn/NavWidth 常量块整体删除，数值迁入 Motion，未留第二套。
+
+--------------------------------------------------------------------------------
+三、回归确认（grep 实测）
+--------------------------------------------------------------------------------
+
+  [1] grep -rn "base = Tok.card" app/src/main/java/  → 命中 0 条
+  [2] grep -c "BackHandler(enabled = st.canGoBack())" ui/shell/AppShell.kt  → 1
+  [3] grep -rn "drawBackdrop" ui/common/Glass.kt  → 存在（import 第 34 行；调用第 273 行）
+
+  受保护符号保留于 AppShell：canGoBack / hideCluster / LocalBackdrop / layerBackdrop 共 12 处引用；
+  BackHandler、左缘手势逻辑未改动。
+
+--------------------------------------------------------------------------------
+四、构建与测试
+--------------------------------------------------------------------------------
+
+  ./gradlew :app:assembleDebug --offline  → BUILD SUCCESSFUL（退出码 0）
+  ./gradlew :app:testDebugUnitTest --offline → BUILD SUCCESSFUL（退出码 0）
+  测试聚合：tests=86 failures=0 errors=0 skipped=0（基线口径记 80；本仓库当前实际用例 86，
+  未改动任何测试文件，失败/错误均为 0）
+
+  另：./gradlew :app:compileDebugKotlin --offline --rerun-tasks 全新编译 BUILD SUCCESSFUL，
+  仅存量 deprecation / unchecked 告警，本次改动文件无编译错误。

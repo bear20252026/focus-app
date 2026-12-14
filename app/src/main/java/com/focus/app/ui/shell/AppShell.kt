@@ -1,11 +1,10 @@
 package com.focus.app.ui.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -51,10 +50,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.focus.app.core.AppState
 import com.focus.app.core.ActSheet
+import com.focus.app.core.LsRole
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.Motion
 import com.focus.app.core.Tok
+import com.focus.app.core.Type
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.common.ScrimDark
@@ -64,6 +65,9 @@ import com.focus.app.ui.common.FocusFab
 import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
+import com.focus.app.ui.common.LocalBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
@@ -90,15 +94,6 @@ import com.focus.app.ui.screens.stickyBarConfig
 object CaptureProbe {
     @Volatile var maxScroll: Int = 0
 }
-
-internal val PushInEasing: Easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-internal const val PushInMs = 340
-internal val PushOutEasing: Easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)
-internal const val PushOutMs = 260
-internal val TabInEasing: Easing = CubicBezierEasing(0.25f, 0.8f, 0.35f, 1f)
-internal const val TabInMs = 220
-internal val NavWidthEasing: Easing = CubicBezierEasing(0.3f, 0.9f, 0.3f, 1f)
-internal const val NavWidthMs = 340
 
 /**
  * 唯一屏幕容器（双层架构）：
@@ -127,12 +122,9 @@ internal fun AppShell(
     // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
     LaunchedEffect(route) { bridge.reset() }
 
-    // 计时面板打开时返回键先关面板；tab 页有上一页才回退，否则放行系统退出；
-    // 任务子页 / 设置 / 引导一律回退（对齐 Nav.kt backTarget / backPrev）。
-    val intercept = st.timerOpen || st.actSheet != ActSheet.NONE ||
-        route is Route.TaskList || route is Route.Settings || route is Route.Onboarding ||
-        st.prevRoute != null
-    BackHandler(enabled = intercept) {
+    // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层打开时由应用收掉；
+    // 不再逐路由枚举，Detail / Search / YearOverview / ActivityAdd / ActivityShare 由栈态统一覆盖。
+    BackHandler(enabled = st.canGoBack()) {
         when {
             st.timerOpen -> st.closeTimer()
             st.actSheet != ActSheet.NONE -> st.closeActSheet()
@@ -161,14 +153,20 @@ internal fun AppShell(
         label = "contentBackdropScale",
     )
 
-    CompositionLocalProvider(LocalContext provides localCtx) {
+    // 采样源：录制内容层最终画面（含计时面板展开时的微缩变换），供浮层玻璃表面真实采样。
+    val backdrop = rememberLayerBackdrop()
+
+    CompositionLocalProvider(LocalContext provides localCtx, LocalBackdrop provides backdrop) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
-            // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；计时面板展开时整体微缩。
-            Box(Modifier.graphicsLayer {
-                scaleX = backdropScale
-                scaleY = backdropScale
-            }) {
-                ScreenContentLayer(st, scroll, captureMode, startScroll, bridge)
+            // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
+            // 保证录进采样层的是缩放后的最终画面，而不是缩放前的原始尺寸。
+            Box(Modifier.layerBackdrop(backdrop)) {
+                Box(Modifier.graphicsLayer {
+                    scaleX = backdropScale
+                    scaleY = backdropScale
+                }) {
+                    ScreenContentLayer(st, scroll, captureMode, startScroll, bridge)
+                }
             }
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）
             GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge)
@@ -188,6 +186,7 @@ private fun ScreenContentLayer(
     val route = st.route
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val edgePx = with(density) { UiMotion.edgeZone.toPx() }
     var widthPx by remember { mutableStateOf(1) }
     val dragX = remember { Animatable(0f) }
@@ -280,7 +279,9 @@ private fun ScreenContentLayer(
         // 松手判定：位移 > 屏宽 30% 或速度 > 800dp/s 关闭，未达阈值 spring 回弹。
         // 速度取自 draggable 的 onDragStopped(velocity: Float)，单位 px/s；
         // velocityDp = velocityPx / density.density（px/dp）换算成 dp/s，与 closeVelocityDp 比较。
-        if (st.prevRoute != null) {
+        // 收栈动作经 OnBackPressedDispatcher 派发：由 BackHandler 按 canGoBack 决定收栈，
+        // 手势层不直接改路由；dispatcher 缺失（纯预览 / 测试）时回退直接 pop。
+        if (st.canGoBack()) {
             var inEdge by remember { mutableStateOf(false) }
             val edgeDragState = rememberDraggableState { delta ->
                 if (!inEdge) return@rememberDraggableState
@@ -301,7 +302,7 @@ private fun ScreenContentLayer(
                             val far = dragX.value > widthPx * UiMotion.closeWidthFraction
                             val fast = velocityDp > UiMotion.closeVelocityDp
                             if (far || fast) {
-                                st.pop()
+                                backDispatcher?.onBackPressed() ?: st.pop()
                             } else {
                                 scope.launch { dragX.animateTo(0f, pushSpec) }
                             }
@@ -434,7 +435,7 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 .align(Alignment.TopStart),
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             role = GlassRole.Bar,
-            base = Tok.bg.copy(alpha = 0.95f),
+            base = Tok.bg.copy(alpha = 0.55f),
         ) {}
 
         // 左侧圆钮
@@ -458,7 +459,7 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
             Modifier.align(Alignment.Center),
             fontSize = Tok.dHeadTitle,
             fontWeight = Tok.w700,
-            letterSpacing = Tok.lsCardTitle,
+            letterSpacing = Type.spacing(LsRole.CardTitle),
             color = Tok.ink,
             maxLines = 1,
         )

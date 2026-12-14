@@ -205,8 +205,9 @@ class AppState(
     private val _route = mutableStateOf<Route>(
         if (store.getBoolean("onboarded", false)) Route.Dashboard else Route.Onboarding,
     )
+    /** 仅作转场动画读的“上一屏”提示；不参与回退目标计算，回退目标只能取自 [backStack]。 */
     private val _prev = mutableStateOf<Route?>(null)
-    /** 后退栈；push 压入，setTab 清空，pop 回退。供转场动画读 [prevRoute]。 */
+    /** 真后退栈：push 压入当前页，pop 出栈末位；setTab 清空。 */
     private val backStack = mutableStateListOf<Route>()
 
     val route: Route get() = _route.value
@@ -216,10 +217,30 @@ class AppState(
     fun push(r: Route) { backStack.add(_route.value); _prev.value = _route.value; _route.value = r }
     fun setTab(r: Route) { backStack.clear(); _prev.value = null; _route.value = r }
 
+    /**
+     * 返回键是否需要被应用收掉：真栈非空（子页逐层回退），或计时面板 / 活动弹层打开。
+     * false 时 BackHandler 不拦截，直接放行系统退出；判定只此一处，UI 层不得另写一份枚举。
+     */
+    fun canGoBack(): Boolean = backStack.isNotEmpty() || timerOpen || actSheet != ActSheet.NONE
+
+    /**
+     * 真栈 pop：回退目标从 [backStack] 末位取出；[canGoBack] 为 false 时 BackHandler 不会触发本方法。
+     * 栈空防御：非 tab 根页按 [fallbackRoute] 收束到归属 tab；tab 页栈空不动，交系统退出。
+     */
     fun pop() {
-        val t = backTarget(_prev.value, _route.value)
-        if (backStack.isNotEmpty()) backStack.removeAt(backStack.size - 1)
-        _route.value = t; _prev.value = backPrev(t)
+        val target = backStack.removeLastOrNull()
+        if (target != null) {
+            _prev.value = _route.value
+            _route.value = target
+        } else {
+            val fallback = fallbackRoute(_route.value)
+            if (fallback != null) {
+                _prev.value = _route.value
+                _route.value = fallback
+            } else {
+                _prev.value = null
+            }
+        }
     }
 
     // ---------- 其它屏幕态 ----------

@@ -49,6 +49,8 @@ import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetIconBtn
+import com.focus.app.ui.common.SheetShadow
+import com.focus.app.ui.common.hair
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 
@@ -95,12 +97,12 @@ internal fun TaskSheet(
                     .shadow(
                         elevation = 26.dp,
                         shape = RoundedCornerShape(Tok.sheetRadius),
-                        ambientColor = Color(0xFF0A0E16).copy(alpha = 0.26f),
-                        spotColor = Color(0xFF0A0E16).copy(alpha = 0.08f),
+                        ambientColor = SheetShadow.copy(alpha = 0.26f),
+                        spotColor = SheetShadow.copy(alpha = 0.08f),
                     ),
                 shape = RoundedCornerShape(Tok.sheetRadius),
                 role = GlassRole.Capsule,
-                base = Tok.bg,
+                base = Tok.bg.copy(alpha = 0.55f),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Box(
@@ -165,8 +167,8 @@ internal fun Segmented(
                         if (on) Modifier.shadow(
                             elevation = 1.dp,
                             shape = RoundedCornerShape(50),
-                            ambientColor = Color(0xFF101828).copy(alpha = 0.1f),
-                            spotColor = Color(0xFF101828).copy(alpha = 0.1f),
+                            ambientColor = hair(0.1f),
+                            spotColor = hair(0.1f),
                         ) else Modifier,
                     )
                     .clip(RoundedCornerShape(50))
@@ -395,7 +397,7 @@ private val EnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "
 @Composable
 private fun monthLabel(y: Int, m: Int, lang: Lang): String {
     val zh = lang == Lang.ZH
-    return if (zh) "${y}年${m}月" else "${EnMonths[m - 1]} $y"
+    return if (zh) stringResource(R.string.sheet_month_year, y, m) else "${EnMonths[m - 1]} $y"
 }
 
 /** 时段分配弹层：时段数 / 小时·分钟双滚轮；确认写回草稿时段数。 */

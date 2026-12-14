@@ -1,51 +1,43 @@
 package com.focus.app.ui.common
 
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
 import android.os.Build
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.focus.app.core.Motion
-import com.focus.app.core.Tok
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorFilter
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -53,32 +45,34 @@ import kotlin.math.sin
 /**
  * 全站唯一的「液态玻璃（Liquid Glass）」材质系统。
  *
- * 设计原则：
- * - 全站只此一处实现，任何屏幕 / 按钮都不许自绘半透明白 + 高光；
- * - 四层材质：① 半透明白纵向渐变；② 1dp 亮边（上亮下暗，模拟折射）；
- *   ③ 内部对角镜面高光带（3.5s 缓慢流动，按下时 380ms 快速扫过一次）；
- *   ④ 背景模糊 12–20dp，**只裁剪在组件自身形状内，禁止整屏 blur**。
- * - 三档渐进降级（见 [GlassTier]），另加 [GlassConfig.forceTier] 供测试 / 出图强制降级。
+ * 实现链路（真实背景采样，不再自绘程序化渐变 / 自模糊自身）：
+ * - 内容层在 [AppShell] 用 `rememberLayerBackdrop()` 建一个 [LayerBackdrop]，并以
+ *   `Modifier.layerBackdrop(backdrop)` 挂到内容层 Box 上，内容最终画面被录进该采样层；
+ * - 同一个实例通过 [LocalBackdrop] 下传给浮层与所有 [GlassSurface]；
+ * - [GlassSurface] 内部用 `Modifier.drawBackdrop(...)` 对身后采样画面按 [shape] 裁剪后做
+ *   effects：先染色白罩 → 背景模糊 → 透镜折射。模糊 / 折射作用于**身后采样**，不是自己的子内容。
+ *
+ * 三档渐进降级（见 [GlassTier]），另加 [GlassConfig.forceTier] 供测试 / 出图强制降级。
  */
 
 // ---------- 档位 / 状态 / 强度 ----------
 
 /** 渲染档位：按系统版本自动选择，也可被 [GlassConfig.forceTier] 覆盖。 */
 enum class GlassTier {
-    /** API 33+：AGSL RuntimeShader，真实折射 / 边缘色散。 */
+    /** API 33+：运行时着色器透镜 + 背景模糊。 */
     AGSL,
 
-    /** API 31–32：graphicsLayer 模糊 + 渐变高光。 */
+    /** API 31–32：RenderEffect 背景模糊 + 透镜。 */
     BLUR,
 
-    /** API 24–30：静态半透明白 + 高光贴图，玻璃感不砍掉。 */
+    /** API 24–30：无 RenderEffect / 运行时着色器，仅染色白罩 + 高光 / 内阴影，仍透出身后内容。 */
     STATIC,
 }
 
 /** 玻璃组件交互状态机：常态 / 按下 / 选中 / 拖拽。 */
 enum class GlassState {
     Idle,
-    /** 按下：缩放 0.96（由外层按钮统一处理）、高光增强、模糊加深、亮度 +6%。 */
+    /** 按下：缩放 0.96（由外层按钮统一处理）、高光增强、亮度补偿。 */
     Pressed,
     /** 选中：高光常驻。 */
     Selected,
@@ -89,12 +83,12 @@ enum class GlassState {
 /**
  * 按用途划分的玻璃参数档（数值来自设计规格，不按感性强度命名）。
  *
- * @param blurDp 背景模糊半径（dp；BLUR 档作用于 graphicsLayer）
- * @param lensWidth 折射 / 高光透镜带宽（dp）
+ * @param blurDp 背景模糊半径（dp；换算成 px 交给库的 backdrop blur）
+ * @param lensWidth 折射透镜带宽 / 折射量（dp，px 交给 lens）
  * @param lensHeight 折射透镜带高度（dp）；渲染时强制 ≤ 形状最小圆角，防止折射破形
- * @param chromaticAberration AGSL 边缘色散开关
+ * @param chromaticAberration 边缘色散开关
  * @param whiteAlpha 白罩基准 alpha（AGSL/BLUR 档；STATIC 档另抬到 0.35–0.5 区间）
- * @param edgeAlpha 1dp 亮边强度
+ * @param edgeAlpha 1dp 亮边强度（保留给高光 / 描边档位）
  * @param highlight 对角高光带强度
  */
 internal enum class GlassRole(
@@ -135,7 +129,7 @@ object GlassConfig {
     @Volatile
     var forceTier: GlassTier? = null
 
-    /** AGSL shader 实际创建次数（同一段代码字符串全局复用一份）。 */
+    /** 着色器实际创建次数（同一段代码全局复用一份）。 */
     @Volatile
     var shaderCreations: Int = 0
 
@@ -182,6 +176,31 @@ object GlassConfig {
     }
 }
 
+// ---------- 采样源下传（CompositionLocal） ----------
+
+/**
+ * 内容层创建并录制的 [LayerBackdrop]；浮层 / 玻璃表面从这里取身后画面。
+ * 为 null 表示当前子树不在采样源之内（预览 / 单测兜底），此时退化为低 alpha 白罩，不采样整屏。
+ */
+val LocalBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
+// ---------- effects 计划（纯函数，便于单测与防回退） ----------
+
+/** 玻璃表面按顺序施加到身后采样画面的效果算子。 */
+internal enum class GlassOp { COLOR_FILTER, BLUR, LENS }
+
+/**
+ * 档位 → 效果序列（纯函数，不依赖 Compose 运行时，可在 JVM 单测中断言顺序）。
+ *
+ * - AGSL / BLUR：先染色（白罩 / 主题染色），再背景模糊，最后透镜折射；顺序固定。
+ * - STATIC（<31，无 RenderEffect / 运行时着色器）：只做染色白罩，不含 BLUR / LENS；
+ *   层次由高光 / 内阴影补足，基底透明仍透出身后内容。
+ */
+internal fun glassOps(tier: GlassTier): List<GlassOp> = when (tier) {
+    GlassTier.AGSL, GlassTier.BLUR -> listOf(GlassOp.COLOR_FILTER, GlassOp.BLUR, GlassOp.LENS)
+    GlassTier.STATIC -> listOf(GlassOp.COLOR_FILTER)
+}
+
 /** 轮廓最小圆角半径（px）；无圆角 / 通用轮廓给 0。 */
 private fun Outline.minCornerRadiusPx(): Float = when (this) {
     is Outline.Rounded -> with(roundRect) {
@@ -196,26 +215,6 @@ private fun Outline.minCornerRadiusPx(): Float = when (this) {
     else -> 0f
 }
 
-
-
-/** AGSL 代码缓存：同一段 shader 全局只创建一次，避免切换时重复编译。 */
-internal object GlassShaders {
-    private val cache = HashMap<String, RuntimeShader>()
-
-    fun agsl(code: String): RuntimeShader? {
-        cache[code]?.let { return it }
-        if (Build.VERSION.SDK_INT < 33) return null
-        return try {
-            RuntimeShader(code).also {
-                GlassConfig.shaderCreations++
-                cache[code] = it
-            }
-        } catch (_: Throwable) {
-            null
-        }
-    }
-}
-
 /** 按系统版本解析档位；[GlassConfig.forceTier] 优先（测试 / 出图用）。 */
 @Composable
 internal fun rememberGlassTier(): GlassTier {
@@ -228,27 +227,18 @@ internal fun rememberGlassTier(): GlassTier {
     }
 }
 
-/** 把平台 [RuntimeShader] 桥接成 Compose [ShaderBrush]。 */
-private class AgslShaderBrush(
-    private val shader: RuntimeShader,
-    private val aberration: Float,
-) : ShaderBrush() {
-    override fun createShader(size: Size): android.graphics.Shader {
-        // 绑定组件尺寸到 AGSL 的 `size` uniform（wip 原缺此绑定，默认 0 会 UV 除零；本次补全，非新增需求）。
-        shader.setFloatUniform("size", size.width, size.height)
-        // 边缘色散开关：1 = 选中片色散，0 = 普通玻璃无色散。
-        shader.setFloatUniform("aberration", aberration)
-        return shader
-    }
-}
-
 // ---------- 表面组件 ----------
 
 /**
- * 玻璃表面：四层材质叠在 [shape] 裁剪内。
+ * 玻璃表面：对身后采样画面按 [shape] 裁剪后施加 effects，表层内容（图标 / 文字）画在其上。
+ *
+ * 尺寸约定：本组件不挂任何 `fillMaxSize()` 装饰子节点，尺寸由 [content]（或调用点显式传入的
+ * `size()/height()/width()`）决定；纯装饰（`content` 为空）的调用点必须在 [mod] 上给显式尺寸，
+ * 不允许靠装饰层撑开，避免再被裁成整屏巨型药丸。
  *
  * @param role 用途参数档（优先）；不传则按 [intensity] 别名映射。
- * @param tint 玻璃罩染色（默认白）；[base] 为不透明底色，实心按钮（accent 主钮 / FAB）保留它。
+ * @param tint 玻璃罩染色（默认白）；[base] 为实心基底，仅主按钮 / FAB 等实心强调色保留。
+ * @param base 实心基底：[Color.Transparent]（默认，真玻璃）或实心强调色；中性不透明底请传同色低 alpha。
  * @param state 交互状态，驱动高光增强 / 常驻 / 亮度补偿。
  * @param content 表层内容（图标 / 文字）。
  */
@@ -266,157 +256,55 @@ internal fun GlassSurface(
     val spec = role ?: intensity.role
     val tier = rememberGlassTier()
     val density = LocalDensity.current
+    val source = LocalBackdrop.current
 
-    // 高光带缓慢漂移（3.5s 一周期）；测试固定档位下漂移静止，便于出帧比对。
-    val drift = rememberInfiniteTransition(label = "glass-drift")
-    val driftX by drift.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(3500, easing = LinearEasing)),
-        label = "glass-drift-x",
-    )
-
-    // 按下高光扫过一次（380ms）；松开复位。
-    val sweepAnim = remember { Animatable(0f) }
-    LaunchedEffect(state) {
-        if (state == GlassState.Pressed) {
-            sweepAnim.snapTo(0f)
-            sweepAnim.animateTo(1f, tween(380, easing = Motion.morph))
-        } else {
-            sweepAnim.snapTo(0f)
-        }
-    }
-
-    // AGSL shader（全局复用，只创建一次）。
-    val shader = remember(tier) { if (tier == GlassTier.AGSL) GlassShaders.agsl(AGSL_GLASS) else null }
-
-    // 选中态高光常驻；按下态高光 / 亮度补偿增强。
-    val highlightAlpha = when (state) {
-        GlassState.Selected -> spec.highlight * 1.15f
-        GlassState.Pressed -> spec.highlight * 1.35f
-        GlassState.Dragging -> spec.highlight * 1.25f
-        GlassState.Idle -> spec.highlight
-    }
     // STATIC（<31）自绘白罩抬到 0.35–0.5 区间；其余档位用规格白罩。
-    val whiteAlpha = when {
+    val veilAlpha = when {
         tier == GlassTier.STATIC -> 0.40f
         state == GlassState.Pressed -> (spec.whiteAlpha + 0.04f).coerceAtMost(0.20f)
         else -> spec.whiteAlpha
     }
     val blurPx = with(density) { spec.blurDp.toPx() }
+    val lensWidthPx = with(density) { spec.lensWidth.toPx() }
+    val lensHeightPx = with(density) { spec.lensHeight.toPx() }
+    val ops = glassOps(tier)
 
-    Box(
-        mod
-            .clip(shape)
-            .then(
-                // 背景模糊：半径按用途档，裁剪在组件自身形状内；绝不对整屏施加 blur。
-                if (tier == GlassTier.BLUR && Build.VERSION.SDK_INT >= 31 && blurPx > 0f) {
-                    Modifier.graphicsLayer {
-                        renderEffect = RenderEffect.createBlurEffect(
-                            blurPx, blurPx,
-                            android.graphics.Shader.TileMode.CLAMP,
-                        ).asComposeRenderEffect()
-                    }
-                } else Modifier,
-            ),
-    ) {
-        // ① 实心底色（实心按钮保留 accent 等原色）
-        if (base != Color.Transparent) {
-            Box(Modifier.fillMaxSize().background(base))
-        }
-        // ① 半透明白纵向渐变（上亮下轻）
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        tint.copy(alpha = whiteAlpha.coerceAtMost(1f)),
-                        tint.copy(alpha = (whiteAlpha * 0.72f).coerceAtMost(1f)),
-                    ),
-                ),
-            ),
+    val glassMod = if (source != null) {
+        Modifier.drawBackdrop(
+            backdrop = source,
+            shape = { shape },
+            effects = {
+                // ① 染色白罩（先染色，低 alpha；仍透出身后采样）
+                colorFilter(ColorFilter.tint(tint.copy(alpha = veilAlpha), BlendMode.SrcOver))
+
+                // ② 背景模糊（作用于身后采样；半径 px，Clamp 边缘）
+                if (GlassOp.BLUR in ops && blurPx > 0f) {
+                    blur(blurPx, TileMode.Clamp)
+                }
+
+                // ③ 透镜折射：高度压到 ≤ 形状最小圆角，防止破形；lens 参数一律 px。
+                if (GlassOp.LENS in ops) {
+                    val outline = shape.createOutline(size, LayoutDirection.Ltr, this)
+                    val minR = outline.minCornerRadiusPx().coerceAtLeast(0f)
+                    val h = lensHeightPx.coerceAtMost(minR)
+                    // lens(refractionHeight, refractionAmount, depthEffect, chromaticAberration)
+                    lens(h, lensWidthPx, false, spec.chromaticAberration)
+                }
+            },
+            highlight = { if (state == GlassState.Pressed || state == GlassState.Selected) Highlight.Plain else Highlight.Default },
+            shadow = { Shadow.Default },
+            innerShadow = { InnerShadow.Default },
+            exportedBackdrop = source,
         )
-        // ④ AGSL 折射 / 色散层（API 33+；其余档位跳过）
-        if (tier == GlassTier.AGSL && shader != null) {
-            Box(Modifier.fillMaxSize().background(
-                AgslShaderBrush(shader, if (spec.chromaticAberration) 1f else 0f),
-            ))
-        }
-        // ② 1dp 亮边：上白亮、下暗（模拟折射边缘）；lens.height 压到 ≤ 最小圆角，防止破形。
-        Canvas(Modifier.fillMaxSize()) {
-            val outline = shape.createOutline(size, LayoutDirection.Ltr, density)
-            val minR = outline.minCornerRadiusPx()
-            val lensH = spec.lensHeight.toPx().coerceAtMost(minR.coerceAtLeast(0f))
-            val edgeBrush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = spec.edgeAlpha),
-                    Tok.hair.copy(alpha = spec.edgeAlpha * 0.55f),
-                ),
-            )
-            drawOutline(
-                outline = outline,
-                brush = edgeBrush,
-                alpha = 1f,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-            // 顶部透镜带：高度受 lensH 约束，落在圆角以内。
-            if (lensH > 0f) {
-                drawOutline(
-                    outline = outline,
-                    brush = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = spec.edgeAlpha * 0.5f),
-                        lensH / size.height.coerceAtLeast(1f) to Color.Transparent,
-                    ),
-                    style = Stroke(width = lensH),
-                )
-            }
-        }
-        // ②′ STATIC（<31）内部投影：上暗下亮的内描边，补足低版本层次，避免白块 / 灰块。
-        if (tier == GlassTier.STATIC) {
-            Canvas(Modifier.fillMaxSize()) {
-                val outline = shape.createOutline(size, LayoutDirection.Ltr, density)
-                val shadowBrush = Brush.verticalGradient(
-                    0f to Tok.hair.copy(alpha = 0.30f),
-                    0.5f to Color.Transparent,
-                    1f to Color.White.copy(alpha = 0.22f),
-                )
-                drawOutline(
-                    outline = outline,
-                    brush = shadowBrush,
-                    style = Stroke(width = 1.5.dp.toPx()),
-                )
-            }
-        }
-        // ③ 对角镜面高光带：漂移 + 按下扫过一次；选中常驻；带宽取 lens.width。
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (highlightAlpha <= 0.01f) return@Canvas
-            val bandW = spec.lensWidth.toPx().coerceAtMost(w * 0.5f)
-            val progress = driftX + sweepAnim.value
-            val bandX = -bandW + progress * (w + bandW * 2f)
-            val bandBrush = Brush.horizontalGradient(
-                0f to Color.White.copy(alpha = 0f),
-                0.5f to Color.White.copy(alpha = highlightAlpha),
-                1f to Color.White.copy(alpha = 0f),
-                startX = bandX,
-                endX = bandX + bandW,
-            )
-            val cx = w / 2f
-            val cy = h / 2f
-            drawContext.canvas.save()
-            drawContext.canvas.translate(cx, cy)
-            drawContext.canvas.rotate(24f)
-            drawContext.canvas.translate(-cx, -cy)
-            drawRect(
-                brush = bandBrush,
-                topLeft = Offset(bandX, -h * 0.2f),
-                size = Size(bandW, h * 1.2f),
-            )
-            drawContext.canvas.restore()
-        }
-        // 按下亮度补偿 +6%（白色罩层）
-        if (state == GlassState.Pressed) {
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.06f)))
+    } else {
+        // 无采样源（预览 / 单测兜底）：低 alpha 白罩，不模糊、不采样整屏。
+        Modifier.background(tint.copy(alpha = veilAlpha))
+    }
+
+    Box(mod.then(glassMod)) {
+        // 实心基底（仅主按钮 / FAB 等实心强调色）；真玻璃 base 为透明，跳过以露出身后采样。
+        if (base != Color.Transparent) {
+            Box(Modifier.matchParentSize().background(base))
         }
         content()
     }
@@ -453,7 +341,7 @@ internal fun GlassTabIndicator(
 
     val xFrom = from * slotW + slotW * padFrac
     val xTo = selected * slotW + slotW * padFrac
-    val x = androidx.compose.ui.util.lerp(xFrom, xTo, eased)
+    val x = lerp(xFrom, xTo, eased)
     val baseW = slotW * (1f - padFrac * 2f)
 
     // 速度代理：行程中段拉伸（sin π·morph），峰值 ×1.14（液态拉伸带 1.08~1.15）；末端回落并轻微回弹。
@@ -478,22 +366,3 @@ internal fun GlassTabIndicator(
         }
     }
 }
-
-/**
- * AGSL 玻璃片：中心轻微提亮，边缘按 UV 距离做假折射与轻微色散。
- * 仅 API 33+ 由 [GlassShaders] 编译；字符串集中在此，便于缓存与单测复用。
- */
-private const val AGSL_GLASS = """
-uniform float2 size;
-uniform float aberration;
-float2 uv() { return gl_FragCoord.xy / size; }
-float4 main() {
-    float2 p = uv();
-    float2 d = p - 0.5;
-    float r = length(d);
-    float edge = smoothstep(0.5, 0.32, r);
-    float3 tint = mix(float3(0.96, 0.97, 0.99), float3(1.0), edge);
-    float3 disp = float3(0.012, -0.006, -0.012) * aberration * (1.0 - edge);
-    return float4(tint + disp, 0.14);
-}
-"""

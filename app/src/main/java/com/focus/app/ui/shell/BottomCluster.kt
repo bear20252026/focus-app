@@ -57,11 +57,13 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.Lang
+import com.focus.app.core.LsRole
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Motion
 import com.focus.app.core.Route
 import com.focus.app.core.Tab
 import com.focus.app.core.Tok
+import com.focus.app.core.Type
 import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
@@ -73,6 +75,9 @@ import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.core.tab
 import com.focus.app.ui.common.hair
+
+/** 底栏未选中态灰（§3b 实测 #6B7280；Tok 灰阶未覆盖此明度，待 Tok 补对应令牌后回收）。 */
+private val NavInactiveTint = Color(0xFF6B7280)
 
 /**
  * 底部导航 + 计时胶囊合并簇（唯一实现处）。
@@ -114,7 +119,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
         dampingRatio = UiMotion.tabDampingRatio,
         stiffness = UiMotion.tabStiffness,
     )
-    val widthSpec = TweenSpec<Dp>(durationMillis = NavWidthMs, easing = NavWidthEasing)
+    val widthSpec = TweenSpec<Dp>(durationMillis = Motion.navWidthMs, easing = Motion.navWidth)
 
     // ---- 胶囊几何（展开 / 合并） ----
     val capStart by animateDpAsState(if (compact) 86.dp else 22.dp, compactSpring)
@@ -161,7 +166,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(50),
                     role = GlassRole.Bar,
-                    base = Tok.card,
+                    base = Color.White.copy(alpha = 0.55f),
                 ) {}
                 if (!compact) {
                     GlassTabIndicator(
@@ -211,7 +216,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(50),
                     role = GlassRole.Capsule,
-                    base = Tok.card,
+                    base = Color.White.copy(alpha = 0.55f),
                 ) {}
                 Row(
                     Modifier
@@ -231,9 +236,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Text(
                         text = LocaleHelper.clock(st.timerLeftSec),
                         style = tnumStyle,
-                        fontSize = if (compact) 20.sp else Tok.capsuleTime,
+                        fontSize = Tok.capsuleTime,
                         fontWeight = Tok.w700,
-                        letterSpacing = (-0.5).sp,
+                        letterSpacing = Type.spacing(LsRole.Clock),
                         color = Tok.ink,
                         maxLines = 1,
                         softWrap = false,
@@ -306,7 +311,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     GlassSurface(
                         shape = CircleShape,
                         role = GlassRole.SmallButton,
-                        base = Tok.card,
+                        base = Color.White.copy(alpha = 0.55f),
                     ) {
                         if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
                     }
@@ -342,7 +347,7 @@ private fun NavCircleBtn(
         GlassSurface(
             shape = CircleShape,
             role = GlassRole.SmallButton,
-            base = Tok.card,
+            base = Color.White.copy(alpha = 0.55f),
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }
@@ -378,7 +383,7 @@ private fun NavItem(
         animationSpec = tween(Motion.morphMs, easing = Motion.morph),
     )
     // 选中图标取 accent；未选中 #6B7280；选中底由 GlassTabIndicator 统一绘制。
-    val iconTint = if (active) palette.accent else Color(0xFF6B7280)
+    val iconTint = if (active) palette.accent else NavInactiveTint
     val gap = if (st.lang == Lang.EN) Tok.navItemGapEn else Tok.navItemGap
 
     Box(
@@ -409,7 +414,7 @@ private fun NavItem(
                 Text(
                     text = stringResource(labelRes),
                     fontSize = Tok.navItemLabel,
-                    color = if (active) Tok.ink else Color(0xFF6B7280),
+                    color = if (active) Tok.ink else NavInactiveTint,
                     fontWeight = if (active) Tok.w600 else Tok.w400,
                     maxLines = 1,
                 )

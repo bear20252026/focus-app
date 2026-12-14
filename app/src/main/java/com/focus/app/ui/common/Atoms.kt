@@ -137,7 +137,7 @@ internal fun CircleBtn(
         GlassSurface(
             shape = CircleShape,
             role = GlassRole.SmallButton,
-            base = Tok.card,
+            base = Color.White.copy(alpha = 0.55f),
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }
@@ -164,7 +164,7 @@ internal fun SquareBtn(
         GlassSurface(
             shape = RoundedCornerShape(Tok.sqBtnRadius),
             role = GlassRole.SmallButton,
-            base = Tok.card,
+            base = Color.White.copy(alpha = 0.55f),
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }
@@ -371,7 +371,7 @@ internal fun SheetIconBtn(
         GlassSurface(
             shape = CircleShape,
             role = GlassRole.SmallButton,
-            base = Tok.card,
+            base = Color.White.copy(alpha = 0.55f),
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }

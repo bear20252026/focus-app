@@ -41,9 +41,11 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
 import com.focus.app.core.LocalPalette
+import com.focus.app.core.LsRole
 import com.focus.app.core.QuoteFamily
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
+import com.focus.app.core.Type
 import com.focus.app.core.TimelineSegment
 import com.focus.app.ui.common.a11y
 import com.focus.app.R
@@ -113,7 +115,7 @@ internal fun DashboardScreen(
         Text(
             stringResource(R.string.dash_title),
             fontSize = Tok.h1, lineHeight = 43.2.sp, fontWeight = Tok.w900,
-            letterSpacing = Tok.lsH1, color = Tok.ink,
+            letterSpacing = Type.spacing(LsRole.H1), color = Tok.ink,
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
         )
         if (editing) {
@@ -166,13 +168,13 @@ private fun QuoteBlock() {
         Text(
             stringResource(R.string.dash_quote_mark),
             fontFamily = QuoteFamily, fontSize = 74.sp, lineHeight = 44.4.sp,
-            letterSpacing = (-4).sp, color = QuoteMarkColor.copy(alpha = 0.55f),
+            letterSpacing = Type.spacing(LsRole.QuoteMark), color = QuoteMarkColor.copy(alpha = 0.55f),
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Text(
             stringResource(R.string.dash_quote_text),
             fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
-            fontSize = Tok.quote, lineHeight = 30.sp, letterSpacing = 0.1.sp,
+            fontSize = Tok.quote, lineHeight = 30.sp, letterSpacing = Type.spacing(LsRole.QuoteBody),
             color = QuoteTextColor, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
@@ -263,7 +265,7 @@ private fun OverviewCard(st: AppState) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
         Text(
             stringResource(WeekdayRes[st.weekdayIndex.coerceIn(0, 6)]),
-            fontSize = Tok.dayTtl, fontWeight = Tok.w800, letterSpacing = Tok.lsDayTtl,
+            fontSize = Tok.dayTtl, fontWeight = Tok.w800, letterSpacing = Type.spacing(LsRole.DayTitle),
             color = Tok.ink,
             modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
         )
@@ -301,7 +303,7 @@ private fun RowScope.StatCell(
             icon()
             Text(
                 label, fontSize = 12.sp, fontWeight = Tok.w700,
-                letterSpacing = 0.4.sp, color = Tok.faint,
+                letterSpacing = Type.spacing(LsRole.StatLabel), color = Tok.faint,
             )
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -345,6 +347,7 @@ private fun TimelineCard(st: AppState) {
                     )
                     Text(
                         String.format("%02d:00", h),
+                        style = tnumStyle,
                         fontSize = 13.sp, color = Tok.faint,
                         modifier = Modifier.align(Alignment.TopStart).offset(y = (-9).dp),
                     )
@@ -359,6 +362,7 @@ private fun TimelineCard(st: AppState) {
                 ) {
                     Text(
                         pillLabel(seg),
+                        style = tnumStyle,
                         fontSize = 12.sp, fontWeight = Tok.w500, color = palette.accentDark,
                         modifier = Modifier.padding(horizontal = 10.dp),
                     )

@@ -130,6 +130,11 @@ CJK_RE = re.compile(r"[一-鿿㐀-䶿]")
 findings = []  # 每条: dict(rule, severity, file, line, message, fix)
 
 
+def reset_findings() -> None:
+    """清空累计结果（测试用；生产每次 run_checks() 前无需调用）。"""
+    findings.clear()
+
+
 def add(rule, severity, rel, line, message, fix):
     findings.append({
         "rule": rule,
@@ -326,6 +331,12 @@ MOTION_PATTERNS = [
 ]
 
 
+def _is_comment_line(raw: str) -> bool:
+    """整行是 // 行注释、/* 块注释开头或 KDoc 续行（* 开头）。"""
+    s = raw.strip()
+    return s.startswith("//") or s.startswith("/*") or s.startswith("*")
+
+
 def rule_hardcoded_motion():
     rule = "5 写死动效"
     for path in all_kt_files():
@@ -333,6 +344,8 @@ def rule_hardcoded_motion():
         if rel == "core/Tokens.kt":
             continue
         for lineno, raw in code_lines(path):
+            if _is_comment_line(raw):
+                continue  # KDoc/注释里描述的参数（如 spring(stiffness 420)）不是代码，避免误报
             for label, rx in MOTION_PATTERNS:
                 if rx.search(raw):
                     # 只把数字用在 delayMillis（逐项错峰）上的，降级为 WARN：
@@ -694,6 +707,69 @@ def _strip_line_comment(line: str) -> str:
     return line if idx < 0 else line[:idx]
 
 
+# §9.1 文案边界（本规则口径，必须与 docs/LINT_TRIAGE.md 一致）：
+#
+# 需要走 strings 资源（面向用户、会渲染到界面）的入口：
+#   Compose 的 Text("…")/text="…"、placeholder="…"、contentDescription="…"；
+#   框架对话框的 setTitle/setMessage/setPositiveButton/setNegativeButton(…)。
+# 这些位置出现中文 = 真违规，必须由源码收口。
+#
+# 允许出现在代码里的中文（内部消息，不渲染到界面）：
+#   (a) 异常 / 断言消息：throw …、require(…)、check(…)、error(…)、assert(…)、
+#       fail(…) 以及异常构造器（IllegalArgumentException 等）——字符串只进
+#       崩溃栈 / 断言，不显示给用户；典型例：core/Json.kt 解析器 fail("期望 ',' 或 ']'")。
+#   (b) 日志消息：Log.x / WarnLog.x / Logger.x / println(…)——字符串只进 logcat，
+#       不面向用户；典型例：core/*Repository.kt 迁移坏行时的 WarnLog.w(TAG, "跳过…")。
+#
+# 判定为行级尽力而为：一行内只要命中上述内部调用上下文，该行 CJK 即放行；
+# 若同一行混写 UI 渲染入口与内部调用，仍按内部上下文放行（误报风险已知，
+# 由人工在 triage 复核）。
+INTERNAL_EXCEPTION_RE = re.compile(
+    r"\bthrow\b"
+    r"|\b(?:require|check|error|assert|fail)\s*\("
+    r"|\b(?:IllegalArgumentException|IllegalStateException|RuntimeException|Exception)\s*\("
+)
+INTERNAL_LOG_RE = re.compile(
+    r"\b(?:Log|WarnLog|Logger)\s*\.\s*[wdiev]\s*\("
+    r"|\bprintln\s*\("
+    r"|\bprint\s*\("
+)
+
+
+def is_internal_context(code: str) -> bool:
+    """该行是否处于「内部异常 / 日志」上下文（允许中文）。"""
+    return bool(INTERNAL_EXCEPTION_RE.search(code) or INTERNAL_LOG_RE.search(code))
+
+
+def check_cjk_lines(rel: str, lines: list[str]) -> None:
+    """对给定源码行序列跑规则 15，命中即追加到 findings。"""
+    rule = "15 中文泄漏"
+    in_block = False
+    for lineno, raw in enumerate(lines, start=1):
+        stripped = raw.strip()
+        if in_block:
+            if "*/" in stripped:
+                in_block = False
+            continue
+        if stripped.startswith("/*"):
+            if "*/" not in stripped:
+                in_block = True
+            continue
+        if stripped.startswith("//") or stripped.startswith("*"):
+            continue
+        code = _strip_line_comment(raw)
+        if rel == "core/LocaleHelper.kt":
+            for lit in LOCALE_DATE_PATTERNS:
+                code = code.replace(lit, "")
+        if CJK_RE.search(code):
+            if is_internal_context(code):
+                continue  # 内部异常 / 日志消息，允许中文（口径见上方注释）
+            snippet = code.strip()[:60]
+            add(rule, "FAIL", rel, lineno,
+                f"非注释行出现中文：{snippet}",
+                "文案走 strings 资源（stringResource(R.string.xxx)）；中文只允许出现在注释里。")
+
+
 def rule_cjk_leak():
     rule = "15 中文泄漏"
     for path in all_kt_files():
@@ -701,49 +777,55 @@ def rule_cjk_leak():
         lines = read_lines(path)
         if lines is None:
             continue
-        in_block = False
-        for lineno, raw in enumerate(lines, start=1):
-            stripped = raw.strip()
-            if in_block:
-                if "*/" in stripped:
-                    in_block = False
-                continue
-            if stripped.startswith("/*"):
-                if "*/" not in stripped:
-                    in_block = True
-                continue
-            if stripped.startswith("//") or stripped.startswith("*"):
-                continue
-            code = _strip_line_comment(raw)
-            if rel == "core/LocaleHelper.kt":
-                for lit in LOCALE_DATE_PATTERNS:
-                    code = code.replace(lit, "")
-            if CJK_RE.search(code):
-                snippet = code.strip()[:60]
-                add(rule, "FAIL", rel, lineno,
-                    f"非注释行出现中文：{snippet}",
-                    "文案走 strings 资源（stringResource(R.string.xxx)）；中文只允许出现在注释里。")
+        check_cjk_lines(rel, lines)
 
 
 # ---------------------------------------------------------------------------
 # 规则 16：文案字面量直出（§9.1）
 # ---------------------------------------------------------------------------
 
+# 捕获渲染入口后的引号字面量；分组顺序与入口一一对应。
 LITERAL_TEXT_RE = re.compile(
-    r'(Text\(\s*"|text\s*=\s*"|contentDescription\s*=\s*"|placeholder\s*=\s*")'
+    r'(?:Text\(\s*"([^"]*)"'
+    r'|text\s*=\s*"([^"]*)"'
+    r'|contentDescription\s*=\s*"([^"]*)"'
+    r'|placeholder\s*=\s*"([^"]*)")'
 )
+# 剪贴板 / 元数据入口：其字符串是 clip 标签，不渲染到界面，不算文案直出。
+CLIP_META_RE = re.compile(r"\bnewPlainText\s*\(|\bnewHtmlText\s*\(|\bClipData\.")
+
+
+def _literal_is_copy(literal: str) -> bool:
+    """字面量是否为需要本地化的文案：含中文或拉丁字母；纯数字 / 空白 / 空串不算。"""
+    if CJK_RE.search(literal):
+        return True
+    return bool(re.search(r"[A-Za-z]", literal))
+
+
+def check_literal_text_lines(rel: str, lines: list[str]) -> None:
+    """对给定源码行序列跑规则 16，命中即追加到 findings。"""
+    rule = "16 文案字面量直出"
+    for lineno, raw in enumerate(lines, start=1):
+        if _is_comment_line(raw):
+            continue
+        m = LITERAL_TEXT_RE.search(raw)
+        if not m:
+            continue
+        if CLIP_META_RE.search(raw):
+            continue  # 剪贴板元数据标签，不是界面文案
+        literal = next(g for g in m.groups() if g is not None)
+        if not _literal_is_copy(literal):
+            continue  # 纯数字 / 空占位值无需字符串资源
+        add(rule, "FAIL", rel, lineno,
+            "文案/说明文字以字符串字面量直出。",
+            "改用 stringResource(R.string.xxx)（数量用 pluralStringResource）；占位符资源组装。")
 
 
 def rule_literal_text():
     rule = "16 文案字面量直出"
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        for lineno, raw in code_lines(path):
-            m = LITERAL_TEXT_RE.search(raw)
-            if m:
-                add(rule, "FAIL", rel, lineno,
-                    "文案/说明文字以字符串字面量直出。",
-                    "改用 stringResource(R.string.xxx)（数量用 pluralStringResource）；占位符资源组装。")
+        check_literal_text_lines(rel, read_lines(path) or [])
 
 
 # ---------------------------------------------------------------------------
@@ -837,24 +919,30 @@ def rule_hardcoded_date_unit():
 # 规则 20：letterSpacing 收口（§9.5）—— ui/ 禁止
 # ---------------------------------------------------------------------------
 
+def check_letter_spacing_lines(rel: str, lines: list[str]) -> None:
+    """对给定源码行序列跑规则 20，命中即追加到 findings。"""
+    rule = "20 letterSpacing 收口"
+    if not ui_relative(rel):
+        return
+    for lineno, raw in enumerate(lines, start=1):
+        # 允许消费 Type.letterSpacing(lang) / Type.spacing(...) 这类令牌入口；
+        # 只封禁在 ui 层“直接给字距赋值”的写法（数字或字面量）。
+        if "letterSpacing" not in raw:
+            continue
+        if "letterSpacing =" not in raw and "letterSpacing=" not in raw:
+            continue
+        if re.search(r"Type\.(letterSpacing|spacing)\s*\(", raw):
+            continue
+        add(rule, "FAIL", rel, lineno,
+            "ui 层直接给 letterSpacing 赋值（字距只允许在 Tokens.Type 内按语言两套取值）。",
+            "改为 TextStyle(letterSpacing = Type.letterSpacing(st.lang))，或删除该参数。")
+
+
 def rule_letter_spacing():
     rule = "20 letterSpacing 收口"
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        if not ui_relative(rel):
-            continue
-        for lineno, raw in code_lines(path):
-            # 允许消费 Type.letterSpacing(lang) / Type.spacing(...) 这类令牌入口；
-            # 只封禁在 ui 层“直接给字距赋值”的写法（数字或字面量）。
-            if "letterSpacing" not in raw:
-                continue
-            if "letterSpacing =" not in raw and "letterSpacing=" not in raw:
-                continue
-            if re.search(r"Type\.(letterSpacing|spacing)\s*\(", raw):
-                continue
-            add(rule, "FAIL", rel, lineno,
-                "ui 层直接给 letterSpacing 赋值（字距只允许在 Tokens.Type 内按语言两套取值）。",
-                "改为 TextStyle(letterSpacing = Type.letterSpacing(st.lang))，或删除该参数。")
+        check_letter_spacing_lines(rel, read_lines(path) or [])
 
 
 # ---------------------------------------------------------------------------

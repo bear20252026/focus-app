@@ -3,6 +3,7 @@ package com.focus.app.core
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import com.focus.app.R
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -56,13 +57,13 @@ object CrashLog {
             ?: text.lineSequence().take(3).joinToString(" ")
         runCatching {
             AlertDialog.Builder(activity)
-                .setTitle("上次崩溃")
-                .setMessage(summary.take(600) + "\n\n（完整堆栈已保存，可复制发给开发者）")
-                .setPositiveButton("复制堆栈") { _, _ ->
+                .setTitle(activity.getString(R.string.crash_title))
+                .setMessage(summary.take(600) + "\n\n" + activity.getString(R.string.crash_message))
+                .setPositiveButton(activity.getString(R.string.crash_copy)) { _, _ ->
                     val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     runCatching { cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", text)) }
                 }
-                .setNegativeButton("关闭并清除") { _, _ -> runCatching { f.delete() } }
+                .setNegativeButton(activity.getString(R.string.crash_close)) { _, _ -> runCatching { f.delete() } }
                 .setCancelable(true)
                 .show()
         }

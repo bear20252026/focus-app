@@ -101,6 +101,15 @@ internal fun TimerSheet(st: AppState) {
     val nextLabel = stringResource(phaseRes(nextKind))
     val sub = if (st.timerRunning) currentLabel else stringResource(R.string.timer_sub_next, nextLabel)
 
+    // 相位完成触觉：相位边界跳变且计时仍在运行时给一次轻 tick（初始相位不触发）。
+    var prevPhase by remember { mutableStateOf(st.timerPhase) }
+    LaunchedEffect(st.timerPhase) {
+        if (st.timerPhase != prevPhase) {
+            if (st.timerRunning) haptics.tick()
+            prevPhase = st.timerPhase
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -134,7 +143,7 @@ internal fun TimerSheet(st: AppState) {
                 Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius),
                 role = GlassRole.Capsule,
-                base = Tok.card,
+                base = Color.White.copy(alpha = 0.55f),
             ) {}
 
             Column(

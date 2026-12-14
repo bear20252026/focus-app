@@ -1,7 +1,6 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,6 +54,7 @@ import com.focus.app.core.AppState
 import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
+import com.focus.app.core.Motion
 import com.focus.app.core.Record
 import com.focus.app.core.Tok
 import com.focus.app.ui.shell.UiBridge
@@ -285,7 +285,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
                 .width(200.dp),
             shape = RoundedCornerShape(Tok.cardRadius),
             role = GlassRole.Capsule,
-            base = Tok.card,
+            base = Color.White.copy(alpha = 0.55f),
         ) {
             Column(
                 Modifier.padding(vertical = 10.dp),
@@ -317,8 +317,8 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
     // ---- 浮层：放弃更改胶囊（从顶部滑下，确认后才丢弃退出） ----
     AnimatedVisibility(
         visible = bridge.discardAsked.value,
-        enter = slideInVertically(tween(300, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { -it } + fadeIn(tween(220)),
-        exit = slideOutVertically(tween(220)) { -it } + fadeOut(tween(160)),
+        enter = slideInVertically(tween(Motion.overlayInMs, easing = Motion.morph)) { -it } + fadeIn(tween(Motion.tabInMs)),
+        exit = slideOutVertically(tween(Motion.tabInMs)) { -it } + fadeOut(tween(Motion.overlayOutMs)),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
@@ -375,7 +375,7 @@ private fun KindRing(kind: String) {
 @Composable
 private fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = Tok.body, color = Tok.sub)
+        Text(label, fontSize = Tok.body, color = Tok.sub, maxLines = 1, softWrap = false)
         Text(LocaleHelper.yearMonthDay(lang, ms), fontSize = Tok.body,
             color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
             maxLines = 1, softWrap = false)
@@ -386,7 +386,8 @@ private fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, onClic
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
             Text(clockText(ms), style = tnumStyle, fontSize = Tok.body, fontWeight = Tok.w500,
-                color = if (active) LocalPalette.current.accent else Tok.ink)
+                color = if (active) LocalPalette.current.accent else Tok.ink,
+                maxLines = 1, softWrap = false)
         }
     }
 }
@@ -452,7 +453,7 @@ private fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier 
         modifier.width(230.dp).height(132.dp).padding(vertical = 14.dp),
         shape = RoundedCornerShape(Tok.cardRadius),
         role = GlassRole.Capsule,
-        base = Tok.card,
+        base = Color.White.copy(alpha = 0.55f),
     ) {
         Box(Modifier.align(Alignment.Center).fillMaxWidth().height(36.dp)
             .clip(RoundedCornerShape(12.dp)).background(Tok.panelDeep))

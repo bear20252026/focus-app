@@ -31,6 +31,7 @@ import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
+import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
@@ -117,7 +118,7 @@ internal fun TaskDetail(
                 fontSize = 20.sp,
                 fontWeight = Tok.w700,
                 color = Tok.ink,
-                letterSpacing = (-0.2).sp,
+                letterSpacing = Type.letterSpacing(st.lang),
             )
             Row(
                 Modifier
@@ -238,10 +239,11 @@ internal fun DetailPopups(st: AppState, bridge: UiBridge) {
 private val DetailEnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /** 到期日短标签：zh `M月d日` / en `MMM d`；按 core 语言判定，不读系统时间实例。 */
+@Composable
 private fun dueDayLabel(iso: String, lang: Lang): String {
     val p = iso.split("-")
     val m = p[1].toIntOrNull() ?: 1
     val d = p[2].toIntOrNull() ?: 1
     val zh = lang == Lang.ZH || lang == Lang.SYSTEM
-    return if (zh) "${m}月${d}日" else "${DetailEnMonths[m - 1]} $d"
+    return if (zh) stringResource(R.string.detail_due_day, m, d) else "${DetailEnMonths[m - 1]} $d"
 }

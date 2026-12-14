@@ -176,9 +176,15 @@ internal fun BubbleOverlay(
                 ),
             ),
         ) {
+            // 锚点原点随对齐方式：右上(1,0) / 上中(0.5,0) / 左上(0,0)，保证从触发侧展开。
+            val origin = when (anchor) {
+                Alignment.TopCenter -> TransformOrigin(0.5f, 0f)
+                Alignment.TopStart -> TransformOrigin(0f, 0f)
+                else -> TransformOrigin(1f, 0f)
+            }
             Box(
                 Modifier.graphicsLayer {
-                    transformOrigin = TransformOrigin(1f, 0f)
+                    transformOrigin = origin
                 },
             ) {
                 Column(content = panel)

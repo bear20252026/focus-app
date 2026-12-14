@@ -76,6 +76,7 @@ import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Summary
 import com.focus.app.core.Tok
+import com.focus.app.core.Type
 import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.ui.common.Card
 import com.focus.app.core.QuoteFamily
@@ -119,7 +120,7 @@ internal fun ActivityAddSheet(st: AppState, onClose: () -> Unit) {
         FormField(
             value = minutes,
             onValueChange = { input -> minutes = input.filter { it.isDigit() } },
-            placeholder = "25",
+            placeholder = stringResource(R.string.act_add_duration_hint),
             keyboardType = KeyboardType.Number,
         )
         val mins = minutes.toIntOrNull() ?: 0
@@ -581,7 +582,7 @@ internal fun YearOverviewScreen(
             Text(
                 stringResource(R.string.act_year_title, year),
                 fontSize = Tok.h1, fontWeight = Tok.w900, color = Tok.ink,
-                letterSpacing = Tok.lsH1,
+                letterSpacing = Type.letterSpacing(st.lang),
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
@@ -676,7 +677,7 @@ private fun SheetScaffold(onClose: () -> Unit, content: @Composable ColumnScope.
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(Tok.sheetRadius),
                 role = GlassRole.Capsule,
-                base = Tok.bg,
+                base = Tok.bg.copy(alpha = 0.55f),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

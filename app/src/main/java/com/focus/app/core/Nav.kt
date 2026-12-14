@@ -43,13 +43,10 @@ fun Route.tab(): Tab? = when (this) {
 }
 
 /**
- * 后退目标，对齐原型 goBack：优先回上一页；上一页为空时回任务总览。
- * 从任务子页返回后，上一级记录清空，避免二级页面反复回弹。
+ * 栈空兜底：当前为非 tab 根页且栈空时，收束到其归属 tab。
+ * 任务子页归任务总览；tab 页本身与无归属根页返回 null，交系统返回，不再用单层 prev 猜目标。
  */
-fun backTarget(prev: Route?, current: Route): Route {
-    val target = prev ?: Route.Tasks
-    return if (target is Route.TaskList) Route.Tasks else target
+fun fallbackRoute(route: Route): Route? = when (route) {
+    is Route.TaskList -> Route.Tasks
+    else -> null
 }
-
-/** goBack 后应保留的 prevRoute：目标为任务子页时收束回任务总览。 */
-fun backPrev(target: Route): Route? = if (target is Route.TaskList) Route.Tasks else null

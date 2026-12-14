@@ -203,13 +203,33 @@ object Tok {
     val lsScNum = (-0.6).sp
     val lsPromo = (-0.4).sp
     val lsTsTitle = (-0.6).sp
+    // ---- 既有角色补齐：计时数字 / 引语 / 统计标签 ----
+    val lsClock = (-0.5).sp
+    val lsQuoteMark = (-4).sp
+    val lsQuoteBody = 0.1.sp
+    val lsStatLabel = 0.4.sp
 }
 
 /** 排版字号/字距辅助；屏幕只准取这里的值，不得自写 letterSpacing。 */
 object Type {
     /** 英文 -0.2sp，中文 0（DEV_SPEC §9.5）。 */
     fun letterSpacing(lang: Lang): TextUnit = if (lang == Lang.EN) (-0.2).sp else 0.sp
+
+    /** 静态字距角色（原型 CSS letter-spacing）；屏幕经本入口取，不得直写字距字面量。 */
+    fun spacing(role: LsRole): TextUnit = when (role) {
+        LsRole.H1 -> Tok.lsH1
+        LsRole.CardTitle -> Tok.lsCardTitle
+        LsRole.DayTitle -> Tok.lsDayTtl
+        LsRole.StatNum -> Tok.lsScNum
+        LsRole.Clock -> Tok.lsClock
+        LsRole.QuoteMark -> Tok.lsQuoteMark
+        LsRole.QuoteBody -> Tok.lsQuoteBody
+        LsRole.StatLabel -> Tok.lsStatLabel
+    }
 }
+
+/** 静态字距角色枚举：与 [Type.spacing] 一一对应。 */
+enum class LsRole { H1, CardTitle, DayTitle, StatNum, Clock, QuoteMark, QuoteBody, StatLabel }
 
 /** 动效曲线与时长，唯一来源（DEV_SPEC §3.3）。 */
 object Motion {
@@ -223,6 +243,18 @@ object Motion {
     const val pressMs = 120
     /** 滚动超过该量后底栏合并收起。 */
     val mergeThreshold: Dp = 56.dp
+
+    // ---- 导航推入 / 转场（AppShell 路由转场） ----
+    val pushIn: Easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+    const val pushInMs = 340
+    val pushOut: Easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)
+    const val pushOutMs = 260
+    val tabInSlide: Easing = CubicBezierEasing(0.25f, 0.8f, 0.35f, 1f)
+    val navWidth: Easing = CubicBezierEasing(0.3f, 0.9f, 0.3f, 1f)
+    const val navWidthMs = 340
+    // ---- 浮层胶囊进出场（放弃更改条） ----
+    const val overlayInMs = 300
+    const val overlayOutMs = 160
 }
 
 /** 主题挂载：提供 [LocalPalette] 与 MaterialTheme 包装、页面底色；Typography 全部走 [NotoSc]。 */

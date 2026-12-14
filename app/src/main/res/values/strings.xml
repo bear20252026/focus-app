@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">Focus</string>
+
+    <!-- 崩溃兜底对话框（core/CrashLog.kt） -->
+    <string name="crash_title">上次崩溃</string>
+    <string name="crash_message">（完整堆栈已保存，可复制发给开发者）</string>
+    <string name="crash_copy">复制堆栈</string>
+    <string name="crash_close">关闭并清除</string>
+
+    <!-- 日期占位格式：数字由代码传入，月份缩写走语言数据（DetailEnMonths/EnMonths） -->
+    <string name="detail_due_day">%1$d月%2$d日</string>
+    <string name="sheet_month_year">%1$d年%2$d月</string>
+
+    <!-- 时长输入框默认数字占位（纯数字，无文案） -->
+    <string name="act_add_duration_hint">25</string>
 </resources>

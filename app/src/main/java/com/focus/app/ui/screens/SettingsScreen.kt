@@ -57,6 +57,7 @@ import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SheetHead
+import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.shell.SetSheet
 import com.focus.app.ui.shell.UiBridge
@@ -333,11 +334,11 @@ private fun SettingsSheet(
             GlassSurface(
                 Modifier.fillMaxWidth()
                     .shadow(elevation = 26.dp, shape = RoundedCornerShape(Tok.sheetRadius),
-                        ambientColor = Color(0xFF0A0E16).copy(alpha = 0.26f),
-                        spotColor = Color(0xFF0A0E16).copy(alpha = 0.08f)),
+                        ambientColor = SheetShadow.copy(alpha = 0.26f),
+                        spotColor = SheetShadow.copy(alpha = 0.08f)),
                 shape = RoundedCornerShape(Tok.sheetRadius),
                 role = GlassRole.Capsule,
-                base = Tok.bg,
+                base = Tok.bg.copy(alpha = 0.55f),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     SheetHead(title = stringResource(title), onClose = onClose, onOk = onClose) {

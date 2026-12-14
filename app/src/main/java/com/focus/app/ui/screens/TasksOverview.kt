@@ -33,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.LsRole
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
+import com.focus.app.core.Type
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
@@ -74,7 +76,7 @@ internal fun TasksOverviewScreen(
                 fontSize = Tok.h1,
                 lineHeight = 43.2.sp,
                 fontWeight = Tok.w900,
-                letterSpacing = Tok.lsH1,
+                letterSpacing = Type.spacing(LsRole.H1),
                 color = Tok.ink,
                 // 标题与卡片纵向间距取整：上 8dp、下 20dp（旧稿 7.6 / 19.9 已归一为整数）。
                 modifier = Modifier.offset(x = (-3).dp).padding(start = 0.dp, top = 8.dp, bottom = 20.dp),
@@ -139,8 +141,8 @@ private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .a11y(R.string.tasks_trash_desc)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
             // 右侧为 FAB（62dp 直径、右缘留 16dp）让位：箭头右缘需落在 FAB 左缘之外，
-            // 端内边距取 62 + 16 = 78dp，箭头完整露出，不去箭头。
-            .padding(start = 16.dp, end = 78.dp),
+            // 端内边距取 62 + 16 + 2 = 80dp（2dp 呼吸缝），箭头完整露出，不去箭头。
+            .padding(start = 16.dp, end = 80.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -199,7 +201,7 @@ private fun StatCard(
             Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 8.dp),
             fontSize = 30.sp,
             fontWeight = FontWeight(700),
-            letterSpacing = Tok.lsScNum,
+            letterSpacing = Type.spacing(LsRole.StatNum),
             color = Color.White,
         )
         Text(
