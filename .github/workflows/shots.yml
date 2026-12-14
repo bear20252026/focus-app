@@ -80,11 +80,12 @@ jobs:
           emulator-boot-timeout: 900
           # -gpu swiftshader：swiftshader_indirect 在 CI 上偶发 ColorBuffer / texture 绑定失败；
           # -change-locale zh-CN：强制中文，避免 emulator 默认英文导致中文 desc/文案 0 命中；
-          # -skin 1080x1920 -dpi 420：手机尺寸（≈411dp 宽），避免默认小屏 320x640 裁断。
-          # 注：旧 -dpi-device 已被 emulator 37 标记 obsolete 并忽略（回落 160dpi），改用 -dpi。
+          # -skin 1080x1920：手机尺寸，避免默认小屏 320x640 裁断。
+          # 注：emulator 37 既不认旧 -dpi-device（obsolete 忽略），也不认 -dpi（unknown option
+          # 直接退出）；密度不在启动参数里设，改由 shots.sh 起机稳定后 `wm density 420` 下发。
           emulator-options: >-
             -no-snapshot -no-window -gpu swiftshader -noaudio -no-boot-anim
-            -change-locale zh-CN -skin 1080x1920 -dpi 420
+            -change-locale zh-CN -skin 1080x1920
           script: bash tools/shots.sh
 
       - name: Upload screenshots

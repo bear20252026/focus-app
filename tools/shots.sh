@@ -119,6 +119,9 @@ disable_animations() {
 # 任何 adb 命令之前先等设备稳定（吸收 -change-locale 触发的 framework 重启窗口）。
 wait_device_stable || exit 1
 disable_animations
+# 启动参数里的密度开关在 emulator 37 上不可用（-dpi-device obsolete 忽略 / -dpi unknown
+# 直接退出）；改为起机后经 wm density 下发 420（≈411dp 宽），与设计基准对齐。
+_adb shell wm density 420 2>/dev/null || true
 
 WM_SIZE="$(_adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)"
 WM_DENSITY="$(_adb shell wm density 2>/dev/null | grep -oE '[0-9]+' | head -1)"
