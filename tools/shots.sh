@@ -4,29 +4,24 @@
 #
 # 输入：一台已连上的模拟器（adb 可见）；debug APK 已构建（路径可用 $APK 覆盖）。
 # 输出：$SHOTS_OUT 目录下
-#   shots/<序号>-<屏名>.png       逐屏 screencap
-#   shots/ui/<序号>-<屏名>.xml    对应 uiautomator 层级转储（程序化核验到达哪屏）
-#   shots/manifest.tsv           序号 / 屏名 / 期望文案 / 命中 / md5 / 路径 / 备注
-#   shots/duplicates.txt          同 md5 重复画面清单（交付前去重门槛）
+#   shots/<序号>-<屏名>.png        逐屏 screencap
+#   shots/ui/<序号>-<屏名>.xml     uiautomator 层级转储（程序化核验到达哪屏）
+#   shots/manifest.tsv             序号 / 屏名 / 期望文案 / 命中 / md5 / 路径 / 备注
+#   shots/duplicates.txt           同 md5 重复画面清单（交付前去重门槛）
 #   shots/device.txt              wm size / wm density 实测值
 #
-# 设计约束：
-#   - 纯 Compose 单 Activity，没有深链；导航靠 `adb shell input tap`。
+# 原则：
 #   - 每一步先 `uiautomator dump` 拿真实 bounds，按 text / content-desc 定位节点
-#     再点中心；不再凭设计稿坐标硬猜。
-#   - 每步截图后用期望文案做到达断言；断言失败在 manifest 记 MISS，不用别屏充数。
-#   - 关弹层一律 KEYCODE_BACK（应用 BackHandler 逐层关闭），每关一层截图核验。
-#   - 每轮出图前 `pm clear`，保证从干净首启（引导页）开始。
-#   - 脚本不依赖 Gradle / wrapper / Paparazzi；APK 由 CI 先 assembleDebug 产出。
+#     再点中心；不凭设计稿坐标硬猜。仅当节点被裁出语义树（如引导底部胶囊）时，
+#     才用屏幕几何反推胶囊位置（全宽胶囊居中 + 距底 padding）。
+#   - 每步截图后做到达断言；断言失败写 manifest（hit=0），不用别屏充数。
+#   - BACK 只在弹层打开时发（先断言弹层文案存在）；tab 页无 prev 时 BACK 会退出
+#     应用到桌面，严禁盲发。
+#   - 应用被打到桌面时自愈：检测桌面节点 → 重新 am start。
+#   - 收尾跑 md5 去重：存在重复 PNG 即 exit 1。
 #
 # 可覆盖环境变量：
-#   ADB=adb                 adb 可执行文件
-#   APK=...                 debug APK 路径
-#   PACKAGE=com.focus.app
-#   ACTIVITY=.MainActivity
-#   SHOTS_OUT=shots         输出目录（相对仓库根）
-#   SETTLE=1.8              路由切换后等待秒数
-#   SETTLE_OVERLAY=0.8      弹层开合后等待秒数
+#   ADB=adb / APK=... / PACKAGE / ACTIVITY / SHOTS_OUT / SETTLE / SETTLE_OVERLAY
 # =============================================================================
 set -uo pipefail
 
@@ -51,12 +46,13 @@ mkdir -p "$UI_DIR"
 : > "$MANIFEST"
 : > "$DUPLICATES"
 
-# ---- 设备几何：读真实分辨率 / density ----------------------------------------
+# ---- 设备几何 ----------------------------------------------------------------
 WM_SIZE="$($ADB shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)"
 WM_DENSITY="$($ADB shell wm density 2>/dev/null | grep -oE '[0-9]+' | head -1)"
 PHYS_W="${WM_SIZE%x*}"
 PHYS_H="${WM_SIZE#*x}"
 DENSITY="${WM_DENSITY:-160}"
+SCALE="$(awk -v d="$DENSITY" 'BEGIN{printf "%.6f", d/160}')"
 
 {
   echo "wm size: $WM_SIZE"
@@ -66,7 +62,7 @@ DENSITY="${WM_DENSITY:-160}"
   echo "activity: $ACTIVITY"
 } > "$OUT/device.txt"
 
-echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY}"
+echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY} scale=${SCALE}"
 
 # ---- UI 层级转储 -------------------------------------------------------------
 dump_state() {
@@ -76,7 +72,12 @@ dump_state() {
 
 state_has() { grep -qF -- "$1" "$STATE_XML" 2>/dev/null; }
 
-# 按 text / content-desc 子串找第一个节点，输出 "cx cy"（像素，已按真机分辨率）。
+# 桌面（launcher）判定：同时出现电话 / 信息等桌面节点。
+is_launcher() {
+  state_has "Phone" && state_has "Messages"
+}
+
+# 按 text / content-desc 子串找第一个节点，输出 "cx cy"（像素）。
 find_center() {
   python3 - "$STATE_XML" "$1" <<'PYEOF'
 import sys, re
@@ -96,7 +97,7 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
 PYEOF
 }
 
-# 按 text 正则找第 $3 个（1 起）节点，输出 "cx cy"。
+# 按 text 正则找第 $2 个节点，输出 "x1 y1 x2 y2"（bounds 像素）。
 find_nth_regex() {
   python3 - "$STATE_XML" "$1" "$2" <<'PYEOF'
 import sys, re
@@ -113,12 +114,12 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
             if b:
                 x1, y1, x2, y2 = map(int, b.groups())
-                print((x1 + x2) // 2, (y1 + y2) // 2)
+                print(x1, y1, x2, y2)
                 sys.exit(0)
 PYEOF
 }
 
-# 定位并点击节点。$1=匹配串 $2=重试次数。返回 0 表示节点存在并已点击。
+# 定位并点击节点。$1=匹配串 $2=重试次数。
 tap_node() {
   local needle="$1" tries="${2:-2}" i xy x y
   for i in $(seq 1 "$tries"); do
@@ -139,21 +140,30 @@ tap_node() {
   return 1
 }
 
-swipe_dp() {
+swipe_px() {
   local x1="$1" y1="$2" x2="$3" y2="$4" dur="${5:-300}"
   "$ADB" shell input swipe "$x1" "$y1" "$x2" "$y2" "$dur"
   sleep "$SETTLE_OVERLAY"
 }
 
-# 当前帧 md5（/tmp 临时图）。
 current_md5() {
   "$ADB" exec-out screencap -p > "$SHOT_TMP" 2>/dev/null || true
   md5sum "$SHOT_TMP" 2>/dev/null | cut -d' ' -f1
 }
 
+# 自愈：若被打到桌面，重新冷启。
+ensure_app() {
+  dump_state
+  if is_launcher; then
+    echo "[shots] WARN: 应用在桌面，重新启动 $AM_COMPONENT"
+    "$ADB" shell am start -W -n "$AM_COMPONENT" >/dev/null
+    sleep "$SETTLE"
+    dump_state
+  fi
+}
+
 # ---- 截图 + 记录 -------------------------------------------------------------
 SEQ=0
-# 不可达屏：不截当前屏充数，只在 manifest 记一行 MISSING。
 mark_unreachable() {
   local name="$1" expect="$2" note="$3"
   SEQ=$((SEQ+1))
@@ -182,26 +192,21 @@ shot() {
   echo "[shots] ${num}-${name}.png expect='${expect}' hit=${hit} md5=${md5}"
 }
 
-# 关一层弹层：BACK，再 dump 核验。
-close_layer() {
-  echo "[shots] BACK 关闭当前层"
-  "$ADB" shell input keyevent 4
-  sleep "$SETTLE_OVERLAY"
+# 安全 BACK：仅当弹层文案当前可见时发；否则不发，避免退出到桌面。
+back_if_overlay() {
+  local token="$1"
   dump_state
-}
-
-# pager 翻页：翻页前后 md5 必须不同。
-pager_next() {
-  local before after
-  before="$(current_md5)"
-  swipe_dp "$((PHYS_W-30))" "$((PHYS_H/2))" "30" "$((PHYS_H/2))" 280
-  after="$(current_md5)"
-  if [ "$before" = "$after" ]; then
-    echo "[shots] WARN: pager 未翻页（前后帧 md5 相同）"
+  if state_has "$token"; then
+    echo "[shots] BACK 关闭弹层（$token）"
+    "$ADB" shell input keyevent 4
+    sleep "$SETTLE_OVERLAY"
+    dump_state
+  else
+    echo "[shots] 弹层未打开，跳过 BACK"
   fi
 }
 
-# ---- 0. 清态 + 安装 + 冷启动 ----------------------------------------------
+# ---- 0. 清态 + 安装 + 冷启动 ------------------------------------------------
 "$ADB" wait-for-device
 for _ in $(seq 1 60); do
   boot="$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
@@ -226,144 +231,190 @@ sleep 8
 "$ADB" shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; exit 1; }
 
 # =============================================================================
-# 一、引导三步（干净首启必然落在 step 0：选颜色）
+# 一、引导三步
+# 底部胶囊被短屏裁出语义树，dump 里找不到文案；按全宽胶囊几何反推：
+#   x = 屏宽/2；y = 屏高 - 距底 40dp - 胶囊高 62dp/2（dp×scale）。
 # =============================================================================
+PILL_Y="$(awk -v h="$PHYS_H" -v s="$SCALE" 'BEGIN{printf "%d", h - 40*s - 31*s}')"
+PILL_X="$(awk -v w="$PHYS_W" 'BEGIN{printf "%d", w/2}')"
+
 shot "onboarding-color" "选择你的颜色" "引导 step0 选颜色"
-tap_node "下一步" || true
+"$ADB" shell input tap "$PILL_X" "$PILL_Y"
+sleep "$SETTLE"; dump_state
 shot "onboarding-icon" "选择你的应用图标" "引导 step1 选图标"
 tap_node "应用图标选项" || true
-tap_node "下一步" || true
+"$ADB" shell input tap "$PILL_X" "$PILL_Y"
+sleep "$SETTLE"; dump_state
 shot "onboarding-done" "设置完成" "引导 step2 完成态"
-tap_node "打开 Focus" || true
+tap_node "打开 Focus" || "$ADB" shell input tap "$PILL_X" "$PILL_Y"
+sleep "$SETTLE"; dump_state
 
 # =============================================================================
-# 二、底部三 tab 主框架 + 任务总览五子页
+# 二、底部三 tab + 任务总览五子页
 # =============================================================================
+ensure_app
 shot "dashboard" "仪表板" "仪表板主界面"
 
 tap_node "任务" || true
+ensure_app
 shot "tasks" "任务" "任务总览（四宫格 + 已删除）"
 
+# 任务页顶栏核验：应只有右上头像圆钮，不得出现活动页专属的日历/分享/加号胶囊。
+TOPBAR_OK=1
+for f in 日历 分享 添加; do
+  if grep -q "content-desc=\"$f\"" "$STATE_XML" 2>/dev/null; then TOPBAR_OK=0; fi
+done
+shot "tasks-topbar" "任务" "任务页顶栏核验：仅头像圆钮；串台标记=$TOPBAR_OK"
+
 tap_node "今日" || true
+ensure_app
 shot "tasks-today" "今日" "任务子页：今日"
-close_layer
+tap_node "返回" || true
 
 tap_node "即将到期" || true
+ensure_app
 shot "tasks-due" "即将到期" "任务子页：即将到期"
-close_layer
+tap_node "返回" || true
 
 tap_node "全部" || true
+ensure_app
 shot "tasks-all" "全部任务" "任务子页：全部"
-close_layer
+tap_node "返回" || true
 
 tap_node "已完成" || true
+ensure_app
 shot "tasks-done" "已完成" "任务子页：已完成"
-close_layer
+tap_node "返回" || true
 
 tap_node "已删除" || true
+ensure_app
 shot "tasks-deleted" "已删除" "任务子页：已删除（回收站）"
-close_layer
-
-# ---- 活动页 ----------------------------------------------------------------
-tap_node "活动" || true
-shot "activity" "今天" "活动页"
+tap_node "返回" || true
 
 # =============================================================================
-# 三、分享 sheet（四页 HorizontalPager：引语 / 圆环 / 进度 / 月报）
+# 三、活动页：初始（展开态胶囊）/ 中途 / 滚到底（合并态胶囊）
+# =============================================================================
+tap_node "活动" || true
+ensure_app
+shot "activity-top" "每日目标" "活动页初始帧；底部胶囊为展开态"
+
+swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
+shot "activity-mid" "概要" "活动页滚动中途帧（卡片穿过日期条）"
+
+swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
+shot "activity-bottom" "时间线" "活动页滚到底；底部胶囊为合并态"
+
+# =============================================================================
+# 四、分享 sheet（四页 HorizontalPager：引语 / 圆环 / 进度 / 月报）
 # =============================================================================
 tap_node "分享" || true
+ensure_app
 dump_state
 if state_has "分享活动"; then
   shot "share-quote" "全新的开始" "分享 pager 第 1/4 页：引语卡"
-  pager_next
-  shot "share-ring" "今天" "分享 pager 第 2/4 页：同心圆环卡（圆环/台灯）"
-  pager_next
+
+  pager_step() {
+    local before after
+    before="$(current_md5)"
+    swipe_px "$((PHYS_W*7/10))" "$((PHYS_H*45/100))" "$((PHYS_W*3/10))" "$((PHYS_H*45/100))" 350
+    after="$(current_md5)"
+    dump_state
+    if ! state_has "分享活动"; then
+      echo "[shots] WARN: 翻页后分享 sheet 已关闭"
+    elif [ "$before" = "$after" ]; then
+      echo "[shots] WARN: pager 前后帧相同"
+    fi
+  }
+
+  pager_step
+  shot "share-ring" "今天" "分享 pager 第 2/4 页：同心圆环 + 台灯"
+  pager_step
   shot "share-progress" "准备开始今天的专注之旅" "分享 pager 第 3/4 页：进度圆环卡"
-  pager_next
+  pager_step
   shot "share-month" "专注时间" "分享 pager 第 4/4 页：当月月报卡"
-  close_layer
+  back_if_overlay "分享活动"
 else
-  echo "[shots] MISS: 分享 sheet 未打开"
   shot "share-quote" "分享活动" "未到达：分享 sheet 未打开"
 fi
 
 # =============================================================================
-# 四、添加活动全屏页（七态）
-# 可达性说明（对照生产源码，非坐标问题）：
+# 五、添加活动全屏页（七态）
+# 可达性：
 #   - 默认 / 开始滚轮 / 结束滚轮：DateRow 行有 clickable，可达。
-#   - 类型下拉菜单 / 长休 / 短休：类型行在源码中没有挂 clickable，KIND_MENU
-#     只能由 `initialOverlay` 测试参数预置，生产 UI 无入口 → 不可达。
-#   - 放弃更改胶囊：需脏态（滚轮选时 / 类型切换 / 时间线拖拽）。本轮用时间线
-#     拖拽打脏态后点左上关闭；断言失败即记 MISS，不用别屏充数。
+#   - 类型菜单 / 长休 / 短休：类型行当前未挂 clickable（线 B P0 修），KIND_MENU
+#     仅 initialOverlay 测试参数可触发；本轮记 MISSING，不占位充数。
+#   - 放弃更改：需脏态；时间线拖拽打脏后点左上关闭。
 # =============================================================================
 tap_node "添加" || true
+ensure_app
 shot "add-default" "添加" "添加活动态 1/7：默认（Focus，无浮层）"
 
 # 态 2：开始时间滚轮（第一个 HH:MM 时间胶囊）
-xy="$(find_nth_regex '^\d{1,2}:\d{2}$' 1)"
-if [ -n "$xy" ]; then
-  x="$(echo "$xy" | awk '{print $1}')"; y="$(echo "$xy" | awk '{print $2}')"
+box="$(find_nth_regex '^\d{1,2}:\d{2}$' 1)"
+if [ -n "$box" ]; then
+  set -- $box; x1=$1; y1=$2; x2=$3; y2=$4
+  x=$(((x1+x2)/2)); y=$(((y1+y2)/2))
   echo "[shots] tap 开始时间胶囊 @ ($x,$y)"
   "$ADB" shell input tap "$x" "$y"
-  sleep "$SETTLE"
-  dump_state
+  sleep "$SETTLE"; dump_state
 fi
 shot "add-wheel-start" "添加" "添加活动态 2/7：开始时间滚轮"
-close_layer
+back_if_overlay "添加"
 
 # 态 3：结束时间滚轮（第二个 HH:MM 时间胶囊）
-xy="$(find_nth_regex '^\d{1,2}:\d{2}$' 2)"
-if [ -n "$xy" ]; then
-  x="$(echo "$xy" | awk '{print $1}')"; y="$(echo "$xy" | awk '{print $2}')"
+box="$(find_nth_regex '^\d{1,2}:\d{2}$' 2)"
+if [ -n "$box" ]; then
+  set -- $box; x1=$1; y1=$2; x2=$3; y2=$4
+  x=$(((x1+x2)/2)); y=$(((y1+y2)/2))
   echo "[shots] tap 结束时间胶囊 @ ($x,$y)"
   "$ADB" shell input tap "$x" "$y"
-  sleep "$SETTLE"
-  dump_state
+  sleep "$SETTLE"; dump_state
 fi
 shot "add-wheel-end" "添加" "添加活动态 3/7：结束时间滚轮"
-close_layer
+back_if_overlay "添加"
 
-# 态 4/5/6：类型下拉 / 长休 / 短休 —— 生产 UI 无入口，如实记不可达，不占位充数。
-mark_unreachable "add-kind-menu" "Focus 时段" "不可达：类型行无 clickable，KIND_MENU 仅 initialOverlay 测试参数可触发，生产 UI 无入口"
+mark_unreachable "add-kind-menu" "Focus 时段" "不可达：类型行未挂 clickable（线 B P0）；KIND_MENU 仅 initialOverlay 测试参数可触发"
 mark_unreachable "add-long" "长时间休息" "不可达：依赖类型下拉菜单，菜单无生产入口"
 mark_unreachable "add-short" "短暂休息" "不可达：依赖类型下拉菜单，菜单无生产入口"
 
-# 态 7：放弃更改胶囊 —— 先时间线拖拽打脏态，再点左上关闭。
-swipe_dp "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2+40))" "$((PHYS_H*3/4))" 200
+# 态 7：放弃更改胶囊 —— 时间线拖拽打脏态，再点左上关闭。
+swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2+40))" "$((PHYS_H*3/4))" 200
 tap_node "关闭" || true
 shot "add-discard" "放弃更改" "添加活动态 7/7：放弃更改确认胶囊"
-close_layer
+back_if_overlay "放弃更改"
 
 # =============================================================================
-# 五、计时器面板（活动胶囊「…」钮；该钮无语义描述，按胶囊时钟文本定位后
-# 点其右侧 34dp 圆点区）
+# 六、计时器面板（胶囊「…」钮；钮无语义描述，按胶囊时钟文本 bounds 定位后
+# 点其右侧圆点区）
 # =============================================================================
-xy="$(find_nth_regex '^\d{1,2}:\d{2}$' 1)"
-if [ -n "$xy" ]; then
-  x="$(echo "$xy" | awk '{print $1}')"; y="$(echo "$xy" | awk '{print $2}')"
+box="$(find_nth_regex '^\d{1,2}:\d{2}$' 1)"
+if [ -n "$box" ]; then
+  set -- $box; x1=$1; y1=$2; x2=$3; y2=$4
+  x=$((x2 + 17)); y=$(((y1+y2)/2))
   echo "[shots] tap 胶囊圆点区 @ ($x,$y)"
   "$ADB" shell input tap "$x" "$y"
-  sleep "$SETTLE"
-  dump_state
+  sleep "$SETTLE"; dump_state
 fi
 shot "timer-sheet" "计时器" "全屏计时器面板"
-close_layer
+tap_node "关闭" || true
 
 # =============================================================================
-# 六、设置页（活动左上用户圆钮，desc=设置）
+# 七、设置页
 # =============================================================================
 tap_node "设置" || true
+ensure_app
 shot "settings" "设置" "设置页"
-close_layer
+tap_node "关闭" || true
 
 # =============================================================================
-# 七、年度概览（近期活动卡头部右侧「全部」尾钮 → Route.YearOverview）
+# 八、年度概览（近期活动卡头部右侧「全部」尾钮）
 # =============================================================================
 tap_node "全部" || true
+ensure_app
 shot "year-overview" "十二月" "年度概览整页（12 个月行）"
-close_layer
+back_if_overlay "年度"
 
-# ---- 收尾：崩溃缓冲核验 ------------------------------------------------------
+# ---- 崩溃缓冲核验 ------------------------------------------------------------
 "$ADB" logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 "$ADB" logcat -d '*:E' > "$OUT/errors.txt" 2>/dev/null || true
 
@@ -372,17 +423,30 @@ if grep -qE "FATAL EXCEPTION|ANR in|Signal 11" "$OUT/crash-buffer.txt" 2>/dev/nu
   exit 1
 fi
 
-# ---- md5 去重门槛：列出所有同 md5 重复画面 ---------------------------------
+# ---- md5 去重门槛 ------------------------------------------------------------
 echo "[shots] md5 去重检查"
-md5sum "$OUT"/*.png | sort > "$DUPLICATES"
-awk '{
-  if ($1 in seen) { print $1, seen[$1], "==", $2; dup=1 }
-  else { seen[$1]=$2 }
-}' "$DUPLICATES" | tee -a "$DUPLICATES"
+: > "$DUPLICATES"
+declare -A SEEN
+DUP=0
+for f in "$OUT"/*.png; do
+  [ -e "$f" ] || continue
+  m="$(md5sum "$f" | cut -d' ' -f1)"
+  if [ -n "${SEEN[$m]:-}" ]; then
+    echo "$m  ${SEEN[$m]}  ==  $f" | tee -a "$DUPLICATES"
+    DUP=1
+  else
+    SEEN[$m]="$f"
+  fi
+done
 
-UNIQUE="$(md5sum "$OUT"/*.png | awk '{print $1}' | sort -u | wc -l)"
-TOTAL="$(ls "$OUT"/*.png | wc -l)"
+UNIQUE="$(md5sum "$OUT"/*.png 2>/dev/null | awk '{print $1}' | sort -u | wc -l)"
+TOTAL="$(ls "$OUT"/*.png 2>/dev/null | wc -l)"
 echo "[shots] 共 $TOTAL 张 PNG，唯一 md5 $UNIQUE 个"
 
 echo "[shots] done. manifest: $MANIFEST"
 column -t -s $'\t' "$MANIFEST" || true
+
+if [ "$DUP" -ne 0 ]; then
+  echo "[shots] FATAL: 存在重复画面，去重未通过"
+  exit 1
+fi
