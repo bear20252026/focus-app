@@ -1,0 +1,89 @@
+package com.focus.app.ui.shell
+
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import com.focus.app.core.DeletedTask
+import com.focus.app.core.Record
+import com.focus.app.ui.screens.AddOverlay
+import com.focus.app.ui.screens.TaskDraft
+
+/**
+ * 设置屏底部弹层（与 SettingsScreen 内部状态对齐，外壳持有）。
+ */
+internal enum class SetSheet { None, Session, Theme }
+
+/**
+ * 外壳临时 UI 态桥接（只允许落在 `ui/shell/` 内）。
+ *
+ * 任务子页 / 详情 / 添加活动 / 设置的弹层开关原先记在各屏本地 `remember` 里；
+ * 气泡菜单迁入浮层后，状态由外壳统一持有：触发控件（内容层）与弹层渲染（浮层）
+ * 同读这一份，弹层组合挂在 [GlassOverlayLayer] 子树内，后续接玻璃 / backdrop 时
+ * 直接在浮层子树施加，不必再回屏幕层搬运。
+ *
+ * 纯界面态：不进 `core/State.kt`，不落库、不持久化。
+ */
+internal class UiBridge {
+
+    // ---------- 任务子页（TaskList） ----------
+
+    /** 排序浮层是否展开。 */
+    val showSort: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 清空回收站确认浮层是否展开。 */
+    val showDeleteConfirm: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 恢复 / 彻底删除浮层的目标任务；null 表示关闭。 */
+    val actionFor: MutableState<DeletedTask?> = mutableStateOf(null)
+
+    // ---------- 任务详情（Detail） ----------
+
+    /** 底部弹层：`due` 到期日 / `alloc` 时段分配 / `dur` 持续时长；null 表示关闭。 */
+    val detailSub: MutableState<String?> = mutableStateOf(null)
+
+    /** 详情草稿（弹层回填与内容表单共用同一份）。 */
+    val draft: MutableState<TaskDraft?> = mutableStateOf(null)
+
+    // ---------- 添加活动（ActivityAdd） ----------
+
+    /** 浮层形态：无 / 类型菜单 / 开始滚轮 / 结束滚轮。 */
+    val addOverlay: MutableState<AddOverlay> = mutableStateOf(AddOverlay.NONE)
+
+    /** 放弃更改确认胶囊是否展开。 */
+    val discardAsked: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 所选活动类型（类型菜单与内容卡片共用）。 */
+    val addKind: MutableState<String> = mutableStateOf(Record.KIND_FOCUS)
+
+    /** 是否已改动（决定退出时是否先弹「放弃更改」确认）。 */
+    val addDirty: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 开始时间戳（起止滚轮共用）。 */
+    val addStartMs: MutableState<Long> = mutableStateOf(0L)
+
+    /** 结束时间戳（起止滚轮共用）。 */
+    val addEndMs: MutableState<Long> = mutableStateOf(0L)
+
+    // ---------- 设置（Settings） ----------
+
+    /** 偏好弹层：Session 时段目标 / Theme 主题；None 表示关闭。 */
+    val setSheet: MutableState<SetSheet> = mutableStateOf(SetSheet.None)
+
+    /**
+     * 路由切换后清空残留弹层态——本地 `remember` 原本随出屏销毁，
+     * 外壳持有后需要在这里等价复位。
+     */
+    fun reset() {
+        showSort.value = false
+        showDeleteConfirm.value = false
+        actionFor.value = null
+        detailSub.value = null
+        draft.value = null
+        addOverlay.value = AddOverlay.NONE
+        discardAsked.value = false
+        addKind.value = Record.KIND_FOCUS
+        addDirty.value = false
+        addStartMs.value = 0L
+        addEndMs.value = 0L
+        setSheet.value = SetSheet.None
+    }
+}

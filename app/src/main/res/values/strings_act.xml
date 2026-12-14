@@ -81,11 +81,30 @@
     <string name="act_add_save">保存</string>
     <string name="act_share_title">分享活动</string>
     <string name="act_share_copy">复制文本</string>
-    <string name="act_share_share">系统分享</string>
+    <string name="act_share_share">共享</string>
     <string name="act_share_copied">已复制到剪贴板</string>
     <string name="act_share_tagline">专注每一天，记录每一刻</string>
     <string name="act_share_summary">今日 %1$d 个 Focus 时段 · %2$s；%3$d 个读书活动 · %4$s</string>
-    <string name="act_year_title">%1$d 年度概览</string>
+    <string name="act_year_title">%1$d 年</string>
     <string name="act_year_total">全年总计</string>
     <string name="act_year_months">月度活动</string>
+    <string name="act_active_days">活跃 %1$d 天</string>
+    <string name="act_year_empty">本年度还没有专注记录</string>
+    <string name="act_share_quote">全新的开始——准备好做出自己最好的成果。</string>
+    <string name="act_share_hint">准备开始今天的专注之旅！</string>
+    <string name="act_month_report_title">%1$d年%2$d月</string>
+    <string-array name="act_months">
+        <item>一月</item>
+        <item>二月</item>
+        <item>三月</item>
+        <item>四月</item>
+        <item>五月</item>
+        <item>六月</item>
+        <item>七月</item>
+        <item>八月</item>
+        <item>九月</item>
+        <item>十月</item>
+        <item>十一月</item>
+        <item>十二月</item>
+    </string-array>
 </resources>

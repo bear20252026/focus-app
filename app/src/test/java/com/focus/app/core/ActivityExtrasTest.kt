@@ -1,6 +1,10 @@
 package com.focus.app.core
 
+import android.content.Intent
+import com.focus.app.ui.screens.buildShareSpec
+import com.focus.app.ui.screens.monthExtras
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,5 +65,40 @@ class ActivityExtrasTest {
         assertEquals(30, months[5])
         assertEquals(10, months[11])
         assertEquals(60, months.sum())
+    }
+
+    /** 分享意图规格：ACTION_SEND + image/png + EXTRA_STREAM URI + 文案；无图时 stream 为 null。 */
+    @Test
+    fun shareSpecIsActionSendWithImagePngAndStream() {
+        val spec = buildShareSpec("hello", "content://media/external/images/media/1")
+        assertEquals(Intent.ACTION_SEND, spec.action)
+        assertEquals("image/png", spec.mimeType)
+        assertEquals("content://media/external/images/media/1", spec.stream)
+        assertEquals("hello", spec.text)
+
+        val noImage = buildShareSpec("hello", null)
+        assertEquals(Intent.ACTION_SEND, noImage.action)
+        assertEquals("image/png", noImage.mimeType)
+        assertNull(noImage.stream)
+        assertEquals("hello", noImage.text)
+    }
+
+    /** 月度补充统计：当日两条 focus 记 2 时段 / 1 活跃天；分钟数仍由 yearMonths 聚合。 */
+    @Test
+    fun monthExtrasCountSessionsAndActiveDaysFromRecords() {
+        val c = clock()
+        val st = AppState(c)
+        val base = c.ms
+        st.records.add(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
+        st.records.add(Record("b", Record.KIND_FOCUS, null, null, base, base + 40 * 60_000L, 20 * 60))
+        st.records.add(Record("c", Record.KIND_FOCUS, null, null,
+            base - 320L * 86_400_000L, base - 320L * 86_400_000L + 15 * 60_000L, 15 * 60))
+
+        val extras = monthExtras(st, st.nowDate.year)
+        val cur = st.nowDate.month - 1
+        assertEquals(2, extras[cur].sessions)
+        assertEquals(1, extras[cur].activeDays)
+        val minutes = st.yearMonths(st.nowDate.year)
+        assertEquals(40, minutes[cur])
     }
 }

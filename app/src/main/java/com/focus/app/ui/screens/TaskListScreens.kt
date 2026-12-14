@@ -23,9 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.DeletedTask
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Repo
 import com.focus.app.core.Route
@@ -50,18 +47,17 @@ import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
+import com.focus.app.ui.shell.UiBridge
 
 /** 五个任务子页共用骨架：顶栏、标题/副标题、列表、空态、FAB。 */
 @Composable
 internal fun TaskListScreen(
     st: AppState,
     kind: TaskKind,
+    bridge: UiBridge,
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
-    var showSort by remember { mutableStateOf(false) }
-    var showDelete by remember { mutableStateOf(false) }
-    var actionFor by remember { mutableStateOf<DeletedTask?>(null) }
     val config = cfg(kind)
 
     Column(
@@ -80,11 +76,11 @@ internal fun TaskListScreen(
             ) { Ico.Prev() }
             when {
                 config.trash -> CircleBtn(
-                    onClick = { showDelete = true },
+                    onClick = { bridge.showDeleteConfirm.value = true },
                     mod = Modifier.a11y(R.string.tasks_trash_desc),
                 ) { Ico.Trash() }
                 config.modes.isNotEmpty() -> CircleBtn(
-                    onClick = { showSort = true },
+                    onClick = { bridge.showSort.value = true },
                     mod = Modifier.a11y(R.string.tasks_sort_desc),
                 ) { Ico.Sort() }
                 else -> Spacer(Modifier.size(Tok.btnSize))
@@ -109,7 +105,7 @@ internal fun TaskListScreen(
             st.deleted.forEach { d ->
                 DeletedRow(
                     title = d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
-                    onClick = { actionFor = d },
+                    onClick = { bridge.actionFor.value = d },
                 )
             }
         } else {
@@ -129,16 +125,26 @@ internal fun TaskListScreen(
             }
         }
     }
+}
 
-    if (showSort) {
-        PopOverlay(onDismiss = { showSort = false }) { SortSheet(st, kind) { showSort = false } }
+/**
+ * 任务子页气泡菜单（浮层挂载）：排序浮层 / 清空确认 / 恢复·彻底删除。
+ * 由外壳 [GlassOverlayLayer] 在浮层子树内调用，状态读 [bridge]，
+ * 弹出时底层内容仍可见（本轮纯色 / 白底，未接玻璃）。
+ */
+@Composable
+internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
+    if (bridge.showSort.value) {
+        PopOverlay(onDismiss = { bridge.showSort.value = false }) {
+            SortSheet(st, kind) { bridge.showSort.value = false }
+        }
     }
-    if (showDelete) {
-        PopOverlay(onDismiss = { showDelete = false }) {
+    if (bridge.showDeleteConfirm.value) {
+        PopOverlay(onDismiss = { bridge.showDeleteConfirm.value = false }) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                 Text(stringResource(R.string.tasks_delete_confirm), fontSize = Tok.body, color = Tok.ink)
                 PressableRow(
-                    onClick = { st.clearDeleted(); showDelete = false },
+                    onClick = { st.clearDeleted(); bridge.showDeleteConfirm.value = false },
                     mod = Modifier.fillMaxWidth().padding(top = 16.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -148,13 +154,13 @@ internal fun TaskListScreen(
             }
         }
     }
-    actionFor?.let { d ->
-        PopOverlay(onDismiss = { actionFor = null }) {
+    bridge.actionFor.value?.let { d ->
+        PopOverlay(onDismiss = { bridge.actionFor.value = null }) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                 Text(d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
                     fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
                 PressableRow(
-                    onClick = { st.restoreTask(d.id); actionFor = null },
+                    onClick = { st.restoreTask(d.id); bridge.actionFor.value = null },
                     mod = Modifier.fillMaxWidth().padding(top = 12.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -162,7 +168,7 @@ internal fun TaskListScreen(
                     }
                 }
                 PressableRow(
-                    onClick = { st.purgeTask(d.id); actionFor = null },
+                    onClick = { st.purgeTask(d.id); bridge.actionFor.value = null },
                     mod = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -289,6 +295,14 @@ private fun cfg(kind: TaskKind): Cfg = when (kind) {
         true, false, R.string.tasks_empty_due)
     TaskKind.DONE -> Cfg(R.string.tasks_title_done, null, emptyList(), false, false, R.string.tasks_empty_all)
     TaskKind.DELETED -> Cfg(R.string.tasks_title_deleted, null, emptyList(), false, true, null)
+}
+
+/** 吸顶顶栏所需的任务子页配置（标题 / 右侧钮形态），供浮层 StickyTopBar 读取。 */
+internal data class StickyBarConfig(val title: Int, val trash: Boolean, val sortable: Boolean)
+
+internal fun stickyBarConfig(kind: TaskKind): StickyBarConfig {
+    val c = cfg(kind)
+    return StickyBarConfig(c.title, c.trash, c.modes.isNotEmpty())
 }
 
 @Composable

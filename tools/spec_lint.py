@@ -96,8 +96,7 @@ DEP_WHITELIST = {
     "androidx.compose:compose-bom",
     "junit:junit",                    # 单测框架，testImplementation
     "org.jetbrains.kotlinx:kotlinx-coroutines-test",
-    "app.cash.paparazzi:paparazzi",   # 出图闸门（JVM 渲染截图），testImplementation
-    # §1.1 已登记产品级依赖（液态玻璃）；接入需 Compose 1.13+ / compileSdk 37+
+    # §1.1 已登记产品级依赖（液态玻璃）；Compose 1.13+ / compileSdk 37+
     "io.github.kyant0:backdrop",
     "io.github.kyant0:shapes",
 }
@@ -110,13 +109,12 @@ FORBIDDEN_DEP_PARTS = [
 
 # §1 版本基线
 EXPECTED_VERSIONS = {
-    "AGP": ("com.android.application", "8.5.0"),
-    "Kotlin": ("org.jetbrains.kotlin.android", "1.9.24"),
+    "AGP": ("com.android.application", "9.5.3"),
+    "Kotlin": ("org.jetbrains.kotlin.plugin.compose", "2.5.0"),
 }
-EXPECTED_COMPILER = "1.5.14"
-EXPECTED_BOM = "2024.06.00"
-EXPECTED_GRADLE = "8.7"
-EXPECTED_SDK = {"compileSdk": "34", "minSdk": "24", "targetSdk": "34"}
+EXPECTED_BOM = "2026.12.00"
+EXPECTED_GRADLE = "9.9.3"
+EXPECTED_SDK = {"compileSdk": "37", "minSdk": "24", "targetSdk": "36"}
 
 MAX_FILE_LINES = 900  # 行数硬红线已取消（§2.2 改为 600 提示 / 900 强制拆分）
 TEMP_SUFFIXES = (".bak", ".orig", ".tmp", ".swp")
@@ -526,11 +524,6 @@ def rule_dependencies():
                     f"未在根构建脚本解析到 {label} 版本声明，请人工核对。", "")
 
     if app_text is not None:
-        m = re.search(r'kotlinCompilerExtensionVersion\s*=\s*"([^"]+)"', app_text)
-        if m and m.group(1) != EXPECTED_COMPILER:
-            add(rule, "FAIL", rel_of(app_gradle), 0,
-                f"Compose Compiler 版本被改动：{m.group(1)}（基线 {EXPECTED_COMPILER}）。",
-                f"恢复为 {EXPECTED_COMPILER}。")
         m = re.search(r"compose-bom:([0-9.]+)", app_text)
         if m and m.group(1) != EXPECTED_BOM:
             add(rule, "FAIL", rel_of(app_gradle), 0,

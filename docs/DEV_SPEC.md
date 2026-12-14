@@ -9,14 +9,14 @@
 
 | 项 | 值 |
 |---|---|
-| 语言 | Kotlin 1.9.24 |
-| Compose Compiler | 1.5.14 |
-| Compose BOM | 2024.06.00 |
-| AGP | 8.5.0 / Gradle 8.7 |
-| compileSdk / targetSdk | 34 |
+| 语言 | Kotlin 2.5.0（AGP 9 内置 Kotlin，不再使用 `org.jetbrains.kotlin.android` 插件） |
+| Compose BOM | 2026.12.00（androidx compose 1.13.x） |
+| AGP / Gradle | 9.5.3 / 9.9.3 |
+| compileSdk / targetSdk | 37.2（`compileSdk = 37` + `compileSdkMinor = 2`）/ 36 |
+| buildTools | 36.0.0 |
 | minSdk | 24 |
 | JDK | 17 |
-| 依赖 | **白名单制**（见下方 §1.1）。基础白名单：`core-ktx`、`activity-compose`、`lifecycle-runtime-compose`、`lifecycle-viewmodel-compose`、`compose.ui`、`foundation`、`material3`、`ui-tooling-preview`；`debugImplementation("androidx.compose.ui:ui-tooling")` 仅 debug。已登记的产品级依赖见 §1.1 |
+| 依赖 | **白名单制**（见下方 §1.1）。基础白名单：`core-ktx`、`activity-compose`、`compose.ui`、`foundation`、`material3`、`ui-tooling-preview`；`debugImplementation("androidx.compose.ui:ui-tooling")` 仅 debug。已登记的产品级依赖见 §1.1 |
 
 ### 1.1 依赖白名单（用户已授权解禁，2026-12-14 起生效）
 
@@ -29,7 +29,7 @@
 | `org.jetbrains:annotations`（传递） | 26.1.0 | backdrop 传递依赖，编译期注解 | ~0 |
 | `org.jetbrains.compose.*`（传递） | 1.13.x | backdrop 传递依赖（foundation/ui/ui-graphics） | 含在上项 |
 
-注：backdrop 要求 Compose 1.13+ / compileSdk 37+，接入须与工具链升级同批进行；在升级落地前**不得**把该坐标写进 `app/build.gradle.kts`（会解析失败）。
+注：backdrop 要求 Compose 1.13+ / compileSdk 37+，本批已随工具链升级落地，坐标已写入 `app/build.gradle.kts`。Paparazzi 1.3.5 仅支持 AGP 8.x，已随升级移除（出图改由 CI emulator 截图链路接手）。
 
 **禁止**引入 material-icons-extended、navigation-compose、hilt、dagger、accompanist。**所有图标一律用 `ui/common/Icons.kt` 里自绘的 `Ico.*`（§5 全表 41 个），禁止使用 `material-icons` 的 `Icons.*`**——两套图标混用会造成同一图形两种粗细，属于重复实现。
 

@@ -27,10 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +54,8 @@ import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SheetHead
 import com.focus.app.ui.common.a11y
+import com.focus.app.ui.shell.SetSheet
+import com.focus.app.ui.shell.UiBridge
 
 // 原型 L747/L764 订阅·智能提醒底色；L754 学习底色；L759/L760/L774 通知·声音·评价底色（一次性品牌色，不进 Tok）
 private val BrandPurple = Color(0xFFB44BE0)
@@ -66,8 +65,6 @@ private val BrandRed = Color(0xFFE8474C)
 private val PromoGoldFrom = Color(0xFFF7DC8F)
 private val PromoGoldTo = Color(0xFFF4B53E)
 private val PromoBtnText = Color(0xFF7A4E00)
-
-private enum class Sheet { None, Session, Theme }
 
 private data class LangOption(val lang: Lang, val label: Int)
 private val langOptions = listOf(
@@ -80,10 +77,10 @@ private val langOptions = listOf(
 @Composable
 internal fun SettingsScreen(
     st: AppState,
+    bridge: UiBridge,
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
-    var sheet by remember { mutableStateOf(Sheet.None) }
     Box(mod) {
         Column(
             modifier = Modifier
@@ -124,7 +121,7 @@ internal fun SettingsScreen(
             GroupHeader(stringResource(R.string.set_general_group))
             SetGroup {
                 SetRow({ Ico.Hourglass(tint = Color.White) }, LocalPalette.current.accent, R.string.set_session,
-                    trailing = { GoalValue(st) }, onClick = { sheet = Sheet.Session })
+                    trailing = { GoalValue(st) }, onClick = { bridge.setSheet.value = SetSheet.Session })
                 SetRow({ Ico.Bell(tint = Color.White) }, BrandRed, R.string.set_notifications,
                     trailing = { ReminderSwitch(st) },
                     onClick = { st.setReminders(!st.reminders) })
@@ -133,7 +130,7 @@ internal fun SettingsScreen(
                 SetRow({ Ico.Bars(tint = Color.White) }, LocalPalette.current.accent, R.string.set_activity,
                     onClick = { st.setTab(Route.Activity) })
                 SetRow({ Ico.Sun(tint = Color.White) }, LocalPalette.current.accent, R.string.set_appearance,
-                    trailing = { AppearanceSwatch(st) }, onClick = { sheet = Sheet.Theme })
+                    trailing = { AppearanceSwatch(st) }, onClick = { bridge.setSheet.value = SetSheet.Theme })
                 SetRow({ Ico.Realtime(tint = Color.White) }, LocalPalette.current.accent, R.string.set_live_activity,
                     onClick = { st.showHint("live_activity") })
                 SetRow({ Ico.Alarm(tint = Color.White) }, BrandPurple, R.string.set_smart_reminder, divider = false,
@@ -152,12 +149,19 @@ internal fun SettingsScreen(
 
             VersionFooter()
         }
+    }
+}
 
-        when (sheet) {
-            Sheet.Session -> SessionSheet(st) { sheet = Sheet.None }
-            Sheet.Theme -> ThemeSheet(st) { sheet = Sheet.None }
-            Sheet.None -> Unit
-        }
+/**
+ * 设置偏好底部弹层（浮层挂载）：时段目标 / 主题。
+ * 由外壳 [GlassOverlayLayer] 在浮层子树内调用，状态读 [bridge]。
+ */
+@Composable
+internal fun SettingsPopups(st: AppState, bridge: UiBridge) {
+    when (bridge.setSheet.value) {
+        SetSheet.Session -> SessionSheet(st) { bridge.setSheet.value = SetSheet.None }
+        SetSheet.Theme -> ThemeSheet(st) { bridge.setSheet.value = SetSheet.None }
+        SetSheet.None -> Unit
     }
 }
 

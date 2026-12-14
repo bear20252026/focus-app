@@ -16,10 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +35,7 @@ import com.focus.app.core.isoToMs
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
+import com.focus.app.ui.shell.UiBridge
 
 /**
  * 任务详情 / 新建草稿（detail-new）。
@@ -49,21 +48,27 @@ import com.focus.app.ui.common.a11y
 internal fun TaskDetail(
     st: AppState,
     route: Route.Detail,
+    bridge: UiBridge,
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
     val palette = LocalPalette.current
     val existing = route.taskId?.let { st.taskById(it) }
 
-    var draft by remember(route.taskId) {
-        mutableStateOf(
-            existing?.let {
+    // 草稿由外壳桥接持有：内容表单与底部弹层回填同读一份，弹层挂在浮层子树。
+    LaunchedEffect(route.taskId) {
+        if (bridge.draft.value == null) {
+            bridge.draft.value = existing?.let {
                 TaskDraft(it.title, it.note, it.due, it.segments, it.minutes)
-            } ?: TaskDraft("", "", null, 0, 25),
-        )
+            } ?: TaskDraft("", "", null, 0, 25)
+        }
     }
-    var sub by remember { mutableStateOf<String?>(null) }
+    val draft = bridge.draft.value ?: TaskDraft("", "", null, 0, 25)
     val canSave = draft.title.trim().isNotEmpty()
+
+    fun updateDraft(transform: (TaskDraft) -> TaskDraft) {
+        bridge.draft.value = transform(draft)
+    }
 
     fun save() {
         val d = draft.copy(title = draft.title.trim())
@@ -149,14 +154,14 @@ internal fun TaskDetail(
             value = draft.title,
             placeholder = stringResource(R.string.detail_placeholder_title),
             multiline = false,
-            onChange = { draft = draft.copy(title = it) },
+            onChange = { updateDraft { d -> d.copy(title = it) } },
         )
         DraftField(
             label = stringResource(R.string.detail_label_note),
             value = draft.note,
             placeholder = stringResource(R.string.detail_placeholder_note),
             multiline = true,
-            onChange = { draft = draft.copy(note = it) },
+            onChange = { updateDraft { d -> d.copy(note = it) } },
         )
 
         // 参数芯片：到期日 / 分配时段 / 持续时间
@@ -169,7 +174,7 @@ internal fun TaskDetail(
                 label = dueLabel,
                 active = draft.due != null,
                 icon = { Ico.Calendar(size = 18.dp, tint = palette.accent) },
-                onClick = { sub = "due" },
+                onClick = { bridge.detailSub.value = "due" },
             )
             DraftChip(
                 label = if (draft.segments > 0) {
@@ -179,13 +184,13 @@ internal fun TaskDetail(
                 },
                 active = draft.segments > 0,
                 icon = { Ico.Pie(size = 18.dp, tint = palette.accent) },
-                onClick = { sub = "alloc" },
+                onClick = { bridge.detailSub.value = "alloc" },
             )
             DraftChip(
                 label = stringResource(R.string.detail_chip_dur),
                 active = true,
                 icon = { Ico.Clock(size = 18.dp, tint = palette.accent) },
-                onClick = { sub = "dur" },
+                onClick = { bridge.detailSub.value = "dur" },
             )
         }
 
@@ -197,26 +202,35 @@ internal fun TaskDetail(
         )
         DraftActivityCard(st, existing?.id)
     }
+}
 
-    when (sub) {
+/**
+ * 详情底部弹层（浮层挂载）：到期日 / 时段分配 / 持续时长。
+ * 由外壳 [GlassOverlayLayer] 在浮层子树内调用，草稿读 [bridge]，回填写回同一份。
+ */
+@Composable
+internal fun DetailPopups(st: AppState, bridge: UiBridge) {
+    val draft = bridge.draft.value ?: TaskDraft("", "", null, 0, 25)
+    when (bridge.detailSub.value) {
         "due" -> DueSheet(
             st = st,
             currentDue = draft.due,
-            onPick = { draft = draft.copy(due = it) },
-            onDismiss = { sub = null },
+            onPick = { bridge.draft.value = draft.copy(due = it) },
+            onDismiss = { bridge.detailSub.value = null },
         )
         "alloc" -> AllocSheet(
             currentSegs = draft.segments,
-            onPick = { draft = draft.copy(segments = it) },
-            onDismiss = { sub = null },
+            onPick = { bridge.draft.value = draft.copy(segments = it) },
+            onDismiss = { bridge.detailSub.value = null },
         )
         "dur" -> DurSheet(
             focus = draft.minutes,
             short = 5,
             long = 20,
-            onConfirm = { focus, _, _ -> draft = draft.copy(minutes = focus) },
-            onDismiss = { sub = null },
+            onConfirm = { focus, _, _ -> bridge.draft.value = draft.copy(minutes = focus) },
+            onDismiss = { bridge.detailSub.value = null },
         )
+        else -> Unit
     }
 }
 

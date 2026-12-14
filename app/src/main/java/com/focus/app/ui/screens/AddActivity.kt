@@ -35,11 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -59,6 +56,7 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.core.Tok
+import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.GlassIntensity
@@ -84,6 +82,7 @@ internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
 internal fun ActivityAddScreen(
     st: AppState,
     onClose: () -> Unit,
+    bridge: UiBridge,
     initialOverlay: AddOverlay = AddOverlay.NONE,
     initialKind: String? = null,
     initialDiscard: Boolean = false,
@@ -91,34 +90,49 @@ internal fun ActivityAddScreen(
 ) {
     val palette = LocalPalette.current
 
-    var kind by remember { mutableStateOf(initialKind ?: Record.KIND_FOCUS) }
-    var startMs by remember { mutableStateOf(st.now) }
-    var endMs by remember { mutableStateOf(startMs + defaultMinutes(kind, st) * 60_000L) }
-    var overlay by remember { mutableStateOf(initialOverlay) }
-    var dirty by remember { mutableStateOf(false) }
-    var discardAsked by remember { mutableStateOf(initialDiscard) }
+    // 类型 / 起止时间 / 脏标记 / 浮层形态由外壳桥接持有：内容表单与浮层同读一份。
+    LaunchedEffect(Unit) {
+        if (bridge.addStartMs.value == 0L) {
+            val k = initialKind ?: Record.KIND_FOCUS
+            bridge.addKind.value = k
+            bridge.addStartMs.value = st.now
+            bridge.addEndMs.value = bridge.addStartMs.value + defaultMinutes(k, st) * 60_000L
+            bridge.addOverlay.value = initialOverlay
+            bridge.discardAsked.value = initialDiscard
+        }
+    }
     val workRows = remember { mutableStateListOf("") }
 
-    fun markDirty() { dirty = true }
+    fun markDirty() { bridge.addDirty.value = true }
 
     fun pickKind(next: String) {
-        kind = next
-        endMs = startMs + defaultMinutes(next, st) * 60_000L
-        overlay = AddOverlay.NONE
+        bridge.addKind.value = next
+        bridge.addEndMs.value = bridge.addStartMs.value + defaultMinutes(next, st) * 60_000L
+        bridge.addOverlay.value = AddOverlay.NONE
         markDirty()
     }
 
     fun setStart(ms: Long) {
-        startMs = ms
-        if (endMs <= startMs) endMs = startMs + 60_000L
+        bridge.addStartMs.value = ms
+        if (bridge.addEndMs.value <= bridge.addStartMs.value) {
+            bridge.addEndMs.value = bridge.addStartMs.value + 60_000L
+        }
         markDirty()
     }
 
     fun setEnd(ms: Long) {
-        endMs = ms
-        if (endMs <= startMs) endMs = startMs + 60_000L
+        bridge.addEndMs.value = ms
+        if (bridge.addEndMs.value <= bridge.addStartMs.value) {
+            bridge.addEndMs.value = bridge.addStartMs.value + 60_000L
+        }
         markDirty()
     }
+
+    val kind = bridge.addKind.value
+    val startMs = bridge.addStartMs.value
+    val endMs = bridge.addEndMs.value
+    val overlay = bridge.addOverlay.value
+    val dirty = bridge.addDirty.value
 
     Column(
         Modifier
@@ -131,7 +145,7 @@ internal fun ActivityAddScreen(
     ) {
         // ---- 顶栏：左 X / 中标题 / 右保存对勾 ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(onClick = { if (dirty) discardAsked = true else onClose() },
+            CircleBtn(onClick = { if (dirty) bridge.discardAsked.value = true else onClose() },
                 desc = stringResource(R.string.common_close)) {
                 Ico.X(tint = Tok.ink)
             }
@@ -169,9 +183,9 @@ internal fun ActivityAddScreen(
 
             Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 DateRow(stringResource(R.string.act_add_start_date), st.lang, startMs,
-                    active = overlay == AddOverlay.WHEEL_START) { overlay = AddOverlay.WHEEL_START }
+                    active = overlay == AddOverlay.WHEEL_START) { bridge.addOverlay.value = AddOverlay.WHEEL_START }
                 DateRow(stringResource(R.string.act_add_end_date), st.lang, endMs,
-                    active = overlay == AddOverlay.WHEEL_END) { overlay = AddOverlay.WHEEL_END }
+                    active = overlay == AddOverlay.WHEEL_END) { bridge.addOverlay.value = AddOverlay.WHEEL_END }
             }
         }
 
@@ -181,8 +195,8 @@ internal fun ActivityAddScreen(
             TimelineDraft(startMs, endMs, kind) { deltaX ->
                 val mins = (deltaX / 44f).toInt()
                 if (mins != 0) {
-                    startMs += mins * 60_000L
-                    endMs += mins * 60_000L
+                    bridge.addStartMs.value += mins * 60_000L
+                    bridge.addEndMs.value += mins * 60_000L
                     markDirty()
                 }
             }
@@ -209,13 +223,50 @@ internal fun ActivityAddScreen(
         }
     }
 
+}
+
+/**
+ * 添加活动气泡菜单（浮层挂载）：类型下拉菜单 / 起止时间滚轮 / 放弃更改胶囊。
+ * 由外壳 [GlassOverlayLayer] 在浮层子树内调用，状态读 [bridge]，
+ * 弹出时底层内容仍可见（本轮纯色 / 白底，未接玻璃）。
+ */
+@Composable
+internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBridge) {
+    val palette = LocalPalette.current
+    val overlay = bridge.addOverlay.value
+    val startMs = bridge.addStartMs.value
+    val endMs = bridge.addEndMs.value
+
+    fun pickKind(next: String) {
+        bridge.addKind.value = next
+        bridge.addEndMs.value = bridge.addStartMs.value + defaultMinutes(next, st) * 60_000L
+        bridge.addOverlay.value = AddOverlay.NONE
+        bridge.addDirty.value = true
+    }
+
+    fun setStart(ms: Long) {
+        bridge.addStartMs.value = ms
+        if (bridge.addEndMs.value <= bridge.addStartMs.value) {
+            bridge.addEndMs.value = bridge.addStartMs.value + 60_000L
+        }
+        bridge.addDirty.value = true
+    }
+
+    fun setEnd(ms: Long) {
+        bridge.addEndMs.value = ms
+        if (bridge.addEndMs.value <= bridge.addStartMs.value) {
+            bridge.addEndMs.value = bridge.addStartMs.value + 60_000L
+        }
+        bridge.addDirty.value = true
+    }
+
     // ---- 浮层：类型下拉菜单（从图标右侧生长）；点遮罩收回 ----
     AnimatedVisibility(
         visible = overlay == AddOverlay.KIND_MENU,
         enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.92f),
         exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.94f),
     ) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { overlay = AddOverlay.NONE } }) {
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { bridge.addOverlay.value = AddOverlay.NONE } }) {
             Column(
                 Modifier
                     .padding(start = 108.dp, top = 186.dp)
@@ -239,12 +290,12 @@ internal fun ActivityAddScreen(
         enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.94f),
         exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.96f),
     ) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { overlay = AddOverlay.NONE } }) {
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { bridge.addOverlay.value = AddOverlay.NONE } }) {
             TimeWheel(
                 current = if (overlay == AddOverlay.WHEEL_START) startMs else endMs,
                 onPick = { picked ->
                     if (overlay == AddOverlay.WHEEL_START) setStart(picked) else setEnd(picked)
-                    overlay = AddOverlay.NONE
+                    bridge.addOverlay.value = AddOverlay.NONE
                 },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 296.dp),
             )
@@ -253,7 +304,7 @@ internal fun ActivityAddScreen(
 
     // ---- 浮层：放弃更改胶囊（从顶部滑下，确认后才丢弃退出） ----
     AnimatedVisibility(
-        visible = discardAsked,
+        visible = bridge.discardAsked.value,
         enter = slideInVertically(tween(300, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { -it } + fadeIn(tween(220)),
         exit = slideOutVertically(tween(220)) { -it } + fadeOut(tween(160)),
     ) {
