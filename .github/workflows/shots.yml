@@ -9,7 +9,7 @@ name: emulator-shots
 
 on:
   push:
-    branches: [main]
+    branches: [main, emulator-shots]
   pull_request:
   workflow_dispatch:
 
