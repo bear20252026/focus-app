@@ -86,7 +86,7 @@ internal fun SettingsScreen(
             modifier = Modifier
                 .verticalScroll(scroll)
                 .padding(
-                    PaddingValues(top = 70.dp, start = Tok.screenPadH,
+                    PaddingValues(top = 12.dp, start = Tok.screenPadH,
                         end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
                 ),
         ) {

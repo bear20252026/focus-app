@@ -96,7 +96,7 @@ internal fun TaskDetail(
             .verticalScroll(scroll)
             .fillMaxWidth()
             .padding(
-                top = Tok.screenPadTop,
+                top = 12.dp,
                 start = Tok.screenPadH,
                 end = Tok.screenPadH,
                 bottom = Tok.screenPadBottomNoNav,

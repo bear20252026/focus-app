@@ -5,18 +5,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,18 +57,17 @@ internal fun OnboardingScreen(
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
-    val screenH = LocalConfiguration.current.screenHeightDp.dp
-    Box(modifier = mod.fillMaxWidth().height(screenH).background(Tok.card)) {
+    Box(modifier = mod.fillMaxSize().background(Tok.card)) {
         OnbDeco(Modifier.fillMaxWidth().height(230.dp))
         Column(
-            Modifier.fillMaxSize().padding(
-                start = 26.dp, end = 26.dp, top = 176.dp,
-                bottom = Tok.screenPadBottomNoNav,
-            ),
+            Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(start = 26.dp, end = 26.dp, top = 176.dp),
         ) {
             when (st.onboardStep) {
-                0 -> ColorStep(st)
-                1 -> IconStep(st)
+                0 -> ColorStep(st, scroll)
+                1 -> IconStep(st, scroll)
                 else -> DoneStep(st)
             }
         }
@@ -114,24 +112,28 @@ private fun OnbDeco(mod: Modifier = Modifier) {
 
 /** 步骤 0：12 色主题圆点，顺序取 Palette.HEXES，选中即全局联动。 */
 @Composable
-private fun ColorStep(st: AppState) {
+private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
     val colorDesc = stringResource(R.string.onb_color_desc)
     Column(Modifier.fillMaxSize()) {
-        StepTitle(stringResource(R.string.onb_title_color))
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            Modifier.weight(1f).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(26.dp),
         ) {
-            Palette.HEXES.chunked(3).forEachIndexed { row, rowColors ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                    rowColors.forEachIndexed { col, _ ->
-                        val i = row * 3 + col
-                        Swatch(Palette.THEMES[i].accent, st.themeIndex == i, colorDesc) { st.setTheme(i) }
+            StepTitle(stringResource(R.string.onb_title_color))
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp),
+            ) {
+                Palette.HEXES.chunked(3).forEachIndexed { row, rowColors ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                        rowColors.forEachIndexed { col, _ ->
+                            val i = row * 3 + col
+                            Swatch(Palette.THEMES[i].accent, st.themeIndex == i, colorDesc) { st.setTheme(i) }
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
         OnbDots(st.onboardStep)
         OnbPill(stringResource(R.string.onb_next)) { st.setOnboardStep(1) }
     }
@@ -155,31 +157,32 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
 
 /** 步骤 1：三枚应用图标候选，选中写入全局 appIcon 并即时切换桌面图标。 */
 @Composable
-private fun IconStep(st: AppState) {
+private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
     val context = LocalContext.current
     Column(Modifier.fillMaxSize()) {
-        StepTitle(stringResource(R.string.onb_title_icon))
-        Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(3) { i ->
-                IconOption(st.appIcon == i, iconDesc, {
-                    st.setAppIcon(i)
-                    LauncherIcon.apply(context, i)
-                    Toast.makeText(context, R.string.app_icon_switched, Toast.LENGTH_SHORT).show()
-                }) { AppIcon(i) }
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            StepTitle(stringResource(R.string.onb_title_icon))
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(3) { i ->
+                    IconOption(st.appIcon == i, iconDesc, {
+                        st.setAppIcon(i)
+                        LauncherIcon.apply(context, i)
+                        Toast.makeText(context, R.string.app_icon_switched, Toast.LENGTH_SHORT).show()
+                    }) { AppIcon(i) }
+                }
             }
+            Text(
+                stringResource(R.string.onb_icon_more),
+                fontSize = Tok.fsSub, color = Tok.sub, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            )
         }
-        Spacer(Modifier.weight(1f))
-        Text(
-            stringResource(R.string.onb_icon_more),
-            fontSize = Tok.fsSub, color = Tok.sub, textAlign = TextAlign.Center,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
-        )
         OnbDots(st.onboardStep)
         OnbPill(stringResource(R.string.onb_next)) { st.setOnboardStep(2) }
     }

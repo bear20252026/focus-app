@@ -15,6 +15,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +70,7 @@ import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
+import com.focus.app.core.Motion
 import com.focus.app.core.NotoSc
 import com.focus.app.core.Record
 import com.focus.app.core.Repo
@@ -172,16 +176,30 @@ internal fun ActivityShareSheet(st: AppState, onClose: () -> Unit) {
             }
         }
 
-        PillBtn(
-            text = stringResource(R.string.act_share_share),
-            onClick = {
-                runCatching {
-                    val uri = persistShareImage(ctx, renderShareImage(ctx, st), st.now)
-                    launchShare(ctx, buildShareSpec(summary, uri))
-                }.onFailure { Log.w("ActivityShare", "share failed", it) }
-            },
-            mod = Modifier.fillMaxWidth().padding(top = 18.dp),
-        )
+        val shareInteraction = remember { MutableInteractionSource() }
+        val sharePressed by shareInteraction.collectIsPressedAsState()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .padding(top = 18.dp)
+                .height(54.dp)
+                .scale(if (sharePressed) Motion.pressScale else 1f)
+                .clip(RoundedCornerShape(50))
+                .background(Tok.fabBlue)
+                .clickable(interactionSource = shareInteraction, indication = null, onClick = {
+                    runCatching {
+                        val uri = persistShareImage(ctx, renderShareImage(ctx, st), st.now)
+                        launchShare(ctx, buildShareSpec(summary, uri))
+                    }.onFailure { Log.w("ActivityShare", "share failed", it) }
+                }),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.act_share_share),
+                fontSize = 18.sp, fontWeight = Tok.w600, color = Color.White,
+            )
+        }
     }
 }
 
@@ -545,7 +563,7 @@ internal fun YearOverviewScreen(
         mod
             .verticalScroll(scroll)
             .padding(
-                top = Tok.screenPadTop, start = 16.dp, end = 16.dp,
+                top = 12.dp, start = 16.dp, end = 16.dp,
                 bottom = Tok.screenPadBottomNoNav,
             ),
     ) {

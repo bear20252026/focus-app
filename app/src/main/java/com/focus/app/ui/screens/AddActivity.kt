@@ -162,8 +162,15 @@ internal fun ActivityAddScreen(
         // ---- 该时段 ----
         SectionLabel(stringResource(R.string.act_add_section_period))
         Card(Modifier.padding(bottom = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { bridge.addOverlay.value = AddOverlay.KIND_MENU },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 KindRing(kind)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically,

@@ -41,6 +41,7 @@
 | B1 | 四页 pager，左右相邻页露出 peek | ✅ 已对齐 | `HorizontalPager`（`rememberPagerState(pageCount = {4})`），`contentPadding` 横 8dp + `pageSpacing` 16dp，两侧露出邻页边缘；设计稿卡片宽 375dp、侧露约 7.5dp |
 | B2 | 底部 4 圆点，选中态随页切换 | ✅ 已对齐 | 圆点直径 7dp、中心间距 ~15.4dp；选中 `Tok.ink`，未选 `Tok.faint`；绑定 `pagerState.currentPage` |
 | B3 | 全宽蓝色「共享」胶囊按钮 | ✅ 已对齐 | 复用 `PillBtn`，`fillMaxWidth()`，高 62dp，`Tok.fabBlue` 底、白字；文案 `act_share_share`（共享 / Share） |
+| B3b | 弹层顶部拖拽手柄 | ✅ 已对齐 | SheetScaffold 顶部居中 36×5dp 灰色胶囊（`Tok.muted`），与设计稿 `_1` 头部一致 |
 | B4a | 引语卡：衬线斜体引语 + 作者/副标题 | ✅ 基本对齐 | 蓝底渐变卡；副标题 `✨ 今天`（✨ 无对应字形，用 `Ico.Star` 顶替，见偏差说明）；引语 `QuoteFamily` + `FontStyle.Italic`，`Tok.quote` 17.5sp；底部两列统计 |
 | B4b | 圆环卡：环 + 中心数字/图标 | ✅ 已对齐 | 三层同心环（`accentRing` 外圈 / 白中环 / 白心），中心 `Ico.Lamp` 蓝色；底部两列当日统计 |
 | B4c | 进度卡：大圆环 + 0 状态 | ✅ 已对齐 | 白底卡；Track 环 `accentRing` 描边 14dp，中心 `accent` 数字（当日时段数），下方空态提示 `act_share_hint` |

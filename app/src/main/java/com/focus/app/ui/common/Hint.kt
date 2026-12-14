@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,7 +70,7 @@ fun HintBar(st: AppState, modifier: Modifier = Modifier) {
     }
     if (!visible) return
     Box(
-        modifier.fillMaxSize().padding(top = 60.dp),
+        modifier.fillMaxSize().statusBarsPadding().padding(top = 12.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Row(

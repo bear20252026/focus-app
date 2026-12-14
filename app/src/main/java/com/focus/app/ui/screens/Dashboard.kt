@@ -72,7 +72,7 @@ internal fun DashboardScreen(
             .verticalScroll(scroll)
             .padding(
                 PaddingValues(
-                    top = Tok.screenPadTop, start = 20.dp,
+                    top = 12.dp, start = 20.dp,
                     end = 20.dp, bottom = Tok.screenPadBottom,
                 ),
             ),

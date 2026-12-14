@@ -65,7 +65,7 @@ internal fun TaskListScreen(
             .verticalScroll(scroll)
             .fillMaxWidth()
             .padding(
-                top = Tok.screenPadTop, start = Tok.screenPadH,
+                top = 12.dp, start = Tok.screenPadH,
                 end = Tok.screenPadH, bottom = Tok.screenPadBottom,
             ),
     ) {

@@ -57,7 +57,7 @@ internal fun TasksOverviewScreen(
                 .verticalScroll(scroll)
                 .fillMaxWidth()
                 .padding(
-                    top = Tok.screenPadTop,
+                    top = 12.dp,
                     start = 20.dp,
                     end = 20.dp,
                     bottom = Tok.screenPadBottom,
@@ -76,8 +76,8 @@ internal fun TasksOverviewScreen(
                 fontWeight = Tok.w900,
                 letterSpacing = Tok.lsH1,
                 color = Tok.ink,
-                // 设计稿：标题墨迹左 17（卡片左 20），纵向墨顶 110.7、下方到卡片 27.6
-                modifier = Modifier.offset(x = (-3).dp).padding(start = 0.dp, top = 7.6.dp, bottom = 19.9.dp),
+                // 标题与卡片纵向间距取整：上 8dp、下 20dp（旧稿 7.6 / 19.9 已归一为整数）。
+                modifier = Modifier.offset(x = (-3).dp).padding(start = 0.dp, top = 8.dp, bottom = 20.dp),
             )
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 StatCard(
@@ -128,13 +128,13 @@ internal fun TasksOverviewScreen(
     }
 }
 
-/** 已删除入口：整行白色圆角卡（L16 T423 W358 H52.3，圆角 24）。 */
+/** 已删除入口：整行白色圆角卡（高 52dp，圆角 24）。 */
 @Composable
 private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.3.dp)
+            .height(52.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Tok.card)
             .a11y(R.string.tasks_trash_desc)
@@ -190,7 +190,7 @@ private fun StatCard(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
     ) {
-        Box(Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 5.6.dp)) {
+        Box(Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 6.dp)) {
             icon()
         }
         Text(

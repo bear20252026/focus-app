@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,13 +24,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,33 +60,61 @@ import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.a11y
 
-/** 活动页组装：顶栏 + 标题 + 各展示卡（纯展示块见 ActivityParts.kt）。所有时间与数字均由 [st] 派生。 */
+/**
+ * 活动页组装：固定前景 Header（顶栏行 + 大标题 + 正序日期条）+ 独立滚动内容区。
+ * Header 不随内容滚动；卡片上滑时从日期条下沿的渐变羽化处穿过。所有时间与数字均由 [st] 派生。
+ *
+ * 备注：Header 顶部状态栏 inset 由 AppShell（线 A）统一注入，本屏不自行加 statusBarsPadding；
+ * 顶部 46dp 占位沿用 [Tok.screenPadTop]，待线 A insets 化后收口。
+ */
 @Composable
 internal fun ActivityScreen(
     st: AppState,
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
-    Column(
-        modifier = mod
-            .verticalScroll(scroll)
-            .padding(PaddingValues(
-                top = Tok.screenPadTop, start = Tok.screenPadH,
-                end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-            )),
-    ) {
-        ActivityTopBar(st)
-        Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
-            color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
-            modifier = Modifier.padding(vertical = 8.dp))
-        WeekStrip(st)
-        GoalCard(st)
-        SummaryCard(st)
-        RecentCard(st)
-        TaskActivityCard(st)
-        ActivityTimelineCard(st)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
-        BottomPills(st)
+    val density = LocalDensity.current
+    // Header 实测高度：内容列顶部占位同高，首屏卡片不被固定 Header 遮挡。
+    var headerHeight by remember { mutableStateOf(0.dp) }
+
+    Box(mod.fillMaxSize()) {
+        // 内容层：独立垂直滚动，卡片从 Header 下方穿过。
+        Column(
+            modifier = Modifier
+                .verticalScroll(scroll)
+                .padding(PaddingValues(
+                    top = headerHeight, start = Tok.screenPadH,
+                    end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                )),
+        ) {
+            GoalCard(st)
+            SummaryCard(st)
+            RecentCard(st)
+            TaskActivityCard(st)
+            ActivityTimelineCard(st)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
+            BottomPills(st)
+        }
+
+        // 固定前景 Header：顶栏行 / 大标题 / 日期条；滚动时位置完全不动。
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Tok.bg)
+                .onGloballyPositioned { headerHeight = with(density) { it.size.height.toDp() } },
+        ) {
+            Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
+                .padding(top = Tok.screenPadTop)) {
+                ActivityTopBar(st)
+                Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
+                    color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
+                    modifier = Modifier.padding(vertical = 8.dp))
+                WeekStrip(st)
+            }
+            // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
+            Box(Modifier.fillMaxWidth().height(24.dp)
+                .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
+        }
     }
 }
 

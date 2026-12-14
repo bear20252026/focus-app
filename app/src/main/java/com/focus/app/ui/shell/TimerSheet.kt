@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,7 +85,8 @@ internal fun TimerSheet(st: AppState) {
         Column(
             Modifier
                 .matchParentSize()
-                .padding(top = Tok.screenPadTop)
+                .statusBarsPadding()
+                .padding(top = 12.dp)
                 .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
                 .background(Tok.card)
                 .graphicsLayer { translationY = sheetY.toPx() + dragY }
@@ -188,7 +191,7 @@ internal fun TimerSheet(st: AppState) {
 
             Spacer(Modifier.weight(1f))
             Row(
-                Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 44.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 34.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

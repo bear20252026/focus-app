@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -52,7 +54,6 @@ import com.focus.app.ui.common.FocusFab
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SquareBtn
-import com.focus.app.ui.common.StatusBar
 import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.ui.screens.AddActivityPopups
@@ -175,6 +176,9 @@ private fun ScreenContentLayer(
         Box(
             Modifier
                 .fillMaxSize()
+                // 统一注入系统状态栏 inset：所有路由的内容列从真状态栏下方开始；
+                // 浮层（吸顶栏 / 计时面板 / 提示行）各自再按自身层级避让。
+                .statusBarsPadding()
                 // 出图：布局完成后记录“真正生效”的滚动量（越界会被 clamp），供拼接精确裁边
                 .then(if (captureMode) Modifier.onGloballyPositioned { CaptureProbe.maxScroll = scroll.value } else Modifier)
                 .graphicsLayer {
@@ -210,8 +214,7 @@ private fun GlassOverlayLayer(
     bridge: UiBridge,
 ) {
     Box(Modifier.fillMaxSize()) {
-        // 自绘状态栏：所有屏幕共享，覆盖在内容顶部；系统状态栏已在 MainActivity 隐藏。
-        StatusBar(st)
+        // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
         // 吸顶顶栏：浮层内落地，背景透明，内容从其下方穿过。
         StickyTopBar(st, bridge, scroll)
@@ -223,7 +226,12 @@ private fun GlassOverlayLayer(
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = 154.7.dp),
+                        .navigationBarsPadding()
+                        // 悬浮钮悬在展开态计时胶囊之上：胶囊底距 + 胶囊高 + 间隙，取值自 Tok，不写死小数坐标。
+                        .padding(
+                            end = 16.dp,
+                            bottom = Tok.capExpandedBottom + Tok.capExpandedHeight + 16.dp,
+                        ),
                 ) {
                     FocusFab(
                         onClick = { st.push(Route.Detail(null, true)) },
@@ -300,7 +308,7 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(top = 44.dp)
+            .statusBarsPadding()
             .height(46.dp)
             .graphicsLayer {
                 this.alpha = alpha

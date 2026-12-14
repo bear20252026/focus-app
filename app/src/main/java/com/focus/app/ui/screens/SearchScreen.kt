@@ -70,7 +70,7 @@ internal fun SearchScreen(
             Modifier
                 .verticalScroll(scroll)
                 .fillMaxWidth()
-                .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH, bottom = 120.dp),
+                .padding(top = 12.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = 120.dp),
         ) {
             Segmented(
                 options = listOf(

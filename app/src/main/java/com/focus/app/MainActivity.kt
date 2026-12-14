@@ -1,12 +1,12 @@
 package com.focus.app
 
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.activity.enableEdgeToEdge
 import com.focus.app.core.AppState
 import com.focus.app.core.CrashLog
 import com.focus.app.core.FocusTheme
@@ -36,14 +36,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashLog.install(applicationContext)
         CrashLog.showLastIfAny(this)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        // 自绘状态栏替代系统栏：隐藏系统状态栏，避免真机上系统栏压内容。
-        runCatching {
-            WindowInsetsControllerCompat(window, window.decorView).apply {
-                hide(WindowInsetsCompat.Type.statusBars())
-                isAppearanceLightStatusBars = true
-            }
-        }
+        // 真·边到边：系统状态栏 / 导航栏保留可见，浅底 + 深色图标；不再隐藏系统栏、不再自绘假状态栏。
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         val st = AppState(applicationContext)
         // 按持久化的 appIcon 落一次桌面图标；后续在引导页切换时即时应用。
         runCatching { LauncherIcon.apply(this, st.appIcon) }

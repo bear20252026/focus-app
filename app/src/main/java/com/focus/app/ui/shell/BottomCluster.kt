@@ -70,10 +70,10 @@ import com.focus.app.ui.common.hair
 /**
  * 底部导航 + 计时胶囊合并簇（唯一实现处）。
  * 几何取自 VISUAL_SPEC §3b 实测值（设计稿 1170×2532 = 390×844dp@3x，PIL 逐像素量出）：
- * - 胶囊：左右 22.3、bottom 92、高 47；左侧 58 圆环 + 内 48 白圆；时间 24sp w700 tabular；
+ * - 胶囊：左右 22、bottom 92、高 47；左侧 58 圆环 + 内 48 白圆；时间 24sp w700 tabular；
  *   省略号 34×40；播放 44×44。
- * - 导航 pill：left 21.7、bottom 21、高 62、宽 277；3 tab 各约 92；选中底 #EEF0F3 / 文字 #111 w600 / 图标 accent。
- * - 搜索圆钮：62×62、right 21.7、与 pill 间隙 8、同阴影。
+ * - 导航 pill：左右 22、bottom 21、高 62、展开态 weight(1f) 弹性让位；3 tab 各约 92；选中底 #EEF0F3 / 文字 #111 w600 / 图标 accent。
+ * - 搜索圆钮：62×62、right 22、与 pill 间隙 8、同阴影。
  * 滚动超过 [Motion.mergeThreshold] 进入合并态（.compactbar）。
  */
 @Composable
@@ -99,8 +99,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val widthSpec = TweenSpec<Dp>(durationMillis = NavWidthMs, easing = NavWidthEasing)
 
     // ---- 胶囊几何（展开 / 合并） ----
-    val capStart by animateDpAsState(if (compact) 86.dp else 22.3.dp, morphSpec)
-    val capEnd by animateDpAsState(if (compact) 92.dp else 22.3.dp, morphSpec)
+    val capStart by animateDpAsState(if (compact) 86.dp else 22.dp, morphSpec)
+    val capEnd by animateDpAsState(if (compact) 92.dp else 22.dp, morphSpec)
     val capBottom by animateDpAsState(if (compact) 14.dp else 92.dp, morphSpec)
     val capHeight by animateDpAsState(if (compact) 64.dp else 47.dp, morphSpec)
     val padH by animateDpAsState(if (compact) 10.dp else 14.dp, morphSpec)
@@ -118,13 +118,13 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val clusterBorder = hair(0.03f)
 
     Box(Modifier.fillMaxSize()) {
-        // ---- 导航条：bottom 21、左右 21.7、gap 8、高 62 ----
+        // ---- 导航条：bottom 21、左右 22、gap 8、高 62 ----
         Row(
             Modifier
                 .align(Alignment.BottomStart)
                 .padding(
-                    start = 21.7.dp,
-                    end = 21.7.dp,
+                    start = 22.dp,
+                    end = 22.dp,
                     bottom = 21.dp + with(density) { barsBottom.toDp() },
                 )
                 .height(62.dp)
@@ -134,7 +134,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
         ) {
             Box(
                 Modifier
-                    .then(if (compact) Modifier.size(62.dp) else Modifier.width(277.dp))
+                    .then(if (compact) Modifier.size(62.dp) else Modifier.weight(1f))
                     .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
                     .clip(RoundedCornerShape(50)),
             ) {

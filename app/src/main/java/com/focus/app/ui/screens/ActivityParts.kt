@@ -62,6 +62,14 @@ import com.focus.app.ui.common.enterFloat
 
 private const val DAY_MS = 86_400_000L
 
+// 待并入 Tokens（本文件内临时局部常量；收口后由 Tok 统一提供，禁止在其它屏幕散落自造）：
+//   goalArc  #E8823C  每日目标弧（采样自真机录屏 docs/shots/video/t22.png）
+//   goalFill #FBEADB  环内浅橙填充（同帧环心取色）
+//   goalNum  #E8823C  中心数字（与弧同色）
+private val GoalArcColor = Color(0xFFE8823C)
+private val GoalFillColor = Color(0xFFFBEADB)
+private val GoalNumColor = Color(0xFFE8823C)
+
 private val WeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
     R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
 
@@ -69,25 +77,35 @@ internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - i
 
 internal fun dayMsAt(base: DayInfo, index: Int): Long = base.ms - index * DAY_MS
 
-internal fun dayOfMonthAt(base: DayInfo, index: Int): Int =
-    LocaleHelper.isoDate(dayMsAt(base, index)).substring(8, 10).toInt()
-
+/**
+ * 本周日期条：正序 周日 → 周六（下标 0 = 周日 … 6 = 周六），今天落在其真实星期位。
+ * 今天为主题色实心圆 + 白字；过去日浅灰 [Tok.muted]，未来日更浅 [Tok.faint]。
+ * 七格 weight 等分、两端跟随屏幕安全边距，不横向裁切。
+ */
 @Composable
 internal fun WeekStrip(st: AppState) {
     val palette = LocalPalette.current
     val base = st.nowDate
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(7) { i ->
-            val isToday = i == 0
+        repeat(7) { w ->
+            val offset = w - base.weekdayIndex // w=0 周日；offset 0 = 今天，负 = 本周过去，正 = 未来
+            val dayMs = base.ms + offset * DAY_MS
+            val dayNum = LocaleHelper.isoDate(dayMs).substring(8, 10).toInt()
+            val isToday = offset == 0
+            val dayColor = when {
+                isToday -> palette.onAccent
+                offset > 0 -> Tok.muted   // 未来日更浅
+                else -> Tok.faint         // 过去日稍深
+            }
             Column(Modifier.weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(18.dp))
                 .then(if (isToday) Modifier.shadow(1.dp, RoundedCornerShape(18.dp)).background(Tok.card) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(WeekdayRes[weekdayAt(base, i)]), fontSize = 11.sp,
+                Text(stringResource(WeekdayRes[w]), fontSize = 11.sp,
                     color = if (isToday) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(top = 7.dp).size(38.dp).clip(CircleShape)
                     .background(if (isToday) palette.accent else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.act_day_fmt, dayOfMonthAt(base, i)), fontSize = 13.sp,
-                        fontWeight = Tok.w600, color = if (isToday) palette.onAccent else Tok.muted)
+                    Text(stringResource(R.string.act_day_fmt, dayNum), fontSize = 13.sp,
+                        fontWeight = Tok.w600, color = dayColor)
                 }
             }
         }
@@ -96,9 +114,11 @@ internal fun WeekStrip(st: AppState) {
 
 @Composable
 internal fun GoalCard(st: AppState) {
+    // 每日目标：进度按「今日」focus 时段数 / 目标值派生；数字来自真实记录，不写死。
+    val todayCount = st.summaryOf(st.nowDate).focus.count
     Card(Modifier.padding(top = 14.dp, bottom = 14.dp)) {
-        SectionHead(icon = { Ico.Star(tint = Tok.goalRing) }, title = stringResource(R.string.act_daily_goal))
-        val pct = minOf(1f, st.stats.sessions.toFloat() / st.goal.coerceAtLeast(1))
+        SectionHead(icon = { Ico.Star(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_daily_goal))
+        val pct = minOf(1f, todayCount.toFloat() / st.goal.coerceAtLeast(1))
         val anim by animateFloatAsState(pct, tween(Motion.tabInMs, easing = Motion.tabIn))
         Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(190.dp)) {
@@ -108,11 +128,11 @@ internal fun GoalCard(st: AppState) {
                     val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                     val style = Stroke(stroke, cap = StrokeCap.Round)
                     drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (anim > 0f) drawArc(Tok.goalRing, -90f, anim * 360f, false, topLeft, arcSize, style = style)
+                    if (anim > 0f) drawArc(GoalArcColor, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
-                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.goalInner),
+                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(GoalFillColor),
                     contentAlignment = Alignment.Center) {
-                    Text(st.stats.sessions.toString(), fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalRing)
+                    Text(todayCount.toString(), fontSize = 44.sp, fontWeight = Tok.w700, color = GoalNumColor)
                 }
             }
         }
@@ -122,7 +142,8 @@ internal fun GoalCard(st: AppState) {
 @Composable
 internal fun SummaryCard(st: AppState) {
     val ctx = LocalContext.current
-    val summary = st.rangeSummary(DateRange.ALL)
+    // 概要卡按「今天」聚合：Focus 时段 / 专注时间均来自当日真实记录（st.summaryOf）。
+    val summary = st.summaryOf(st.nowDate)
     Card(Modifier.padding(bottom = 14.dp)) {
         SectionHead(icon = { Ico.Pie(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_summary),
             trailing = { Chevron(color = Tok.faint, size = 14.dp) })
