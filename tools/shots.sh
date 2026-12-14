@@ -232,21 +232,15 @@ sleep 8
 
 # =============================================================================
 # 一、引导三步
-# 底部胶囊被短屏裁出语义树，dump 里找不到文案；按全宽胶囊几何反推：
-#   x = 屏宽/2；y = 屏高 - 距底 40dp - 胶囊高 62dp/2（dp×scale）。
+# 实测：step0 色板 4 行 + 标题 + 胶囊总高约 774dp，短屏 640dp 下底部胶囊被
+# 布局溢出裁出视口，dump 语义树里没有胶囊节点，点击落点落在色板上无法前进。
+# 因此 step1 选图标 / step2 完成态在当前构建不可达（线 B Onboarding 布局问题），
+# 记 MISSING；用「跳过」钮（desc=跳过，树内可见）落持久化标记进仪表板。
 # =============================================================================
-PILL_Y="$(awk -v h="$PHYS_H" -v s="$SCALE" 'BEGIN{printf "%d", h - 40*s - 31*s}')"
-PILL_X="$(awk -v w="$PHYS_W" 'BEGIN{printf "%d", w/2}')"
-
 shot "onboarding-color" "选择你的颜色" "引导 step0 选颜色"
-"$ADB" shell input tap "$PILL_X" "$PILL_Y"
-sleep "$SETTLE"; dump_state
-shot "onboarding-icon" "选择你的应用图标" "引导 step1 选图标"
-tap_node "应用图标选项" || true
-"$ADB" shell input tap "$PILL_X" "$PILL_Y"
-sleep "$SETTLE"; dump_state
-shot "onboarding-done" "设置完成" "引导 step2 完成态"
-tap_node "打开 Focus" || "$ADB" shell input tap "$PILL_X" "$PILL_Y"
+mark_unreachable "onboarding-icon" "选择你的应用图标" "不可达：step0 底部「下一步」胶囊被布局溢出裁出视口，dump 无节点、点击落空；属 Onboarding 布局问题（线 B），修布局后补拍"
+mark_unreachable "onboarding-done" "设置完成" "不可达：依赖 step1 前进，step1 不可达；同上"
+tap_node "跳过" || true
 sleep "$SETTLE"; dump_state
 
 # =============================================================================
