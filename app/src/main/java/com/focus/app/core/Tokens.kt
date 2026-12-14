@@ -125,6 +125,9 @@ object Tok {
     val shareCardTop = Color(0xFF67B1F9)
     val shareCardBottom = Color(0xFF84C1FA)
 
+    // ---- FAB / 主按钮实心蓝（§3c 实测 #54A4F8） ----
+    val fabBlue = Color(0xFF54A4F8)
+
     // ---- 页面与卡片尺寸 ----
     // 量自设计稿：状态栏区在 58 内，但顶栏圆钮实际顶边 47 → 内容顶距 46
     val screenPadTop = 46.dp

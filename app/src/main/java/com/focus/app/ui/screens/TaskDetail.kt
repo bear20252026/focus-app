@@ -129,7 +129,7 @@ internal fun TaskDetail(
                 Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(if (canSave) palette.accent else Color(0xFFE6E8EC))
+                    .background(if (canSave) palette.accent else Tok.hair)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -139,7 +139,7 @@ internal fun TaskDetail(
             ) {
                 Ico.Check(
                     size = 20.dp,
-                    tint = if (canSave) palette.onAccent else Color(0xFFA9AEB6),
+                    tint = if (canSave) palette.onAccent else Tok.faintStrong,
                 )
             }
         }

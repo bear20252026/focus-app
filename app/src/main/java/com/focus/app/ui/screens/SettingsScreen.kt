@@ -62,9 +62,9 @@ import com.focus.app.ui.common.a11y
 private val BrandPurple = Color(0xFFB44BE0)
 private val BrandOrange = Color(0xFFF08A2C)
 private val BrandRed = Color(0xFFE8474C)
-// 原型 L325 推广卡渐变；L328 按钮文字色
-private val PromoGoldFrom = Color(0xFFF7C14B)
-private val PromoGoldTo = Color(0xFFEFA82C)
+// 推广卡渐变（§3c 实测订阅卡 #F7DC8F → #F4B53E）；按钮文字色
+private val PromoGoldFrom = Color(0xFFF7DC8F)
+private val PromoGoldTo = Color(0xFFF4B53E)
 private val PromoBtnText = Color(0xFF7A4E00)
 
 private enum class Sheet { None, Session, Theme }

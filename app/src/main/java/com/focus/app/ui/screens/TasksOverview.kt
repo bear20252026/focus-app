@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -38,12 +40,6 @@ import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
-
-/** 实测四色（VISUAL_SPEC §3b，覆盖旧 CSS 值；不随主题 accent 变化）。 */
-private val CardToday = Color(0xFFF6D383)
-private val CardDue = Color(0xFFD17CEB)
-private val CardAll = Color(0xFFF1B57F)
-private val CardDone = Color(0xFFB7B7B7)
 
 /** 统计卡按压：scale .972 + brightness .96（§4 statcard）。 */
 private const val StatCardPress = 0.972f
@@ -86,7 +82,7 @@ internal fun TasksOverviewScreen(
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 StatCard(
                     count = st.count(TaskKind.TODAY),
-                    bg = CardToday,
+                    bg = cardBrush(Tok.cardTodayTop, Tok.cardTodayBottom),
                     icon = { Ico.Star(size = 40.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_today),
                     onClick = { st.push(Route.TaskList(TaskKind.TODAY)) },
@@ -94,7 +90,7 @@ internal fun TasksOverviewScreen(
                 )
                 StatCard(
                     count = st.count(TaskKind.DUE),
-                    bg = CardDue,
+                    bg = cardBrush(Tok.cardDueTop, Tok.cardDueBottom),
                     icon = { Ico.CalDots(size = 35.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_due),
                     onClick = { st.push(Route.TaskList(TaskKind.DUE)) },
@@ -107,7 +103,7 @@ internal fun TasksOverviewScreen(
             ) {
                 StatCard(
                     count = st.count(TaskKind.ALL),
-                    bg = CardAll,
+                    bg = cardBrush(Tok.cardAllTop, Tok.cardAllBottom),
                     // 期望：实心托盘字形，尺寸 29dp（锚点左 19 / 上 18.6）；共享 Glyphs.Tray 换实心后布局不变，
                     // 尺寸由 size 显式指定，不随字形填充方式回退。
                     icon = { Ico.Tray(size = 48.dp, tint = Color.White) },
@@ -117,7 +113,7 @@ internal fun TasksOverviewScreen(
                 )
                 StatCard(
                     count = st.count(TaskKind.DONE),
-                    bg = CardDone,
+                    bg = cardBrush(Tok.cardDoneTop, Tok.cardDoneBottom),
                     icon = { Ico.CheckCircle(size = 36.dp) },
                     label = stringResource(R.string.tasks_card_done),
                     onClick = { st.push(Route.TaskList(TaskKind.DONE)) },
@@ -164,10 +160,17 @@ private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
  * 图标左上（左 19 / 上 18.6）、数字右上（右 14 / 上 19.7，26sp w700 纯白）、
  * 标签左下（左 19 / 底 15，17sp w500 纯白 95%）。
  */
+/** 135° 极轻渐变：左上→右下，色停 0f/1f，无中间色（§3c）。 */
+private fun cardBrush(top: Color, bottom: Color): Brush = Brush.linearGradient(
+    colors = listOf(top, bottom),
+    start = Offset(0f, 0f),
+    end = Offset.Infinite,
+)
+
 @Composable
 private fun StatCard(
     count: Int,
-    bg: Color,
+    bg: Brush,
     icon: @Composable () -> Unit,
     label: String,
     onClick: () -> Unit,

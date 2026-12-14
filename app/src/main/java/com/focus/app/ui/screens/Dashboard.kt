@@ -52,7 +52,6 @@ private val GUTTER = 56.dp
 // 原型 CSS 专用色（Tok 中性灰阶未覆盖的取色点，屏幕内集中定义，禁止散落自造）。
 private val QuoteMarkColor = Color(0xFF9AA0A6)
 private val QuoteTextColor = Color(0xFF54585E)
-private val TimelineLine = Color(0xFFF1F2F4)
 
 /** 星期资源下标：0 = 周日 … 6 = 周六，与 [AppState.weekdayIndex] 对齐。 */
 private val WeekdayRes = listOf(
@@ -223,7 +222,7 @@ private fun TimelineCard(st: AppState) {
                 ) {
                     Box(
                         Modifier.fillMaxWidth().height(1.dp)
-                            .align(Alignment.TopStart).background(TimelineLine),
+                            .align(Alignment.TopStart).background(Tok.line),
                     )
                     Text(
                         String.format("%02d:00", h),

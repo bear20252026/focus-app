@@ -116,7 +116,7 @@ internal fun SearchScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
                 .background(Tok.card)
-                .border(1.dp, Color(0xFFE9EBEF), RoundedCornerShape(50))
+                .border(1.dp, Tok.line, RoundedCornerShape(50))
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -161,7 +161,7 @@ internal fun SearchScreen(
                 .size(52.dp)
                 .clip(CircleShape)
                 .background(Tok.card)
-                .border(1.dp, Color(0xFFE9EBEF), CircleShape)
+                .border(1.dp, Tok.line, CircleShape)
                 .a11y(R.string.search_close_desc)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.pop() },
             contentAlignment = Alignment.Center,

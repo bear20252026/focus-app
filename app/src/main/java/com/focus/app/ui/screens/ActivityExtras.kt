@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -110,7 +112,6 @@ internal fun ActivityAddSheet(st: AppState, onClose: () -> Unit) {
 internal fun ActivityShareSheet(st: AppState, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val palette = LocalPalette.current
     var copied by remember { mutableStateOf(false) }
 
     val summary = remember(st.nowDate, st.records.size) { shareText(st, ctx) }
@@ -120,19 +121,26 @@ internal fun ActivityShareSheet(st: AppState, onClose: () -> Unit) {
 
         Box(
             Modifier.fillMaxWidth().padding(top = 6.dp)
-                .clip(RoundedCornerShape(Tok.cardRadius)).background(palette.accentLight)
+                .clip(RoundedCornerShape(Tok.cardRadius))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Tok.shareCardTop, Tok.shareCardBottom),
+                        start = Offset(0f, 0f),
+                        end = Offset.Infinite,
+                    ),
+                )
                 .padding(22.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     stringResource(R.string.onb_app_icon_label),
-                    fontSize = 22.sp, fontWeight = Tok.w800, color = palette.accent,
+                    fontSize = 22.sp, fontWeight = Tok.w800, color = Color.White,
                     letterSpacing = 1.2.sp,
                 )
                 Text(
                     stringResource(R.string.act_share_tagline),
-                    fontSize = 14.sp, color = Tok.sub, textAlign = TextAlign.Center,
+                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.95f), textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }

@@ -39,35 +39,38 @@ DEFAULT_DESIGN_DIR = "/home/user/.doubao/agent_mode/workspace/.sessions/38460199
 # 注册表：(名称, 设计稿文件, 设计稿矩形 (x0,y0,x1,y1), 实现图文件, 实现矩形, 基准 hex)
 # 矩形坐标：设计稿为 px；实现图为 impl px。渐变卡登记两端端点，纯色登记单点。
 # ---------------------------------------------------------------------------
+# (名称, 设计稿文件, 设计稿矩形, 实现图文件, 实现矩形, 基准 hex, 是否文字核心取样)
 REGISTRY = [
     # 页面底色
     ("bg", "attachment_1797139469_8", (60, 1400, 400, 1600),
-     "tasks_full.png", (20, 500, 440, 580), "#F7F7FA"),
-    # 任务页四卡（135° 渐变）
+     "tasks.png", (20, 500, 440, 580), "#F7F7FA", False),
+    # 任务页四卡（135° 渐变）；实现取样矩形避开卡内白色图标/数字，取纯净填充区。
     ("cardToday", "attachment_1797139469_8", (60, 510, 585, 800),
-     "tasks_full.png", (20, 200, 225, 330), "#F5CE75"),
+     "tasks.png", (100, 210, 180, 240), "#F5CE75", False),
     ("cardDue", "attachment_1797139469_8", (610, 510, 1110, 800),
-     "tasks_full.png", (240, 200, 438, 330), "#CC6BE9"),
+     "tasks.png", (300, 205, 355, 250), "#CC6BE9", False),
     ("cardAll", "attachment_1797139469_8", (60, 830, 585, 1130),
-     "tasks_full.png", (20, 345, 225, 475), "#F0AD72"),
+     "tasks.png", (100, 360, 160, 378), "#F0AD72", False),
     ("cardDone", "attachment_1797139469_8", (610, 830, 1110, 1130),
-     "tasks_full.png", (240, 345, 438, 475), "#AEAEAE"),
+     "tasks.png", (300, 348, 372, 386), "#AEAEAE", False),
     # 分享活动大卡
     ("shareCard", "attachment_1797222386_1", (150, 1220, 1020, 2000),
-     "activity-share.png", (40, 200, 420, 760), "#67B1F9"),
+     "activity-share.png", (55, 640, 405, 750), "#67B1F9", False),
     # 中性 / 语义色
     ("ink", "attachment_1797135082_2", (250, 1270, 420, 1330),
-     "settings_full.png", (90, 455, 220, 490), "#000000"),
+     "settings_full.png", (100, 650, 200, 690), "#000000", True),
     ("sub", "attachment_1797135082_2", (100, 530, 500, 595),
-     "settings_full.png", (30, 300, 300, 325), "#87878B"),
-    ("line", "attachment_1797135082_2", (300, 1360, 900, 1380),
-     "settings_full.png", (90, 500, 420, 510), "#E7E7E8"),
-    ("chipBg", "attachment_1797135034_16", (300, 1780, 700, 1820),
-     "settings_full.png", (200, 1765, 430, 1815), "#EBEBEC"),
+     "settings_full.png", (30, 250, 200, 280), "#87878B", True),
+    # 分割线在白卡右侧内缩段（左段被图标占位留白），取样矩形只取右侧灰色线体。
+    ("line", "attachment_1797135082_2", (300, 1368, 1050, 1372),
+     "settings_full.png", (275, 1609, 400, 1613), "#E7E7E8", False),
+    ("chipBg", "attachment_1797135034_16", (700, 1740, 1000, 1800),
+     "activity_full.png", (220, 1042, 380, 1084), "#EBEBEC", False),
+    # 删除确认弹层未在当前截图中渲染（t-del 仅已删除列表页），记 N/A 待落地后复测。
     ("danger", "attachment_1797139469_2", (680, 555, 880, 625),
-     "t-del.png", (50, 505, 100, 545), "#DF433D"),
+     "t-del.png", (50, 505, 100, 545), "#DF433D", True, False),
     ("up", "attachment_1797135034_16", (150, 1035, 195, 1085),
-     "tasks_full.png", (150, 250, 195, 290), "#65C466"),
+     "activity_full.png", (141, 789, 180, 830), "#65C466", True),
 ]
 
 # 12 主题色：设计稿选色页 attachment_1797135034_0。
@@ -174,6 +177,19 @@ def sample_ends(img: Image.Image, rect, inset: int = 24):
     return tl, br
 
 
+def core_block(img: Image.Image, rect):
+    """文字/图标核心：取块内最暗像素（避开白底抗锯齿）；纯色块走 sample_ends。"""
+    x0, y0, x1, y1 = rect
+    px = img.load()
+    best = (255, 255, 255)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            c = px[x, y]
+            if sum(c) < sum(best):
+                best = c
+    return best
+
+
 def load_image(path: Path):
     if not path.exists():
         return None
@@ -184,24 +200,26 @@ def gate(design_dir: Path) -> int:
     failures, na = [], []
     rows = []
 
-    for name, dfile, drect, ifile, irect, baseline in REGISTRY:
+    for name, dfile, drect, ifile, irect, baseline, core, *rest in REGISTRY:
+        present = rest[0] if rest else True
         dpath = design_dir / dfile
         dimg = load_image(dpath)
         if dimg is None:
             print(f"[gate] 设计稿缺失：{dpath}")
             return 2
-        d_tl, d_br = sample_ends(dimg, drect)
-        d_mid = tuple((a + b) // 2 for a, b in zip(d_tl, d_br))
+        inset = 4 if name in ("line", "chipBg") else 24
+        d_mid = core_block(dimg, drect) if core else sample_ends(dimg, drect, inset)[0]
 
         ipath = IMPL_DIR / ifile
         iimg = load_image(ipath)
-        if iimg is None:
-            na.append((name, f"实现图缺失 {ifile}"))
+        if iimg is None or not present:
+            reason = (f"实现图缺失 {ifile}" if iimg is None
+                      else "删除确认弹层未在当前截图渲染，待落地后复测")
+            na.append((name, reason))
             rows.append((name, baseline, rgb_hex(d_mid), "N/A", None, "N/A"))
             continue
 
-        i_tl, i_br = sample_ends(iimg, irect)
-        i_mid = tuple((a + b) // 2 for a, b in zip(i_tl, i_br))
+        i_mid = core_block(iimg, irect) if core else sample_ends(iimg, irect, inset)[0]
         base = hex_rgb(baseline)
         de = delta_e00(i_mid, base)
         ok = de <= DELTA_E00_LIMIT

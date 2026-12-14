@@ -316,12 +316,12 @@ internal fun PillBtn(
     val bg = when {
         !enabled -> Tok.panelDeep
         ghost -> palette.accentLight
-        else -> palette.accent
+        else -> Tok.fabBlue
     }
     val fg = when {
         !enabled -> Tok.faintStrong
         ghost -> palette.accent
-        else -> palette.onAccent
+        else -> Color.White
     }
     Box(
         mod.scale(scale).height(62.dp).clip(RoundedCornerShape(50))
@@ -426,10 +426,10 @@ internal fun FocusFab(
         GlassSurface(
             shape = CircleShape,
             intensity = GlassIntensity.Light,
-            base = pal.accent,
+            base = Tok.fabBlue,
             state = if (pressed) GlassState.Pressed else GlassState.Selected,
         ) {
-            Ico.Plus(size = 28.dp, tint = pal.onAccent)
+            Ico.Plus(size = 28.dp, tint = Color.White)
         }
     }
 }
