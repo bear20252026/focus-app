@@ -3,6 +3,14 @@
     <!-- 顶栏 / 标题 -->
     <string name="dash_title">仪表板</string>
     <string name="dash_desc_settings">设置</string>
+    <string name="dash_desc_edit">编辑仪表板</string>
+    <string name="dash_edit_title">编辑卡片</string>
+    <string name="dash_edit_timeline">当日时间线</string>
+    <string name="dash_edit_done">完成</string>
+    <string name="dash_edit_show">显示</string>
+    <string name="dash_edit_hide">隐藏</string>
+    <string name="dash_edit_up">上移</string>
+    <string name="dash_edit_down">下移</string>
 
     <!-- 引语卡（固定引文，暂不随语言翻译） -->
     <string name="dash_quote_mark">“</string>

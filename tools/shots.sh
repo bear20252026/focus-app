@@ -119,6 +119,44 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
 PYEOF
 }
 
+# 统计 content-desc 精确等于 $1 的节点个数（防双顶栏回归用）。
+count_desc() {
+  python3 - "$STATE_XML" "$1" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+needle = sys.argv[2]
+n = 0
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    mm = re.search(r'content-desc="([^"]*)"', tag)
+    if mm and mm.group(1) == needle:
+        n += 1
+print(n)
+PYEOF
+}
+
+# 活动页顶栏去重断言：滚过吸顶阈值后，页面只允许存在一套固定 Header。
+# 期望：头像圆钮（设置）×1；右侧工具胶囊 日历/分享/添加/更多 各 ×1。
+# 第二套吸顶栏复活时对应节点会出现 2 次；任一不符即 FATAL 并 exit 1。
+assert_activity_topbar_single() {
+  local failures=0 desc want got item
+  local checks=("设置:1" "日历:1" "分享:1" "添加:1" "更多:1")
+  for item in "${checks[@]}"; do
+    desc="${item%%:*}"; want="${item##*:}"
+    got="$(count_desc "$desc")"
+    if [ "$got" != "$want" ]; then
+      echo "[shots] FATAL: 顶栏节点 desc='$desc' 出现 $got 次（期望 $want）——疑似第二套顶栏"
+      failures=1
+    else
+      echo "[shots] 顶栏节点 desc='$desc' ×$got"
+    fi
+  done
+  if [ "$failures" -ne 0 ]; then
+    echo "[shots] FATAL: 活动页顶栏未去重，双顶栏回归"
+    exit 1
+  fi
+}
+
 # 定位并点击节点。$1=匹配串 $2=重试次数。
 tap_node() {
   local needle="$1" tries="${2:-2}" i xy x y
@@ -294,6 +332,13 @@ shot "activity-top" "每日目标" "活动页初始帧；底部胶囊为展开�
 
 swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
 shot "activity-mid" "概要" "活动页滚动中途帧（卡片穿过日期条）"
+
+# 防回归（双顶栏 P0）：再上滑一段确保滚过 56dp 吸顶阈值（≥300dp），
+# dump 层级后断言头像圆钮与胶囊四钮各只出现一套；不符即 exit 1。
+swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 200
+dump_state
+assert_activity_topbar_single
+shot "activity-topbar" "概要" "双顶栏断言帧：头像×1、日历/分享/添加/更多各×1"
 
 swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
 shot "activity-bottom" "时间线" "活动页滚到底；底部胶囊为合并态"

@@ -362,13 +362,14 @@ private fun KindRing(kind: String) {
     }
 }
 
-/** 日期行：标签灰字居左，日期右对齐，时间在浅灰胶囊内；激活态胶囊文字变蓝。 */
+/** 日期行：标签灰字居左，日期单行右对齐占满弹性宽度，时间在浅灰胶囊内；激活态胶囊文字变蓝。 */
 @Composable
 private fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = Tok.body, color = Tok.sub, modifier = Modifier.width(108.dp))
+        Text(label, fontSize = Tok.body, color = Tok.sub)
         Text(LocaleHelper.yearMonthDay(lang, ms), fontSize = Tok.body,
-            color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
+            maxLines = 1, softWrap = false)
         Box(
             Modifier.padding(start = 14.dp).clip(RoundedCornerShape(50)).background(Tok.chipBg)
                 .clickable(interactionSource = remember { MutableInteractionSource() },

@@ -83,7 +83,7 @@ internal fun TasksOverviewScreen(
                 StatCard(
                     count = st.count(TaskKind.TODAY),
                     bg = cardBrush(Tok.cardTodayTop, Tok.cardTodayBottom),
-                    icon = { Ico.Star(size = 40.dp, tint = Color.White) },
+                    icon = { Ico.Star(size = 27.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_today),
                     onClick = { st.push(Route.TaskList(TaskKind.TODAY)) },
                     mod = Modifier.weight(1f),
@@ -91,7 +91,7 @@ internal fun TasksOverviewScreen(
                 StatCard(
                     count = st.count(TaskKind.DUE),
                     bg = cardBrush(Tok.cardDueTop, Tok.cardDueBottom),
-                    icon = { Ico.CalDots(size = 35.dp, tint = Color.White) },
+                    icon = { Ico.CalDots(size = 27.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_due),
                     onClick = { st.push(Route.TaskList(TaskKind.DUE)) },
                     mod = Modifier.weight(1f),
@@ -104,9 +104,8 @@ internal fun TasksOverviewScreen(
                 StatCard(
                     count = st.count(TaskKind.ALL),
                     bg = cardBrush(Tok.cardAllTop, Tok.cardAllBottom),
-                    // 期望：实心托盘字形，尺寸 29dp（锚点左 19 / 上 18.6）；共享 Glyphs.Tray 换实心后布局不变，
-                    // 尺寸由 size 显式指定，不随字形填充方式回退。
-                    icon = { Ico.Tray(size = 48.dp, tint = Color.White) },
+                    // 四卡图标统一 27dp（26–28 区间），锚点左上；与底部标签垂直间距 ≥ 4dp，不压字。
+                    icon = { Ico.Tray(size = 27.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_all),
                     onClick = { st.push(Route.TaskList(TaskKind.ALL)) },
                     mod = Modifier.weight(1f),
@@ -114,7 +113,7 @@ internal fun TasksOverviewScreen(
                 StatCard(
                     count = st.count(TaskKind.DONE),
                     bg = cardBrush(Tok.cardDoneTop, Tok.cardDoneBottom),
-                    icon = { Ico.CheckCircle(size = 36.dp) },
+                    icon = { Ico.CheckCircle(size = 27.dp) },
                     label = stringResource(R.string.tasks_card_done),
                     onClick = { st.push(Route.TaskList(TaskKind.DONE)) },
                     mod = Modifier.weight(1f),
@@ -139,7 +138,9 @@ private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .background(Tok.card)
             .a11y(R.string.tasks_trash_desc)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            // 右侧为 FAB（62dp 直径、右缘留 16dp）让位：箭头右缘需落在 FAB 左缘之外，
+            // 端内边距取 62 + 16 = 78dp，箭头完整露出，不去箭头。
+            .padding(start = 16.dp, end = 78.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -164,6 +166,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     NavItem(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity, compact, widthSpec)
                 }
             }
+            // 合并态：左圆钮固定 62dp，弹性空隙把搜索圆钮推到右缘，与胶囊、左钮三元素并排。
+            if (compact) Spacer(Modifier.weight(1f))
             // 搜索圆钮：62×62，同阴影。
             NavCircleBtn(onClick = { st.push(Route.Search) }, size = 62.dp, shadow = clusterShadow, border = clusterBorder) {
                 Ico.Search(tint = Tok.ink)
@@ -204,6 +208,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 Column(
                     Modifier
                         .weight(1f)
+                        .widthIn(min = 56.dp)
                         .padding(start = if (compact) 2.dp else 12.dp),
                     horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
@@ -214,6 +219,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         letterSpacing = (-0.5).sp,
                         color = Tok.ink,
                         maxLines = 1,
+                        softWrap = false,
                     )
                     if (isFocus && !compact) {
                         val title = st.taskById(st.timerTaskId)?.title.orEmpty()

@@ -7,12 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,15 +25,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.focus.app.core.AppState
 import com.focus.app.core.ActSheet
@@ -53,7 +44,6 @@ import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.FocusFab
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.SquareBtn
 import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.ui.screens.AddActivityPopups
@@ -270,16 +260,17 @@ private fun GlassOverlayLayer(
  *
  * 滚动量超过 [Motion.mergeThreshold]（56dp，与底栏合并态同源阈值）后，紧凑顶栏浮现：
  * 居中标题 + 左右两侧圆钮 / 胶囊；未超阈值时大标题仍留在内容列里滚动，顶栏不占位、不拦截。
- * 本轮背景透明（未接玻璃 / backdrop），内容从栏下方穿过时可见；后续接玻璃只在本组合内替换背景。
+ * 背板为顶部渐变羽化（bg 0.95 → 24dp 全透明）；玻璃 / backdrop 后续只在本组合内替换背景层。
  *
- * 仅挂载到可滚动的主列表 / 总览屏：三个 tab 与任务子页；详情 / 设置 / 添加活动 / 搜索 /
+ * 仅挂载到可滚动的主列表 / 总览屏：仪表板 / 任务总览与任务子页；活动页自带永久固定的
+ * Header（大标题 + 日期条不折叠成居中标题），不挂吸顶栏；详情 / 设置 / 添加活动 / 搜索 /
  * 年度概览 / 引导为全屏页，原型不挂吸顶栏，保持内容列原样。
  */
 @Composable
 private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
     val route = st.route
     val eligible = when (route) {
-        Route.Dashboard, Route.Tasks, Route.Activity, is Route.TaskList -> true
+        Route.Dashboard, Route.Tasks, is Route.TaskList -> true
         else -> false
     }
     if (!eligible) return
@@ -300,10 +291,18 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
     val title = when (route) {
         Route.Dashboard -> stringResource(R.string.dash_title)
         Route.Tasks -> stringResource(R.string.tasks_title)
-        Route.Activity -> stringResource(R.string.act_title)
         is Route.TaskList -> stringResource(stickyBarConfig(route.kind).title)
         else -> ""
     }
+
+    // 背板：吸顶态顶部渐变羽化，高 88dp，顶端 0.95 不透明、24dp 处全透明，
+    // 防止内容上滑穿过时与居中标题文字打架。活动页不挂吸顶栏（固定前景 Header 自带羽化），
+    // 本背板不生效。
+    val backdropBrush = Brush.verticalGradient(
+        colors = listOf(Tok.bg.copy(alpha = 0.95f), Tok.bg.copy(alpha = 0f)),
+        startY = 0f,
+        endY = with(density) { 24.dp.toPx() },
+    )
 
     Box(
         Modifier
@@ -315,16 +314,21 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 translationY = slidePx
             },
     ) {
+        // 背板层（最底）：渐变羽化铺满顶栏后方，向下方透明。
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(88.dp)
+                .align(Alignment.TopStart)
+                .background(backdropBrush),
+        )
+
         // 左侧圆钮
         Box(Modifier.align(Alignment.CenterStart).padding(start = Tok.screenPadH)) {
             when (route) {
                 Route.Dashboard -> CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings),
-                ) { Ico.User(tint = Tok.ink) }
-                Route.Activity -> CircleBtn(
-                    onClick = { st.push(Route.Settings) },
-                    mod = Modifier.a11y(R.string.act_desc_settings),
                 ) { Ico.User(tint = Tok.ink) }
                 is Route.TaskList -> CircleBtn(
                     onClick = { st.pop() },
@@ -348,15 +352,13 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
         // 右侧圆钮 / 胶囊
         Box(Modifier.align(Alignment.CenterEnd).padding(end = Tok.screenPadH)) {
             when (route) {
-                Route.Dashboard -> SquareBtn(
-                    onClick = { st.push(Route.Settings) },
-                    mod = Modifier.a11y(R.string.dash_desc_settings),
-                ) { Ico.Grid() }
+                // Dashboard 页内右上钮是「编辑仪表板」切换（页内自有状态）；吸顶态不再复刻，
+                // 且不保留「网格跳设置」这一误导入口，右侧留空。
+                Route.Dashboard -> Spacer(Modifier.size(Tok.btnSize))
                 Route.Tasks -> CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc),
                 ) { Ico.User(tint = Tok.ink) }
-                Route.Activity -> ActivityToolCapsule(st)
                 is Route.TaskList -> {
                     val cfg = stickyBarConfig(route.kind)
                     when {
@@ -375,48 +377,4 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
             }
         }
     }
-}
-
-/** 活动屏右侧工具胶囊（日历 / 分享 / 添加 / 更多），与内容列顶栏同一形态，浮层吸顶态复用。 */
-@Composable
-private fun ActivityToolCapsule(st: AppState) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .shadow(1.dp, RoundedCornerShape(999.dp))
-            .background(Tok.card)
-            .border(1.dp, Tok.stroke, RoundedCornerShape(999.dp))
-            .padding(4.dp),
-    ) {
-        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
-            StickyToolBtn(stringResource(R.string.act_desc_calendar), { st.setTab(Route.Dashboard) }) {
-                Ico.Calendar(tint = Tok.ink)
-            }
-            StickyToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {
-                Ico.Share(tint = Tok.ink)
-            }
-            StickyToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
-                Ico.Plus(tint = Tok.ink)
-            }
-            StickyToolBtn(stringResource(R.string.act_desc_more), { st.showHint("activity_more") }) {
-                Ico.Dots(tint = Tok.ink)
-            }
-        }
-    }
-}
-
-/** 胶囊内工具钮：44×38，按压浅底，无障碍标签由语义层挂载；几何与 ActivityScreen.ToolBtn 对齐。 */
-@Composable
-private fun StickyToolBtn(desc: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        Modifier
-            .size(width = 44.dp, height = 38.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (pressed) Tok.chipBg else androidx.compose.ui.graphics.Color.Transparent)
-            .semantics { contentDescription = desc }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }

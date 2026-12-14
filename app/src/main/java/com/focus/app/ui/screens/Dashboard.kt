@@ -2,9 +2,11 @@ package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,12 +20,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,19 +70,25 @@ private val WeekdayRes = listOf(
     R.string.dash_week_sat,
 )
 
-/** 仪表板：顶栏 + 引语卡 + 活动概要 + 当日时间线。所有时间与数字均由 [st] 派生，屏幕不取系统时钟。 */
+/** 仪表板：顶栏 + 引语区 + 活动概要 + 当日时间线。所有时间与数字均由 [st] 派生，屏幕不取系统时钟。 */
 @Composable
 internal fun DashboardScreen(
     st: AppState,
     mod: Modifier = Modifier,
     scroll: ScrollState = ScrollState(0),
 ) {
+    // 编辑态仅本轮内存持有：State.kt 冻结，本轮不做卡片显隐 / 排序持久化，重启复位。
+    var editing by remember { mutableStateOf(false) }
+    val order = remember { mutableStateListOf(DashModule.OVERVIEW.key, DashModule.TIMELINE.key) }
+    val hidden = remember { mutableStateSetOf<String>() }
+
     Column(
         modifier = mod
             .verticalScroll(scroll)
             .padding(
                 PaddingValues(
-                    top = 12.dp, start = 20.dp,
+                    // 顶部留白与吸顶栏高度（46dp）对齐，避免初始内容贴到状态栏 / 吸顶栏下沿。
+                    top = Tok.screenPadTop, start = 20.dp,
                     end = 20.dp, bottom = Tok.screenPadBottom,
                 ),
             ),
@@ -87,48 +103,148 @@ internal fun DashboardScreen(
                 mod = Modifier.a11y(R.string.dash_desc_settings),
             ) { Ico.User(tint = Tok.ink) }
             SquareBtn(
-                onClick = { st.push(Route.Settings) },
-                mod = Modifier.a11y(R.string.dash_desc_settings),
-            ) { Ico.Grid(tint = Tok.ink) }
+                onClick = { editing = !editing },
+                mod = Modifier.a11y(
+                    if (editing) R.string.dash_edit_done else R.string.dash_desc_edit,
+                ),
+            ) { if (editing) Ico.X(tint = Tok.ink) else Ico.Grid(tint = Tok.ink) }
         }
         Text(
             stringResource(R.string.dash_title),
             fontSize = Tok.h1, lineHeight = 43.2.sp, fontWeight = Tok.w900,
             letterSpacing = Tok.lsH1, color = Tok.ink,
-            modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
         )
-        QuoteCard()
-        OverviewCard(st)
-        TimelineCard(st)
+        if (editing) {
+            EditPanel(
+                order = order,
+                hidden = hidden,
+                onToggle = { key ->
+                    if (hidden.contains(key)) hidden.remove(key) else hidden.add(key)
+                },
+                onMove = { key, dir ->
+                    val i = order.indexOf(key)
+                    val j = (i + dir).coerceIn(0, order.lastIndex)
+                    if (i != j) {
+                        val moved = order.removeAt(i)
+                        order.add(j, moved)
+                    }
+                },
+            )
+        }
+        QuoteBlock()
+        order.forEach { key ->
+            when (DashModule.byKey(key)) {
+                DashModule.OVERVIEW -> if (!hidden.contains(key)) OverviewCard(st)
+                DashModule.TIMELINE -> if (!hidden.contains(key)) TimelineCard(st)
+            }
+        }
     }
 }
 
-/** 固定引语卡：衬线大引号 + 衬线斜体引文 + 右对齐署名（原型 Georgia, italic）。 */
+/** 可编排卡片枚举：引语为固定装饰，不参与显隐 / 排序。 */
+private enum class DashModule(val key: String, val labelRes: Int) {
+    OVERVIEW("overview", R.string.dash_overview),
+    TIMELINE("timeline", R.string.dash_edit_timeline);
+
+    companion object {
+        fun byKey(key: String): DashModule = entries.firstOrNull { it.key == key } ?: OVERVIEW
+    }
+}
+
+/** 引语区（VIDEO_FACTS §7）：无卡片包裹，直接落在 Tok.bg 浅灰底上；大衬线装饰引号 +
+ *  衬线斜体居中正文 + 右对齐小字署名。 */
 @Composable
-private fun QuoteCard() {
-    Card(
-        mod = Modifier.padding(top = 2.dp, bottom = 16.dp),
-        pad = PaddingValues(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 24.dp),
+private fun QuoteBlock() {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             stringResource(R.string.dash_quote_mark),
             fontFamily = QuoteFamily, fontSize = 74.sp, lineHeight = 44.4.sp,
-            letterSpacing = (-4).sp, color = QuoteMarkColor,
+            letterSpacing = (-4).sp, color = QuoteMarkColor.copy(alpha = 0.55f),
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Text(
             stringResource(R.string.dash_quote_text),
             fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
-            fontSize = Tok.quote, lineHeight = 28.sp, letterSpacing = 0.1.sp,
-            color = QuoteTextColor,
-            modifier = Modifier.padding(top = 14.dp),
+            fontSize = Tok.quote, lineHeight = 30.sp, letterSpacing = 0.1.sp,
+            color = QuoteTextColor, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
         Text(
             stringResource(R.string.dash_quote_by),
             fontFamily = QuoteFamily, fontSize = Tok.fsSub, color = Tok.sub,
-            textAlign = TextAlign.End,
-            modifier = Modifier.align(Alignment.End).padding(top = 12.dp),
+            textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
     }
+}
+
+/** 编辑态面板：逐行显隐开关 + 上移 / 下移；只改本轮内存中的顺序与显隐，不落库。 */
+@Composable
+private fun EditPanel(
+    order: List<String>,
+    hidden: Set<String>,
+    onToggle: (String) -> Unit,
+    onMove: (String, Int) -> Unit,
+) {
+    Card(Modifier.padding(bottom = 14.dp)) {
+        Text(
+            stringResource(R.string.dash_edit_title),
+            fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.ink,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        order.forEachIndexed { index, key ->
+            val module = DashModule.byKey(key)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(module.labelRes),
+                    Modifier.weight(1f),
+                    fontSize = Tok.body, color = Tok.ink,
+                )
+                CompactStep(
+                    enabled = index > 0,
+                    desc = stringResource(R.string.dash_edit_up),
+                    onClick = { onMove(key, -1) },
+                ) { Ico.Prev(tint = Tok.ink) }
+                CompactStep(
+                    enabled = index < order.lastIndex,
+                    desc = stringResource(R.string.dash_edit_down),
+                    onClick = { onMove(key, 1) },
+                ) { Ico.Next(tint = Tok.ink) }
+                CompactStep(
+                    enabled = true,
+                    desc = if (hidden.contains(key))
+                        stringResource(R.string.dash_edit_show)
+                    else stringResource(R.string.dash_edit_hide),
+                    onClick = { onToggle(key) },
+                ) {
+                    if (hidden.contains(key)) Ico.XCircle(tint = Tok.faint)
+                    else Ico.CheckCircle(tint = Tok.ink)
+                }
+            }
+        }
+    }
+}
+
+/** 编辑面板内 36dp 紧凑操作钮：禁用态不响应点击；无障碍标签挂在语义层。 */
+@Composable
+private fun CompactStep(
+    enabled: Boolean,
+    desc: String,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape)
+            .semantics { contentDescription = desc }
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** 活动概要：星期 + 今日时段数大圆 + 三格统计。数字全部来自 core 派生 API。 */

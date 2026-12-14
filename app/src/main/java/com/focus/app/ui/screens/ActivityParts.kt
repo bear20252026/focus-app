@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -97,8 +96,7 @@ internal fun WeekStrip(st: AppState) {
                 offset > 0 -> Tok.muted   // 未来日更浅
                 else -> Tok.faint         // 过去日稍深
             }
-            Column(Modifier.weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(18.dp))
-                .then(if (isToday) Modifier.shadow(1.dp, RoundedCornerShape(18.dp)).background(Tok.card) else Modifier),
+            Column(Modifier.weight(1f).padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(WeekdayRes[w]), fontSize = 11.sp,
                     color = if (isToday) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
