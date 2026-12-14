@@ -1,0 +1,65 @@
+name: emulator-shots
+
+# 真模拟器出图流水线（替代已弃用的 Paparazzi）。
+# 静态编译 / 单测都不算出图 —— 只有在 API 34 模拟器上冷启、按坐标导航到
+# 每个目标屏幕并 screencap 拿到 PNG，才算这一屏有图。
+#
+# 产物：shots/ 目录（逐屏 PNG + ui/ 层级转储 + manifest.tsv + device.txt），
+# 作为 artifact 上传。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    name: emulator screenshots (API 34)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 不锁死 Gradle 版本：工具链升级由另一条线负责，这里只用 setup-gradle
+      # 提供的 `gradle` 命令（仓库没有 wrapper 脚本，禁止调 ./gradlew）。
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Lint icon paths
+        # 非法 path 分隔符会让 PathParser 抛异常 → 首帧闪退。
+        run: python3 tools/path_lint.py
+
+      - name: Assemble debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture screens on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tools/shots.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-shots
+          path: shots/
+          if-no-files-found: error
