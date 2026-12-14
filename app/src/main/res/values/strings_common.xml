@@ -45,4 +45,7 @@
     <string name="common_add">添加</string>
     <string name="common_delete">删除</string>
     <string name="common_empty">无任务</string>
+
+    <!-- 桌面图标切换反馈 -->
+    <string name="app_icon_switched">已切换应用图标</string>
 </resources>

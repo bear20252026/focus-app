@@ -37,4 +37,12 @@
     <string name="set_lang_system">System default</string>
     <string name="set_lang_zh">Chinese</string>
     <string name="set_lang_en">English</string>
+
+    <!-- Preference values / sheet titles -->
+    <string name="set_goal">Daily goal</string>
+    <string name="set_goal_value">%1$d sessions</string>
+    <string name="set_week_start">Week starts on</string>
+    <string name="set_version">Focus %1$s</string>
+    <string name="set_minus">−</string>
+    <string name="set_plus">+</string>
 </resources>

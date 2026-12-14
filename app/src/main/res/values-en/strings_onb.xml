@@ -3,6 +3,7 @@
     <!-- Onboarding: theme color -->
     <string name="onb_title_color">Choose your color</string>
     <string name="onb_next">Next</string>
+    <string name="onb_skip">Skip</string>
     <string name="onb_color_desc">Color option</string>
 
     <!-- Onboarding: app icon -->

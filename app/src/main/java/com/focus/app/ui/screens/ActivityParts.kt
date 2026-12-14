@@ -35,56 +35,69 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
+import com.focus.app.core.ActSheet
 import com.focus.app.core.AppState
+import com.focus.app.core.DateRange
+import com.focus.app.core.Route
+import com.focus.app.core.DayInfo
+import com.focus.app.core.Record
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Motion
-import com.focus.app.core.Record
+import com.focus.app.core.TimelineSegment
 import com.focus.app.core.Tok
-import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
-import java.util.Calendar
-import java.util.Date
+import com.focus.app.ui.common.enterFloat
 
-/** 近 7 天日期条：下标 0 为今天；日期与星期均取真实日期。 */
+private const val DAY_MS = 86_400_000L
+
+private val WeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
+    R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
+
+internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - index) % 7 + 7) % 7
+
+internal fun dayMsAt(base: DayInfo, index: Int): Long = base.ms - index * DAY_MS
+
+internal fun dayOfMonthAt(base: DayInfo, index: Int): Int =
+    LocaleHelper.isoDate(dayMsAt(base, index)).substring(8, 10).toInt()
+
 @Composable
-internal fun WeekStrip(ctx: Context, now: Date) {
+internal fun WeekStrip(st: AppState) {
     val palette = LocalPalette.current
+    val base = st.nowDate
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(7) { i ->
-            val cal = remember(now, i) { Calendar.getInstance().apply { time = now; add(Calendar.DAY_OF_YEAR, -i) } }
             val isToday = i == 0
             Column(Modifier.weight(1f).padding(vertical = 10.dp).clip(RoundedCornerShape(18.dp))
                 .then(if (isToday) Modifier.shadow(1.dp, RoundedCornerShape(18.dp)).background(Tok.card) else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(LocaleHelper.dayName(ctx, cal.time), fontSize = 11.sp, color = if (isToday) Tok.sub else Tok.muted,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(WeekdayRes[weekdayAt(base, i)]), fontSize = 11.sp,
+                    color = if (isToday) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(top = 7.dp).size(38.dp).clip(CircleShape)
                     .background(if (isToday) palette.accent else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Text(cal.get(Calendar.DAY_OF_MONTH).toString(), fontSize = 13.sp, fontWeight = Tok.w600,
-                        color = if (isToday) palette.onAccent else Tok.muted)
+                    Text(stringResource(R.string.act_day_fmt, dayOfMonthAt(base, i)), fontSize = 13.sp,
+                        fontWeight = Tok.w600, color = if (isToday) palette.onAccent else Tok.muted)
                 }
             }
         }
     }
 }
 
-/** 每日目标环：轨道 14dp accentLight，进度弧 14dp 圆头 accent，中心 172dp 内圈。 */
 @Composable
 internal fun GoalCard(st: AppState) {
-    val palette = LocalPalette.current
     Card(Modifier.padding(top = 14.dp, bottom = 14.dp)) {
-        SectionHead(icon = { Ico.Star(tint = palette.accent) }, title = stringResource(R.string.act_daily_goal))
+        SectionHead(icon = { Ico.Star(tint = Tok.goalRing) }, title = stringResource(R.string.act_daily_goal))
         val pct = minOf(1f, st.stats.sessions.toFloat() / st.goal.coerceAtLeast(1))
         val anim by animateFloatAsState(pct, tween(Motion.tabInMs, easing = Motion.tabIn))
         Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
@@ -94,33 +107,36 @@ internal fun GoalCard(st: AppState) {
                     val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                     val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                     val style = Stroke(stroke, cap = StrokeCap.Round)
-                    drawArc(palette.accentLight, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (anim > 0f) drawArc(palette.accent, -90f, anim * 360f, false, topLeft, arcSize, style = style)
+                    drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
+                    if (anim > 0f) drawArc(Tok.goalRing, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
-                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.card),
+                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.goalInner),
                     contentAlignment = Alignment.Center) {
-                    Text(st.stats.sessions.toString(), fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.ink)
+                    Text(st.stats.sessions.toString(), fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalRing)
                 }
             }
         }
     }
 }
 
-/** 概要：休息两类本轮数据层无来源，显示 0。 */
 @Composable
-internal fun SummaryCard(st: AppState, ctx: Context) {
-    val palette = LocalPalette.current
+internal fun SummaryCard(st: AppState) {
+    val ctx = LocalContext.current
+    val summary = st.rangeSummary(DateRange.ALL)
     Card(Modifier.padding(bottom = 14.dp)) {
-        SectionHead(icon = { Ico.Pie(tint = palette.accent) }, title = stringResource(R.string.act_summary))
+        SectionHead(icon = { Ico.Pie(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_summary),
+            trailing = { Chevron(color = Tok.faint, size = 14.dp) })
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
             SummaryStat(Modifier.weight(1f), stringResource(R.string.act_stat_focus_session),
-                st.stats.sessions.toString(), st.stats.sessions > 0)
+                summary.focus.count.toString(), summary.focus.count > 0)
             SummaryStat(Modifier.weight(1f), stringResource(R.string.act_stat_focus_time),
-                LocaleHelper.durationMin(ctx, st.stats.focusMinutes), st.stats.focusMinutes > 0)
+                LocaleHelper.durationMin(ctx, summary.focusMinutes), summary.focusMinutes > 0)
         }
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), Arrangement.spacedBy(10.dp)) {
-            SummaryStat(Modifier.weight(1f), stringResource(R.string.timer_phase_short), "0", false)
-            SummaryStat(Modifier.weight(1f), stringResource(R.string.timer_phase_long), "0", false)
+            SummaryStat(Modifier.weight(1f), stringResource(R.string.timer_phase_short),
+                summary.short.count.toString(), summary.short.count > 0)
+            SummaryStat(Modifier.weight(1f), stringResource(R.string.timer_phase_long),
+                summary.long.count.toString(), summary.long.count > 0)
         }
     }
 }
@@ -137,53 +153,61 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
     }
 }
 
-/** 单根柱：高度按周峰值归一，0 值柱 alpha 0.2，入场延迟 index*45ms。 */
 @Composable
-internal fun BarCol(mod: Modifier, ctx: Context, now: Date, v: Int, maxW: Int, index: Int) {
+internal fun BarCol(mod: Modifier, base: DayInfo, v: Int, maxW: Int, index: Int) {
     val palette = LocalPalette.current
     val anim = enterFloat(0f, 1f, delayMs = index * 45)
-    val cal = remember(now, index) { Calendar.getInstance().apply { time = now; add(Calendar.DAY_OF_YEAR, -index) } }
     val barHeight = maxOf(4.dp, (v.toFloat() / maxW * 88f).dp * anim)
     Column(mod, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
         Box(Modifier.width(24.dp).height(barHeight)
             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
             .background(palette.accent.copy(alpha = if (v == 0) 0.2f else 1f)))
-        Text(LocaleHelper.dayName(ctx, cal.time), fontSize = 11.sp, color = Tok.sub, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(WeekdayRes[weekdayAt(base, index)]), fontSize = 11.sp, color = Tok.sub,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
-/** 时间线：左 accent 圆点，中标签 + 时长，右起止时刻。 */
 @Composable
-internal fun TimelineCard(st: AppState, ctx: Context) {
+internal fun ActivityTimelineCard(st: AppState) {
     val palette = LocalPalette.current
+    val segs = st.timelineToday()
     Card(Modifier.padding(bottom = 14.dp)) {
         SectionHead(icon = { Ico.Calendar(tint = palette.accent) }, title = stringResource(R.string.act_timeline),
-            trailing = { AllTrailing() })
-        st.records.forEach { r -> TimelineRow(r, ctx) }
+            trailing = { AllTrailing(st) })
+        if (segs.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.act_timeline_empty), fontSize = Tok.body, color = Tok.sub)
+            }
+        } else segs.forEach { TimelineRow(it) }
     }
 }
 
 @Composable
-private fun TimelineRow(r: Record, ctx: Context) {
+private fun TimelineRow(seg: TimelineSegment) {
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.padding(top = 8.dp).size(10.dp).clip(CircleShape).background(palette.accent))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.act_focus_session_label), fontSize = 17.sp, fontWeight = Tok.w600,
-                    color = palette.accent, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.act_time_range, clockMin(r.startMin), clockMin(r.endMin)),
+                Text(kindLabel(seg), fontSize = 17.sp, fontWeight = Tok.w600, color = palette.accent,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.act_time_range, clockMin(seg.startMin), clockMin(seg.endMin)),
                     fontSize = Tok.fsSub, color = Tok.sub)
             }
-            Text(durationText(ctx, r.sec), fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
+            Text(durationText(LocalContext.current, seg.sec), fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
                 modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
 
-/** 时长：满分满秒走格式串，仅分走分钟资源，仅秒走复数资源。 */
+@Composable
+private fun kindLabel(seg: TimelineSegment): String = when (seg.kind) {
+    Record.KIND_SHORT -> stringResource(R.string.timer_phase_short)
+    Record.KIND_LONG -> stringResource(R.string.timer_phase_long)
+    Record.KIND_READING -> seg.label ?: stringResource(R.string.dash_label_reading)
+    else -> stringResource(R.string.act_focus_session_label)
+}
+
 @Composable
 private fun durationText(ctx: Context, sec: Int): String {
     val min = sec / 60
@@ -195,47 +219,43 @@ private fun durationText(ctx: Context, sec: Int): String {
     }
 }
 
-/** “N 个 Focus 时段 / M 分钟”汇总行：时段走复数，分钟走分钟资源。 */
 @Composable
 internal fun sessionMinLine(ctx: Context, sessions: Int, minutes: Int): String =
     stringResource(R.string.act_summary_line,
         pluralStringResource(R.plurals.act_focus_sessions, sessions, sessions),
         LocaleHelper.durationMin(ctx, minutes))
 
-/** 卡片尾部「全部 ›」，本轮仅按压。 */
 @Composable
-internal fun AllTrailing() {
-    PressableRow(onClick = {}) {
+internal fun AllTrailing(st: AppState) {
+    PressableRow(onClick = { st.push(Route.YearOverview) }) {
         Text(stringResource(R.string.common_all), fontSize = Tok.body, color = Tok.faint)
         Chevron(color = Tok.faint, size = 14.dp)
     }
 }
 
-/** 底部通栏胶囊：主按钮 accent 实心，次按钮 ghost 透明描边；本轮仅按压。 */
 @Composable
-internal fun BottomPills() {
+internal fun BottomPills(st: AppState) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(14.dp)) {
-        PillBtn(ghost = false) {
+        PillBtn(ghost = false, onClick = { st.openActSheet(ActSheet.SHARE) }) {
             Text(stringResource(R.string.act_share), fontSize = 18.sp, fontWeight = Tok.w600,
                 color = LocalPalette.current.onAccent)
         }
-        PillBtn(ghost = true) {
+        PillBtn(ghost = true, onClick = { st.showHint("edit_activity") }) {
             Text(stringResource(R.string.act_edit), fontSize = 18.sp, fontWeight = Tok.w600, color = Tok.ink)
         }
     }
 }
 
 @Composable
-private fun PillBtn(ghost: Boolean, content: @Composable RowScope.() -> Unit) {
+private fun PillBtn(ghost: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(999.dp))
         .background(if (ghost) Color.Transparent else if (pressed) palette.accentDark else palette.accent)
         .then(if (ghost) Modifier.border(1.dp, Tok.stroke, RoundedCornerShape(999.dp)) else Modifier)
-        .clickable(interactionSource = interaction, indication = null, onClick = {}), horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically) { content() }
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { content() }
 }
 
-/** 当日分钟数 → HH:mm（纯数字补零，不涉及语言文案）。 */
 private fun clockMin(min: Int): String = "%02d:%02d".format(min / 60, min % 60)

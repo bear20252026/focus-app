@@ -37,4 +37,12 @@
     <string name="set_lang_system">跟随系统</string>
     <string name="set_lang_zh">中文</string>
     <string name="set_lang_en">English</string>
+
+    <!-- 偏好项右侧值 / 弹层标题 -->
+    <string name="set_goal">每日目标</string>
+    <string name="set_goal_value">%1$d 时段</string>
+    <string name="set_week_start">周起始日</string>
+    <string name="set_version">Focus %1$s</string>
+    <string name="set_minus">−</string>
+    <string name="set_plus">+</string>
 </resources>

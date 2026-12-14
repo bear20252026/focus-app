@@ -4,35 +4,34 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Easing
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focus.app.R
 import kotlin.math.roundToInt
 
 /** 当前主题色板，六项由 [Palette.of] 从主题色推导，界面不得自行算色。 */
 data class Palette(
-    val accent: Color,
-    val accentDark: Color,
-    val accentMid: Color,
-    val accentRing: Color,
-    val accentLight: Color,
-    val onAccent: Color,
-    val accentShadow: Color,
+    val accent: Color, val accentDark: Color, val accentMid: Color,
+    val accentRing: Color, val accentLight: Color, val onAccent: Color, val accentShadow: Color,
 ) {
     companion object {
         /** 12 色主题表，顺序固定（DEV_SPEC §3.1）。 */
         val HEXES: List<String> = listOf(
-            "#5AA9F0", "#8A12E8", "#C21FDC", "#E0245E", "#EC6A5E", "#F08A2C",
-            "#F0C13C", "#6FBF5A", "#0A0A0A", "#7FB8EF", "#7C6BF5", "#EF5A9C",
+            "#55A5F8", "#7E17ED", "#BC36E2", "#E0406A", "#EC6865", "#EC8E43",
+            "#F2BB4B", "#78B855", "#000000", "#7FB5F2", "#6B70F6", "#E56196",
         )
-
         val THEMES: List<Palette> = HEXES.map { of(it) }
 
         /** 算法照原型 hex2rgb / mixHex / applyTheme：dark 混黑 0.18，其余混白 0.72/0.80/0.90。 */
@@ -50,8 +49,7 @@ data class Palette(
                 accentMid = Color(mix(r, 0.72, 255), mix(g, 0.72, 255), mix(b, 0.72, 255)),
                 accentRing = Color(mix(r, 0.80, 255), mix(g, 0.80, 255), mix(b, 0.80, 255)),
                 accentLight = Color(mix(r, 0.90, 255), mix(g, 0.90, 255), mix(b, 0.90, 255)),
-                onAccent = on,
-                accentShadow = Color(r, g, b).copy(alpha = 0.35f),
+                onAccent = on, accentShadow = Color(r, g, b).copy(alpha = 0.35f),
             )
         }
     }
@@ -60,17 +58,31 @@ data class Palette(
 /** 取色唯一入口；任何界面强调色必须走 LocalPalette.current。 */
 val LocalPalette = staticCompositionLocalOf<Palette> { error("Palette not provided via FocusTheme") }
 
+/**
+ * Noto Sans SC 静态实例（res/font 下 400/500/700/900 四档）。
+ * 全 app 默认字体走本族，禁止落回系统默认 sans；引语卡例外，用 [QuoteFamily]。
+ */
+val NotoSc = FontFamily(
+    Font(R.font.noto_sans_sc_regular, FontWeight.Normal),
+    Font(R.font.noto_sans_sc_medium, FontWeight.Medium),
+    Font(R.font.noto_sans_sc_bold, FontWeight.Bold),
+    Font(R.font.noto_sans_sc_black, FontWeight.Black),
+)
+
+/** 引语卡专用：衬线斜体（原型 Georgia, serif, italic），不要套 Noto Sans SC。 */
+val QuoteFamily = FontFamily.Serif
+
 /** 颜色 / 尺寸 / 圆角 / 字号 / 字重 / 字距令牌，唯一视觉数值来源。 */
 object Tok {
-    // ---- 基础色（DEV_SPEC §3.1） ----
-    val bg = Color(0xFFF6F7F9)
+    // ---- 基础色（§3c 设计稿实测，两端 5×5 均值） ----
+    val bg = Color(0xFFF7F7FA)
     val card = Color(0xFFFFFFFF)
-    val ink = Color(0xFF111214)
-    val sub = Color(0xFF8A8F98)
-    val line = Color(0xFFF0F2F4)
+    val ink = Color(0xFF000000)
+    val sub = Color(0xFF87878B)
+    val line = Color(0xFFE7E7E8)
     val stroke = Color(0xFFEDEFF2)
-    val chipBg = Color(0xFFF1F3F6)
-    val danger = Color(0xFFE5484D)
+    val chipBg = Color(0xFFEBEBEC)
+    val danger = Color(0xFFDF433D)
     val navCircle = Color(0xFFFFFFFF)
 
     // ---- 中性灰阶（相近色归并，禁止各屏自造灰） ----
@@ -79,7 +91,7 @@ object Tok {
     val muted = Color(0xFFC4C8CE)
     val panel = Color(0xFFF3F4F6)
     val panelDeep = Color(0xFFF0F1F4)
-    val up = Color(0xFF3FBF6A)
+    val up = Color(0xFF65C466)
     val hair = Color(0xFFE6E8EC)
 
     // ---- 图标专用固定色 ----
@@ -87,14 +99,35 @@ object Tok {
     val trashFill = Color(0xFFEE7B7B)
     val chev = Color(0xFFC3C7CD)
 
+    // ---- 每日目标环：原型固定琥珀色，不跟随主题 ----
+    val goalRing = Color(0xFFF5A83C)
+    val goalTrack = Color(0xFFFBE7CE)
+    val goalInner = Color(0xFFFDF8F1)
+
     // ---- 任务卡四种固定配色（不随主题） ----
-    val cardToday = Color(0xFFF0CB70)
-    val cardDue = Color(0xFFCC6BE9)
-    val cardAll = Color(0xFFEBAB72)
-    val cardDone = Color(0xFFADADAD)
+    // 极轻 135° 渐变（左上→右下，色停 0f/1f，无中间色）；旧单色字段保留为渐变中点，
+    // 应用层改渐变时改取下面的 *Top / *Bottom 端点对（§3c）。
+    val cardToday = Color(0xFFF6D27F)
+    val cardDue = Color(0xFFCE6BE9)
+    val cardAll = Color(0xFFF3B381)
+    val cardDone = Color(0xFFB2B2B2)
+
+    val cardTodayTop = Color(0xFFF5CE75)
+    val cardTodayBottom = Color(0xFFF7D589)
+    val cardDueTop = Color(0xFFCC6BE9)
+    val cardDueBottom = Color(0xFFD078EB)
+    val cardAllTop = Color(0xFFF0AD72)
+    val cardAllBottom = Color(0xFFF3BB88)
+    val cardDoneTop = Color(0xFFAEAEAE)
+    val cardDoneBottom = Color(0xFFB7B7B7)
+
+    // ---- 分享活动大卡浅蓝渐变（135° 左上→右下） ----
+    val shareCardTop = Color(0xFF67B1F9)
+    val shareCardBottom = Color(0xFF84C1FA)
 
     // ---- 页面与卡片尺寸 ----
-    val screenPadTop = 58.dp
+    // 量自设计稿：状态栏区在 58 内，但顶栏圆钮实际顶边 47 → 内容顶距 46
+    val screenPadTop = 46.dp
     val screenPadH = 18.dp
     val screenPadBottom = 196.dp
     val screenPadBottomNoNav = 40.dp
@@ -103,15 +136,17 @@ object Tok {
     val sqBtnRadius = 16.dp
     val btnSize = 46.dp
 
-    // ---- 计时胶囊（展开 / 收起） ----
-    val capExpandedStart = 14.dp
-    val capExpandedEnd = 14.dp
-    val capExpandedBottom = 88.dp
-    val capExpandedHeight = 72.dp
+    // ---- 计时胶囊（展开 / 收起，VISUAL_SPEC §3b 实测） ----
+    val capExpandedStart = 22.3.dp
+    val capExpandedEnd = 22.3.dp
+    val capExpandedBottom = 92.dp
+    val capExpandedHeight = 47.dp
     val capCompactStart = 86.dp
     val capCompactEnd = 92.dp
     val capCompactBottom = 14.dp
     val capCompactHeight = 64.dp
+    val capRing = 58.dp
+    val capInner = 48.dp
 
     // ---- 底部导航 ----
     val navBottom = 14.dp
@@ -126,20 +161,45 @@ object Tok {
     val taskGap = 8.dp
     val taskCardRadius = 26.dp
 
-    // ---- 字号 ----
-    val h1 = 40.sp
+    // ---- 字号（逐条对原型 CSS） ----
+    // 设计稿实测「任务」字形高 29.7dp、墨宽 61.7dp → 约 34sp（旧 CSS 的 40px 偏大）
+    val h1 = 34.sp
     val h2 = 22.sp
     val cardTitle = 19.sp
     val body = 15.sp
     val fsSub = 14.sp
-    val capsuleTime = 20.sp
+    val capsuleTime = 24.sp
+    val dayTtl = 30.sp
+    val setTtl = 40.sp
+    val tsTime = 58.sp
+    val tsTitle = 28.sp
+    val scNum = 25.sp
+    val quote = 17.5.sp
+    val promoTitle = 24.sp
+    val onbH1 = 34.sp
+    val dHeadTitle = 20.sp
+    val taskTtl = 16.sp
+    val statVal = 20.sp
+    val zeroNum = 34.sp
 
     // ---- 字重 ----
+    val w900 = FontWeight(900)
     val w800 = FontWeight(800)
     val w700 = FontWeight(700)
     val w600 = FontWeight(600)
     val w500 = FontWeight(500)
     val w400 = FontWeight(400)
+
+    // ---- 字距（原型 CSS letter-spacing，px=sp） ----
+    val lsH1 = (-1.0).sp
+    val lsH2 = (-0.3).sp
+    val lsCardTitle = (-0.2).sp
+    val lsDayTtl = (-0.8).sp
+    val lsSetTtl = (-1.2).sp
+    val lsTsTime = (-2.4).sp
+    val lsScNum = (-0.6).sp
+    val lsPromo = (-0.4).sp
+    val lsTsTitle = (-0.6).sp
 }
 
 /** 排版字号/字距辅助；屏幕只准取这里的值，不得自写 letterSpacing。 */
@@ -152,37 +212,45 @@ object Type {
 object Motion {
     val morph: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     const val morphMs = 420
-
     val sheetIn: Easing = CubicBezierEasing(0.16f, 1.02f, 0.28f, 1f)
     const val sheetInMs = 480
-
     val tabIn: Easing = EaseOut
     const val tabInMs = 220
-
     const val pressScale = 0.96f
     const val pressMs = 120
-
     /** 滚动超过该量后底栏合并收起。 */
     val mergeThreshold: Dp = 56.dp
 }
 
-/** 主题挂载：提供 [LocalPalette] 与 MaterialTheme 包装、页面底色。 */
+/** 主题挂载：提供 [LocalPalette] 与 MaterialTheme 包装、页面底色；Typography 全部走 [NotoSc]。 */
 @Composable
 fun FocusTheme(palette: Palette, content: @Composable () -> Unit) {
     val scheme = lightColorScheme(
-        primary = palette.accent,
-        onPrimary = palette.onAccent,
-        primaryContainer = palette.accentLight,
-        onPrimaryContainer = palette.accent,
-        secondary = palette.accentDark,
-        background = Tok.bg,
-        onBackground = Tok.ink,
-        surface = Tok.card,
-        onSurface = Tok.ink,
-        onSurfaceVariant = Tok.sub,
-        outline = Tok.stroke,
+        primary = palette.accent, onPrimary = palette.onAccent,
+        primaryContainer = palette.accentLight, onPrimaryContainer = palette.accent,
+        secondary = palette.accentDark, background = Tok.bg, onBackground = Tok.ink,
+        surface = Tok.card, onSurface = Tok.ink, onSurfaceVariant = Tok.sub, outline = Tok.stroke,
     )
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = focusTypography(), content = content)
     }
 }
+
+/** 整套 Material 排版角色映射到原型 CSS 字号 / 字重 / 字距；字体族固定 [NotoSc]。 */
+internal fun focusTypography(): Typography = Typography(
+    displayLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.h1, lineHeight = 43.2.sp, letterSpacing = Tok.lsH1),
+    displayMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.onbH1),
+    displaySmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.dayTtl, letterSpacing = Tok.lsDayTtl),
+    headlineLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.tsTitle, letterSpacing = Tok.lsTsTitle),
+    headlineMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Bold, fontSize = Tok.h2, letterSpacing = Tok.lsH2),
+    headlineSmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Bold, fontSize = Tok.dHeadTitle, letterSpacing = Tok.lsCardTitle),
+    titleLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Bold, fontSize = Tok.cardTitle, letterSpacing = Tok.lsCardTitle),
+    titleMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Medium, fontSize = 17.sp),
+    titleSmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.SemiBold, fontSize = Tok.taskTtl),
+    bodyLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Normal, fontSize = Tok.body),
+    bodyMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Normal, fontSize = Tok.fsSub),
+    bodySmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Normal, fontSize = 12.sp),
+    labelLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
+    labelMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Medium, fontSize = 14.5.sp),
+    labelSmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Medium, fontSize = 11.sp),
+)

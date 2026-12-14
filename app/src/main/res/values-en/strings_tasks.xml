@@ -44,6 +44,11 @@
     <!-- Trash group header -->
     <string name="tasks_group_today">Today</string>
 
+    <!-- Trash entry actions: restore / purge -->
+    <string name="tasks_restore">Restore task</string>
+    <string name="tasks_purge">Delete permanently</string>
+    <string name="tasks_purge_confirm">This permanently deletes the task and its time records. This cannot be undone.</string>
+
     <!-- Accessibility descriptions -->
     <string name="tasks_fab_desc">New task</string>
     <string name="tasks_settings_desc">Settings</string>
@@ -56,4 +61,52 @@
         <item quantity="one">1 task</item>
         <item quantity="other">%1$d tasks</item>
     </plurals>
+
+    <!-- Detail screen (existing task / new draft share this form) -->
+    <string name="detail_title">Details</string>
+    <string name="detail_label_title">Title</string>
+    <string name="detail_label_note">Notes</string>
+    <string name="detail_placeholder_title">Add a title</string>
+    <string name="detail_placeholder_note">Add notes</string>
+    <string name="detail_chip_due">Due date</string>
+    <string name="detail_chip_alloc">Assigned</string>
+    <string name="detail_chip_dur">Duration</string>
+    <string name="detail_activity">Task activity</string>
+    <string name="detail_activity_all">All task activity</string>
+    <string name="detail_stat_seg">Focus sessions</string>
+    <string name="detail_stat_min">Focus time</string>
+    <string name="detail_stat_seg_val">%1$d sessions</string>
+    <string name="detail_stat_min_val">%1$d min</string>
+
+    <!-- Search screen -->
+    <string name="search_filter_all">All</string>
+    <string name="search_filter_open">Active</string>
+    <string name="search_filter_done">Done</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_placeholder">Search tasks</string>
+    <string name="search_empty">No matching tasks</string>
+    <string name="search_mic_desc">Voice input</string>
+    <string name="search_close_desc">Close search</string>
+
+    <!-- Task sheets: due date / allocation / custom duration -->
+    <string name="task_week_sun">Sun</string>
+    <string name="task_week_mon">Mon</string>
+    <string name="task_week_tue">Tue</string>
+    <string name="task_week_wed">Wed</string>
+    <string name="task_week_thu">Thu</string>
+    <string name="task_week_fri">Fri</string>
+    <string name="task_week_sat">Sat</string>
+    <string name="sheet_due_title">Set due date</string>
+    <string name="sheet_alloc_title">Allocation</string>
+    <string name="sheet_alloc_question">How much time do you plan to spend on this task?</string>
+    <string name="sheet_alloc_seg">Sessions</string>
+    <string name="sheet_alloc_time">Time</string>
+    <string name="sheet_alloc_hour_unit">h</string>
+    <string name="sheet_alloc_min_unit">min</string>
+    <string name="sheet_dur_title">Custom duration</string>
+    <string name="sheet_dur_desc1">Set a custom timer duration that applies only to this task.</string>
+    <string name="sheet_dur_desc2">When working on this task, the timer runs for this custom duration. Tasks without a custom duration use the duration specified in Settings.</string>
+    <string name="sheet_dur_focus">Focus session</string>
+    <string name="sheet_ok_desc">Confirm</string>
+    <string name="sheet_close_desc">Cancel</string>
 </resources>

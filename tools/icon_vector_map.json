@@ -1,0 +1,256 @@
+{
+  "User": {
+    "layers": [
+      "ic_user.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Grid": {
+    "layers": [
+      "ic_grid.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Bars": {
+    "layers": [
+      "ic_bars.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Lamp": {
+    "layers": [
+      "ic_lamp.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Coffee": {
+    "layers": [
+      "ic_coffee.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Calendar": {
+    "layers": [
+      "ic_calendar.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Share": {
+    "layers": [
+      "ic_share.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Plus": {
+    "layers": [
+      "ic_plus.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Dots": {
+    "layers": [
+      "ic_dots.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Tray": {
+    "layers": [
+      "ic_tray.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "CalDots": {
+    "layers": [
+      "ic_cal_dots.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "CheckCircle": {
+    "layers": [
+      "ic_check_circle.xml"
+    ],
+    "kind": "fixed"
+  },
+  "Check": {
+    "layers": [
+      "ic_check.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Trash": {
+    "layers": [
+      "ic_trash.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "TrashFill": {
+    "layers": [
+      "ic_trash_fill.xml"
+    ],
+    "kind": "fixed"
+  },
+  "Prev": {
+    "layers": [
+      "ic_prev.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Next": {
+    "layers": [
+      "ic_next.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Play": {
+    "layers": [
+      "ic_play.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Pause": {
+    "layers": [
+      "ic_pause.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Search": {
+    "layers": [
+      "ic_search.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "X": {
+    "layers": [
+      "ic_x.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "XCircle": {
+    "layers": [
+      "ic_x_circle.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Home": {
+    "layers": [
+      "ic_home.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Tasks": {
+    "layers": [
+      "ic_tasks.xml",
+      "ic_tasks_fx.xml"
+    ],
+    "kind": "mixed"
+  },
+  "Sort": {
+    "layers": [
+      "ic_sort.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Pie": {
+    "layers": [
+      "ic_pie.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Clock": {
+    "layers": [
+      "ic_clock.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Book": {
+    "layers": [
+      "ic_book.xml",
+      "ic_book_fx.xml"
+    ],
+    "kind": "mixed"
+  },
+  "Hourglass": {
+    "layers": [
+      "ic_hourglass.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Bell": {
+    "layers": [
+      "ic_bell.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Speaker": {
+    "layers": [
+      "ic_speaker.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Sun": {
+    "layers": [
+      "ic_sun.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Realtime": {
+    "layers": [
+      "ic_realtime.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Alarm": {
+    "layers": [
+      "ic_alarm.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Lock": {
+    "layers": [
+      "ic_lock.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Access": {
+    "layers": [
+      "ic_access.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Heart": {
+    "layers": [
+      "ic_heart.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Star": {
+    "layers": [
+      "ic_star.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Cloud": {
+    "layers": [
+      "ic_cloud.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Bulb": {
+    "layers": [
+      "ic_bulb.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Inbox": {
+    "layers": [
+      "ic_inbox.xml"
+    ],
+    "kind": "dynamic"
+  },
+  "Mic": {
+    "layers": [
+      "ic_mic.xml"
+    ],
+    "kind": "dynamic"
+  }
+}

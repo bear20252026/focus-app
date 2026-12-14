@@ -1,6 +1,8 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,33 +35,43 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.DeletedTask
 import com.focus.app.core.LocalPalette
+import com.focus.app.core.Repo
+import com.focus.app.core.Route
 import com.focus.app.core.SortMode
-import com.focus.app.core.Task
 import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
-import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
-import java.util.Date
 
 /** 五个任务子页共用骨架：顶栏、标题/副标题、列表、空态、FAB。 */
 @Composable
-internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifier) {
+internal fun TaskListScreen(
+    st: AppState,
+    kind: TaskKind,
+    mod: Modifier = Modifier,
+    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+) {
     var showSort by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var actionFor by remember { mutableStateOf<DeletedTask?>(null) }
     val config = cfg(kind)
 
     Column(
-        mod.fillMaxWidth().padding(
-            top = Tok.screenPadTop, start = Tok.screenPadH,
-            end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-        ),
+        mod
+            .verticalScroll(scroll)
+            .fillMaxWidth()
+            .padding(
+                top = Tok.screenPadTop, start = Tok.screenPadH,
+                end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+            ),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             CircleBtn(
@@ -95,14 +107,22 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
                     modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
             }
             st.deleted.forEach { d ->
-                TaskRow(d.title.ifEmpty { stringResource(R.string.tasks_untitled) }, true, false, true)
+                DeletedRow(
+                    title = d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                    onClick = { actionFor = d },
+                )
             }
         } else {
-            val today = LocaleHelper.isoDate(Date())
-            val sorted = sortTasks(filterTasks(st, kind, today), st.sortFor(kind))
+            // 分组（今天 / 即将到期 / 已完成）一律由 core 按当前时钟重算，屏幕不写 due 比较。
+            val sorted = Repo.sort(st.filter(kind), st.sortFor(kind))
             sorted.forEach { t ->
-                TaskRow(t.title.ifEmpty { stringResource(R.string.tasks_untitled) },
-                    t.title.isEmpty(), t.done, false)
+                TaskRow(
+                    title = t.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                    muted = t.title.isEmpty(),
+                    done = t.done,
+                    onToggleDone = { st.toggleTaskDone(t.id) },
+                    onOpen = { st.push(Route.Detail(t.id, false)) },
+                )
             }
             if (sorted.isEmpty() && config.empty != null) {
                 EmptyState(emptyIcon(kind), stringResource(config.empty))
@@ -125,6 +145,34 @@ internal fun TaskListScreen(st: AppState, kind: TaskKind, mod: Modifier = Modifi
                         Text(stringResource(R.string.tasks_delete_action), color = Tok.danger, fontWeight = Tok.w600)
                     }
                 }
+            }
+        }
+    }
+    actionFor?.let { d ->
+        PopOverlay(onDismiss = { actionFor = null }) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+                Text(d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                    fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
+                PressableRow(
+                    onClick = { st.restoreTask(d.id); actionFor = null },
+                    mod = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.tasks_restore), color = Tok.ink, fontWeight = Tok.w600)
+                    }
+                }
+                PressableRow(
+                    onClick = { st.purgeTask(d.id); actionFor = null },
+                    mod = Modifier.fillMaxWidth().padding(top = 4.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.tasks_purge), color = Tok.danger, fontWeight = Tok.w600)
+                    }
+                }
+                Text(
+                    stringResource(R.string.tasks_purge_confirm), fontSize = 12.sp, color = Tok.sub,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
             }
         }
     }
@@ -174,21 +222,44 @@ private fun SortItem(label: String, checked: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** 普通任务行：整行进详情；左侧圆点单独切换完成态（不触发行跳转）。 */
 @Composable
-private fun TaskRow(title: String, muted: Boolean, done: Boolean, deleted: Boolean) {
+private fun TaskRow(
+    title: String,
+    muted: Boolean,
+    done: Boolean,
+    onToggleDone: () -> Unit,
+    onOpen: () -> Unit,
+) {
     val palette = LocalPalette.current
-    PressableRow(onClick = {}) {
-        if (!deleted) {
-            val ring = if (done) Modifier.background(palette.accent)
-            else Modifier.border(2.dp, palette.accent, CircleShape)
-            Box(Modifier.size(24.dp).clip(CircleShape).then(ring), contentAlignment = Alignment.Center) {
-                if (done) Ico.Check(size = 14.dp, tint = palette.onAccent)
-            }
+    PressableRow(onClick = onOpen) {
+        val interaction = remember { MutableInteractionSource() }
+        val ring = if (done) Modifier.background(palette.accent)
+        else Modifier.border(2.dp, palette.accent, CircleShape)
+        Box(
+            Modifier.size(24.dp).clip(CircleShape).then(ring)
+                .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Ico.Check(size = 14.dp, tint = palette.onAccent)
         }
         Text(
-            title, Modifier.weight(1f).padding(start = if (deleted) 0.dp else 14.dp),
+            title, Modifier.weight(1f).padding(start = 14.dp),
             maxLines = 2, overflow = TextOverflow.Ellipsis,
             color = if (muted) Tok.sub else Tok.ink, fontSize = Tok.body, fontWeight = Tok.w600,
+        )
+        Chevron()
+    }
+}
+
+/** 回收站条目：整行打开恢复 / 彻底删除操作浮层。 */
+@Composable
+private fun DeletedRow(title: String, onClick: () -> Unit) {
+    PressableRow(onClick = onClick) {
+        Text(
+            title, Modifier.weight(1f),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = Tok.sub, fontSize = Tok.body, fontWeight = Tok.w600,
         )
         Chevron()
     }
@@ -232,23 +303,4 @@ private fun sortLabel(mode: SortMode): Int = when (mode) {
     SortMode.EARLIEST -> R.string.tasks_sort_earliest
     SortMode.LATEST -> R.string.tasks_sort_latest
     SortMode.NAME -> R.string.tasks_sort_name
-}
-
-private fun filterTasks(st: AppState, kind: TaskKind, today: String): List<Task> = when (kind) {
-    TaskKind.ALL -> st.tasks
-    TaskKind.TODAY -> st.tasks.filter { !it.done && it.due == today }
-    TaskKind.DUE -> st.tasks.filter { !it.done && it.due != null && it.due > today }
-    TaskKind.DONE -> st.tasks.filter { it.done }
-    TaskKind.DELETED -> emptyList()
-}
-
-private fun sortTasks(list: List<Task>, mode: SortMode): List<Task> {
-    val a = list.toMutableList()
-    when (mode) {
-        SortMode.NAME -> a.sortBy { it.title }
-        SortMode.EARLIEST -> a.sortBy { it.due ?: "9999" }
-        SortMode.LATEST -> a.reverse()
-        SortMode.MANUAL -> Unit
-    }
-    return a
 }

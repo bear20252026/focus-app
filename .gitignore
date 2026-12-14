@@ -7,3 +7,10 @@ build/
 captures/
 .externalNativeBuild/
 .cxx/
+libs/
+
+.chk/
+.scratch/
+.tmp-vec/
+docs/shots/
+spike-backdrop/

@@ -13,10 +13,21 @@
     <string name="dash_overview">Activity Summary</string>
     <string name="dash_label_focus">FOCUS</string>
     <string name="dash_label_break">Break</string>
+    <string name="dash_label_reading">Reading</string>
     <string name="dash_unit_min">min</string>
+    <string name="dash_week_sun">Sunday</string>
+    <string name="dash_week_mon">Monday</string>
+    <string name="dash_week_tue">Tuesday</string>
+    <string name="dash_week_wed">Wednesday</string>
+    <string name="dash_week_thu">Thursday</string>
+    <string name="dash_week_fri">Friday</string>
+    <string name="dash_week_sat">Saturday</string>
+    <string name="dash_date_full">%1$d/%2$d/%3$d</string>
 
     <!-- Timeline record duration -->
     <string name="dash_duration_ms">%1$d min %2$d s</string>
+    <string name="dash_pill_range">%1$s – %2$s</string>
+    <string name="dash_pill_label">%1$s (%2$s)</string>
     <plurals name="dash_plural_second">
         <item quantity="one">%1$d s</item>
         <item quantity="other">%1$d s</item>

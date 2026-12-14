@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -111,9 +112,6 @@ internal fun TimerSheet(st: AppState) {
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircleBtn(onClick = { st.closeTimer() }, size = 44.dp) {
-                    Ico.X(tint = Tok.ink)
-                }
                 Text(
                     text = stringResource(R.string.timer_title),
                     modifier = Modifier.weight(1f),
@@ -175,7 +173,7 @@ internal fun TimerSheet(st: AppState) {
             }
 
             Row(
-                Modifier.padding(top = 34.dp).align(Alignment.CenterHorizontally),
+                Modifier.padding(top = 30.dp).align(Alignment.CenterHorizontally),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 repeat(PHASE_COUNT) { i ->
@@ -188,13 +186,14 @@ internal fun TimerSheet(st: AppState) {
                 }
             }
 
+            Spacer(Modifier.weight(1f))
             Row(
                 Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 44.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ControlBtn(
-                    onClick = { if (st.timerPhase != 0) st.setPhase(st.timerPhase - 1) },
+                    onClick = { st.prev() },
                     bg = Tok.chipBg,
                 ) { Ico.Prev(tint = Tok.sub) }
                 ControlBtn(onClick = { st.toggleTimer() }, bg = palette.accent) {
@@ -202,7 +201,7 @@ internal fun TimerSheet(st: AppState) {
                     else Ico.Play(tint = palette.onAccent)
                 }
                 ControlBtn(
-                    onClick = { st.setPhase(st.timerPhase + 1) },
+                    onClick = { st.next() },
                     bg = palette.accent.copy(alpha = 0.9f),
                 ) { Ico.Next(tint = palette.onAccent) }
             }

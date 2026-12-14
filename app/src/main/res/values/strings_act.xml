@@ -11,6 +11,16 @@
     <!-- 每日目标卡 -->
     <string name="act_daily_goal">每日目标</string>
 
+    <!-- 星期短称（紧凑日期条，下标 0=周日 … 6=周六） -->
+    <string name="act_week_sun">周日</string>
+    <string name="act_week_mon">周一</string>
+    <string name="act_week_tue">周二</string>
+    <string name="act_week_wed">周三</string>
+    <string name="act_week_thu">周四</string>
+    <string name="act_week_fri">周五</string>
+    <string name="act_week_sat">周六</string>
+    <string name="act_day_fmt">%1$d日</string>
+
     <!-- 概要卡 -->
     <string name="act_summary">概要</string>
     <string name="act_stat_focus_session">Focus 时段</string>
@@ -22,13 +32,15 @@
     <string name="act_range_10d">过去 10 天</string>
     <string name="act_range_month">本月</string>
     <string name="act_summary_line">%1$s / %2$s</string>
-    <string name="act_range_label">%1$s至 %2$d</string>
+    <string name="act_range_label">%1$s至 %2$s</string>
 
     <!-- 任务活动卡 -->
     <string name="act_task_activity">任务活动</string>
+    <string name="act_task_empty">暂无关联任务</string>
 
     <!-- 时间线卡 -->
     <string name="act_timeline">时间线</string>
+    <string name="act_timeline_empty">暂无活动记录</string>
     <string name="act_focus_session_label">⤴ Focus 时段</string>
     <string name="act_duration_fmt">%1$d 分钟 %2$d 秒</string>
     <string name="act_time_range">%1$s – %2$s</string>
@@ -45,4 +57,35 @@
     <plurals name="act_plural_second">
         <item quantity="other">%1$d 秒</item>
     </plurals>
+
+    <!-- 添加活动全屏页 -->
+    <string name="act_add_page_title">添加</string>
+    <string name="act_add_section_period">该时段</string>
+    <string name="act_add_section_work">工作内容</string>
+    <string name="act_add_kind_focus">Focus</string>
+    <string name="act_add_kind_short">休息</string>
+    <string name="act_add_kind_long">长时间休息</string>
+    <string name="act_add_opt_focus">Focus 时段</string>
+    <string name="act_add_opt_short">短暂休息</string>
+    <string name="act_add_opt_long">长时间休息</string>
+    <string name="act_add_start_date">开始日期</string>
+    <string name="act_add_end_date">结束日期</string>
+    <string name="act_add_discard">放弃更改</string>
+    <string name="act_add_work_hint">补充本次专注的内容（可选）</string>
+
+    <!-- 添加活动 / 分享活动 / 年度概览 -->
+    <string name="act_add_title">添加活动</string>
+    <string name="act_add_name">活动名</string>
+    <string name="act_add_name_hint">例如：读书、健身</string>
+    <string name="act_add_duration">时长（分钟）</string>
+    <string name="act_add_save">保存</string>
+    <string name="act_share_title">分享活动</string>
+    <string name="act_share_copy">复制文本</string>
+    <string name="act_share_share">系统分享</string>
+    <string name="act_share_copied">已复制到剪贴板</string>
+    <string name="act_share_tagline">专注每一天，记录每一刻</string>
+    <string name="act_share_summary">今日 %1$d 个 Focus 时段 · %2$s；%3$d 个读书活动 · %4$s</string>
+    <string name="act_year_title">%1$d 年度概览</string>
+    <string name="act_year_total">全年总计</string>
+    <string name="act_year_months">月度活动</string>
 </resources>

@@ -16,9 +16,22 @@
 | compileSdk / targetSdk | 34 |
 | minSdk | 24 |
 | JDK | 17 |
-| 依赖 | 仅 `core-ktx`、`activity-compose`、`lifecycle-runtime-compose`、`compose.ui`、`foundation`、`material3`、`ui-tooling-preview`；`debugImplementation("androidx.compose.ui:ui-tooling")` 为调试工具，允许且仅允许出现在 debug 配置 |
+| 依赖 | **白名单制**（见下方 §1.1）。基础白名单：`core-ktx`、`activity-compose`、`lifecycle-runtime-compose`、`lifecycle-viewmodel-compose`、`compose.ui`、`foundation`、`material3`、`ui-tooling-preview`；`debugImplementation("androidx.compose.ui:ui-tooling")` 仅 debug。已登记的产品级依赖见 §1.1 |
 
-**禁止**新增任何第三方依赖（含 material-icons-extended、navigation-compose、hilt、accompanist）。**所有图标一律用 `ui/common/Icons.kt` 里自绘的 `Ico.*`（§5 全表 41 个），禁止使用 `material-icons` 的 `Icons.*`**——两套图标混用会造成同一图形两种粗细，属于重复实现。
+### 1.1 依赖白名单（用户已授权解禁，2026-12-14 起生效）
+
+依赖采用**白名单制**：白名单内的坐标可直接使用；白名单外一律禁止，确有需要必须在 §1.1 登记「坐标 + 版本 + 用途 + 体积影响」后再引入，未登记即红线。
+
+| 坐标 | 版本 | 用途 | 体积影响 |
+|---|---|---|---|
+| `io.github.kyant0:backdrop` | 2.0.2 | **液态玻璃材质**（控件与浮层专用，正文禁用）。用户点名方案，产品需求 | APK +3.7MB（实测 spike 34.9MB → 38.6MB） |
+| `io.github.kyant0:shapes`（传递） | 1.2.1 | backdrop 传递依赖，供玻璃几何/圆角路径 | 含在上项 |
+| `org.jetbrains:annotations`（传递） | 26.1.0 | backdrop 传递依赖，编译期注解 | ~0 |
+| `org.jetbrains.compose.*`（传递） | 1.13.x | backdrop 传递依赖（foundation/ui/ui-graphics） | 含在上项 |
+
+注：backdrop 要求 Compose 1.13+ / compileSdk 37+，接入须与工具链升级同批进行；在升级落地前**不得**把该坐标写进 `app/build.gradle.kts`（会解析失败）。
+
+**禁止**引入 material-icons-extended、navigation-compose、hilt、dagger、accompanist。**所有图标一律用 `ui/common/Icons.kt` 里自绘的 `Ico.*`（§5 全表 41 个），禁止使用 `material-icons` 的 `Icons.*`**——两套图标混用会造成同一图形两种粗细，属于重复实现。
 
 ---
 
@@ -52,7 +65,7 @@ app/src/main/java/com/focus/app/
 规则：
 
 1. **只允许改自己名下的文件**。需要别的文件新增公开 API → 写入交接说明交给对应 owner 或 Foundation，不得自行复制一份。
-2. 单文件 ≤ 260 行；超过就拆，但新文件必须在本表登记后由 organizer 追加。
+2. 单文件不再设行数硬红线。按功能模块自然拆分，**禁止为压行数阉割交互**；单文件超 600 行时在提交说明里给出拆分计划，超 900 行必须当轮拆分。新文件须在本表登记。
 3. 所有 `@Composable` 命名 `PascalCase`，公开组件必须 `internal` 或 `private`，禁止 `public` 污染。
 4. 每个 screen composable 签名固定为：`fun XxxScreen(st: AppState, mod: Modifier = Modifier)`，**不得**自行加状态参数。
 
@@ -171,7 +184,7 @@ sealed interface Route {
 2. ❌ 写死颜色/圆角/字号/动画时长；必须 `Tokens` / `Motion`。
 3. ❌ 各屏幕自建计时器、自建 tab 栏、自建 push 转场。
 4. ❌ 用 `Modifier.clickable` 直接做按钮反馈；统一 `CircleBtn/SquareBtn/PressableRow`。
-5. ❌ 引入新依赖、`ExperimentalFoundationApi` 未加 `@OptIn`、`!!` 断言、`GlobalScope`。
+5. ❌ 引入 §1.1 白名单外的新依赖（白名单内需先在 §1.1 登记）、`ExperimentalFoundationApi` 未加 `@OptIn`、`!!` 断言、`GlobalScope`。
 6. ❌ 声称“已编译通过 / 已运行”——本机无 Android SDK，除非你实际执行了 `./gradlew assembleDebug` 并贴出输出。
 7. ✅ 有图片/图标处必须有 `contentDescription` 或 `null`（装饰性），按钮可点区域 ≥ 44dp。
 8. ✅ 底部区域必须消费 `WindowInsets.navigationBars`，防手势条遮挡。

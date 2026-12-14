@@ -13,10 +13,21 @@
     <string name="dash_overview">活动概要</string>
     <string name="dash_label_focus">FOCUS</string>
     <string name="dash_label_break">休息</string>
+    <string name="dash_label_reading">读书</string>
     <string name="dash_unit_min">分钟</string>
+    <string name="dash_week_sun">星期日</string>
+    <string name="dash_week_mon">星期一</string>
+    <string name="dash_week_tue">星期二</string>
+    <string name="dash_week_wed">星期三</string>
+    <string name="dash_week_thu">星期四</string>
+    <string name="dash_week_fri">星期五</string>
+    <string name="dash_week_sat">星期六</string>
+    <string name="dash_date_full">%1$d年%2$d月%3$d日</string>
 
     <!-- 时间线记录时长 -->
     <string name="dash_duration_ms">%1$d 分钟 %2$d 秒</string>
+    <string name="dash_pill_range">%1$s – %2$s</string>
+    <string name="dash_pill_label">%1$s（%2$s）</string>
     <plurals name="dash_plural_second">
         <item quantity="other">%1$d 秒</item>
     </plurals>

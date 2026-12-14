@@ -1,6 +1,8 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -9,10 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,109 +23,147 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.focus.app.ui.common.a11y
+import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Motion
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
+import com.focus.app.ui.common.a11y
 
-/** 任务总览：顶栏用户钮、2×2 统计卡、已删除入口与 FAB。 */
+/** 实测四色（VISUAL_SPEC §3b，覆盖旧 CSS 值；不随主题 accent 变化）。 */
+private val CardToday = Color(0xFFF6D383)
+private val CardDue = Color(0xFFD17CEB)
+private val CardAll = Color(0xFFF1B57F)
+private val CardDone = Color(0xFFB7B7B7)
+
+/** 统计卡按压：scale .972 + brightness .96（§4 statcard）。 */
+private const val StatCardPress = 0.972f
+
+/** 任务总览：顶栏人像钮、2×2 统计卡、已删除入口；FAB 由外壳浮层统一挂载。 */
 @Composable
-internal fun TasksOverviewScreen(st: AppState, mod: Modifier = Modifier) {
-    Column(
-        mod.fillMaxWidth().padding(
-            top = Tok.screenPadTop,
-            start = Tok.screenPadH,
-            end = Tok.screenPadH,
-            bottom = Tok.screenPadBottom,
-        ),
-    ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.End) {
-            CircleBtn(
-                onClick = { st.push(Route.Settings) },
-                mod = Modifier.a11y(R.string.tasks_settings_desc),
-            ) { Ico.User() }
-        }
-        Text(
-            stringResource(R.string.tasks_title),
-            fontSize = Tok.h1,
-            fontWeight = Tok.w800,
-            color = Tok.ink,
-            modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
-        )
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.taskGap)) {
-            StatCard(
-                count = st.count(TaskKind.TODAY),
-                bg = Tok.cardToday,
-                icon = { Ico.Star(tint = Tok.ink) },
-                label = stringResource(R.string.tasks_card_today),
-                onClick = { st.push(Route.TaskList(TaskKind.TODAY)) },
-                mod = Modifier.weight(1f),
-            )
-            StatCard(
-                count = st.count(TaskKind.DUE),
-                bg = Tok.cardDue,
-                icon = { Ico.CalDots(tint = Tok.ink) },
-                label = stringResource(R.string.tasks_card_due),
-                onClick = { st.push(Route.TaskList(TaskKind.DUE)) },
-                mod = Modifier.weight(1f),
-            )
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = Tok.taskGap),
-            Arrangement.spacedBy(Tok.taskGap),
+internal fun TasksOverviewScreen(
+    st: AppState,
+    mod: Modifier = Modifier,
+    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+) {
+    Box(mod.fillMaxSize()) {
+        Column(
+            Modifier
+                .verticalScroll(scroll)
+                .fillMaxWidth()
+                .padding(
+                    top = Tok.screenPadTop,
+                    start = 20.dp,
+                    end = 20.dp,
+                    bottom = Tok.screenPadBottom,
+                ),
         ) {
-            StatCard(
-                count = st.count(TaskKind.ALL),
-                bg = Tok.cardAll,
-                icon = { Ico.Tray(tint = Tok.ink) },
-                label = stringResource(R.string.tasks_card_all),
-                onClick = { st.push(Route.TaskList(TaskKind.ALL)) },
-                mod = Modifier.weight(1f),
-            )
-            StatCard(
-                count = st.count(TaskKind.DONE),
-                bg = Tok.cardDone,
-                icon = { Ico.CheckCircle(tint = Tok.ink) },
-                label = stringResource(R.string.tasks_card_done),
-                onClick = { st.push(Route.TaskList(TaskKind.DONE)) },
-                mod = Modifier.weight(1f),
-            )
-        }
-        PressableRow(
-            onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
-            mod = Modifier.fillMaxWidth().padding(top = 18.dp),
-        ) {
-            Ico.TrashFill(tint = Tok.trashFill)
+            Row(Modifier.fillMaxWidth(), Arrangement.End) {
+                CircleBtn(
+                    onClick = { st.push(Route.Settings) },
+                    mod = Modifier.a11y(R.string.tasks_settings_desc),
+                ) { Ico.User() }
+            }
             Text(
-                stringResource(R.string.tasks_deleted),
-                Modifier.weight(1f),
+                stringResource(R.string.tasks_title),
+                fontSize = Tok.h1,
+                lineHeight = 43.2.sp,
+                fontWeight = Tok.w900,
+                letterSpacing = Tok.lsH1,
                 color = Tok.ink,
+                // 设计稿：标题墨迹左 17（卡片左 20），纵向墨顶 110.7、下方到卡片 27.6
+                modifier = Modifier.offset(x = (-3).dp).padding(start = 0.dp, top = 7.6.dp, bottom = 19.9.dp),
             )
-            Chevron()
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                StatCard(
+                    count = st.count(TaskKind.TODAY),
+                    bg = CardToday,
+                    icon = { Ico.Star(size = 40.dp, tint = Color.White) },
+                    label = stringResource(R.string.tasks_card_today),
+                    onClick = { st.push(Route.TaskList(TaskKind.TODAY)) },
+                    mod = Modifier.weight(1f),
+                )
+                StatCard(
+                    count = st.count(TaskKind.DUE),
+                    bg = CardDue,
+                    icon = { Ico.CalDots(size = 35.dp, tint = Color.White) },
+                    label = stringResource(R.string.tasks_card_due),
+                    onClick = { st.push(Route.TaskList(TaskKind.DUE)) },
+                    mod = Modifier.weight(1f),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                Arrangement.spacedBy(8.dp),
+            ) {
+                StatCard(
+                    count = st.count(TaskKind.ALL),
+                    bg = CardAll,
+                    // 期望：实心托盘字形，尺寸 29dp（锚点左 19 / 上 18.6）；共享 Glyphs.Tray 换实心后布局不变，
+                    // 尺寸由 size 显式指定，不随字形填充方式回退。
+                    icon = { Ico.Tray(size = 48.dp, tint = Color.White) },
+                    label = stringResource(R.string.tasks_card_all),
+                    onClick = { st.push(Route.TaskList(TaskKind.ALL)) },
+                    mod = Modifier.weight(1f),
+                )
+                StatCard(
+                    count = st.count(TaskKind.DONE),
+                    bg = CardDone,
+                    icon = { Ico.CheckCircle(size = 36.dp) },
+                    label = stringResource(R.string.tasks_card_done),
+                    onClick = { st.push(Route.TaskList(TaskKind.DONE)) },
+                    mod = Modifier.weight(1f),
+                )
+            }
+            DeletedRow(
+                onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 49.dp),
+            )
         }
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End) {
-        FabButton(onClick = {})
     }
 }
 
-/** 彩色统计卡：固定底色，按压复用 Motion.pressScale，不另造通用圆钮。 */
+/** 已删除入口：整行白色圆角卡（L16 T423 W358 H52.3，圆角 24）。 */
+@Composable
+private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(52.3.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Tok.card)
+            .a11y(R.string.tasks_trash_desc)
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Ico.TrashFill(size = 26.dp)
+        Text(
+            stringResource(R.string.tasks_deleted),
+            Modifier.weight(1f),
+            fontSize = 15.sp,
+            fontWeight = Tok.w600,
+            color = Tok.ink,
+        )
+        Chevron()
+    }
+}
+
+/**
+ * 彩色统计卡：171×98、圆角 26、无边框；三段锚点布局——
+ * 图标左上（左 19 / 上 18.6）、数字右上（右 14 / 上 19.7，26sp w700 纯白）、
+ * 标签左下（左 19 / 底 15，17sp w500 纯白 95%）。
+ */
 @Composable
 private fun StatCard(
     count: Int,
@@ -135,52 +175,35 @@ private fun StatCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Column(
-        mod.height(Tok.taskCardHeight)
-            .scale(if (pressed) Motion.pressScale else 1f)
-            .clip(RoundedCornerShape(Tok.taskCardRadius))
+    Box(
+        mod.height(98.dp)
+            .graphicsLayer {
+                val s = if (pressed) StatCardPress else 1f
+                scaleX = s
+                scaleY = s
+            }
+            .clip(RoundedCornerShape(26.dp))
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Box(Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 5.6.dp)) {
             icon()
-            Text(
-                count.toString(),
-                fontSize = Tok.cardTitle,
-                fontWeight = Tok.w700,
-                color = Tok.ink,
-            )
         }
         Text(
-            label,
-            Modifier.fillMaxWidth(),
-            fontSize = Tok.body,
-            fontWeight = Tok.w500,
-            color = Tok.ink,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            count.toString(),
+            Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 8.dp),
+            fontSize = 30.sp,
+            fontWeight = FontWeight(700),
+            letterSpacing = Tok.lsScNum,
+            color = Color.White,
         )
-    }
-}
-
-/** 右下角 FAB：accent 底、onAccent 图标、accentShadow 投影；本轮不绑跳转。 */
-@Composable
-internal fun FabButton(onClick: () -> Unit, mod: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        mod.size(62.dp)
-            .scale(if (pressed) Motion.pressScale else 1f)
-            .shadow(10.dp, CircleShape, ambientColor = palette.accentShadow, spotColor = palette.accentShadow)
-            .clip(CircleShape)
-            .background(palette.accent)
-            .a11y(R.string.tasks_fab_desc)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Ico.Plus(tint = palette.onAccent)
+        Text(
+            label,
+            Modifier.align(Alignment.BottomStart).padding(start = 2.dp, bottom = 16.dp),
+            fontSize = 17.sp,
+            fontWeight = Tok.w500,
+            color = Color.White.copy(alpha = 0.95f),
+        )
     }
 }

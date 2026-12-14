@@ -1,0 +1,70 @@
+package com.focus.app.core
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+
+/**
+ * 崩溃现场保留：无电脑时用户能直接截图给我们。
+ * 只写 filesDir/crash/last.txt，不依赖 Compose / 资源 / 任何第三方库，
+ * 显示用系统 AlertDialog，避免在崩溃后的不稳定环境里二次崩溃。
+ */
+object CrashLog {
+
+    private const val DIR = "crash"
+    private const val FILE = "last.txt"
+
+    private fun dir(ctx: Context) = File(ctx.filesDir, DIR).apply { mkdirs() }
+
+    fun file(ctx: Context) = File(dir(ctx), FILE)
+
+    @Volatile private var installed = false
+
+    /** 安装未捕获异常处理器：先落盘，再交回系统默认处理（保持系统崩溃行为，不吞异常）。 */
+    fun install(ctx: Context) {
+        if (installed) return
+        installed = true
+        val app = ctx.applicationContext
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val sw = StringWriter()
+                error.printStackTrace(PrintWriter(sw))
+                File(dir(app), FILE).writeText(
+                    buildString {
+                        appendLine("time=" + System.currentTimeMillis())
+                        appendLine("thread=" + thread.name)
+                        appendLine(sw.toString())
+                    },
+                )
+            }
+            prev?.uncaughtException(thread, error)
+        }
+    }
+
+    /** 若上次有崩溃记录，用一种极简系统对话框显示，并提供「清除」与「复制到剪贴板」两个动作。 */
+    fun showLastIfAny(activity: Activity) {
+        val f = file(activity)
+        if (!f.exists()) return
+        val text = runCatching { f.readText() }.getOrNull() ?: return
+        if (text.isBlank()) { runCatching { f.delete() }; return }
+        val summary = text.lineSequence()
+            .firstOrNull { it.startsWith("java") || it.startsWith("kotlin") || it.contains("Exception") }
+            ?: text.lineSequence().take(3).joinToString(" ")
+        runCatching {
+            AlertDialog.Builder(activity)
+                .setTitle("上次崩溃")
+                .setMessage(summary.take(600) + "\n\n（完整堆栈已保存，可复制发给开发者）")
+                .setPositiveButton("复制堆栈") { _, _ ->
+                    val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    runCatching { cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", text)) }
+                }
+                .setNegativeButton("关闭并清除") { _, _ -> runCatching { f.delete() } }
+                .setCancelable(true)
+                .show()
+        }
+    }
+}

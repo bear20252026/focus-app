@@ -1,11 +1,21 @@
 package com.focus.app.ui.shell
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,24 +23,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,16 +59,22 @@ import com.focus.app.core.Route
 import com.focus.app.core.Tab
 import com.focus.app.core.Tok
 import com.focus.app.core.LocaleHelper
-import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassIntensity
+import com.focus.app.ui.common.GlassState
+import com.focus.app.ui.common.GlassSurface
+import com.focus.app.ui.common.GlassTabIndicator
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
 import com.focus.app.core.tab
-import androidx.compose.animation.core.tween
+import com.focus.app.ui.common.hair
 
 /**
  * 底部导航 + 计时胶囊合并簇（唯一实现处）。
- * 滚动超过 [Motion.mergeThreshold] 后收起：胶囊收成窄条，导航收成左侧单图标圆钮。
- * 胶囊 start / end / bottom / height 四个量由同一条 morph 动画驱动，正反向完全可逆。
+ * 几何取自 VISUAL_SPEC §3b 实测值（设计稿 1170×2532 = 390×844dp@3x，PIL 逐像素量出）：
+ * - 胶囊：左右 22.3、bottom 92、高 47；左侧 58 圆环 + 内 48 白圆；时间 24sp w700 tabular；
+ *   省略号 34×40；播放 44×44。
+ * - 导航 pill：left 21.7、bottom 21、高 62、宽 277；3 tab 各约 92；选中底 #EEF0F3 / 文字 #111 w600 / 图标 accent。
+ * - 搜索圆钮：62×62、right 21.7、与 pill 间隙 8、同阴影。
+ * 滚动超过 [Motion.mergeThreshold] 进入合并态（.compactbar）。
  */
 @Composable
 internal fun BottomCluster(st: AppState, scroll: ScrollState) {
@@ -61,27 +82,31 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val density = LocalDensity.current
     val compact = scroll.value > with(density) { Motion.mergeThreshold.toPx() }
 
-    val morphSpec = TweenSpec<Dp>(durationMillis = Motion.morphMs, easing = Motion.morph)
-    val morphSpecF = TweenSpec<Float>(durationMillis = Motion.morphMs, easing = Motion.morph)
+    // 液态选中片：外部给 morph（0=旧 tab，1=落新 tab），420ms 同一条 cubic-bezier；
+    // 位置插值 + 中段拉伸 + 落定回弹，禁止淡入淡出跨位。
+    val selectedIdx = st.route.tab()?.ordinal ?: 0
+    var prevIdx by remember { mutableStateOf(selectedIdx) }
+    val morphAnim = remember { Animatable(1f) }
+    LaunchedEffect(selectedIdx) {
+        if (selectedIdx != prevIdx) {
+            morphAnim.snapTo(0f)
+            morphAnim.animateTo(1f, tween(Motion.morphMs, easing = Motion.morph))
+            prevIdx = selectedIdx
+        }
+    }
 
-    val capStart by animateDpAsState(
-        targetValue = if (compact) Tok.capCompactStart else Tok.capExpandedStart,
-        animationSpec = morphSpec,
-    )
-    val capEnd by animateDpAsState(
-        targetValue = if (compact) Tok.capCompactEnd else Tok.capExpandedEnd,
-        animationSpec = morphSpec,
-    )
-    val capBottom by animateDpAsState(
-        targetValue = if (compact) Tok.capCompactBottom else Tok.capExpandedBottom,
-        animationSpec = morphSpec,
-    )
-    val capHeight by animateDpAsState(
-        targetValue = if (compact) Tok.capCompactHeight else Tok.capExpandedHeight,
-        animationSpec = morphSpec,
-    )
-    val iconSize by animateDpAsState(if (compact) 52.dp else 58.dp, morphSpec)
-    val innerSize by animateDpAsState(if (compact) 44.dp else 48.dp, morphSpec)
+    val morphSpec = TweenSpec<Dp>(durationMillis = Motion.morphMs, easing = Motion.morph)
+    val widthSpec = TweenSpec<Dp>(durationMillis = NavWidthMs, easing = NavWidthEasing)
+
+    // ---- 胶囊几何（展开 / 合并） ----
+    val capStart by animateDpAsState(if (compact) 86.dp else 22.3.dp, morphSpec)
+    val capEnd by animateDpAsState(if (compact) 92.dp else 22.3.dp, morphSpec)
+    val capBottom by animateDpAsState(if (compact) 14.dp else 92.dp, morphSpec)
+    val capHeight by animateDpAsState(if (compact) 64.dp else 47.dp, morphSpec)
+    val padH by animateDpAsState(if (compact) 10.dp else 14.dp, morphSpec)
+    val padV by animateDpAsState(if (compact) 4.dp else 6.dp, morphSpec)
+    val iconSize by animateDpAsState(if (compact) 52.dp else Tok.capRing, morphSpec)
+    val innerSize by animateDpAsState(if (compact) 44.dp else Tok.capInner, morphSpec)
     val playSize by animateDpAsState(if (compact) 40.dp else 44.dp, morphSpec)
 
     val barsBottom = WindowInsets.navigationBars.getBottom(density)
@@ -89,50 +114,139 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
     val isFocus = st.timerMode == "focus"
 
+    val clusterShadow = hair(0.1f)
+    val clusterBorder = hair(0.03f)
+
     Box(Modifier.fillMaxSize()) {
-        // 导航条：胶囊之下，bottom 14，消费手势条 insets。
+        // ---- 导航条：bottom 21、左右 21.7、gap 8、高 62 ----
         Row(
             Modifier
                 .align(Alignment.BottomStart)
                 .padding(
-                    start = Tok.screenPadH,
-                    end = Tok.screenPadH,
-                    bottom = Tok.navBottom + with(density) { barsBottom.toDp() },
+                    start = 21.7.dp,
+                    end = 21.7.dp,
+                    bottom = 21.dp + with(density) { barsBottom.toDp() },
                 )
-                .height(Tok.navHeight),
-            horizontalArrangement = Arrangement.spacedBy(Tok.navItemGap),
+                .height(62.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            Box(
                 Modifier
-                    .then(if (compact) Modifier.size(Tok.navHeight) else Modifier.weight(1f))
-                    .clip(RoundedCornerShape(50))
-                    .background(Tok.card),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically,
+                    .then(if (compact) Modifier.size(62.dp) else Modifier.width(277.dp))
+                    .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
+                    .clip(RoundedCornerShape(50)),
             ) {
-                NavItem(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, compact, morphSpec)
-                NavItem(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks, compact, morphSpec)
-                NavItem(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity, compact, morphSpec)
+                // 导航 pill 外壳：中档玻璃，白底保留。
+                GlassSurface(
+                    Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(50),
+                    intensity = GlassIntensity.Medium,
+                    base = Tok.card,
+                ) {}
+                if (!compact) {
+                    GlassTabIndicator(
+                        count = 3,
+                        selected = selectedIdx,
+                        morph = morphAnim.value,
+                        from = prevIdx,
+                        mod = Modifier.fillMaxSize(),
+                    )
+                }
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NavItem(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, compact, widthSpec)
+                    NavItem(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks, compact, widthSpec)
+                    NavItem(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity, compact, widthSpec)
+                }
             }
-            // 搜索圆钮：本轮仅视觉按压，不绑定跳转（§8.2）。
-            CircleBtn(onClick = {}, size = Tok.navHeight) {
+            // 搜索圆钮：62×62，同阴影。
+            NavCircleBtn(onClick = { st.push(Route.Search) }, size = 62.dp, shadow = clusterShadow, border = clusterBorder) {
                 Ico.Search(tint = Tok.ink)
             }
         }
 
-        // 计时胶囊：覆盖在导航条上方。
-        Row(
+        // ---- 计时胶囊：外层不裁剪，58 圆环可在 47 高的胶囊上下溢出 ----
+        Box(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = capStart, end = capEnd, bottom = capBottom + with(density) { barsBottom.toDp() })
-                .height(capHeight)
-                .clip(RoundedCornerShape(50))
-                .background(Tok.card),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(
+                    start = capStart,
+                    end = capEnd,
+                    bottom = capBottom + with(density) { barsBottom.toDp() },
+                )
+                .height(capHeight),
         ) {
-            // 左侧进度圆钮：点击在 focus / break 间切换。
-            Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
+                    .clip(RoundedCornerShape(50)),
+            ) {
+                GlassSurface(
+                    Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(50),
+                    intensity = GlassIntensity.Medium,
+                    base = Tok.card,
+                ) {}
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(start = 6.dp, end = padH, top = padV, bottom = padV),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                // 左侧留出圆环宽度（圆环叠加在下层 Box）。
+                Box(Modifier.width(iconSize))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = if (compact) 2.dp else 12.dp),
+                    horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
+                ) {
+                    Text(
+                        text = LocaleHelper.clock(st.timerLeftSec),
+                        fontSize = if (compact) 20.sp else Tok.capsuleTime,
+                        fontWeight = Tok.w700,
+                        letterSpacing = (-0.5).sp,
+                        color = Tok.ink,
+                        maxLines = 1,
+                    )
+                    if (isFocus && !compact) {
+                        val title = st.taskById(st.timerTaskId)?.title.orEmpty()
+                        Text(
+                            text = if (title.isBlank()) stringResource(R.string.timer_focus) else title,
+                            fontSize = Tok.navItemLabel,
+                            color = Tok.sub,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                if (!compact) {
+                    Box(
+                        Modifier.width(34.dp).height(40.dp)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.openTimer() },
+                        contentAlignment = Alignment.Center,
+                    ) { Ico.Dots(tint = Tok.ink) }
+                }
+                Box(
+                    Modifier.size(playSize).clickable { st.toggleTimer() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
+                }
+                }
+            }
+
+            // 58 圆环 + 48 白圆，垂直居中、上下溢出胶囊边界。
+            Box(
+                Modifier.align(Alignment.CenterStart).padding(start = 6.dp).size(iconSize),
+                contentAlignment = Alignment.Center,
+            ) {
                 Canvas(Modifier.size(iconSize)) {
                     val stroke = 6.dp.toPx()
                     val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
@@ -161,45 +275,52 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         )
                     }
                 }
-                CircleBtn(onClick = { st.toggleMode() }, size = innerSize) {
-                    if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
+                Box(
+                    Modifier.size(innerSize).clip(CircleShape)
+                        .clickable { st.toggleMode() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GlassSurface(
+                        shape = CircleShape,
+                        intensity = GlassIntensity.Light,
+                        base = Tok.card,
+                    ) {
+                        if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
+                    }
                 }
-            }
-            // 中间时间 + 副标题（副标题仅 focus 展开态显示任务名）。
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-                horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
-            ) {
-                Text(
-                    text = LocaleHelper.clock(st.timerLeftSec),
-                    fontSize = if (compact) 20.sp else 24.sp,
-                    fontWeight = Tok.w700,
-                    color = Tok.ink,
-                    maxLines = 1,
-                )
-                if (isFocus && !compact) {
-                    val title = st.taskById(st.timerTaskId)?.title.orEmpty()
-                    Text(
-                        text = if (title.isBlank()) stringResource(R.string.timer_focus) else title,
-                        fontSize = Tok.navItemLabel,
-                        color = Tok.sub,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            // 收起态隐藏省略号；播放键 40dp。
-            if (!compact) {
-                CircleBtn(onClick = {}, size = Tok.btnSize) {
-                    Ico.Dots(tint = Tok.ink)
-                }
-            }
-            CircleBtn(onClick = { st.toggleTimer() }, size = playSize) {
-                if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
             }
         }
+    }
+}
+
+/** 62 圆搜索钮：中档玻璃 + 同胶囊大阴影，按压 0.96。 */
+@Composable
+private fun NavCircleBtn(
+    onClick: () -> Unit,
+    size: Dp,
+    shadow: Color,
+    border: Color,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = androidx.compose.animation.core.Animatable(1f)
+    androidx.compose.runtime.LaunchedEffect(pressed) {
+        scale.animateTo(if (pressed) Motion.pressScale else 1f, tween(Motion.pressMs))
+    }
+    Box(
+        Modifier.size(size).scale(scale.value)
+            .shadow(8.dp, CircleShape, ambientColor = shadow, spotColor = shadow)
+            .clip(CircleShape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        GlassSurface(
+            shape = CircleShape,
+            intensity = GlassIntensity.Medium,
+            base = Tok.card,
+            state = if (pressed) GlassState.Pressed else GlassState.Idle,
+        ) { content() }
     }
 }
 
@@ -211,31 +332,39 @@ private fun NavItem(
     target: Route,
     labelRes: Int,
     compact: Boolean,
-    morphSpec: TweenSpec<Dp>,
+    widthSpec: TweenSpec<Dp>,
 ) {
     val palette = LocalPalette.current
     val active = st.route.tab() == tab
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = androidx.compose.animation.core.Animatable(1f)
+    androidx.compose.runtime.LaunchedEffect(pressed) {
+        // navitem 按压 0.94（原型 .navitem:active）。
+        scale.animateTo(if (pressed) 0.94f else 1f, tween(Motion.pressMs))
+    }
+
     val itemWidth by animateDpAsState(
-        targetValue = when { compact && active -> 52.dp; compact -> 0.dp; else -> 96.dp },
-        animationSpec = morphSpec,
+        targetValue = when { compact && active -> 52.dp; compact -> 0.dp; else -> 92.dp },
+        animationSpec = widthSpec,
     )
     val alpha by animateFloatAsState(
         targetValue = if (compact && !active) 0f else 1f,
         animationSpec = tween(Motion.morphMs, easing = Motion.morph),
     )
-    val iconTint = when {
-        compact && active -> palette.accent
-        active -> Tok.ink
-        else -> Tok.sub
-    }
+    // 选中图标取 accent；未选中 #6B7280；选中底由 GlassTabIndicator 统一绘制。
+    val iconTint = if (active) palette.accent else Color(0xFF6B7280)
     val gap = if (st.lang == Lang.EN) Tok.navItemGapEn else Tok.navItemGap
 
-    PressableRow(
-        onClick = { st.setTab(target) },
-        mod = Modifier
+    Box(
+        Modifier
             .width(itemWidth)
             .alpha(alpha)
-            .background(if (active && !compact) Tok.chipBg else Color.Transparent),
+            .scale(scale.value)
+            .clip(RoundedCornerShape(50))
+            .clickable(interactionSource = interaction, indication = null, onClick = { st.setTab(target) })
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -252,7 +381,7 @@ private fun NavItem(
                 Text(
                     text = stringResource(labelRes),
                     fontSize = Tok.navItemLabel,
-                    color = if (active) Tok.ink else Tok.sub,
+                    color = if (active) Tok.ink else Color(0xFF6B7280),
                     fontWeight = if (active) Tok.w600 else Tok.w400,
                     maxLines = 1,
                 )

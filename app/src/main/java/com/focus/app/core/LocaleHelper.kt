@@ -12,6 +12,7 @@ enum class Lang { SYSTEM, ZH, EN }
 
 /**
  * 语言与本地化唯一入口。屏幕层禁止自行拼日期、星期、时长文案（DEV_SPEC §9.3）。
+ * 时间优先传毫秒数（来自 [AppState.now]）；旧的 [Date] 重载仅为待迁移屏幕保留。
  */
 object LocaleHelper {
 
@@ -21,18 +22,30 @@ object LocaleHelper {
         Lang.EN -> Locale("en")
     }
 
-    /** 读取已保存语言；attachBaseContext 时机拿不到 AppState，必须独立可读。 */
+    /** 读取已保存语言；未保存时跟随系统（默认 SYSTEM，不再强改中文，避免每次冷启动替换 baseContext）。 */
     fun readSavedLang(ctx: Context): Lang {
-        val v = ctx.getSharedPreferences("focus", Context.MODE_PRIVATE)
-            .getString("lang", null) ?: return Lang.SYSTEM
+        val v = runCatching {
+            ctx.getSharedPreferences("focus", Context.MODE_PRIVATE).getString("lang", null)
+        }.getOrNull() ?: return Lang.SYSTEM
         return runCatching { Lang.valueOf(v) }.getOrDefault(Lang.SYSTEM)
     }
 
-    /** 用目标语言包装 Context；不引入 appcompat，不在 Compose 树内改 locale。 */
+    /** 目标语言的 Configuration；SYSTEM 或与当前一致时返回 null（调用方据此跳过任何替换）。 */
+    fun configFor(base: Context, lang: Lang): Configuration? {
+        if (lang == Lang.SYSTEM) return null
+        val target = toLocale(lang)
+        val cur = base.resources.configuration.locales
+        val current = if (cur.isEmpty()) Locale.getDefault() else cur[0]
+        if (current.language == target.language) return null
+        return Configuration(base.resources.configuration).apply { setLocale(target) }
+    }
+
+    /** 用目标语言包装 Context；不引入 appcompat，不在 Compose 树内改 locale。
+     *  SYSTEM / 与当前一致时**原样返回 base**，绝不无条件 createConfigurationContext
+     *  ——替换 Activity 的 baseContext 会丢 Display/主题资源关联，是启动崩溃的头号原因。 */
     fun wrap(base: Context, lang: Lang): Context {
-        val cfg = Configuration(base.resources.configuration)
-        cfg.setLocale(toLocale(lang))
-        return base.createConfigurationContext(cfg)
+        val cfg = configFor(base, lang) ?: return base
+        return runCatching { base.createConfigurationContext(cfg) }.getOrNull() ?: base
     }
 
     private fun localeOf(ctx: Context): Locale {
@@ -43,34 +56,49 @@ object LocaleHelper {
     private fun isZh(ctx: Context): Boolean = localeOf(ctx).language == "zh"
 
     /** 星期全名，如 星期日 / Sunday。 */
-    fun dayName(ctx: Context, date: Date): String =
-        SimpleDateFormat("EEEE", localeOf(ctx)).format(date)
+    fun dayName(ctx: Context, ms: Long): String =
+        SimpleDateFormat("EEEE", localeOf(ctx)).format(Date(ms))
+
+    fun dayName(ctx: Context, date: Date): String = dayName(ctx, date.time)
 
     /** 月日，如 12月13日 / Dec 13。 */
-    fun monthDay(ctx: Context, date: Date): String {
+    fun monthDay(ctx: Context, ms: Long): String {
         val pattern = if (isZh(ctx)) "M月d日" else "MMM d"
-        return SimpleDateFormat(pattern, localeOf(ctx)).format(date)
+        return SimpleDateFormat(pattern, localeOf(ctx)).format(Date(ms))
     }
 
-    /** 年月日，如 2026年12月13日 / Dec 13, 2026。 */
-    fun yearMonthDay(ctx: Context, date: Date): String {
+    fun monthDay(ctx: Context, date: Date): String = monthDay(ctx, date.time)
+
+    /** 年月日（如 `yyyy年M月d日` / `MMM d, yyyy`），数字由时钟传入。 */
+    fun yearMonthDay(ctx: Context, ms: Long): String {
         val pattern = if (isZh(ctx)) "yyyy年M月d日" else "MMM d, yyyy"
-        return SimpleDateFormat(pattern, localeOf(ctx)).format(date)
+        return SimpleDateFormat(pattern, localeOf(ctx)).format(Date(ms))
+    }
+
+    fun yearMonthDay(ctx: Context, date: Date): String = yearMonthDay(ctx, date.time)
+
+    /** 年月日（按已选语言，不依赖 mock Context 区域）；数字由时钟传入。 */
+    fun yearMonthDay(lang: Lang, ms: Long): String {
+        val pattern = if (lang == Lang.ZH) "yyyy年M月d日" else "MMM d, yyyy"
+        return SimpleDateFormat(pattern, toLocale(lang)).format(Date(ms))
     }
 
     /** 时长，如 25 分钟 / 25 min；文案走资源，不拼字符串。 */
     fun durationMin(ctx: Context, minutes: Int): String =
         ctx.getString(R.string.common_minutes, minutes)
 
-    /** 计时器 mm:ss，与语言无关。 */
-    fun clock(sec: Int): String =
-        "%02d:%02d".format(sec / 60, sec % 60)
+    /** 计时器 mm:ss，与语言无关；核心侧格式化出口为 [Repo.formatClock]。 */
+    fun clock(sec: Int): String = Repo.formatClock(sec)
 
     /** 时间线刻度 HH:00，与语言无关。 */
     fun hourLabel(hour: Int): String =
         "%02d:00".format(hour)
 
     /** 排序用 ISO 日期 yyyy-MM-dd（Locale.US，保证字典序可比）。 */
-    fun isoDate(date: Date): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
+    fun isoDate(ms: Long): String {
+        val cal = calendarOf(ms, java.time.ZoneId.systemDefault())
+        return isoDate(cal)
+    }
+
+    fun isoDate(date: Date): String = isoDate(date.time)
 }

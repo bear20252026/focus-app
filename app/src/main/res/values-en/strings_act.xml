@@ -11,6 +11,16 @@
     <!-- Daily goal card -->
     <string name="act_daily_goal">Daily goal</string>
 
+    <!-- Short weekday labels (compact strip, index 0=Sun … 6=Sat) -->
+    <string name="act_week_sun">Sun</string>
+    <string name="act_week_mon">Mon</string>
+    <string name="act_week_tue">Tue</string>
+    <string name="act_week_wed">Wed</string>
+    <string name="act_week_thu">Thu</string>
+    <string name="act_week_fri">Fri</string>
+    <string name="act_week_sat">Sat</string>
+    <string name="act_day_fmt">%1$d</string>
+
     <!-- Summary card -->
     <string name="act_summary">Summary</string>
     <string name="act_stat_focus_session">Focus session</string>
@@ -22,13 +32,15 @@
     <string name="act_range_10d">Past 10 days</string>
     <string name="act_range_month">This month</string>
     <string name="act_summary_line">%1$s / %2$s</string>
-    <string name="act_range_label">%1$s – %2$d</string>
+    <string name="act_range_label">%1$s – %2$s</string>
 
     <!-- Task activity card -->
     <string name="act_task_activity">Task activity</string>
+    <string name="act_task_empty">No linked task</string>
 
     <!-- Timeline card -->
     <string name="act_timeline">Timeline</string>
+    <string name="act_timeline_empty">No activity recorded yet</string>
     <string name="act_focus_session_label">Focus session</string>
     <string name="act_duration_fmt">%1$d min %2$d sec</string>
     <string name="act_time_range">%1$s – %2$s</string>
@@ -47,4 +59,35 @@
         <item quantity="one">%1$d sec</item>
         <item quantity="other">%1$d secs</item>
     </plurals>
+
+    <!-- Add activity full screen -->
+    <string name="act_add_page_title">Add</string>
+    <string name="act_add_section_period">Session</string>
+    <string name="act_add_section_work">Work</string>
+    <string name="act_add_kind_focus">Focus</string>
+    <string name="act_add_kind_short">Break</string>
+    <string name="act_add_kind_long">Long break</string>
+    <string name="act_add_opt_focus">Focus session</string>
+    <string name="act_add_opt_short">Short break</string>
+    <string name="act_add_opt_long">Long break</string>
+    <string name="act_add_start_date">Start date</string>
+    <string name="act_add_end_date">End date</string>
+    <string name="act_add_discard">Discard changes</string>
+    <string name="act_add_work_hint">What are you focusing on (optional)</string>
+
+    <!-- Add activity / share / year overview -->
+    <string name="act_add_title">Add activity</string>
+    <string name="act_add_name">Activity name</string>
+    <string name="act_add_name_hint">e.g. Reading, Workout</string>
+    <string name="act_add_duration">Duration (min)</string>
+    <string name="act_add_save">Save</string>
+    <string name="act_share_title">Share activity</string>
+    <string name="act_share_copy">Copy text</string>
+    <string name="act_share_share">Share</string>
+    <string name="act_share_copied">Copied to clipboard</string>
+    <string name="act_share_tagline">Focus daily, track every moment</string>
+    <string name="act_share_summary">Today: %1$d focus session(s) · %2$s; %3$d reading activity(ies) · %4$s</string>
+    <string name="act_year_title">%1$d Overview</string>
+    <string name="act_year_total">Year total</string>
+    <string name="act_year_months">Monthly activity</string>
 </resources>

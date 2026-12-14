@@ -44,6 +44,11 @@
     <!-- 回收站分组标题 -->
     <string name="tasks_group_today">今天</string>
 
+    <!-- 回收站条目操作：恢复 / 彻底删除 -->
+    <string name="tasks_restore">恢复任务</string>
+    <string name="tasks_purge">彻底删除</string>
+    <string name="tasks_purge_confirm">将彻底删除该任务及其时间记录，无法撤销。</string>
+
     <!-- 无障碍描述 -->
     <string name="tasks_fab_desc">新建任务</string>
     <string name="tasks_settings_desc">设置</string>
@@ -56,4 +61,52 @@
         <item quantity="one">%1$d 个任务</item>
         <item quantity="other">%1$d 个任务</item>
     </plurals>
+
+    <!-- 详情页（详情态 / 新建草稿态共用） -->
+    <string name="detail_title">详情</string>
+    <string name="detail_label_title">标题</string>
+    <string name="detail_label_note">附注</string>
+    <string name="detail_placeholder_title">添加标题</string>
+    <string name="detail_placeholder_note">添加附注</string>
+    <string name="detail_chip_due">到期日</string>
+    <string name="detail_chip_alloc">分配</string>
+    <string name="detail_chip_dur">持续时间</string>
+    <string name="detail_activity">任务活动</string>
+    <string name="detail_activity_all">全部任务活动</string>
+    <string name="detail_stat_seg">Focus 时段</string>
+    <string name="detail_stat_min">专注时间</string>
+    <string name="detail_stat_seg_val">%1$d 时段</string>
+    <string name="detail_stat_min_val">%1$d 分钟</string>
+
+    <!-- 搜索页 -->
+    <string name="search_filter_all">全部</string>
+    <string name="search_filter_open">未完成</string>
+    <string name="search_filter_done">已完成</string>
+    <string name="search_recent">最近编辑</string>
+    <string name="search_placeholder">搜索任务</string>
+    <string name="search_empty">没有匹配的任务</string>
+    <string name="search_mic_desc">语音输入</string>
+    <string name="search_close_desc">关闭搜索</string>
+
+    <!-- 任务弹层：到期日 / 时段分配 / 自定义时长 -->
+    <string name="task_week_sun">周日</string>
+    <string name="task_week_mon">周一</string>
+    <string name="task_week_tue">周二</string>
+    <string name="task_week_wed">周三</string>
+    <string name="task_week_thu">周四</string>
+    <string name="task_week_fri">周五</string>
+    <string name="task_week_sat">周六</string>
+    <string name="sheet_due_title">设定到期日</string>
+    <string name="sheet_alloc_title">分配</string>
+    <string name="sheet_alloc_question">你计划在此任务上分配多少时间？</string>
+    <string name="sheet_alloc_seg">时段</string>
+    <string name="sheet_alloc_time">时间</string>
+    <string name="sheet_alloc_hour_unit">h</string>
+    <string name="sheet_alloc_min_unit">min</string>
+    <string name="sheet_dur_title">自定义持续时间</string>
+    <string name="sheet_dur_desc1">设定仅适用于此项任务的自定义计时器持续时间。</string>
+    <string name="sheet_dur_desc2">当你在进行该项任务时，计时器会按照此自定义持续时间运行。其他没有设定自定义持续时间的任务，将应用设置中指定的持续时间。</string>
+    <string name="sheet_dur_focus">Focus 时段</string>
+    <string name="sheet_ok_desc">确认</string>
+    <string name="sheet_close_desc">取消</string>
 </resources>

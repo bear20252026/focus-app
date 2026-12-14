@@ -1,0 +1,93 @@
+name: crash-check
+
+# 唯一目的：在真模拟器上确认「App 能打开」。
+# 静态分析、编译通过、Paparazzi 出图都不算通过 —— 只有这里冷了启、抓到了 logcat
+# 且 screencap 拍到首页画面，才算通过。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cold-start:
+    name: cold-start API ${{ matrix.api-level }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 30]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Lint icon paths
+        # 非法 path 分隔符（如 l.7.7 / 6.2.9）会让 PathParser 抛异常 → 首帧闪退。
+        # 这道闸门必须在打包前跑，失败即红。
+        run: python3 tools/path_lint.py
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Cold start on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          # 启动失败时不要静默跳过，必须让 job 红
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -x
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            # 冷启并等待首帧：am start -W 会打印 WaitTime/Status，Status=ok 才说明没崩
+            adb shell am start -W -n com.focus.app/.MainActivity | tee start.txt
+            sleep 8
+            # 进程必须还活着
+            adb shell pidof com.focus.app || (echo "PROCESS IS DEAD" && exit 1)
+            mkdir -p ci-artifacts
+            adb exec-out screencap -p > ci-artifacts/first-frame-api${{ matrix.api-level }}.png
+            adb logcat -d -b crash > ci-artifacts/crash-api${{ matrix.api-level }}.txt || true
+            adb logcat -d '*:E'   > ci-artifacts/errors-api${{ matrix.api-level }}.txt || true
+            # 抓 App 自己的崩溃落盘文件（CrashLog.kt 写的）
+            adb shell run-as com.focus.app cat files/crash/last.txt \
+              > ci-artifacts/crashlog-api${{ matrix.api-level }}.txt 2>/dev/null || true
+            # 有 FATAL EXCEPTION 或 crash buffer 非空即判失败
+            if grep -q "FATAL EXCEPTION" ci-artifacts/errors-api${{ matrix.api-level }}.txt; then
+              echo "::error::App crashed on cold start (API ${{ matrix.api-level }}). See artifacts."
+              cat ci-artifacts/errors-api${{ matrix.api-level }}.txt
+              exit 1
+            fi
+            if [ -s ci-artifacts/crash-api${{ matrix.api-level }}.txt ]; then
+              echo "::error::crash buffer is not empty (API ${{ matrix.api-level }})."
+              cat ci-artifacts/crash-api${{ matrix.api-level }}.txt
+              exit 1
+            fi
+            echo "OK: cold start clean on API ${{ matrix.api-level }}"
+
+      - name: Upload crash evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-evidence-api${{ matrix.api-level }}
+          path: ci-artifacts/
+          if-no-files-found: warn

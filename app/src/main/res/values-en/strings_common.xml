@@ -45,4 +45,7 @@
     <string name="common_add">Add</string>
     <string name="common_delete">Delete</string>
     <string name="common_empty">No tasks</string>
+
+    <!-- Launcher icon switch feedback -->
+    <string name="app_icon_switched">App icon changed</string>
 </resources>
