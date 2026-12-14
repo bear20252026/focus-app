@@ -84,6 +84,24 @@ object LauncherIcon {
      *  - 线程：整个序列跑在 [Dispatchers.IO]；
      *  - 全程 [runCatching] 兜底，异常写入 [CrashLog] 的 last.txt，不向外抛。
      */
+    /** 切换过程的持久化：已选下标 + 待下线的旧入口下标。用独立 prefs，避免依赖 Store 生命周期。 */
+    private const val PREFS = "icon_switch"
+    private const val KEY_SELECTED = "selected"
+    private const val KEY_STALE = "stale"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * 切换到下标 [index] 对应的 alias。
+     *
+     * **只做「新增」，不做「删除」**：前台运行期间永远不禁用当前 alias。
+     * 原因（真机已复现两次）：禁用承载当前任务的 launcher 组件会被系统直接回收任务，
+     * 表现为「一切换图标就闪退」，`DONT_KILL_APP` 在 OEM（小米）上并不拦得住。
+     *
+     * 因此切换分两步：
+     *  1. 现场：enable(target) + 回读确认，记住 stale=旧入口；两个入口短暂共存；
+     *  2. 下次冷启动：由 [reconcile] 判断当前运行的入口已不是 stale 时，安全禁用 stale。
+     */
     fun apply(context: Context, index: Int) {
         val appCtx = context.applicationContext ?: context
         ioScope.launch {
@@ -91,54 +109,63 @@ object LauncherIcon {
                 val target = index.coerceIn(0, COUNT - 1)
                 val pm = appCtx.packageManager
                 val current = enabledAliasIndex(appCtx)
+                prefs(appCtx).edit().putInt(KEY_SELECTED, target).apply()
 
-                // 幂等：系统当前启用的 alias 已经就是目标，不做任何 PM 写操作。
                 if (current == target) return@launch
 
-                val steps: List<SwitchStep> = if (current == null) {
-                    // 异常态（零启用）兜底：先把目标顶起来，再清其余。
-                    listOf(SwitchStep(target, true)) +
-                        (0 until COUNT).filter { it != target }.map { SwitchStep(it, false) }
-                } else {
-                    planSwitch(current, target)
+                val cn = aliasComponent(appCtx, target)
+                pm.setComponentEnabledSetting(
+                    cn,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+                // 回读确认；未确认则不改 stale，避免下次误删。
+                var confirmed = false
+                repeat(3) {
+                    val state = runCatching { pm.getComponentEnabledSetting(cn) }.getOrNull()
+                    if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) confirmed = true
+                    if (!confirmed) delay(100)
                 }
-
-                for (step in steps) {
-                    val cn = aliasComponent(appCtx, step.index)
-                    pm.setComponentEnabledSetting(
-                        cn,
-                        if (step.enabled) {
-                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        } else {
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                        },
-                        PackageManager.DONT_KILL_APP,
-                    )
-
-                    if (step.enabled) {
-                        // 回读确认目标确实已启用；确认前绝不进入禁用阶段。
-                        var confirmed = false
-                        repeat(3) { attempt ->
-                            val state = runCatching { pm.getComponentEnabledSetting(cn) }.getOrNull()
-                            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                                confirmed = true
-                                return@repeat
-                            }
-                            if (attempt < 2) delay(100)
-                        }
-                        if (!confirmed) {
-                            recordFailure(
-                                appCtx,
-                                IllegalStateException("alias ${step.index} enable 未回读确认，中止本次切换"),
-                            )
-                            return@launch
-                        }
-                        // 目标已在线；800ms 内目标 + 旧入口共存（两个同时启用是安全的，零启用才致命）。
-                        delay(800)
-                    }
+                if (!confirmed) {
+                    recordFailure(appCtx, IllegalStateException("alias $target enable 未回读确认"))
+                    return@launch
+                }
+                if (current != null) {
+                    prefs(appCtx).edit().putInt(KEY_STALE, current).apply()
                 }
             }.onFailure { recordFailure(appCtx, it) }
         }
+    }
+
+    /**
+     * 冷启动对账：仅当**当前进程不是由旧入口启动**时，才把旧 alias 禁用掉（此时禁用不会回收本任务）。
+     *
+     * 三入口共存只维持到下一次启动；用户从新图标进一次，旧图标就消失。
+     * 若用户仍从旧图标进入（running == stale），本函数什么都不做——绝不自杀。
+     */
+    fun reconcile(activity: android.app.Activity) {
+        val p = prefs(activity)
+        val stale = p.getInt(KEY_STALE, -1)
+        if (stale < 0) return
+        val running = activity.componentName?.className ?: return
+        if (running == aliasFqcn(activity, stale)) return // 正跑在旧入口上，不能禁用自己
+
+        val selected = p.getInt(KEY_SELECTED, enabledAliasIndex(activity) ?: 0).coerceIn(0, COUNT - 1)
+        val pm = activity.packageManager
+        runCatching {
+            // 只下线 stale 这一个入口；其余一律不动，绝不碰当前进程所在入口。
+            pm.setComponentEnabledSetting(
+                aliasComponent(activity, selected),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+            pm.setComponentEnabledSetting(
+                aliasComponent(activity, stale),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+            p.edit().remove(KEY_STALE).apply()
+        }.onFailure { recordFailure(activity, it) }
     }
 
     /** 把切换过程中的异常堆栈追加到 CrashLog 的 last.txt（复用其公开 [CrashLog.file] 入口）。 */

@@ -684,7 +684,7 @@ private fun SheetScaffold(onClose: () -> Unit, content: @Composable ColumnScope.
                         // 顶部把手：SmallButton 档玻璃小圆角条。
                         GlassSurface(
                             Modifier.width(36.dp).height(5.dp),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(999.dp),
                             role = GlassRole.SmallButton,
                             base = Tok.muted,
                         ) {}

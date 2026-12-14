@@ -166,7 +166,7 @@ internal fun Segmented(
                     .then(
                         if (on) Modifier.shadow(
                             elevation = 1.dp,
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(999.dp),
                             ambientColor = hair(0.1f),
                             spotColor = hair(0.1f),
                         ) else Modifier,

@@ -339,7 +339,7 @@ internal fun PillBtn(
         contentAlignment = Alignment.Center,
     ) {
         GlassSurface(
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(999.dp),
             role = GlassRole.Capsule,
             base = bg,
             state = if (pressed && enabled) GlassState.Pressed else GlassState.Idle,

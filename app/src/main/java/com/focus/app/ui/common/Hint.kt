@@ -74,7 +74,7 @@ fun HintBar(st: AppState, modifier: Modifier = Modifier) {
         // 提示胶囊：轻档玻璃 + 墨黑底（胶囊档），白字保留。
         GlassSurface(
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(999.dp),
             role = GlassRole.Capsule,
             base = Tok.ink,
         ) {

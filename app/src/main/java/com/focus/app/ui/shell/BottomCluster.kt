@@ -164,7 +164,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 // 导航 pill 外壳：Bar 档（blur 8 / lens 24），白底保留。
                 GlassSurface(
                     Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(999.dp),
                     role = GlassRole.Bar,
                     base = Color.White.copy(alpha = 0.55f),
                 ) {}
@@ -214,7 +214,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
             ) {
                 GlassSurface(
                     Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(999.dp),
                     role = GlassRole.Capsule,
                     base = Color.White.copy(alpha = 0.55f),
                 ) {}

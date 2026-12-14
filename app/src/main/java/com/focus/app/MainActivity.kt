@@ -17,6 +17,7 @@ import com.focus.app.core.CrashLog
 import com.focus.app.core.FocusTheme
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
+import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.shell.AppShell
 
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
@@ -46,6 +47,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashLog.install(applicationContext)
         CrashLog.showLastIfAny(this)
+        // 熔断判定必须先于任何 Compose 绘制：上次若因玻璃圆角 NaN 崩溃，本次直接跳过采样绘制，
+        // 保证「至少能启动」。升级到新版本会自动解除熔断重试。
+        GlassConfig.checkPanic(applicationContext)
         // 真·边到边：系统状态栏 / 导航栏保留可见，浅底 + 深色图标；不再隐藏系统栏、不再自绘假状态栏。
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -54,12 +58,13 @@ class MainActivity : ComponentActivity() {
         val st = AppState(applicationContext)
         AppHolder.state = st
         requestNotificationPermissionIfNeeded()
-        // 冷启动只对账：持久化图标与系统当前启用的 alias 一致则跳过，启动阶段不碰 PackageManager；
-        // 不一致才走 LauncherIcon.apply（内部先启用目标、回读确认后再延迟禁用，杜绝零启用窗口）。
+        // 冷启动只对账：apply() 现在只「启用目标、不禁用任何人」，避免前台禁用当前入口导致任务被回收；
+        // 旧入口只在 reconcile() 里、且确认当前进程不是由它启动时，才安全下线。
         runCatching {
             if (LauncherIcon.enabledAliasIndex(this) != st.appIcon) {
                 LauncherIcon.apply(this, st.appIcon)
             }
+            LauncherIcon.reconcile(this)
         }
         // 杀进程重启恢复：持久化里计时在跑，则重启前台服务继续后台计时。
         if (st.timerRunning) TimerService.start(this)

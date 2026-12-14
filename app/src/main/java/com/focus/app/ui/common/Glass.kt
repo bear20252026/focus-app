@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -174,6 +175,56 @@ object GlassConfig {
     fun resetShaderCount() {
         shaderCreations = 0
     }
+
+    /**
+     * 熔断开关：一旦判定「玻璃绘制把进程打崩」，本次运行全程跳过 `drawBackdrop`，
+     * 退化为纯色半透明底（不影响布局与可用性）。
+     *
+     * 只在 [checkPanic] 里置位；**不跨版本生效**——升级后自动重试，避免一次崩溃永久失去玻璃。
+     */
+    @Volatile
+    var panicDisabled: Boolean = false
+        private set
+
+    private const val PANIC_PREFS = "glass_panic"
+    private const val PANIC_KEY = "disabled"
+    private const val PANIC_VERSION = "disabled_version"
+
+    /**
+     * 启动早期调用（早于 setContent）。
+     *
+     * 判定依据：上次崩溃栈里出现圆角 NaN（`Corner size in Px can't be negative`）或采样相关帧。
+     * 命中则本版本熔断并把崩溃文件清掉，防止「一开就崩 → 弹窗 → 再崩」的死循环。
+     */
+    fun checkPanic(ctx: android.content.Context) {
+        val prefs = ctx.getSharedPreferences(PANIC_PREFS, android.content.Context.MODE_PRIVATE)
+        val version = runCatching {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+        }.getOrDefault(0L)
+
+        val disabled = prefs.getBoolean(PANIC_KEY, false)
+        val disabledVersion = prefs.getLong(PANIC_VERSION, -1L)
+        if (disabled && disabledVersion == version) {
+            panicDisabled = true
+            return
+        }
+        // 新版本：解除上一次的熔断，给修复后的代码一次机会。
+        if (disabled && disabledVersion != version) {
+            prefs.edit().putBoolean(PANIC_KEY, false).remove(PANIC_VERSION).apply()
+        }
+
+        val crashText = runCatching { com.focus.app.core.CrashLog.file(ctx).readText() }.getOrNull()
+            ?: return
+        val glassCrash = crashText.contains("Corner size in Px") ||
+            crashText.contains("drawBackdrop") ||
+            crashText.contains("GlassSurface") ||
+            crashText.contains("Glass.kt")
+        if (!glassCrash) return
+
+        panicDisabled = true
+        prefs.edit().putBoolean(PANIC_KEY, true).putLong(PANIC_VERSION, version).apply()
+        runCatching { com.focus.app.core.CrashLog.file(ctx).delete() }
+    }
 }
 
 // ---------- 采样源下传（CompositionLocal） ----------
@@ -269,9 +320,14 @@ internal fun GlassSurface(
     val lensHeightPx = with(density) { spec.lensHeight.toPx() }
     val ops = glassOps(tier)
 
-    val glassMod = if (source != null) {
+    val glassMod = if (source != null && !GlassConfig.panicDisabled) {
         Modifier.drawBackdrop(
             backdrop = source,
+            // 形状解析必须防御「尺寸尚未确定 / 无穷」：百分比圆角在 Size.Unspecified 上会算出
+            // NaN，进而抛 IllegalArgumentException("Corner size in Px can't be negative(...NaN...)")，
+            // 直接把进程打死。尺寸无效时退回直角，宁可不圆也不崩。
+            // 库的 shape 入参是 () -> Shape，拿不到尺寸；因此禁止传尺寸相关的（百分比）形状，
+            // 全部用绝对圆角。百分比圆角在 Size.Unspecified 上会算出 NaN 并抛异常。
             shape = { shape },
             effects = {
                 // ① 染色白罩（先染色，低 alpha；仍透出身后采样）
@@ -283,9 +339,14 @@ internal fun GlassSurface(
                 }
 
                 // ③ 透镜折射：高度压到 ≤ 形状最小圆角，防止破形；lens 参数一律 px。
-                if (GlassOp.LENS in ops) {
-                    val outline = shape.createOutline(size, LayoutDirection.Ltr, this)
-                    val minR = outline.minCornerRadiusPx().coerceAtLeast(0f)
+                if (GlassOp.LENS in ops && size.width.isFinite() && size.height.isFinite() && size.minDimension > 0f) {
+                    val safeShape = if (!size.width.isFinite() || !size.height.isFinite() || size.minDimension <= 0f) {
+                        RectangleShape
+                    } else {
+                        shape
+                    }
+                    val outline = safeShape.createOutline(size, LayoutDirection.Ltr, this)
+                    val minR = runCatching { outline.minCornerRadiusPx() }.getOrDefault(0f).coerceAtLeast(0f)
                     val h = lensHeightPx.coerceAtMost(minR)
                     // lens(refractionHeight, refractionAmount, depthEffect, chromaticAberration)
                     lens(h, lensWidthPx, false, spec.chromaticAberration)
@@ -359,7 +420,7 @@ internal fun GlassTabIndicator(
                     .offset { IntOffset(x.roundToInt(), 0) }
                     .width(with(density) { pillW.toDp() })
                     .fillMaxHeight(),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(999.dp),
                 role = GlassRole.TabIndicator,
                 state = GlassState.Selected,
             ) {}
