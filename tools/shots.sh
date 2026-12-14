@@ -47,11 +47,24 @@ OUT="$ROOT/$SHOTS_OUT"
 UI_DIR="$OUT/ui"
 MANIFEST="$OUT/manifest.tsv"
 DUPLICATES="$OUT/duplicates.txt"
+FATAL="$OUT/FATAL.txt"
 STATE_XML="/tmp/_focus_state.xml"
 SHOT_TMP="/tmp/_focus_shot.png"
 mkdir -p "$UI_DIR"
 : > "$MANIFEST"
 : > "$DUPLICATES"
+: > "$FATAL"
+
+# 记录一条断言不符 / 不可达 / 没到页面：写 FATAL.txt 留痕，脚本继续拍后面的图；
+# 收尾统一判定 FATAL.txt 非空才 exit 1。三类分开记，不混判：
+#   unreachable   生产 UI 无入口（给出代码位置）
+#   mismatch      到了页面但节点数 / 尺寸不符
+#   not-on-page   导航失败，当前不在目标页面（严禁误报成双顶栏）
+fatal_record() {
+  local category="$1" label="$2" detail="$3"
+  echo "[$(date +%H:%M:%S)] $category | $label | $detail" >> "$FATAL"
+  echo "[shots] FATAL($category): $label —— $detail（已记录，继续后续采样）"
+}
 
 # ---- 设备几何 ----------------------------------------------------------------
 WM_SIZE="$($ADB shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)"
@@ -61,10 +74,15 @@ PHYS_H="${WM_SIZE#*x}"
 DENSITY="${WM_DENSITY:-160}"
 SCALE="$(awk -v d="$DENSITY" 'BEGIN{printf "%.6f", d/160}')"
 
+LOCALE_PERSIST="$($ADB shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+LOCALE_RO="$($ADB shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
+
 {
   echo "wm size: $WM_SIZE"
   echo "wm density: $WM_DENSITY"
   echo "screen: ${PHYS_W}x${PHYS_H}"
+  echo "locale(persist): $LOCALE_PERSIST"
+  echo "locale(ro.product): $LOCALE_RO"
   echo "package: $PACKAGE"
   echo "activity: $ACTIVITY"
   echo "glass_tier: $GLASS_TIER"
@@ -79,6 +97,40 @@ dump_state() {
 }
 
 state_has() { grep -qF -- "$1" "$STATE_XML" 2>/dev/null; }
+
+# screencap 带重试：GPU/ColorBuffer 偶发失败时 sleep 1 重试最多 3 次；
+# 仍失败则返回 1，由调用方记 unreachable，不整条流水线挂掉。
+screencap_to() {
+  local out="$1" tries=3 i
+  for i in $(seq 1 "$tries"); do
+    "$ADB" exec-out screencap -p > "$out" 2>/dev/null || true
+    if [ -s "$out" ]; then
+      # 校验 PNG 头（89 50 4E 47），避免截出 0 字节或截断帧。
+      if head -c 4 "$out" | grep -q $'\x89PNG'; then return 0; fi
+    fi
+    echo "[shots] screencap 第 $i 次失败，重试…"
+    sleep 1
+  done
+  echo "[shots] screencap 三次均失败"
+  return 1
+}
+
+# 关闭系统通知权限弹窗（首次启动 GrantPermissionsActivity 压在最上层，挡住导航）。
+# 弹窗出现时点「拒绝 / Don't allow」把它关掉；授权侧已在安装后 pm grant。
+dismiss_permission_dialog() {
+  dump_state
+  if state_has "Allow" || state_has "Don’t allow" || state_has "不允许" || state_has "拒绝"; then
+    if state_has "notifications" || state_has "通知" || state_has "Allow"; then
+      echo "[shots] 关闭通知权限弹窗"
+      local xy
+      if xy="$(find_center "Don’t allow")" || xy="$(find_center "拒绝")" || xy="$(find_center "不允许")"; then
+        "$ADB" shell input tap $(echo "$xy" | awk '{print $1}') $(echo "$xy" | awk '{print $2}')
+        sleep "$SETTLE_OVERLAY"
+        dump_state
+      fi
+    fi
+  fi
+}
 
 # 桌面（launcher）判定：同时出现电话 / 信息等桌面节点。
 is_launcher() {
@@ -143,26 +195,89 @@ print(n)
 PYEOF
 }
 
+# 取第一个 content-desc 精确等于 $1 的节点 bounds（x1 y1 x2 y2，px）。
+bounds_of_desc() {
+  python3 - "$STATE_XML" "$1" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+needle = sys.argv[2]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    mm = re.search(r'content-desc="([^"]*)"', tag)
+    if mm and mm.group(1) == needle:
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            print(*b.groups())
+            sys.exit(0)
+PYEOF
+}
+
 # 活动页顶栏去重断言：滚过吸顶阈值后，页面只允许存在一套固定 Header。
 # 期望：头像圆钮（设置）×1；右侧工具胶囊 日历/分享/添加/更多 各 ×1。
-# 第二套吸顶栏复活时对应节点会出现 2 次；任一不符即 FATAL 并 exit 1。
+#
+# 先判定「是否真的在活动页」：不在就先导航过去；仍不在则记 not-on-page 跳过断言，
+# 严禁把「没到页面」误报成「双顶栏回归」。断言不符只写 FATAL.txt，不中断后续采样。
 assert_activity_topbar_single() {
-  local failures=0 desc want got item
+  local desc want got item xy row top bottom left right
   local checks=("设置:1" "日历:1" "分享:1" "添加:1" "更多:1")
+
+  # 1) 活动页独有文案：大标题「每日目标」或分享页/时间线里的「今天」。
+  dump_state
+  if ! state_has "每日目标" && ! state_has "今天"; then
+    echo "[shots] 不在活动页，尝试导航回「活动」"
+    tap_node "活动" || true
+    sleep "$SETTLE"
+    dump_state
+  fi
+  if ! state_has "每日目标" && ! state_has "今天"; then
+    fatal_record "not-on-page" "activity-topbar" "导航后仍不在活动页（无「每日目标/今天」）；跳过双顶栏断言，未判定双顶栏"
+    return 0
+  fi
+
+  local mismatch=0
   for item in "${checks[@]}"; do
     desc="${item%%:*}"; want="${item##*:}"
     got="$(count_desc "$desc")"
     if [ "$got" != "$want" ]; then
-      echo "[shots] FATAL: 顶栏节点 desc='$desc' 出现 $got 次（期望 $want）——疑似第二套顶栏"
-      failures=1
+      if [ "$got" = "0" ]; then
+        fatal_record "mismatch" "顶栏 $desc" "节点未出现（0 次，期望 $want）；活动页已到达但节点缺失"
+      else
+        fatal_record "mismatch" "顶栏 $desc" "出现 $got 次（期望 $want）；疑似第二套顶栏"
+      fi
+      mismatch=1
     else
       echo "[shots] 顶栏节点 desc='$desc' ×$got"
     fi
   done
-  if [ "$failures" -ne 0 ]; then
-    echo "[shots] FATAL: 活动页顶栏未去重，双顶栏回归"
-    exit 1
+
+  # 诊断断言 A：顶栏工具胶囊高度 ≤ 56dp（已知 fillMaxSize 测量 bug 会把壳撑到 ~460dp，
+  # 此处按四个图标节点的行 bounds 量行高；超标即记 FATAL，不中断）。
+  top=100000000; bottom=-1; left=100000000; right=-1
+  for desc in 日历 分享 添加 更多; do
+    xy="$(bounds_of_desc "$desc")" || continue
+    set -- $xy
+    top=$(( top < $2 ? top : $2 )); bottom=$(( bottom > $4 ? bottom : $4 ))
+    left=$(( left < $1 ? left : $1 )); right=$(( right > $3 ? right : $3 ))
+  done
+  if [ "$bottom" -gt 0 ]; then
+    local row_h_px=$((bottom-top)) row_w_px=$((right-left))
+    local row_h_dp="$(awk -v h="$row_h_px" -v s="$SCALE" 'BEGIN{printf "%.1f", h/s}')"
+    local row_w_dp="$(awk -v w="$row_w_px" -v s="$SCALE" 'BEGIN{printf "%.1f", w/s}')"
+    echo "[shots] 工具胶囊行 bounds: 高 ${row_h_dp}dp 宽 ${row_w_dp}dp"
+    local h_over="$(awk -v h="$row_h_dp" 'BEGIN{print (h>56)?1:0}')"
+    if [ "$h_over" = "1" ]; then
+      fatal_record "mismatch" "顶栏胶囊高度" "行高 ${row_h_dp}dp > 56dp（胶囊被撑高，疑似 fillMaxSize 测量 bug）"
+    fi
+    # 诊断断言 B：玻璃壳宽度应贴合内容宽（图标行宽度 ≈ 内容宽，不应被拉到接近整屏宽）。
+    # 以 390dp 设计宽为基准，行宽 > 320dp 视为异常拉宽。
+    local w_over="$(awk -v w="$row_w_dp" 'BEGIN{print (w>320)?1:0}')"
+    if [ "$w_over" = "1" ]; then
+      fatal_record "mismatch" "顶栏胶囊宽度" "行宽 ${row_w_dp}dp > 320dp（壳宽未贴合内容，疑似 fillMaxSize 测量 bug）"
+    fi
   fi
+
+  [ "$mismatch" -ne 0 ] && echo "[shots] 顶栏存在不符项（已记入 FATAL.txt，继续后续采样）"
+  return 0
 }
 
 # 定位并点击节点。$1=匹配串 $2=重试次数。
@@ -193,7 +308,7 @@ swipe_px() {
 }
 
 current_md5() {
-  "$ADB" exec-out screencap -p > "$SHOT_TMP" 2>/dev/null || true
+  screencap_to "$SHOT_TMP" || { echo ""; return 1; }
   md5sum "$SHOT_TMP" 2>/dev/null | cut -d' ' -f1
 }
 
@@ -205,31 +320,55 @@ current_md5() {
 shot_zoom() {
   local name="$1" expect="$2" dx="$3" dy="$4" dw="$5" dh="$6" zoom="$7" note="$8"
   SEQ=$((SEQ+1))
-  local num file uifile md5 hit=0
+  local num file uifile md5 hit=0 zoom_note="$note" pil_ok=0
   num="$(printf '%02d' "$SEQ")"
   file="$OUT/zoom-${num}-${name}.png"
   uifile="$UI_DIR/zoom-${num}-${name}.xml"
 
-  "$ADB" exec-out screencap -p > "$SHOT_TMP" 2>/dev/null || true
-  python3 - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
+  # 1) 先截整屏到临时文件（带重试）。
+  if ! screencap_to "$SHOT_TMP"; then
+    echo "[shots] WARN: zoom 截图失败，写入占位帧"
+    : > "$file"
+  fi
+
+  # 2) PIL 裁剪 + 放大；PIL 不可用或异常时退回整屏原图，绝不生成 0 字节、也不让 md5sum 报 No such file。
+  if [ -s "$SHOT_TMP" ]; then
+    if python3 - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
 import sys
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    sys.exit(2)
 src, dst, x, y, w, h, zoom, scale = sys.argv[1], sys.argv[2], *map(float, sys.argv[3:9])
 img = Image.open(src)
 s = scale
-box = (int(x*s), int(y*s), int((x+w)*s), int((y+h)*s))
-box = (max(0, box[0]), max(0, box[1]), min(img.width, box[2]), min(img.height, box[3]))
-crop = img.crop(box)
+x1 = min(img.width,  max(0, int(x*s)))
+x2 = min(img.width,  max(0, int((x+w)*s)))
+y1 = min(img.height, max(0, int(y*s)))
+y2 = min(img.height, max(0, int((y+h)*s)))
+if x2 < x1: x1, x2 = x2, x1
+if y2 < y1: y1, y2 = y2, y1
+crop = img.crop((x1, y1, x2, y2))
+if crop.width < 1 or crop.height < 1:
+    raise ValueError("crop region empty")
 crop = crop.resize((max(1, int(crop.width*zoom)), max(1, int(crop.height*zoom))), Image.LANCZOS)
 crop.save(dst)
 PYEOF
+    then
+      pil_ok=1
+    elif [ ! -s "$file" ]; then
+      cp "$SHOT_TMP" "$file"
+      zoom_note="$note | zoom_unavailable: PIL 缺失，未放大（整屏原图退回）"
+    fi
+  fi
+
   dump_state
   cp "$STATE_XML" "$uifile" 2>/dev/null || true
   md5="$(md5sum "$file" | cut -d' ' -f1)"
   if [ -n "$expect" ] && state_has "$expect"; then hit=1; fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$num" "zoom-$name" "$expect" "$hit" "$md5" "$file" "$note" >> "$MANIFEST"
-  echo "[shots] zoom-${num}-${name}.png (${dx},${dy},${dw}x${dh} dp ×${zoom}) expect='${expect}' hit=${hit}"
+    "$num" "zoom-$name" "$expect" "$hit" "$md5" "$file" "$zoom_note" >> "$MANIFEST"
+  echo "[shots] zoom-${num}-${name}.png (${dx},${dy},${dw}x${dh} dp ×${zoom}) expect='${expect}' hit=${hit} pil=${pil_ok}"
 }
 
 # 换 tab 帧序列：screenrecord 录制一次导航切换，ffmpeg 每 8 帧抽 1 张，
@@ -262,11 +401,13 @@ capture_tab_sequence() {
 # 自愈：若被打到桌面，重新冷启。
 ensure_app() {
   dump_state
+  dismiss_permission_dialog
   if is_launcher; then
     echo "[shots] WARN: 应用在桌面，重新启动 $AM_COMPONENT"
     "$ADB" shell am start -W -n "$AM_COMPONENT" >/dev/null
     sleep "$SETTLE"
     dump_state
+    dismiss_permission_dialog
   fi
 }
 
@@ -290,7 +431,13 @@ shot() {
   file="$OUT/${num}-${name}.png"
   uifile="$UI_DIR/${num}-${name}.xml"
 
-  "$ADB" exec-out screencap -p > "$file"
+  local shot_ok=1
+  screencap_to "$file" || shot_ok=0
+  if [ "$shot_ok" -ne 1 ]; then
+    echo "[shots] WARN: $name 截图失败，写入占位帧"
+    : > "$file"
+    fatal_record "not-on-page" "$name" "screencap 重试 3 次失败（GPU/ColorBuffer？），本帧占位"
+  fi
   dump_state
   cp "$STATE_XML" "$uifile" 2>/dev/null || true
   md5="$(md5sum "$file" | cut -d' ' -f1)"
@@ -332,6 +479,13 @@ echo "[shots] pm clear（干净首启）"
 "$ADB" shell pm clear "$PACKAGE" >/dev/null
 sleep 1
 
+# 预授通知权限，避免首次启动 GrantPermissionsActivity 压在最上层挡住导航。
+"$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+
+# locale 兜底：workflow 已用 -change-locale zh-CN 起机；脚本侧再写一次 persist 属性并广播。
+"$ADB" shell setprop persist.sys.locale zh-CN 2>/dev/null || true
+"$ADB" shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
+
 AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
 # 玻璃档位 extra：auto 不传 extra；其余档位经 `--es glass_tier` 灌入 GlassConfig。
 START_EXTRA=()
@@ -340,6 +494,9 @@ echo "[shots] am start -n $AM_COMPONENT ${START_EXTRA[*]:-}"
 "$ADB" shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" | tee "$OUT/start.txt"
 sleep 8
 "$ADB" shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; exit 1; }
+
+# 关掉任何残留的系统权限弹窗（通知 / 定位等），保证后续 dump 到的是应用自身界面。
+dismiss_permission_dialog
 
 # =============================================================================
 # 一、引导三步
@@ -419,7 +576,7 @@ swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
 shot "activity-mid" "概要" "活动页滚动中途帧（卡片穿过日期条）"
 
 # 防回归（双顶栏 P0）：再上滑一段确保滚过 56dp 吸顶阈值（≥300dp），
-# dump 层级后断言头像圆钮与胶囊四钮各只出现一套；不符即 exit 1。
+# dump 层级后断言头像圆钮与胶囊四钮各只出现一套；不符只记 FATAL.txt，不中断采样。
 swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 200
 dump_state
 assert_activity_topbar_single
@@ -588,6 +745,14 @@ if [ "$DUP" -ne 0 ]; then
   echo "[shots] FATAL: 存在重复画面，去重未通过"
   exit 1
 fi
+
+# ---- 断言不符统一收口：FATAL.txt 非空才判失败（采样全程不中断） ----------------
+if [ -s "$FATAL" ]; then
+  echo "[shots] FATAL: 断言/可达性存在不符项，明细如下："
+  cat "$FATAL"
+  exit 1
+fi
+echo "[shots] 全部断言通过（无 FATAL 记录）"
 
 # =============================================================================
 # B 线（操控质感）动效帧序列采样 —— 可选，B_MOTION_SAMPLE=1 时启用。
