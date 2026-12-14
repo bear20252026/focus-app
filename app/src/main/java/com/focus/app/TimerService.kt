@@ -7,10 +7,16 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.focus.app.core.AppState
 import com.focus.app.core.Repo
+import com.focus.app.core.ServiceDecision
+import com.focus.app.core.ServiceDecisionKind
+import com.focus.app.core.WarnLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,24 +44,58 @@ class TimerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            refreshJob?.cancel()
             stopSelf()
             return START_NOT_STICKY
         }
         val st = AppHolder.state
-        if (st == null || !st.timerRunning) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        lastPhase = st.timerPhase
-        startForeground(NOTIF_ID, buildStatusNotification(st))
-        refreshJob = scope.launch {
-            while (isActive) {
-                delay(REFRESH_INTERVAL_MS)
-                refresh()
+        val decision = ServiceDecision.decide(
+            statePresent = st != null,
+            timerRunning = st?.timerRunning == true,
+        )
+        // 顺序硬要求：被 startForegroundService 拉起后，必须在 5 秒内完成前台化，
+        // 否则 API 31+ 抛 ForegroundServiceDidNotStartInTimeException；
+        // 因此即便状态为空，也先用最小可用通知 startForeground，之后才判断是否停止。
+        startForegroundCompat(
+            if (st != null) buildStatusNotification(st) else buildPlaceholderNotification(),
+        )
+
+        if (decision.kind == ServiceDecisionKind.TICK && st != null) {
+            lastPhase = st.timerPhase
+            // 重复 start：先取消旧 job 再赋新 job，任意时刻只保留一个刷新循环。
+            refreshJob?.cancel()
+            refreshJob = scope.launch {
+                while (isActive) {
+                    delay(REFRESH_INTERVAL_MS)
+                    refresh()
+                }
             }
+            return START_STICKY
         }
-        return START_STICKY
+        refreshJob?.cancel()
+        stopSelf()
+        return START_NOT_STICKY
     }
+
+    /** 按目标 API 选择前台服务类型；API 34+ 声明 specialUse，低版本传 0 由 ServiceCompat 兼容处理。 */
+    private fun startForegroundCompat(notification: Notification) {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIF_ID, notification, type)
+    }
+
+    /** 状态尚未就绪时的最小占位通知：保证前台化时通知内容可显示，不依赖 AppState。 */
+    private fun buildPlaceholderNotification(): Notification =
+        NotificationCompat.Builder(this, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_clock)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.timer_title))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
 
     private fun refresh() {
         val st = AppHolder.state ?: run { stopSelf(); return }
@@ -143,6 +183,7 @@ class TimerService : Service() {
     }
 
     override fun onDestroy() {
+        // 先终止刷新 job，再取消自建作用域，避免销毁后协程残留泄漏。
         refreshJob?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -158,16 +199,34 @@ class TimerService : Service() {
         private const val FINISH_NOTIF_ID = 1002
         private const val PHASE_COUNT = 4
         private const val REFRESH_INTERVAL_MS = 5_000L
+        private const val TAG = "TimerService"
 
         /** 启动计时服务；API 26+ 走前台服务，低版本退回普通服务。 */
         fun start(ctx: Context) {
             val i = Intent(ctx, TimerService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ctx.startForegroundService(i)
+                runCatching { ctx.startForegroundService(i) }
+                    .onFailure { reportStartFailure(it) }
             } else {
-                ctx.startService(i)
+                runCatching { ctx.startService(i) }
+                    .onFailure { reportStartFailure(it) }
             }
         }
+
+        private fun reportStartFailure(e: Throwable) {
+            // API 31+ 后台发起前台服务可能被系统拦截抛 ForegroundServiceStartNotAllowedException；
+            // 该异常类在低版本不存在，类型判定隔离在 [isFgsStartNotAllowed] 的 S 分支内，
+            // 避免低版本类加载期 NoClassDefFoundError。失败只记日志，不再次抛出、不崩进程。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isFgsStartNotAllowed(e)) {
+                WarnLog.w(TAG, "Foreground service start blocked: ${e.message}")
+            } else {
+                WarnLog.w(TAG, "Service start failed: ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        private fun isFgsStartNotAllowed(e: Throwable): Boolean =
+            e is android.app.ForegroundServiceStartNotAllowedException
 
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, TimerService::class.java))

@@ -435,7 +435,7 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 .align(Alignment.TopStart),
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             role = GlassRole.Bar,
-            base = Tok.bg.copy(alpha = 0.55f),
+            base = Tok.bg.copy(alpha = 0.25f),
         ) {}
 
         // 左侧圆钮

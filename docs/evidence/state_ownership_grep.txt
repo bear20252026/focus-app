@@ -1,0 +1,12 @@
+## G1: grep -rn "AppHolder.state =" app/src/main/java/
+(0 处：属性只读，写入走 AppHolder.publish)
+
+## G2: grep -n AppHolder TimerService.kt
+51:        val st = AppHolder.state
+101:        val st = AppHolder.state ?: run { stopSelf(); return }
+
+## G3: grep -n "AppState(" MainActivity.kt
+(0 处：MainActivity 不再自建 AppState)
+
+## G4: 唯一写入入口
+app/src/main/java/com/focus/app/MainActivity.kt:64:        AppHolder.publish(st)

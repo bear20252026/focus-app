@@ -134,7 +134,7 @@ private fun ActivityTopBar(st: AppState) {
             mod = Modifier.padding(4.dp),
             shape = RoundedCornerShape(999.dp),
             role = GlassRole.Bar,
-            base = Color.White.copy(alpha = 0.55f),
+            base = Color.Transparent,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ToolBtn(stringResource(R.string.act_desc_calendar), { st.setTab(Route.Dashboard) }) {

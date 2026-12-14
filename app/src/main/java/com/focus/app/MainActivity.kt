@@ -11,8 +11,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
-import com.focus.app.core.AppState
 import com.focus.app.core.CrashLog
 import com.focus.app.core.FocusTheme
 import com.focus.app.core.LauncherIcon
@@ -22,6 +22,9 @@ import com.focus.app.ui.shell.AppShell
 
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
 class MainActivity : ComponentActivity() {
+
+    /** 状态容器的生命周期所有者；配置变更 / recreate() 后由 ViewModelStore 原样保留。 */
+    private val vm: AppStateViewModel by viewModels()
 
     /** API 33+ 运行期申请通知权限；结果无需处理，拒绝时仅不发提醒。 */
     private val notifPermissionLauncher = registerForActivityResult(
@@ -55,8 +58,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        val st = AppState(applicationContext)
-        AppHolder.state = st
+        // 状态容器由 ViewModel 持有；此处取同一实例，并在 setContent 之前尽早发布到只读镜像，
+        // 保证前台服务（含由 START_STICKY 重建的服务）随时可读，不会拿到静默的 null。
+        val st = vm.state
+        AppHolder.publish(st)
         requestNotificationPermissionIfNeeded()
         // 冷启动只对账：apply() 现在只「启用目标、不禁用任何人」，避免前台禁用当前入口导致任务被回收；
         // 旧入口只在 reconcile() 里、且确认当前进程不是由它启动时，才安全下线。

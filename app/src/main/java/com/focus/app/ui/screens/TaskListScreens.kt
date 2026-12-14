@@ -217,7 +217,7 @@ internal fun PopOverlay(visible: Boolean, onDismiss: () -> Unit, content: @Compo
             Modifier.padding(top = 92.dp, end = 14.dp).width(250.dp).padding(9.dp),
             shape = RoundedCornerShape(24.dp),
             role = GlassRole.Capsule,
-            base = Color.White.copy(alpha = 0.55f),
+            base = Color.Transparent,
         ) { content() }
     }
 }

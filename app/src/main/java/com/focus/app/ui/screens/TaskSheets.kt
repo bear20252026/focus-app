@@ -102,7 +102,7 @@ internal fun TaskSheet(
                     ),
                 shape = RoundedCornerShape(Tok.sheetRadius),
                 role = GlassRole.Capsule,
-                base = Tok.bg.copy(alpha = 0.55f),
+                base = Tok.bg.copy(alpha = 0.25f),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Box(
@@ -358,28 +358,6 @@ internal fun DueSheet(
     }
 }
 
-@Composable
-private fun DayCell(day: Int, selected: Boolean, today: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val bg = when {
-        selected -> palette.accent
-        else -> Color.Transparent
-    }
-    val fg = when {
-        selected -> palette.onAccent
-        else -> Tok.ink
-    }
-    Box(
-        Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(day.toString(), style = tnumStyle, fontSize = 16.sp, fontWeight = if (selected) Tok.w600 else Tok.w400, color = fg)
-    }
-}
 
 /** 月份前后切换；跨年回绕。 */
 private fun shiftMonthState(state: Pair<Int, Int>, delta: Int): Pair<Int, Int> {

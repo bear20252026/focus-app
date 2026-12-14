@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,10 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.focus.app.core.FileStore
 import com.focus.app.core.Motion
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -186,31 +189,40 @@ object GlassConfig {
     var panicDisabled: Boolean = false
         private set
 
-    private const val PANIC_PREFS = "glass_panic"
-    private const val PANIC_KEY = "disabled"
-    private const val PANIC_VERSION = "disabled_version"
+    private const val PANIC_KEY = "glass_panic_disabled"
+    private const val PANIC_VERSION = "glass_panic_version"
 
     /**
      * 启动早期调用（早于 setContent）。
      *
      * 判定依据：上次崩溃栈里出现圆角 NaN（`Corner size in Px can't be negative`）或采样相关帧。
-     * 命中则本版本熔断并把崩溃文件清掉，防止「一开就崩 → 弹窗 → 再崩」的死循环。
+     * 命中则**当前版本**熔断并把崩溃文件清掉，防止「一开就崩 → 弹窗 → 再崩」的死循环；
+     * 升级到别的 versionCode 后自动解除，给修复后的代码一次机会。
+     *
+     * 持久化走 core 的 [FileStore]（文件存储，core 所有），ui 层不直接碰平台偏好设置。
+     * 版本号取已安装 APK 的 `longVersionCode`（清单 versionCode，来自 build.gradle.kts 的 versionCode；
+     * 本工程未开启 BuildConfig 生成，packageManager 是当前可用的版本号来源）。
      */
     fun checkPanic(ctx: android.content.Context) {
-        val prefs = ctx.getSharedPreferences(PANIC_PREFS, android.content.Context.MODE_PRIVATE)
         val version = runCatching {
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
         }.getOrDefault(0L)
+        val store = FileStore(ctx)
 
-        val disabled = prefs.getBoolean(PANIC_KEY, false)
-        val disabledVersion = prefs.getLong(PANIC_VERSION, -1L)
+        val disabled = store.getBoolean(PANIC_KEY, false)
+        val disabledVersion = store.getInt(PANIC_VERSION, -1).toLong()
         if (disabled && disabledVersion == version) {
             panicDisabled = true
+            android.util.Log.w(
+                "Glass",
+                "glass panic active for versionCode $version; backdrop disabled as last-resort fallback",
+            )
             return
         }
         // 新版本：解除上一次的熔断，给修复后的代码一次机会。
         if (disabled && disabledVersion != version) {
-            prefs.edit().putBoolean(PANIC_KEY, false).remove(PANIC_VERSION).apply()
+            store.putBoolean(PANIC_KEY, false)
+            store.putInt(PANIC_VERSION, -1)
         }
 
         val crashText = runCatching { com.focus.app.core.CrashLog.file(ctx).readText() }.getOrNull()
@@ -222,7 +234,13 @@ object GlassConfig {
         if (!glassCrash) return
 
         panicDisabled = true
-        prefs.edit().putBoolean(PANIC_KEY, true).putLong(PANIC_VERSION, version).apply()
+        store.putBoolean(PANIC_KEY, true)
+        store.putInt(PANIC_VERSION, version.toInt())
+        android.util.Log.w(
+            "Glass",
+            "glass panic engaged: last crash matched glass signature; " +
+                "backdrop disabled until version upgrade (root cause rounded off, panic is fallback only)",
+        )
         runCatching { com.focus.app.core.CrashLog.file(ctx).delete() }
     }
 }
@@ -266,6 +284,32 @@ private fun Outline.minCornerRadiusPx(): Float = when (this) {
     else -> 0f
 }
 
+/**
+ * 百分比角原型：`RoundedCornerShape(50)`（Int 实参走 percent 重载）的四角即百分比角。
+ *
+ * 当前 Compose 线（foundation 1.13.1）的百分比角实现为 internal（`PercentCornerSize`），
+ * 外部包无法直接 `is` 引用；这里从公开工厂取一个原型角，后续按类身份（[Class] 同一性）比对，
+ * 判断依据仍是真实类型，不按形状名 / 字符串猜测。
+ */
+private val percentCornerClass: Class<out CornerSize> =
+    RoundedCornerShape(50).topStart.javaClass
+
+/**
+ * 全站唯一的形状安全转换点：把「按尺寸百分比换算」的圆角（[CircleShape] / 四角含百分比角的
+ * [CornerBasedShape]）统一换成绝对圆角 999.dp。
+ *
+ * 背景：`CircleShape` 即 `RoundedCornerShape(percent = 50)`，半径 = 尺寸 × 百分比；在尺寸为 0 /
+ * 无限约束的测量阶段（`Size.Unspecified` / `Size.Infinity`）换算会得到 NaN，Path / Shader 拿到
+ * NaN 直接抛异常。传入 `drawBackdrop` 前必须在此收口，调用点不得各自重复判型。
+ */
+internal fun Shape.toBackdropSafe(): Shape = when {
+    // CircleShape 是顶层单例 val（内部即 percent=50 的 RoundedCornerShape），用引用同一性判断。
+    this === CircleShape -> RoundedCornerShape(999.dp)
+    this is CornerBasedShape && listOf(topStart, topEnd, bottomEnd, bottomStart)
+        .any { it.javaClass === percentCornerClass } -> RoundedCornerShape(999.dp)
+    else -> this
+}
+
 /** 按系统版本解析档位；[GlassConfig.forceTier] 优先（测试 / 出图用）。 */
 @Composable
 internal fun rememberGlassTier(): GlassTier {
@@ -296,7 +340,7 @@ internal fun rememberGlassTier(): GlassTier {
 @Composable
 internal fun GlassSurface(
     mod: Modifier = Modifier,
-    shape: Shape = CircleShape,
+    shape: Shape = RoundedCornerShape(999.dp),
     intensity: GlassIntensity = GlassIntensity.Medium,
     role: GlassRole? = null,
     tint: Color = Color.White,
@@ -308,6 +352,8 @@ internal fun GlassSurface(
     val tier = rememberGlassTier()
     val density = LocalDensity.current
     val source = LocalBackdrop.current
+    // 唯一收口：百分比 / 圆形状在组合期统一换算成绝对圆角；drawBackdrop 与轮廓半径两处都用它。
+    val safeShape = shape.toBackdropSafe()
 
     // STATIC（<31）自绘白罩抬到 0.35–0.5 区间；其余档位用规格白罩。
     val veilAlpha = when {
@@ -323,12 +369,8 @@ internal fun GlassSurface(
     val glassMod = if (source != null && !GlassConfig.panicDisabled) {
         Modifier.drawBackdrop(
             backdrop = source,
-            // 形状解析必须防御「尺寸尚未确定 / 无穷」：百分比圆角在 Size.Unspecified 上会算出
-            // NaN，进而抛 IllegalArgumentException("Corner size in Px can't be negative(...NaN...)")，
-            // 直接把进程打死。尺寸无效时退回直角，宁可不圆也不崩。
-            // 库的 shape 入参是 () -> Shape，拿不到尺寸；因此禁止传尺寸相关的（百分比）形状，
-            // 全部用绝对圆角。百分比圆角在 Size.Unspecified 上会算出 NaN 并抛异常。
-            shape = { shape },
+            // 形状已在组合期过 [toBackdropSafe] 收口为绝对圆角，尺寸为 0 / 无限约束时不会再算 NaN。
+            shape = { safeShape },
             effects = {
                 // ① 染色白罩（先染色，低 alpha；仍透出身后采样）
                 colorFilter(ColorFilter.tint(tint.copy(alpha = veilAlpha), BlendMode.SrcOver))
@@ -340,11 +382,6 @@ internal fun GlassSurface(
 
                 // ③ 透镜折射：高度压到 ≤ 形状最小圆角，防止破形；lens 参数一律 px。
                 if (GlassOp.LENS in ops && size.width.isFinite() && size.height.isFinite() && size.minDimension > 0f) {
-                    val safeShape = if (!size.width.isFinite() || !size.height.isFinite() || size.minDimension <= 0f) {
-                        RectangleShape
-                    } else {
-                        shape
-                    }
                     val outline = safeShape.createOutline(size, LayoutDirection.Ltr, this)
                     val minR = runCatching { outline.minCornerRadiusPx() }.getOrDefault(0f).coerceAtLeast(0f)
                     val h = lensHeightPx.coerceAtMost(minR)
@@ -355,7 +392,6 @@ internal fun GlassSurface(
             highlight = { if (state == GlassState.Pressed || state == GlassState.Selected) Highlight.Plain else Highlight.Default },
             shadow = { Shadow.Default },
             innerShadow = { InnerShadow.Default },
-            exportedBackdrop = source,
         )
     } else {
         // 无采样源（预览 / 单测兜底）：低 alpha 白罩，不模糊、不采样整屏。
@@ -364,8 +400,9 @@ internal fun GlassSurface(
 
     Box(mod.then(glassMod)) {
         // 实心基底（仅主按钮 / FAB 等实心强调色）；真玻璃 base 为透明，跳过以露出身后采样。
+        // 基底同样裁到 safeShape，实心件不露方角。
         if (base != Color.Transparent) {
-            Box(Modifier.matchParentSize().background(base))
+            Box(Modifier.matchParentSize().clip(safeShape).background(base))
         }
         content()
     }

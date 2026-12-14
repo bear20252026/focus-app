@@ -166,7 +166,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(999.dp),
                     role = GlassRole.Bar,
-                    base = Color.White.copy(alpha = 0.55f),
+                    base = Color.Transparent,
                 ) {}
                 if (!compact) {
                     GlassTabIndicator(
@@ -216,7 +216,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(999.dp),
                     role = GlassRole.Capsule,
-                    base = Color.White.copy(alpha = 0.55f),
+                    base = Color.Transparent,
                 ) {}
                 Row(
                     Modifier
@@ -309,9 +309,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     contentAlignment = Alignment.Center,
                 ) {
                     GlassSurface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(999.dp),
                         role = GlassRole.SmallButton,
-                        base = Color.White.copy(alpha = 0.55f),
+                        base = Color.Transparent,
                     ) {
                         if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
                     }
@@ -345,9 +345,9 @@ private fun NavCircleBtn(
     ) {
         // 搜索圆钮（≤62dp 小圆钮档）：SmallButton 档玻璃 + 白底。
         GlassSurface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(999.dp),
             role = GlassRole.SmallButton,
-            base = Color.White.copy(alpha = 0.55f),
+            base = Color.Transparent,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }

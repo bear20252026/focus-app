@@ -143,7 +143,7 @@ internal fun TimerSheet(st: AppState) {
                 Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius),
                 role = GlassRole.Capsule,
-                base = Color.White.copy(alpha = 0.55f),
+                base = Tok.bg.copy(alpha = 0.25f),
             ) {}
 
             Column(
@@ -157,7 +157,7 @@ internal fun TimerSheet(st: AppState) {
                     .padding(top = 9.dp)
                     .align(Alignment.CenterHorizontally)
                     .size(width = 40.dp, height = 5.dp),
-                shape = CircleShape,
+                shape = RoundedCornerShape(999.dp),
                 role = GlassRole.SmallButton,
                 base = Tok.line,
             ) {}

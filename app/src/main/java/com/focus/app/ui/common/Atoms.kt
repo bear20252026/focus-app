@@ -135,9 +135,9 @@ internal fun CircleBtn(
         contentAlignment = Alignment.Center,
     ) {
         GlassSurface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(999.dp),
             role = GlassRole.SmallButton,
-            base = Color.White.copy(alpha = 0.55f),
+            base = Color.Transparent,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }
@@ -164,7 +164,7 @@ internal fun SquareBtn(
         GlassSurface(
             shape = RoundedCornerShape(Tok.sqBtnRadius),
             role = GlassRole.SmallButton,
-            base = Color.White.copy(alpha = 0.55f),
+            base = Color.Transparent,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }
@@ -369,9 +369,9 @@ internal fun SheetIconBtn(
         contentAlignment = Alignment.Center,
     ) {
         GlassSurface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(999.dp),
             role = GlassRole.SmallButton,
-            base = Color.White.copy(alpha = 0.55f),
+            base = Color.Transparent,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
     }
@@ -425,7 +425,7 @@ internal fun FocusFab(
             .scale(scale)
             .shadow(
                 elevation = 10.dp,
-                shape = CircleShape,
+                shape = RoundedCornerShape(999.dp),
                 ambientColor = pal.accentShadow,
                 spotColor = pal.accentShadow,
             )
@@ -438,7 +438,7 @@ internal fun FocusFab(
         contentAlignment = Alignment.Center,
     ) {
         GlassSurface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(999.dp),
             role = GlassRole.SmallButton,
             base = Tok.fabBlue,
             state = if (pressed) GlassState.Pressed else GlassState.Selected,
