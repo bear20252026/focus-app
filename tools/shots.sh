@@ -118,6 +118,14 @@ shoot() {
 }
 
 # ---- 0. 清态 + 安装 + 冷启动 ----------------------------------------------
+"$ADB" wait-for-device
+# 等 boot_completed（runner 已等过，这里兜底，避免 adb 刚连上时 am start 落空）
+for _ in $(seq 1 60); do
+  boot="$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+  [ "$boot" = "1" ] && break
+  sleep 2
+done
+
 if [ -f "$APK" ]; then
   echo "[shots] install $APK"
   "$ADB" install -r "$APK" >/dev/null
@@ -128,7 +136,10 @@ echo "[shots] pm clear（干净首启）"
 "$ADB" shell pm clear "$PACKAGE" >/dev/null
 sleep 1
 
-"$ADB" shell am start -W -n "${PACKAGE}${ACTIVITY}" | tee "$OUT/start.txt"
+# am start -n 用 `包名/相对 Activity` 形式（相对名以点开头）。
+AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
+echo "[shots] am start -n $AM_COMPONENT"
+"$ADB" shell am start -W -n "$AM_COMPONENT" | tee "$OUT/start.txt"
 sleep 8
 "$ADB" shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; exit 1; }
 
