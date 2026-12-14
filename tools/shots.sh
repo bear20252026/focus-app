@@ -66,16 +66,69 @@ fatal_record() {
   echo "[shots] FATAL($category): $label —— $detail（已记录，继续后续采样）"
 }
 
+# ---- 0. 等设备真正稳定（必须在任何其他 adb 命令之前） -------------------------
+# 背景：emulator 起机带 `-change-locale zh-CN`，boot 完成后系统会
+# "Changing locale / Restarting framework"，framework 重启期间 adb shell 处于
+# 半断连状态（Broken pipe (32) / exit 224）。此时任何 settings / install /
+# input 命令都会撞断管。本循环要求：连续 3 次读到 sys.boot_completed=1，且每次
+# `adb shell echo ok` 真正回包，才算 framework 已恢复；间隔 3s；总超时 300s，
+# 超时明确报错返回非零，绝不静默继续在重启中的设备上盲下发命令。
+ADB_SERIAL="${ADB_SERIAL:-}"
+_adb() {
+  if [ -n "$ADB_SERIAL" ]; then "$ADB" -s "$ADB_SERIAL" "$@"; else "$ADB" "$@"; fi
+}
+
+wait_device_stable() {
+  local deadline consec boot i
+  deadline=$(( $(date +%s) + 300 ))
+  consec=0
+  echo "[shots] 等待设备稳定（最多 300s：连续 3 次 boot_completed=1 且 echo ok 回包）…"
+  while true; do
+    boot="$(_adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+    if [ "$boot" = "1" ] && _adb shell echo ok >/dev/null 2>&1; then
+      consec=$((consec + 1))
+      echo "[shots] 稳定探针第 $consec/3 次通过（boot_completed=1）"
+      if [ "$consec" -ge 3 ]; then
+        echo "[shots] 设备已稳定，adb 链路恢复。"
+        return 0
+      fi
+    else
+      if [ "$consec" -ne 0 ]; then echo "[shots] 探针中途失效，连续计数重置"; fi
+      consec=0
+      echo "[shots] 设备尚未稳定（boot='$boot'）…"
+    fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      echo "[shots] FATAL: 等待设备稳定超过 300s，adb 仍未恢复（疑似 framework 重启未完成）；退出，避免在断连状态盲下发命令。" >&2
+      return 1
+    fi
+    sleep 3
+  done
+}
+
+# 关闭动画：runner 侧已关闭自带的 disable-animations 预步骤（它在 framework
+# 重启窗口下发 settings 会撞 Broken pipe）；改由本脚本在设备稳定后自行关闭。
+disable_animations() {
+  local scale
+  for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+    _adb shell settings put global "$scale" 0.0 2>/dev/null || true
+  done
+  echo "[shots] 动画缩放已置 0（失败不致命）"
+}
+
 # ---- 设备几何 ----------------------------------------------------------------
-WM_SIZE="$($ADB shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)"
-WM_DENSITY="$($ADB shell wm density 2>/dev/null | grep -oE '[0-9]+' | head -1)"
+# 任何 adb 命令之前先等设备稳定（吸收 -change-locale 触发的 framework 重启窗口）。
+wait_device_stable || exit 1
+disable_animations
+
+WM_SIZE="$(_adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)"
+WM_DENSITY="$(_adb shell wm density 2>/dev/null | grep -oE '[0-9]+' | head -1)"
 PHYS_W="${WM_SIZE%x*}"
 PHYS_H="${WM_SIZE#*x}"
 DENSITY="${WM_DENSITY:-160}"
 SCALE="$(awk -v d="$DENSITY" 'BEGIN{printf "%.6f", d/160}')"
 
-LOCALE_PERSIST="$($ADB shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
-LOCALE_RO="$($ADB shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
+LOCALE_PERSIST="$(_adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+LOCALE_RO="$(_adb shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
 
 {
   echo "wm size: $WM_SIZE"
@@ -461,39 +514,39 @@ back_if_overlay() {
   fi
 }
 
-# ---- 0. 清态 + 安装 + 冷启动 ------------------------------------------------
-"$ADB" wait-for-device
-for _ in $(seq 1 60); do
-  boot="$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-  [ "$boot" = "1" ] && break
-  sleep 2
-done
+# ---- 0. 清态 + 安装 + 冷启动（整体主体，见文件末尾的一次重试封装） ----------
+main() {
+SEQ=0
+_adb wait-for-device
+wait_device_stable || return 1
 
 if [ -f "$APK" ]; then
   echo "[shots] install $APK"
-  "$ADB" install -r "$APK" >/dev/null
+  _adb install -r "$APK" >/dev/null
 else
   echo "[shots] WARN APK 不存在: $APK（假定已安装）"
 fi
 echo "[shots] pm clear（干净首启）"
-"$ADB" shell pm clear "$PACKAGE" >/dev/null
+_adb shell pm clear "$PACKAGE" >/dev/null
 sleep 1
 
 # 预授通知权限，避免首次启动 GrantPermissionsActivity 压在最上层挡住导航。
-"$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+_adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
 # locale 兜底：workflow 已用 -change-locale zh-CN 起机；脚本侧再写一次 persist 属性并广播。
-"$ADB" shell setprop persist.sys.locale zh-CN 2>/dev/null || true
-"$ADB" shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
+# 该兜底广播同样可能触发一次 framework 重启，广播后必须再次等设备稳定再起应用。
+_adb shell setprop persist.sys.locale zh-CN 2>/dev/null || true
+_adb shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
+wait_device_stable || return 1
 
 AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
 # 玻璃档位 extra：auto 不传 extra；其余档位经 `--es glass_tier` 灌入 GlassConfig。
 START_EXTRA=()
 if [ "$GLASS_TIER" != "auto" ]; then START_EXTRA=(--es glass_tier "$GLASS_TIER"); fi
 echo "[shots] am start -n $AM_COMPONENT ${START_EXTRA[*]:-}"
-"$ADB" shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" | tee "$OUT/start.txt"
+_adb shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" | tee "$OUT/start.txt"
 sleep 8
-"$ADB" shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; exit 1; }
+_adb shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; return 1; }
 
 # 关掉任何残留的系统权限弹窗（通知 / 定位等），保证后续 dump 到的是应用自身界面。
 dismiss_permission_dialog
@@ -715,7 +768,7 @@ fi
 
 if grep -qE "FATAL EXCEPTION|ANR in|Signal 11" "$OUT/crash-buffer.txt" 2>/dev/null; then
   echo "[shots] FATAL: crash buffer 非空"
-  exit 1
+  return 1
 fi
 
 # ---- md5 去重门槛 ------------------------------------------------------------
@@ -743,16 +796,17 @@ column -t -s $'\t' "$MANIFEST" || true
 
 if [ "$DUP" -ne 0 ]; then
   echo "[shots] FATAL: 存在重复画面，去重未通过"
-  exit 1
+  return 1
 fi
 
 # ---- 断言不符统一收口：FATAL.txt 非空才判失败（采样全程不中断） ----------------
 if [ -s "$FATAL" ]; then
   echo "[shots] FATAL: 断言/可达性存在不符项，明细如下："
   cat "$FATAL"
-  exit 1
+  return 1
 fi
 echo "[shots] 全部断言通过（无 FATAL 记录）"
+} # end main
 
 # =============================================================================
 # B 线（操控质感）动效帧序列采样 —— 可选，B_MOTION_SAMPLE=1 时启用。
@@ -808,7 +862,25 @@ capture_sheet_drag() {
   fi
 }
 
+# ---- 整体重试封装 ------------------------------------------------------------
+# 首轮若因 adb 断连 / framework 重启未稳 / 起包失败而退出，重连后整体重跑一次；
+# 第二轮仍失败才把 rc 透传给 CI。内容类断言（去重 / FATAL 记录）的失败也只重跑一次。
+MAIN_RC=0
+main || MAIN_RC=$?
+if [ "$MAIN_RC" -ne 0 ]; then
+  echo "[shots] 首轮主体失败（rc=$MAIN_RC）；重连设备并整体重试一次…"
+  _adb wait-for-device
+  wait_device_stable || true
+  # 清掉上一轮半成品，避免占位帧 / 旧 manifest 污染第二轮去重与断言。
+  rm -f "$OUT"/*.png "$UI_DIR"/*.xml 2>/dev/null || true
+  : > "$MANIFEST"; : > "$DUPLICATES"; : > "$FATAL"
+  SEQ=0
+  main || MAIN_RC=$?
+fi
+
 if [ "${B_MOTION_SAMPLE:-0}" = "1" ]; then
   capture_push_sequence
   capture_sheet_drag
 fi
+
+exit "$MAIN_RC"

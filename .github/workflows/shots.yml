@@ -72,14 +72,19 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          disable-animations: true
+          # 关闭 runner 自带的动画关闭预步骤：它在 boot 后立刻下发
+          # `settings put global window_animation_scale 0`，正撞上 -change-locale
+          # 触发的 framework 重启窗口，必撞 Broken pipe (32) / exit 224，脚本还没
+          # 起跑 job 就红。动画缩放改由 shots.sh 在设备稳定后自行关闭。
+          disable-animations: false
           emulator-boot-timeout: 900
           # -gpu swiftshader：swiftshader_indirect 在 CI 上偶发 ColorBuffer / texture 绑定失败；
           # -change-locale zh-CN：强制中文，避免 emulator 默认英文导致中文 desc/文案 0 命中；
-          # -skin 1080x1920 -dpi-device 420：手机尺寸（≈411dp 宽），避免默认小屏 320x640 裁断。
+          # -skin 1080x1920 -dpi 420：手机尺寸（≈411dp 宽），避免默认小屏 320x640 裁断。
+          # 注：旧 -dpi-device 已被 emulator 37 标记 obsolete 并忽略（回落 160dpi），改用 -dpi。
           emulator-options: >-
             -no-snapshot -no-window -gpu swiftshader -noaudio -no-boot-anim
-            -change-locale zh-CN -skin 1080x1920 -dpi-device 420
+            -change-locale zh-CN -skin 1080x1920 -dpi 420
           script: bash tools/shots.sh
 
       - name: Upload screenshots
