@@ -37,7 +37,7 @@ jobs:
         run: python3 tools/path_lint.py
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Enable KVM
         run: |
