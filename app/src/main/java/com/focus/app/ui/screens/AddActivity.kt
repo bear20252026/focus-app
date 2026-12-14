@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -57,12 +58,15 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.core.Tok
 import com.focus.app.ui.shell.UiBridge
+import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassIntensity
+import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.tnumStyle
 
 /** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮。 */
 internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
@@ -183,6 +187,7 @@ internal fun ActivityAddScreen(
                         }
                     }
                     Text(stringResource(R.string.common_minutes, defaultMinutes(kind, st)),
+                        style = tnumStyle,
                         fontSize = Tok.fsSub, color = Tok.sub,
                         modifier = Modifier.padding(top = 4.dp))
                 }
@@ -267,21 +272,23 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
         bridge.addDirty.value = true
     }
 
-    // ---- 浮层：类型下拉菜单（从图标右侧生长）；点遮罩收回 ----
-    AnimatedVisibility(
+    // ---- 浮层：类型下拉菜单（从右上锚点弹性展开）；点遮罩收回 ----
+    BubbleOverlay(
         visible = overlay == AddOverlay.KIND_MENU,
-        enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.92f),
-        exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.94f),
+        onDismiss = { bridge.addOverlay.value = AddOverlay.NONE },
+        anchor = Alignment.TopEnd,
     ) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { bridge.addOverlay.value = AddOverlay.NONE } }) {
+        // 类型菜单底板：中档玻璃 + 卡片白底（气泡底板档）。
+        GlassSurface(
+            Modifier
+                .padding(top = 186.dp, end = 14.dp)
+                .width(200.dp),
+            shape = RoundedCornerShape(Tok.cardRadius),
+            role = GlassRole.Capsule,
+            base = Tok.card,
+        ) {
             Column(
-                Modifier
-                    .padding(start = 108.dp, top = 186.dp)
-                    .width(200.dp)
-                    .clip(RoundedCornerShape(Tok.cardRadius))
-                    .background(Tok.card)
-                    .border(1.dp, Tok.stroke, RoundedCornerShape(Tok.cardRadius))
-                    .padding(vertical = 10.dp),
+                Modifier.padding(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 MenuOption(stringResource(R.string.act_add_opt_focus)) { pickKind(Record.KIND_FOCUS) }
@@ -291,22 +298,20 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
         }
     }
 
-    // ---- 浮层：开始 / 结束时间双列滚轮；点遮罩收回 ----
-    AnimatedVisibility(
+    // ---- 浮层：开始 / 结束时间双列滚轮（顶部锚点弹性展开）；点遮罩收回 ----
+    BubbleOverlay(
         visible = overlay == AddOverlay.WHEEL_START || overlay == AddOverlay.WHEEL_END,
-        enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.94f),
-        exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.96f),
+        onDismiss = { bridge.addOverlay.value = AddOverlay.NONE },
+        anchor = Alignment.TopCenter,
     ) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { bridge.addOverlay.value = AddOverlay.NONE } }) {
-            TimeWheel(
-                current = if (overlay == AddOverlay.WHEEL_START) startMs else endMs,
-                onPick = { picked ->
-                    if (overlay == AddOverlay.WHEEL_START) setStart(picked) else setEnd(picked)
-                    bridge.addOverlay.value = AddOverlay.NONE
-                },
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 296.dp),
-            )
-        }
+        TimeWheel(
+            current = if (overlay == AddOverlay.WHEEL_START) startMs else endMs,
+            onPick = { picked ->
+                if (overlay == AddOverlay.WHEEL_START) setStart(picked) else setEnd(picked)
+                bridge.addOverlay.value = AddOverlay.NONE
+            },
+            modifier = Modifier.padding(top = 296.dp),
+        )
     }
 
     // ---- 浮层：放弃更改胶囊（从顶部滑下，确认后才丢弃退出） ----
@@ -319,20 +324,24 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
             Modifier.fillMaxWidth().padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.width(240.dp).height(64.dp).clip(RoundedCornerShape(Tok.cardRadius))
-                    .background(Tok.chipBg).padding(horizontal = 22.dp),
-                contentAlignment = Alignment.Center,
+            // 放弃更改胶囊底板：轻档玻璃 + 浅灰底（胶囊档）。
+            GlassSurface(
+                Modifier.width(240.dp).height(64.dp).padding(horizontal = 22.dp),
+                shape = RoundedCornerShape(Tok.cardRadius),
+                role = GlassRole.Capsule,
+                base = Tok.chipBg,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(stringResource(R.string.act_add_discard), Modifier.weight(1f),
-                        fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.danger)
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(palette.accent)
-                        .clickable(interactionSource = remember { MutableInteractionSource() },
-                            indication = null, onClick = onClose),
-                        contentAlignment = Alignment.Center) {
-                        Ico.Check(size = 20.dp, tint = palette.onAccent)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(stringResource(R.string.act_add_discard), Modifier.weight(1f),
+                            fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.danger)
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(palette.accent)
+                            .clickable(interactionSource = remember { MutableInteractionSource() },
+                                indication = null, onClick = onClose),
+                            contentAlignment = Alignment.Center) {
+                            Ico.Check(size = 20.dp, tint = palette.onAccent)
+                        }
                     }
                 }
             }
@@ -376,7 +385,7 @@ private fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, onClic
                     indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
-            Text(clockText(ms), fontSize = Tok.body, fontWeight = Tok.w500,
+            Text(clockText(ms), style = tnumStyle, fontSize = Tok.body, fontWeight = Tok.w500,
                 color = if (active) LocalPalette.current.accent else Tok.ink)
         }
     }
@@ -391,11 +400,11 @@ private fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Flo
     val widthFraction = 0.55f + 0.45f * (durMin / 25f).coerceIn(0f, 1f)
 
     Column(Modifier.fillMaxWidth().height(300.dp)) {
-        Text(LocaleHelper.hourLabel(11), fontSize = 12.sp, color = Tok.muted,
+        Text(LocaleHelper.hourLabel(11), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
             modifier = Modifier.padding(start = 4.dp, top = 10.dp))
         Box(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocaleHelper.hourLabel(12), fontSize = 12.sp, color = Tok.muted,
+            Text(LocaleHelper.hourLabel(12), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
                 modifier = Modifier.width(44.dp))
             Box(Modifier.weight(1f)) {
                 Box(
@@ -410,6 +419,7 @@ private fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Flo
                         if (kind == Record.KIND_FOCUS) Ico.Lamp(size = 16.dp, tint = Color.White)
                         else Ico.Coffee(size = 15.dp, tint = Color.White)
                         Text(barLabel(startMs, endMs, durMin.toInt()),
+                            style = tnumStyle,
                             fontSize = 13.sp, fontWeight = Tok.w500, color = Color.White)
                     }
                 }
@@ -423,7 +433,7 @@ private fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Flo
         }
         Box(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocaleHelper.hourLabel(13), fontSize = 12.sp, color = Tok.muted,
+            Text(LocaleHelper.hourLabel(13), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
                 modifier = Modifier.width(44.dp))
             Box(Modifier.height(1.dp).weight(1f).background(Tok.hair))
         }
@@ -437,10 +447,12 @@ private fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier 
     val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
     val minute = cal.get(java.util.Calendar.MINUTE)
 
-    Box(
-        modifier.width(230.dp).height(132.dp).clip(RoundedCornerShape(Tok.cardRadius)).background(Tok.card)
-            .border(1.dp, Tok.stroke, RoundedCornerShape(Tok.cardRadius))
-            .padding(vertical = 14.dp),
+    // 滚轮底板：中档玻璃 + 卡片白底（气泡底板档）。
+    GlassSurface(
+        modifier.width(230.dp).height(132.dp).padding(vertical = 14.dp),
+        shape = RoundedCornerShape(Tok.cardRadius),
+        role = GlassRole.Capsule,
+        base = Tok.card,
     ) {
         Box(Modifier.align(Alignment.Center).fillMaxWidth().height(36.dp)
             .clip(RoundedCornerShape(12.dp)).background(Tok.panelDeep))
@@ -458,19 +470,25 @@ private fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier 
 @Composable
 private fun WheelColumn(modifier: Modifier = Modifier, values: List<String>, current: Int, onPick: (Int) -> Unit) {
     val state = rememberLazyListState(current)
+    val wheelHaptics = rememberHaptics()
     LaunchedEffect(current) { if (state.firstVisibleItemIndex != current) state.scrollToItem(current) }
     LaunchedEffect(!state.isScrollInProgress) {
         if (!state.isScrollInProgress) {
             val idx = state.firstVisibleItemIndex.coerceIn(0, values.lastIndex)
-            if (idx != current) onPick(idx)
+            if (idx != current) {
+                wheelHaptics.tick()
+                onPick(idx)
+            }
         }
     }
-    LazyColumn(modifier, state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 48.dp)) {
+    LazyColumn(modifier, state = state,
+        flingBehavior = rememberSnapFlingBehavior(state),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 48.dp)) {
         itemsIndexed(values) { i, v ->
             val dist = kotlin.math.abs(i - current)
             val alpha = when { dist == 0 -> 1f; dist == 1 -> 0.45f; else -> 0.25f }
             Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
-                Text(v, fontSize = 18.sp,
+                Text(v, style = tnumStyle, fontSize = 18.sp,
                     color = if (dist == 0) Tok.ink else Tok.faint,
                     fontWeight = if (dist == 0) Tok.w600 else Tok.w400,
                     modifier = Modifier.alpha(alpha))
@@ -497,7 +515,7 @@ private fun SaveCheckBtn(onClick: () -> Unit) {
         .clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        GlassSurface(shape = CircleShape, intensity = GlassIntensity.Light,
+        GlassSurface(shape = CircleShape, role = GlassRole.SmallButton,
             base = palette.accent, state = GlassState.Selected) {
             Ico.Check(size = 24.dp, tint = palette.onAccent)
         }

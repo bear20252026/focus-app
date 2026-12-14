@@ -33,6 +33,7 @@ import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.NotoSc
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.tnumStyle
 
 /**
  * 新建 / 编辑任务的共享草稿模型与表单部件。
@@ -157,7 +158,7 @@ internal fun DraftActivityCard(st: AppState, taskId: String?) {
 private fun StatCol(k: String, v: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(k, fontSize = 12.sp, color = Tok.sub)
-        Text(v, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink, modifier = Modifier.padding(top = 4.dp))
+        Text(v, style = tnumStyle, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

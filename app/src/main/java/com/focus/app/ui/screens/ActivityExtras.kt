@@ -76,13 +76,17 @@ import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Summary
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.ui.common.Card
 import com.focus.app.core.QuoteFamily
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PillBtn
 import com.focus.app.ui.common.SheetIconBtn
+import com.focus.app.ui.common.tnumStyle
 
 /**
  * 活动扩展两块（独立文件，不改 ActivityScreen.kt / ActivityParts.kt）：
@@ -272,7 +276,7 @@ private fun ProgressShareCard(sessions: Int) {
                     )
                 }
                 Box(Modifier.size(112.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Text(sessions.toString(), fontSize = 44.sp, fontWeight = Tok.w700, color = pal.accent)
+                    Text(sessions.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = pal.accent)
                 }
             }
         }
@@ -320,6 +324,7 @@ private fun ReportStatRow(label: String, value: String, modifier: Modifier = Mod
             GreenUpCircle(Modifier.size(44.dp))
             Text(
                 value,
+                style = tnumStyle,
                 fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink,
                 modifier = Modifier.padding(start = 12.dp),
             )
@@ -373,6 +378,7 @@ private fun ShareTwoColumns(sessions: Int, minutes: Int, ctx: Context) {
             )
             Text(
                 sessions.toString(),
+                style = tnumStyle,
                 fontSize = Tok.statVal, fontWeight = Tok.w700, color = Color.White,
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -388,6 +394,7 @@ private fun ShareTwoColumns(sessions: Int, minutes: Int, ctx: Context) {
             )
             Text(
                 LocaleHelper.durationMin(ctx, minutes),
+                style = tnumStyle,
                 fontSize = Tok.statVal, fontWeight = Tok.w700, color = Color.White,
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -604,6 +611,7 @@ internal fun YearOverviewScreen(
                         )
                         Text(
                             stringResource(R.string.act_active_days, e.activeDays),
+                            style = tnumStyle,
                             fontSize = 14.sp, color = Tok.sub,
                             modifier = Modifier.padding(top = 4.dp),
                         )
@@ -624,6 +632,7 @@ internal fun YearOverviewScreen(
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     e.sessions.toString(),
+                                    style = tnumStyle,
                                     fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink,
                                 )
                                 DoubleUpChevron(Modifier.padding(start = 6.dp))
@@ -637,6 +646,7 @@ internal fun YearOverviewScreen(
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     LocaleHelper.durationMin(ctx, m),
+                                    style = tnumStyle,
                                     fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink,
                                 )
                                 DoubleUpChevron(Modifier.padding(start = 6.dp))
@@ -652,28 +662,35 @@ internal fun YearOverviewScreen(
 
 // ============================== 弹层公共件 ==============================
 
-/** 弹层骨架：scrim 点按关闭 + 底部圆角白/浅底面板。 */
+/** 弹层骨架：B3 跟手下拉 + fling/位移关闭 + spring 回弹 + 下层微缩；遮罩点按关闭。 */
 @Composable
 private fun SheetScaffold(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.matchParentSize()
-                .background(Color(0x29121418))
-                .pointerInput(Unit) { detectTapGestures { onClose() } },
-        )
+    BottomSheetHost(onClose = onClose) {
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-                .clip(RoundedCornerShape(Tok.sheetRadius)).background(Tok.bg)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.width(36.dp).height(5.dp)
-                        .clip(RoundedCornerShape(50)).background(Tok.muted),
-                )
+            // 面板本体：中档玻璃 + 浅底，圆角裁在面板形状内。
+            GlassSurface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Tok.sheetRadius),
+                role = GlassRole.Capsule,
+                base = Tok.bg,
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        // 顶部把手：SmallButton 档玻璃小圆角条。
+                        GlassSurface(
+                            Modifier.width(36.dp).height(5.dp),
+                            shape = RoundedCornerShape(50),
+                            role = GlassRole.SmallButton,
+                            base = Tok.muted,
+                        ) {}
+                    }
+                    content()
+                }
             }
-            content()
         }
     }
 }

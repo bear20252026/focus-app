@@ -137,8 +137,8 @@ object Repo {
     /** 每日目标默认值（原型固定 3）。这是可配置项，不是统计结果。 */
     const val GOAL_DEFAULT: Int = 3
 
-    /** 存储 schema 版本号；读到旧版本记录按 v1→v2 迁移，不丢数据。 */
-    const val SCHEMA_VERSION: String = "2"
+    /** 存储 schema 版本号：v3 = JSON 数组对象；读到旧 v1/v2 `|` 文本按字段数校验迁移，不丢数据。 */
+    const val SCHEMA_VERSION: String = "3"
 
     /** 今日时间轴胶囊 top：(start-480)/60*56（原型第 487 行）。 */
     fun timelineTop(startMin: Int): Float = (startMin - 480) / 60f * 56f

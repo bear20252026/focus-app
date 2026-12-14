@@ -35,6 +35,13 @@ ACTIVITY="${ACTIVITY:-.MainActivity}"
 SHOTS_OUT="${SHOTS_OUT:-shots}"
 SETTLE="${SETTLE:-1.8}"
 SETTLE_OVERLAY="${SETTLE_OVERLAY:-0.8}"
+# 玻璃档位强制覆盖：auto（按系统自选）/ agsl / blur / static。
+# static 用于在 API 34 模拟器上复现 <31 降级档（白罩 0.40 + 1dp 亮暗描边 + InnerShadow 内描边 + 高光带，禁止纯灰块）。
+GLASS_TIER="${GLASS_TIER:-auto}"
+case "$GLASS_TIER" in
+  auto|agsl|blur|static) ;;
+  *) echo "[shots] FATAL: 非法 GLASS_TIER='$GLASS_TIER'（auto/agsl/blur/static）"; exit 1 ;;
+esac
 
 OUT="$ROOT/$SHOTS_OUT"
 UI_DIR="$OUT/ui"
@@ -60,9 +67,10 @@ SCALE="$(awk -v d="$DENSITY" 'BEGIN{printf "%.6f", d/160}')"
   echo "screen: ${PHYS_W}x${PHYS_H}"
   echo "package: $PACKAGE"
   echo "activity: $ACTIVITY"
+  echo "glass_tier: $GLASS_TIER"
 } > "$OUT/device.txt"
 
-echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY} scale=${SCALE}"
+echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY} scale=${SCALE} glass_tier=${GLASS_TIER}"
 
 # ---- UI 层级转储 -------------------------------------------------------------
 dump_state() {
@@ -189,6 +197,68 @@ current_md5() {
   md5sum "$SHOT_TMP" 2>/dev/null | cut -d' ' -f1
 }
 
+# ---- 玻璃专项采样 -------------------------------------------------------------
+
+# 局部放大：$1=屏名 $2=期望文案 $3-6=dp 矩形(x,y,w,h，按 390dp 宽基准) $7=放大倍率 $8=备注
+# 用途：折射放大图 —— 裁出玻璃控件（顶栏胶囊 / 底栏 pill / 计时胶囊），
+# 肉眼检查背景文字/图形在玻璃边缘是否位移或放大（AGSL 折射），以及降级档是否有描边/高光层次。
+shot_zoom() {
+  local name="$1" expect="$2" dx="$3" dy="$4" dw="$5" dh="$6" zoom="$7" note="$8"
+  SEQ=$((SEQ+1))
+  local num file uifile md5 hit=0
+  num="$(printf '%02d' "$SEQ")"
+  file="$OUT/zoom-${num}-${name}.png"
+  uifile="$UI_DIR/zoom-${num}-${name}.xml"
+
+  "$ADB" exec-out screencap -p > "$SHOT_TMP" 2>/dev/null || true
+  python3 - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
+import sys
+from PIL import Image
+src, dst, x, y, w, h, zoom, scale = sys.argv[1], sys.argv[2], *map(float, sys.argv[3:9])
+img = Image.open(src)
+s = scale
+box = (int(x*s), int(y*s), int((x+w)*s), int((y+h)*s))
+box = (max(0, box[0]), max(0, box[1]), min(img.width, box[2]), min(img.height, box[3]))
+crop = img.crop(box)
+crop = crop.resize((max(1, int(crop.width*zoom)), max(1, int(crop.height*zoom))), Image.LANCZOS)
+crop.save(dst)
+PYEOF
+  dump_state
+  cp "$STATE_XML" "$uifile" 2>/dev/null || true
+  md5="$(md5sum "$file" | cut -d' ' -f1)"
+  if [ -n "$expect" ] && state_has "$expect"; then hit=1; fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$num" "zoom-$name" "$expect" "$hit" "$md5" "$file" "$note" >> "$MANIFEST"
+  echo "[shots] zoom-${num}-${name}.png (${dx},${dy},${dw}x${dh} dp ×${zoom}) expect='${expect}' hit=${hit}"
+}
+
+# 换 tab 帧序列：screenrecord 录制一次导航切换，ffmpeg 每 8 帧抽 1 张，
+# 用于核验选中片在行程中段的拉伸（morph 0→1）。失败不致命（模拟器无编码器时跳过）。
+capture_tab_sequence() {
+  local vid="$OUT/glass_tab.mp4"
+  local seqdir="$OUT/seq-tab"
+  mkdir -p "$seqdir"
+  echo "[shots] 录制 tab 切换帧序列（Dashboard → 任务）"
+  "$ADB" shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_glass_tab.mp4 >/dev/null 2>&1 &
+  local rec=$!
+  sleep 0.6
+  tap_node "任务" || true
+  sleep 2.4
+  wait "$rec" 2>/dev/null || true
+  "$ADB" pull /sdcard/_glass_tab.mp4 "$vid" >/dev/null 2>&1 || true
+  if [ -s "$vid" ]; then
+    ffmpeg -y -i "$vid" -vf "select='not(mod(n\,8))'" -vsync vfr "$seqdir/frame-%02d.png" >/dev/null 2>&1 || true
+    local n
+    n="$(ls "$seqdir"/*.png 2>/dev/null | wc -l)"
+    echo "[shots] 帧序列 $n 张 → $seqdir"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "-" "tab-sequence" "任务" "1" "-" "$seqdir" "每 8 帧抽 1 张，核验选中片中段拉伸" >> "$MANIFEST"
+  else
+    echo "[shots] WARN: screenrecord 未产出视频，帧序列跳过（待 CI 编码器可用后复测）"
+    mark_unreachable "tab-sequence" "任务" "screenrecord 无产出；帧序列待 CI 复测"
+  fi
+}
+
 # 自愈：若被打到桌面，重新冷启。
 ensure_app() {
   dump_state
@@ -263,8 +333,11 @@ echo "[shots] pm clear（干净首启）"
 sleep 1
 
 AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
-echo "[shots] am start -n $AM_COMPONENT"
-"$ADB" shell am start -W -n "$AM_COMPONENT" | tee "$OUT/start.txt"
+# 玻璃档位 extra：auto 不传 extra；其余档位经 `--es glass_tier` 灌入 GlassConfig。
+START_EXTRA=()
+if [ "$GLASS_TIER" != "auto" ]; then START_EXTRA=(--es glass_tier "$GLASS_TIER"); fi
+echo "[shots] am start -n $AM_COMPONENT ${START_EXTRA[*]:-}"
+"$ADB" shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" | tee "$OUT/start.txt"
 sleep 8
 "$ADB" shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; exit 1; }
 
@@ -286,6 +359,14 @@ sleep "$SETTLE"; dump_state
 # =============================================================================
 ensure_app
 shot "dashboard" "仪表板" "仪表板主界面"
+
+# 折射放大图 1：底栏导航 pill（展开态），×3 裁 22,761,276x62 dp，
+# 检查 pill 边缘背景文字/图形的折射位移；static 档下同时核验描边 + 高光层次（非灰块）。
+shot_zoom "nav-pill" "仪表板" 22 761 276 62 3.0 \
+  "底栏 pill 放大（$GLASS_TIER 档）"
+
+# 换 tab 帧序列：Dashboard → 任务，每 8 帧抽 1 张，核验选中片中段拉伸。
+capture_tab_sequence
 
 tap_node "任务" || true
 ensure_app
@@ -329,6 +410,10 @@ tap_node "返回" || true
 tap_node "活动" || true
 ensure_app
 shot "activity-top" "每日目标" "活动页初始帧；底部胶囊为展开态"
+
+# 折射放大图 2：活动页顶栏工具胶囊（日历/分享/添加/更多），×3 裁 228,56,140x46 dp。
+shot_zoom "act-topbar" "每日目标" 228 56 140 46 3.0 \
+  "活动页顶栏胶囊放大（$GLASS_TIER 档）"
 
 swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
 shot "activity-mid" "概要" "活动页滚动中途帧（卡片穿过日期条）"
@@ -453,6 +538,20 @@ ensure_app
 shot "year-overview" "十二月" "年度概览整页（12 个月行）"
 back_if_overlay "年度"
 
+# ---- 性能采样（gfxinfo） -----------------------------------------------------
+# 首帧耗时 / 滚动帧率：从 dumpsys gfxinfo 取 Janky frames / 每帧耗时直方图；
+# 本机无设备不出数，CI 跑完后人工/脚本读 gfxinfo.txt 核验滚动 ≥55fps；未取到则标“待 CI 实测”，不编数字。
+"$ADB" shell dumpsys gfxinfo "$PACKAGE" > "$OUT/gfxinfo.txt" 2>/dev/null || true
+if [ ! -s "$OUT/gfxinfo.txt" ]; then
+  echo "[shots] WARN: gfxinfo 无输出，帧率/首帧耗时待 CI 实测"
+fi
+
+# static 降级档复核（API <31 路径在 API 34 上强制复现）：
+# 放大图需可见 1dp 亮/暗描边 + 对角高光带 + 半透明白罩，禁止退化成纯灰块。
+if [ "$GLASS_TIER" = "static" ]; then
+  echo "[shots] static 档复核清单：1dp 描边可见 / InnerShadow 内描边可见 / 高光带可见 / 非纯灰块；详见 zoom-*.png"
+fi
+
 # ---- 崩溃缓冲核验 ------------------------------------------------------------
 "$ADB" logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 "$ADB" logcat -d '*:E' > "$OUT/errors.txt" 2>/dev/null || true
@@ -488,4 +587,63 @@ column -t -s $'\t' "$MANIFEST" || true
 if [ "$DUP" -ne 0 ]; then
   echo "[shots] FATAL: 存在重复画面，去重未通过"
   exit 1
+fi
+
+# =============================================================================
+# B 线（操控质感）动效帧序列采样 —— 可选，B_MOTION_SAMPLE=1 时启用。
+# 仅在有连接设备时出帧；本机无 KVM/adb 不出图，触觉/帧率留 CI 实测，不编数字。
+# 复用现有 tap_node / swipe_px / manifest / SHOT_TMP；不改动 A 线已加的采样函数。
+# =============================================================================
+
+# 推入转场帧序列：仪表板 → 设置，核验新页 100%→0% 滑入、旧页 0→-25%、暗幕 0→0.08。
+capture_push_sequence() {
+  local vid="$OUT/b_push.mp4" seqdir="$OUT/seq-push"
+  mkdir -p "$seqdir"
+  echo "[shots] 录制推入转场帧序列（仪表板 → 设置）"
+  "$ADB" shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_b_push.mp4 >/dev/null 2>&1 &
+  local rec=$!
+  sleep 0.6
+  tap_node "设置" || true
+  sleep 2.4
+  wait "$rec" 2>/dev/null || true
+  "$ADB" pull /sdcard/_b_push.mp4 "$vid" >/dev/null 2>&1 || true
+  if [ -s "$vid" ]; then
+    ffmpeg -y -i "$vid" -vf "select='not(mod(n\,8))'" -vsync vfr "$seqdir/frame-%02d.png" >/dev/null 2>&1 || true
+    local n; n="$(ls "$seqdir"/*.png 2>/dev/null | wc -l)"
+    echo "[shots] 推入帧序列 $n 张 → $seqdir"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "-" "push-sequence" "设置" "1" "-" "$seqdir" "新页滑入/旧页 -25%/暗幕 0.08 帧核验" >> "$MANIFEST"
+  else
+    echo "[shots] WARN: push 帧序列跳过（screenrecord 无产出，待 CI 复测）"
+    mark_unreachable "push-sequence" "设置" "screenrecord 无产出；推入转场帧序列待 CI 复测"
+  fi
+}
+
+# Sheet 跟手下拉帧序列：活动 → 分享 sheet，核验 offsetY 1:1 跟手、未达阈值回弹。
+capture_sheet_drag() {
+  local vid="$OUT/b_sheet.mp4" seqdir="$OUT/seq-sheet"
+  mkdir -p "$seqdir"
+  echo "[shots] 录制 sheet 跟手下拉帧序列（活动 → 分享 sheet）"
+  "$ADB" shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_b_sheet.mp4 >/dev/null 2>&1 &
+  local rec=$!
+  sleep 0.6
+  tap_node "分享" || true
+  sleep 1.2
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/3))" "$((PHYS_W/2))" "$((PHYS_H*2/3))" 280
+  sleep 1.6
+  wait "$rec" 2>/dev/null || true
+  "$ADB" pull /sdcard/_b_sheet.mp4 "$vid" >/dev/null 2>&1 || true
+  if [ -s "$vid" ]; then
+    ffmpeg -y -i "$vid" -vf "select='not(mod(n\,8))'" -vsync vfr "$seqdir/frame-%02d.png" >/dev/null 2>&1 || true
+    local n; n="$(ls "$seqdir"/*.png 2>/dev/null | wc -l)"
+    echo "[shots] sheet 帧序列 $n 张 → $seqdir"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "-" "sheet-sequence" "分享活动" "1" "-" "$seqdir" "跟手下拉/回弹帧核验" >> "$MANIFEST"
+  else
+    echo "[shots] WARN: sheet 帧序列跳过（screenrecord 无产出，待 CI 复测）"
+    mark_unreachable "sheet-sequence" "分享活动" "screenrecord 无产出；sheet 跟手回弹帧序列待 CI 复测"
+  fi
+}
+
+if [ "${B_MOTION_SAMPLE:-0}" = "1" ]; then
+  capture_push_sequence
+  capture_sheet_drag
 fi

@@ -1,12 +1,16 @@
 package com.focus.app.ui.shell
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +27,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,10 +57,15 @@ import com.focus.app.core.Tok
 import com.focus.app.ui.common.enterDp
 import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
+import com.focus.app.ui.common.UiMotion
+import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.tnumStyle
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.pointer.PointerInputChange
+import kotlinx.coroutines.launch
 
 private const val PHASE_COUNT = 4
 
@@ -60,12 +73,26 @@ private const val PHASE_COUNT = 4
 @Composable
 internal fun TimerSheet(st: AppState) {
     val palette = LocalPalette.current
-    val density = LocalDensity.current
-    var dragY by remember { mutableStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
     var extOpen by remember { mutableStateOf(false) }
 
     val scrimAlpha = enterFloat(0f, 1f, durationMs = Motion.sheetInMs, easing = Motion.sheetIn)
     val sheetY = enterDp(320.dp, 0.dp, durationMs = Motion.sheetInMs, easing = Motion.sheetIn)
+
+    // B3 跟手偏移：Animatable 承载，未达阈值 spring 回弹（禁止 dragY=0 硬跳）。
+    val offsetY = remember { Animatable(0f) }
+    var panelHeightPx by remember { mutableFloatStateOf(1f) }
+    val reboundSpec = spring<Float>(
+        dampingRatio = UiMotion.sheetReboundDamping,
+        stiffness = UiMotion.sheetReboundStiffness,
+    )
+    val density = LocalDensity.current
+    val sheetDragState = rememberDraggableState { delta ->
+        scope.launch {
+            offsetY.snapTo((offsetY.value + delta).coerceAtLeast(0f))
+        }
+    }
 
     val total = st.timerTotalSec.coerceAtLeast(1)
     val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
@@ -82,34 +109,49 @@ internal fun TimerSheet(st: AppState) {
                 .pointerInput(Unit) { detectTapGestures { st.closeTimer() } },
         )
 
-        Column(
+        Box(
             Modifier
                 .matchParentSize()
                 .statusBarsPadding()
-                .padding(top = 12.dp)
                 .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
-                .background(Tok.card)
-                .graphicsLayer { translationY = sheetY.toPx() + dragY }
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragStart = {},
-                        onDragEnd = {
-                            if (dragY > with(density) { 90.dp.toPx() }) st.closeTimer()
-                            dragY = 0f
-                        },
-                        onDragCancel = { dragY = 0f },
-                        onVerticalDrag = { _: PointerInputChange, drag: Float -> dragY = (dragY + drag).coerceAtLeast(0f) },
-                    )
-                },
+                .onGloballyPositioned { panelHeightPx = it.size.height.toFloat().coerceAtLeast(1f) }
+                .graphicsLayer { translationY = sheetY.toPx() + offsetY.value }
+                .draggable(
+                    state = sheetDragState,
+                    orientation = Orientation.Vertical,
+                    onDragStopped = { velocityPx ->
+                        // onDragStopped 的 velocity 单位 px/s；除以 density（px/dp）得 dp/s，再比阈值。
+                        val velocityDp = velocityPx / density.density
+                        val farEnough = offsetY.value > panelHeightPx * UiMotion.sheetCloseHeightFraction
+                        val fastEnough = velocityDp > UiMotion.sheetCloseVelocityDp
+                        if (farEnough || fastEnough) st.closeTimer()
+                        else scope.launch { offsetY.animateTo(0f, reboundSpec) }
+                    },
+                ),
         ) {
-            Box(
+            // 面板本体：中档玻璃 + 卡片白底，圆角裁在面板形状内。
+            GlassSurface(
+                Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius),
+                role = GlassRole.Capsule,
+                base = Tok.card,
+            ) {}
+
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = 12.dp),
+            ) {
+            // 顶部把手：SmallButton 档玻璃小圆角条。
+            GlassSurface(
                 Modifier
                     .padding(top = 9.dp)
                     .align(Alignment.CenterHorizontally)
-                    .size(width = 40.dp, height = 5.dp)
-                    .clip(CircleShape)
-                    .background(Tok.line),
-            )
+                    .size(width = 40.dp, height = 5.dp),
+                shape = CircleShape,
+                role = GlassRole.SmallButton,
+                base = Tok.line,
+            ) {}
 
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
@@ -160,6 +202,7 @@ internal fun TimerSheet(st: AppState) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = LocaleHelper.clock(st.timerLeftSec),
+                        style = tnumStyle,
                         fontSize = 58.sp,
                         fontWeight = Tok.w800,
                         color = palette.accent,
@@ -199,7 +242,7 @@ internal fun TimerSheet(st: AppState) {
                     onClick = { st.prev() },
                     bg = Tok.chipBg,
                 ) { Ico.Prev(tint = Tok.sub) }
-                ControlBtn(onClick = { st.toggleTimer() }, bg = palette.accent) {
+                ControlBtn(onClick = { haptics.click(); st.toggleTimer() }, bg = palette.accent) {
                     if (st.timerRunning) Ico.Pause(tint = palette.onAccent)
                     else Ico.Play(tint = palette.onAccent)
                 }
@@ -207,6 +250,7 @@ internal fun TimerSheet(st: AppState) {
                     onClick = { st.next() },
                     bg = palette.accent.copy(alpha = 0.9f),
                 ) { Ico.Next(tint = palette.onAccent) }
+            }
             }
         }
     }

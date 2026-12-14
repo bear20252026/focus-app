@@ -30,6 +30,9 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
+        with:
+          # 必须锁 9.9.3：AGP 9.5.3 不支持 8.x，不指定版本会装默认 8.x 直接构建失败。
+          gradle-version: '9.9.3'
 
       - name: Lint icon paths
         # 非法 path 分隔符（如 l.7.7 / 6.2.9）会让 PathParser 抛异常 → 首帧闪退。

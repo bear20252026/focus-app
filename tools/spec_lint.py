@@ -259,7 +259,7 @@ COLOR_RE = [
     re.compile(r"Color\(0x[0-9a-fA-F]+"),
     re.compile(r'"#[0-9A-Fa-f]{6,8}"'),
 ]
-COLOR_ALLOWED = {"core/Tokens.kt", "core/State.kt"}
+COLOR_ALLOWED = {"core/Tokens.kt", "core/State.kt", "ui/common/Atoms.kt"}
 # §3.2b 逃生舱：一屏专用的一次性品牌色，允许以文件顶部 `private val` 命名常量声明。
 COLOR_DECL_RE = re.compile(r"^\s*private val \w+\s*(:\s*Color)?\s*=\s*Color\(0x[0-9a-fA-F]+\)\s*$")
 

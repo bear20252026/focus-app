@@ -47,9 +47,13 @@ import com.focus.app.core.Route
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.BottomSheetHost
+import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SheetHead
@@ -243,6 +247,7 @@ private fun LangRow(st: AppState) {
 private fun LangSegment(st: AppState) {
     val palette = LocalPalette.current
     val ctx = LocalContext.current
+    val segHaptics = rememberHaptics()
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Tok.chipBg).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -255,6 +260,7 @@ private fun LangSegment(st: AppState) {
                 Modifier.clip(RoundedCornerShape(50))
                     .background(if (selected) palette.accent else Color.Transparent)
                     .clickable(interactionSource = interaction, indication = null) {
+                        segHaptics.tick()
                         st.setLang(option.lang)
                         (ctx as? Activity)?.recreate()
                     }
@@ -317,23 +323,29 @@ private fun SettingsSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.32f))
-            .clickable(interactionSource = remember { MutableInteractionSource() },
-                indication = null, onClick = onClose))
+    BottomSheetHost(onClose = onClose, scrim = Color.Black.copy(alpha = 0.32f)) {
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-                .shadow(elevation = 26.dp, shape = RoundedCornerShape(Tok.sheetRadius),
-                    ambientColor = Color(0xFF0A0E16).copy(alpha = 0.26f),
-                    spotColor = Color(0xFF0A0E16).copy(alpha = 0.08f))
-                .clip(RoundedCornerShape(Tok.sheetRadius)).background(Tok.bg)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
-            SheetHead(title = stringResource(title), onClose = onClose, onOk = onClose) {
-                Ico.Check(tint = palette.accent)
+            // 设置弹层底板：Capsule 档玻璃 + 浅底，阴影保留在玻璃外层。
+            GlassSurface(
+                Modifier.fillMaxWidth()
+                    .shadow(elevation = 26.dp, shape = RoundedCornerShape(Tok.sheetRadius),
+                        ambientColor = Color(0xFF0A0E16).copy(alpha = 0.26f),
+                        spotColor = Color(0xFF0A0E16).copy(alpha = 0.08f)),
+                shape = RoundedCornerShape(Tok.sheetRadius),
+                role = GlassRole.Capsule,
+                base = Tok.bg,
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    SheetHead(title = stringResource(title), onClose = onClose, onOk = onClose) {
+                        Ico.Check(tint = palette.accent)
+                    }
+                    content()
+                }
             }
-            content()
         }
     }
 }
@@ -368,6 +380,7 @@ private fun SessionSheet(st: AppState, onClose: () -> Unit) {
 @Composable
 private fun WeekStartRow(st: AppState) {
     val palette = LocalPalette.current
+    val dayHaptics = rememberHaptics()
     val days = listOf(
         R.string.dash_week_sun, R.string.dash_week_mon, R.string.dash_week_tue, R.string.dash_week_wed,
         R.string.dash_week_thu, R.string.dash_week_fri, R.string.dash_week_sat,
@@ -382,7 +395,10 @@ private fun WeekStartRow(st: AppState) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (selected) palette.accent else Tok.chipBg)
-                        .clickable(interactionSource = interaction, indication = null) { st.setWeekStart(i) }
+                        .clickable(interactionSource = interaction, indication = null) {
+                            dayHaptics.tick()
+                            st.setWeekStart(i)
+                        }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     Text(stringResource(res), fontSize = 12.sp,
@@ -443,13 +459,17 @@ private fun ThemeSheet(st: AppState, onClose: () -> Unit) {
 @Composable
 private fun RowScope.ThemeSwatch(selected: Boolean, color: Color, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val swatchHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(22.dp)
     Box(
         Modifier.weight(1f).size(64.dp).clip(shape).background(color)
             .then(if (selected) Modifier.border(6.dp, palette.accentDark, shape)
                 .border(3.dp, Tok.card, shape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = {
+                swatchHaptics.tick()
+                onClick()
+            }),
     )
 }
 

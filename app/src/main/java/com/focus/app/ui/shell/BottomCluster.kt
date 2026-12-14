@@ -1,9 +1,11 @@
 package com.focus.app.ui.shell
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,11 +63,14 @@ import com.focus.app.core.Route
 import com.focus.app.core.Tab
 import com.focus.app.core.Tok
 import com.focus.app.core.LocaleHelper
-import com.focus.app.ui.common.GlassIntensity
+import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.GlassTabIndicator
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.UiMotion
+import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.tnumStyle
 import com.focus.app.core.tab
 import com.focus.app.ui.common.hair
 
@@ -82,34 +87,45 @@ import com.focus.app.ui.common.hair
 internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val palette = LocalPalette.current
     val density = LocalDensity.current
+    val haptics = rememberHaptics()
     val compact = scroll.value > with(density) { Motion.mergeThreshold.toPx() }
 
-    // 液态选中片：外部给 morph（0=旧 tab，1=落新 tab），420ms 同一条 cubic-bezier；
-    // 位置插值 + 中段拉伸 + 落定回弹，禁止淡入淡出跨位。
+    // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
+    // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。
     val selectedIdx = st.route.tab()?.ordinal ?: 0
     var prevIdx by remember { mutableStateOf(selectedIdx) }
     val morphAnim = remember { Animatable(1f) }
     LaunchedEffect(selectedIdx) {
         if (selectedIdx != prevIdx) {
             morphAnim.snapTo(0f)
-            morphAnim.animateTo(1f, tween(Motion.morphMs, easing = Motion.morph))
+            morphAnim.animateTo(
+                1f,
+                spring(
+                    dampingRatio = UiMotion.tabDampingRatio,
+                    stiffness = UiMotion.tabStiffness,
+                ),
+            )
             prevIdx = selectedIdx
         }
     }
 
-    val morphSpec = TweenSpec<Dp>(durationMillis = Motion.morphMs, easing = Motion.morph)
+    // 展开 ↔ 合并态几何：弹簧插值（不用默认线性 tween）。
+    val compactSpring = androidx.compose.animation.core.spring<Dp>(
+        dampingRatio = UiMotion.tabDampingRatio,
+        stiffness = UiMotion.tabStiffness,
+    )
     val widthSpec = TweenSpec<Dp>(durationMillis = NavWidthMs, easing = NavWidthEasing)
 
     // ---- 胶囊几何（展开 / 合并） ----
-    val capStart by animateDpAsState(if (compact) 86.dp else 22.dp, morphSpec)
-    val capEnd by animateDpAsState(if (compact) 92.dp else 22.dp, morphSpec)
-    val capBottom by animateDpAsState(if (compact) 14.dp else 92.dp, morphSpec)
-    val capHeight by animateDpAsState(if (compact) 64.dp else 47.dp, morphSpec)
-    val padH by animateDpAsState(if (compact) 10.dp else 14.dp, morphSpec)
-    val padV by animateDpAsState(if (compact) 4.dp else 6.dp, morphSpec)
-    val iconSize by animateDpAsState(if (compact) 52.dp else Tok.capRing, morphSpec)
-    val innerSize by animateDpAsState(if (compact) 44.dp else Tok.capInner, morphSpec)
-    val playSize by animateDpAsState(if (compact) 40.dp else 44.dp, morphSpec)
+    val capStart by animateDpAsState(if (compact) 86.dp else 22.dp, compactSpring)
+    val capEnd by animateDpAsState(if (compact) 92.dp else 22.dp, compactSpring)
+    val capBottom by animateDpAsState(if (compact) 14.dp else 92.dp, compactSpring)
+    val capHeight by animateDpAsState(if (compact) 64.dp else 47.dp, compactSpring)
+    val padH by animateDpAsState(if (compact) 10.dp else 14.dp, compactSpring)
+    val padV by animateDpAsState(if (compact) 4.dp else 6.dp, compactSpring)
+    val iconSize by animateDpAsState(if (compact) 52.dp else Tok.capRing, compactSpring)
+    val innerSize by animateDpAsState(if (compact) 44.dp else Tok.capInner, compactSpring)
+    val playSize by animateDpAsState(if (compact) 40.dp else 44.dp, compactSpring)
 
     val barsBottom = WindowInsets.navigationBars.getBottom(density)
     val total = st.timerTotalSec.coerceAtLeast(1)
@@ -140,11 +156,11 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
                     .clip(RoundedCornerShape(50)),
             ) {
-                // 导航 pill 外壳：中档玻璃，白底保留。
+                // 导航 pill 外壳：Bar 档（blur 8 / lens 24），白底保留。
                 GlassSurface(
                     Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(50),
-                    intensity = GlassIntensity.Medium,
+                    role = GlassRole.Bar,
                     base = Tok.card,
                 ) {}
                 if (!compact) {
@@ -194,7 +210,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 GlassSurface(
                     Modifier.fillMaxSize(),
                     shape = RoundedCornerShape(50),
-                    intensity = GlassIntensity.Medium,
+                    role = GlassRole.Capsule,
                     base = Tok.card,
                 ) {}
                 Row(
@@ -214,6 +230,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 ) {
                     Text(
                         text = LocaleHelper.clock(st.timerLeftSec),
+                        style = tnumStyle,
                         fontSize = if (compact) 20.sp else Tok.capsuleTime,
                         fontWeight = Tok.w700,
                         letterSpacing = (-0.5).sp,
@@ -240,7 +257,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     ) { Ico.Dots(tint = Tok.ink) }
                 }
                 Box(
-                    Modifier.size(playSize).clickable { st.toggleTimer() },
+                    Modifier.size(playSize).clickable { haptics.click(); st.toggleTimer() },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
@@ -288,7 +305,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 ) {
                     GlassSurface(
                         shape = CircleShape,
-                        intensity = GlassIntensity.Light,
+                        role = GlassRole.SmallButton,
                         base = Tok.card,
                     ) {
                         if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
@@ -321,9 +338,10 @@ private fun NavCircleBtn(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        // 搜索圆钮（≤62dp 小圆钮档）：SmallButton 档玻璃 + 白底。
         GlassSurface(
             shape = CircleShape,
-            intensity = GlassIntensity.Medium,
+            role = GlassRole.SmallButton,
             base = Tok.card,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
@@ -342,6 +360,7 @@ private fun NavItem(
 ) {
     val palette = LocalPalette.current
     val active = st.route.tab() == tab
+    val navHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale = androidx.compose.animation.core.Animatable(1f)
@@ -368,7 +387,10 @@ private fun NavItem(
             .alpha(alpha)
             .scale(scale.value)
             .clip(RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = null, onClick = { st.setTab(target) })
+            .clickable(interactionSource = interaction, indication = null, onClick = {
+                navHaptics.tick()
+                st.setTab(target)
+            })
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

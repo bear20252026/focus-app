@@ -48,4 +48,12 @@
 
     <!-- Launcher icon switch feedback -->
     <string name="app_icon_switched">App icon changed</string>
+
+    <!-- Foreground service notification channels and finish alerts -->
+    <string name="notif_channel_status">Timer running</string>
+    <string name="notif_channel_status_desc">Persistent timer notification showing the current phase and time left</string>
+    <string name="notif_channel_finish">Phase finished</string>
+    <string name="notif_channel_finish_desc">Alert when a focus or break phase ends, with vibration and sound</string>
+    <string name="timer_finish_title">%1$s done</string>
+    <string name="timer_finish_body">Next: %1$s</string>
 </resources>

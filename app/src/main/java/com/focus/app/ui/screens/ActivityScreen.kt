@@ -3,7 +3,6 @@ package com.focus.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -55,9 +54,12 @@ import com.focus.app.core.Type
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
+import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.a11y
 
 /**
@@ -127,9 +129,13 @@ private fun ActivityTopBar(st: AppState) {
             mod = Modifier.a11y(R.string.act_desc_settings)) {
             Ico.User(tint = Tok.ink)
         }
-        Box(Modifier.clip(RoundedCornerShape(999.dp))
-            .shadow(1.dp, RoundedCornerShape(999.dp)).background(Tok.card)
-            .border(1.dp, Tok.stroke, RoundedCornerShape(999.dp)).padding(4.dp)) {
+        // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
+        GlassSurface(
+            mod = Modifier.padding(4.dp),
+            shape = RoundedCornerShape(999.dp),
+            role = GlassRole.Bar,
+            base = Tok.card,
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ToolBtn(stringResource(R.string.act_desc_calendar), { st.setTab(Route.Dashboard) }) {
                     Ico.Calendar(tint = Tok.ink)
@@ -173,7 +179,7 @@ private fun RecentCard(st: AppState) {
         val startMs = dayMsAt(base, 6)
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
             Text(stringResource(R.string.act_range_week), fontSize = 13.sp, color = Tok.sub)
-            Text(sessionMinLine(ctx, weekStats.sessions, weekStats.focusMinutes), fontSize = 22.sp, fontWeight = Tok.w700,
+            Text(sessionMinLine(ctx, weekStats.sessions, weekStats.focusMinutes), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700,
                 color = Tok.ink, modifier = Modifier.padding(vertical = 2.dp))
             Text(stringResource(R.string.act_range_label,
                 LocaleHelper.monthDay(ctx, startMs), LocaleHelper.monthDay(ctx, base.ms)),
@@ -219,7 +225,7 @@ private fun RowScope.SegBtn(label: String, selected: Boolean, onClick: (() -> Un
 private fun AxisCol(goal: Int) {
     Column(Modifier.width(14.dp).height(120.dp).padding(top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
-        repeat(goal + 1) { i -> Text((goal - i).toString(), fontSize = 11.sp, color = Tok.muted) }
+        repeat(goal + 1) { i -> Text((goal - i).toString(), style = tnumStyle, fontSize = 11.sp, color = Tok.muted) }
     }
 }
 
@@ -247,7 +253,7 @@ private fun TaskActivityCard(st: AppState) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 17.sp, fontWeight = Tok.w600, color = Tok.ink,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(sessionMinLine(ctx, summary.focus.count, summary.focusMinutes), fontSize = 12.sp, color = Tok.sub,
+                    Text(sessionMinLine(ctx, summary.focus.count, summary.focusMinutes), style = tnumStyle, fontSize = 12.sp, color = Tok.sub,
                         modifier = Modifier.padding(top = 4.dp))
                 }
                 Box(Modifier.size(26.dp).clip(CircleShape).background(palette.accent))

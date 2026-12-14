@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -38,13 +39,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
+import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.core.AppState
 import com.focus.app.core.DayInfo
 import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetIconBtn
+import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.tnumStyle
 
 /**
  * 任务相关三张底部弹层：到期日（sheet-due）、时段分配（sheet-alloc）、自定义时长（sheet-dur）。
@@ -67,7 +73,7 @@ private val WeekdayRes = listOf(
     R.string.task_week_sat,
 )
 
-/** 弹层骨架：遮罩 + 圆角 sheet + 把手 + 头部（取消 / 标题 / 确认）。 */
+/** 弹层骨架：B3 跟手下拉 + fling/位移关闭 + spring 回弹 + 下层微缩；遮罩点按关闭。 */
 @Composable
 internal fun TaskSheet(
     title: String,
@@ -76,58 +82,59 @@ internal fun TaskSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(SheetScrim.copy(alpha = 0.16f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
-        )
+    BottomSheetHost(onClose = onClose, scrim = SheetScrim.copy(alpha = 0.16f)) {
         Column(
             Modifier
-                .align(Alignment.BottomStart)
                 .padding(horizontal = 14.dp, vertical = 14.dp)
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 26.dp,
-                    shape = RoundedCornerShape(Tok.sheetRadius),
-                    ambientColor = Color(0xFF0A0E16).copy(alpha = 0.26f),
-                    spotColor = Color(0xFF0A0E16).copy(alpha = 0.08f),
-                )
-                .clip(RoundedCornerShape(Tok.sheetRadius))
-                .background(Tok.bg)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .fillMaxWidth(),
         ) {
-            Box(
+            // Sheet 底板：Capsule 档玻璃 + 浅底，阴影保留在玻璃外层。
+            GlassSurface(
                 Modifier
-                    .padding(bottom = 10.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 40.dp, height = 5.dp)
-                    .clip(CircleShape)
-                    .background(SheetHandleColor),
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 26.dp,
+                        shape = RoundedCornerShape(Tok.sheetRadius),
+                        ambientColor = Color(0xFF0A0E16).copy(alpha = 0.26f),
+                        spotColor = Color(0xFF0A0E16).copy(alpha = 0.08f),
+                    ),
+                shape = RoundedCornerShape(Tok.sheetRadius),
+                role = GlassRole.Capsule,
+                base = Tok.bg,
             ) {
-                SheetIconBtn(onClick = onClose, desc = stringResource(R.string.sheet_close_desc)) {
-                    Ico.X(tint = Tok.ink)
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(title, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
-                }
-                if (onConfirm != null) {
-                    SheetIconBtn(onClick = onConfirm, desc = stringResource(R.string.sheet_ok_desc)) {
-                        Box(
-                            Modifier.matchParentSize().clip(CircleShape).background(palette.accent),
-                            contentAlignment = Alignment.Center,
-                        ) { Ico.Check(size = 20.dp, tint = palette.onAccent) }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    Box(
+                        Modifier
+                            .padding(bottom = 10.dp)
+                            .align(Alignment.CenterHorizontally)
+                            .size(width = 40.dp, height = 5.dp)
+                            .clip(CircleShape)
+                            .background(SheetHandleColor),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SheetIconBtn(onClick = onClose, desc = stringResource(R.string.sheet_close_desc)) {
+                            Ico.X(tint = Tok.ink)
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Text(title, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
+                        }
+                        if (onConfirm != null) {
+                            SheetIconBtn(onClick = onConfirm, desc = stringResource(R.string.sheet_ok_desc)) {
+                                Box(
+                                    Modifier.matchParentSize().clip(CircleShape).background(palette.accent),
+                                    contentAlignment = Alignment.Center,
+                                ) { Ico.Check(size = 20.dp, tint = palette.onAccent) }
+                            }
+                        } else {
+                            Box(Modifier.size(44.dp))
+                        }
                     }
-                } else {
-                    Box(Modifier.size(44.dp))
+                    content()
                 }
             }
-            content()
         }
     }
 }
@@ -140,6 +147,7 @@ internal fun Segmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val segHaptics = rememberHaptics()
     Row(
         modifier
             .clip(RoundedCornerShape(50))
@@ -163,7 +171,10 @@ internal fun Segmented(
                     )
                     .clip(RoundedCornerShape(50))
                     .background(if (on) Tok.card else Color.Transparent)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        segHaptics.tick()
+                        onSelect(i)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -189,6 +200,7 @@ internal fun WheelPicker(
     modifier: Modifier = Modifier,
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = current)
+    val wheelHaptics = rememberHaptics()
     LaunchedEffect(current) {
         if (state.firstVisibleItemIndex != current) state.scrollToItem(current)
     }
@@ -196,6 +208,7 @@ internal fun WheelPicker(
         if (!state.isScrollInProgress) {
             val idx = state.firstVisibleItemIndex.coerceIn(0, values.lastIndex)
             if (idx != current) {
+                wheelHaptics.tick()
                 onSelect(idx)
                 state.animateScrollToItem(idx)
             }
@@ -212,6 +225,7 @@ internal fun WheelPicker(
         )
         LazyColumn(
             state = state,
+            flingBehavior = rememberSnapFlingBehavior(state),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = WheelPad),
         ) {
             itemsIndexed(values) { i, v ->
@@ -221,6 +235,7 @@ internal fun WheelPicker(
                 ) {
                     Text(
                         v,
+                        style = tnumStyle,
                         fontSize = 18.sp,
                         color = Tok.ink,
                     )
@@ -360,7 +375,7 @@ private fun DayCell(day: Int, selected: Boolean, today: Boolean, onClick: () -> 
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(day.toString(), fontSize = 16.sp, fontWeight = if (selected) Tok.w600 else Tok.w400, color = fg)
+        Text(day.toString(), style = tnumStyle, fontSize = 16.sp, fontWeight = if (selected) Tok.w600 else Tok.w400, color = fg)
     }
 }
 
@@ -480,7 +495,7 @@ internal fun DurSheet(
             ) {
                 Box(Modifier.size(20.dp)) { icon() }
                 Text(label, Modifier.weight(1f), fontSize = 17.sp, fontWeight = Tok.w600, color = Tok.ink)
-                Text(stringResource(R.string.common_minutes, value), fontSize = 16.sp, color = Tok.sub)
+                Text(stringResource(R.string.common_minutes, value), style = tnumStyle, fontSize = 16.sp, color = Tok.sub)
             }
             if (expanded) {
                 WheelPicker(

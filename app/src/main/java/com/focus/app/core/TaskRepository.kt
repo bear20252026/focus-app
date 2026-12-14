@@ -1,0 +1,276 @@
+package com.focus.app.core
+
+import androidx.compose.runtime.mutableStateListOf
+import java.util.UUID
+
+/**
+ * 任务仓库：持有活动任务列表与回收站列表，负责增删改查与持久化。
+ *
+ * 持久化格式（C2）：
+ * - v3：JSON 数组对象（[JsonCodec]），标题可含任意字符，不再受 `|` 分隔破坏；
+ * - v1/v2：旧 `|` 分隔文本，读回时按字段数校验并补齐默认值；
+ * - 单条解析失败：跳过该条并记日志，整包不崩、不闪退。
+ */
+class TaskRepository(
+    private val store: Store,
+    private val codec: JsonCodec = KotlinJsonCodec,
+    private val clock: Clock = SystemClock,
+    initial: Persisted? = null,
+) {
+    val tasks = mutableStateListOf<Task>()
+    val deleted = mutableStateListOf<DeletedTask>()
+
+    init {
+        if (initial != null) {
+            tasks.addAll(initial.tasks)
+            deleted.addAll(initial.deleted)
+        } else {
+            restoreTasks()
+            restoreDeleted()
+        }
+    }
+
+    // ---------- 任务：对象 ↔ JSON ----------
+    private fun taskToObj(t: Task): JsonObj = mapOf(
+        "id" to t.id,
+        "title" to t.title,
+        "note" to t.note,
+        "due" to t.due,
+        "slot" to t.slot,
+        "segments" to t.segments,
+        "minutes" to t.minutes,
+        "done" to t.done,
+        "deleted" to t.deleted,
+        "color" to t.color,
+    )
+
+    private fun num(o: JsonObj, key: String, def: Int): Int =
+        (o[key] as? Number)?.toInt() ?: def
+
+    private fun objToTask(o: JsonObj): Task? {
+        val id = o["id"] as? String ?: return null
+        return Task(
+            id = id,
+            title = (o["title"] as? String).orEmpty(),
+            note = (o["note"] as? String).orEmpty(),
+            due = o["due"] as? String,
+            slot = o["slot"] as? String,
+            segments = num(o, "segments", 0),
+            minutes = num(o, "minutes", 25),
+            done = o["done"] as? Boolean ?: false,
+            deleted = o["deleted"] as? Boolean ?: false,
+            color = o["color"] as? String,
+        )
+    }
+
+    private fun persistTasks() {
+        store.putString("tasks", codec.encodeArray(tasks.map(::taskToObj)))
+        store.putString("schema", Repo.SCHEMA_VERSION)
+    }
+
+    private fun restoreTasks() {
+        val raw = store.getString("tasks") ?: return
+        val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
+        if (v3 != null) {
+            v3.forEach { obj -> objToTask(obj)?.let { tasks.add(it) } }
+            return
+        }
+        // 旧 v1/v2：`|` 分隔逐行迁移；坏行跳过并记日志。
+        raw.split("\n").filter { it.isNotEmpty() }.forEach { line ->
+            decodeLegacyTask(line)?.let { tasks.add(it) } ?: WarnLog.w(TAG, "跳过损坏任务: $line")
+        }
+        persistTasks()
+        store.putString("schema", Repo.SCHEMA_VERSION)
+    }
+
+    // ---------- 回收站：对象 ↔ JSON ----------
+    private fun deletedToObj(d: DeletedTask): JsonObj = mapOf(
+        "id" to d.id,
+        "title" to d.title,
+        "whenLabel" to d.whenLabel,
+        "snapshot" to d.snapshot?.let(::taskToObj),
+    )
+
+    private fun objToDeleted(o: JsonObj): DeletedTask? {
+        val id = o["id"] as? String ?: return null
+        val snapshot = (o["snapshot"] as? JsonObj)?.let(::objToTask)
+        return DeletedTask(
+            id = id,
+            title = (o["title"] as? String).orEmpty(),
+            whenLabel = (o["whenLabel"] as? String).orEmpty(),
+            snapshot = snapshot,
+        )
+    }
+
+    private fun persistDeleted() {
+        store.putString("deleted", codec.encodeArray(deleted.map(::deletedToObj)))
+    }
+
+    private fun restoreDeleted() {
+        val raw = store.getString("deleted") ?: return
+        val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
+        if (v3 != null) {
+            v3.forEach { obj -> objToDeleted(obj)?.let { deleted.add(it) } }
+            return
+        }
+        raw.split("\n").filter { it.isNotEmpty() }.forEach { line ->
+            decodeLegacyDeleted(line)?.let { deleted.add(it) } ?: WarnLog.w(TAG, "跳过回收站损坏条目: $line")
+        }
+        persistDeleted()
+    }
+
+    // ---------- 旧格式解码（v1/v2 `|` 分隔；字段缺失给默认值） ----------
+    private fun decodeLegacyTask(line: String): Task? {
+        val f = line.split("|")
+        if (f.size < 7) return null
+        return Task(
+            id = f[0],
+            title = f[1],
+            note = f[2],
+            due = f[3].ifEmpty { null },
+            slot = f.getOrNull(4)?.ifEmpty { null },
+            segments = f[5].toIntOrNull() ?: 0,
+            minutes = f[6].toIntOrNull() ?: 25,
+            done = f.getOrNull(7) == "true",
+            deleted = f.getOrNull(8) == "true",
+            color = f.getOrNull(9),
+        )
+    }
+
+    private fun decodeLegacyDeleted(line: String): DeletedTask? {
+        val f = line.split("|", limit = 4)
+        if (f.size < 3) return null
+        val snapshot = if (f.size == 4 && f[3].isNotEmpty()) decodeLegacyTask(f[3]) else null
+        return DeletedTask(f[0], f[1], f[2], snapshot)
+    }
+
+    // ---------- 查询 ----------
+    fun taskById(id: String): Task? = tasks.firstOrNull { it.id == id }
+
+    fun count(kind: TaskKind): Int = Repo.count(tasks, kind, deleted.size, today)
+
+    fun filter(kind: TaskKind): List<Task> = Repo.filter(tasks, kind, today)
+
+    private val today: String get() {
+        val cal = calendarOf(clock.nowMs(), clock.zone())
+        return isoDate(cal)
+    }
+
+    // ---------- 变更 ----------
+    fun addTask(t: Task) {
+        tasks.add(0, t)
+        persistTasks()
+    }
+
+    /**
+     * 新建任务：标题 / 备注 / 到期日（毫秒）/ 时段槽位 / 预估时长（分钟）。
+     * 落库后列表与计数即时刷新。
+     */
+    fun create(title: String, note: String = "", dueMs: Long? = null, slot: String? = null, estMin: Int = 25): Task {
+        val due = dueMs?.let { isoDate(calendarOf(it, clock.zone())) }
+        val t = Task(
+            id = newTaskId(), title = title.trim(), note = note, due = due, slot = slot,
+            segments = 0, minutes = estMin.coerceAtLeast(1),
+        )
+        addTask(t)
+        return t
+    }
+
+    fun toggleTaskDone(id: String) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done)
+        persistTasks()
+    }
+
+    /** 别名：规范命名。 */
+    fun toggleDone(id: String) = toggleTaskDone(id)
+
+    /** 标记完成。 */
+    fun complete(id: String) = setDone(id, true)
+
+    /** 取消完成。 */
+    fun uncomplete(id: String) = setDone(id, false)
+
+    private fun setDone(id: String, done: Boolean) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0) return
+        tasks[i] = tasks[i].copy(done = done)
+        persistTasks()
+    }
+
+    fun softDeleteTask(id: String) {
+        val t = taskById(id) ?: return
+        val today = today
+        tasks.removeAll { it.id == id }
+        deleted.add(DeletedTask(t.id, t.title, today, t.copy(deleted = true)))
+        persistTasks(); persistDeleted()
+    }
+
+    fun softDelete(id: String) = softDeleteTask(id)
+
+    /** 从回收站恢复；优先保留被删前快照。 */
+    fun restoreTask(id: String) {
+        val d = deleted.firstOrNull { it.id == id } ?: return
+        deleted.removeAll { it.id == id }
+        val restored = d.snapshot?.copy(done = false, deleted = false)
+            ?: Task(id = d.id, title = d.title)
+        if (tasks.none { it.id == id }) tasks.add(0, restored)
+        persistTasks(); persistDeleted()
+    }
+
+    /** 别名：规范命名。 */
+    fun restore(id: String) = restoreTask(id)
+
+    /** 彻底清除回收站条目。 */
+    fun purgeTask(id: String) {
+        deleted.removeAll { it.id == id }
+        persistDeleted()
+    }
+
+    /** 别名：规范命名。 */
+    fun purge(id: String) = purgeTask(id)
+
+    fun clearDeleted() {
+        deleted.clear()
+        persistDeleted()
+    }
+
+    /** 全量更新任务（详情表单保存）。 */
+    fun updateTask(id: String, patch: Task) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i >= 0) tasks[i] = patch
+        persistTasks()
+    }
+
+    /** 改标题；落库后列表与计数即时刷新。 */
+    fun updateTitle(id: String, title: String) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0) return
+        tasks[i] = tasks[i].copy(title = title.trim())
+        persistTasks()
+    }
+
+    /** 手动排序：把任务移到目标下标；落库后列表与计数即时刷新。 */
+    fun move(id: String, targetIndex: Int) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val t = tasks.removeAt(i)
+        val to = targetIndex.coerceIn(0, tasks.size)
+        tasks.add(to, t)
+        persistTasks()
+    }
+
+    /** 专注相位结束后累加该任务的完成时段数（由计时控制器回调）。 */
+    fun bumpSegments(taskId: String) {
+        val i = tasks.indexOfFirst { it.id == taskId }
+        if (i < 0) return
+        tasks[i] = tasks[i].copy(segments = tasks[i].segments + 1)
+        persistTasks()
+    }
+
+    private fun newTaskId(): String = UUID.randomUUID().toString()
+
+    companion object {
+        private const val TAG = "FocusApp.TaskRepo"
+    }
+}

@@ -25,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +60,8 @@ import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.enterFloat
+import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.tnumStyle
 
 private const val DAY_MS = 86_400_000L
 
@@ -78,31 +82,43 @@ internal fun dayMsAt(base: DayInfo, index: Int): Long = base.ms - index * DAY_MS
 
 /**
  * 本周日期条：正序 周日 → 周六（下标 0 = 周日 … 6 = 周六），今天落在其真实星期位。
- * 今天为主题色实心圆 + 白字；过去日浅灰 [Tok.muted]，未来日更浅 [Tok.faint]。
+ * 选中日为主题色实心圆 + 白字；过去日浅灰 [Tok.muted]，未来日更浅 [Tok.faint]，未来日可点不禁用。
  * 七格 weight 等分、两端跟随屏幕安全边距，不横向裁切。
+ *
+ * 选中日期尚未进 [AppState]：`selectedMs` 为局部内存态，切换只在当前屏生效，跨屏 / 重启不保持。
  */
 @Composable
 internal fun WeekStrip(st: AppState) {
     val palette = LocalPalette.current
+    val haptics = rememberHaptics()
     val base = st.nowDate
+    var selectedMs by remember { mutableStateOf(base.ms) }
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(7) { w ->
             val offset = w - base.weekdayIndex // w=0 周日；offset 0 = 今天，负 = 本周过去，正 = 未来
             val dayMs = base.ms + offset * DAY_MS
             val dayNum = LocaleHelper.isoDate(dayMs).substring(8, 10).toInt()
-            val isToday = offset == 0
+            val isSelected = dayMs == selectedMs
             val dayColor = when {
-                isToday -> palette.onAccent
+                isSelected -> palette.onAccent
                 offset > 0 -> Tok.muted   // 未来日更浅
                 else -> Tok.faint         // 过去日稍深
             }
-            Column(Modifier.weight(1f).padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(vertical = 10.dp)
+                    .clickable {
+                        selectedMs = dayMs
+                        haptics.tick()
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(stringResource(WeekdayRes[w]), fontSize = 11.sp,
-                    color = if (isToday) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = if (isSelected) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(top = 7.dp).size(38.dp).clip(CircleShape)
-                    .background(if (isToday) palette.accent else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.act_day_fmt, dayNum), fontSize = 13.sp,
+                    .background(if (isSelected) palette.accent else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.act_day_fmt, dayNum), style = tnumStyle, fontSize = 13.sp,
                         fontWeight = Tok.w600, color = dayColor)
                 }
             }
@@ -130,7 +146,7 @@ internal fun GoalCard(st: AppState) {
                 }
                 Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(GoalFillColor),
                     contentAlignment = Alignment.Center) {
-                    Text(todayCount.toString(), fontSize = 44.sp, fontWeight = Tok.w700, color = GoalNumColor)
+                    Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = GoalNumColor)
                 }
             }
         }
@@ -165,7 +181,7 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
     Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 12.sp, color = Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(value, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink)
+            Text(value, style = tnumStyle, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink)
             if (showUp) Text(stringResource(R.string.act_trend_up), fontSize = 14.sp, color = Tok.up,
                 modifier = Modifier.padding(start = 4.dp))
         }
@@ -211,9 +227,9 @@ private fun TimelineRow(seg: TimelineSegment) {
                 Text(kindLabel(seg), fontSize = 17.sp, fontWeight = Tok.w600, color = palette.accent,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(stringResource(R.string.act_time_range, clockMin(seg.startMin), clockMin(seg.endMin)),
-                    fontSize = Tok.fsSub, color = Tok.sub)
+                    style = tnumStyle, fontSize = Tok.fsSub, color = Tok.sub)
             }
-            Text(durationText(LocalContext.current, seg.sec), fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
+            Text(durationText(LocalContext.current, seg.sec), style = tnumStyle, fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
                 modifier = Modifier.padding(top = 4.dp))
         }
     }

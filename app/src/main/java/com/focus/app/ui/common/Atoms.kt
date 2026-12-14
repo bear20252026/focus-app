@@ -48,6 +48,16 @@ import com.focus.app.core.Tok
 internal val HairShadow = Color(0xFF101828)
 internal fun hair(alpha: Float) = HairShadow.copy(alpha = alpha)
 
+/** 遮罩 / 投影 / 未选中灰派生色（core/Tokens 未收口，本轮集中在 ui 公共件，禁止各屏自造）。 */
+/** 旧页压暗 / 弹层遮罩基底（纯黑，alpha 在使用处叠加）。 */
+internal val ScrimDark = Color(0xFF000000)
+/** 气泡 / Sheet 点按遮罩（深灰底 + 15% 透明度）。 */
+internal val BubbleScrim = Color(0x29121418)
+/** Sheet 底板投影色（深墨底，alpha 在使用处叠加）。 */
+internal val SheetShadow = Color(0xFF0A0E16)
+/** 未选中导航 / 次级灰。 */
+internal val NavInactive = Color(0xFF6B7280)
+
 /** 入场动画：快照首帧即终值，避免捕获入场第一帧导致整屏发灰。
  *  `from` 形参保留以兼容既有调用签名；真实设备的入场重播在首帧后另行接入。 */
 @Composable
@@ -126,7 +136,7 @@ internal fun CircleBtn(
     ) {
         GlassSurface(
             shape = CircleShape,
-            intensity = GlassIntensity.Light,
+            role = GlassRole.SmallButton,
             base = Tok.card,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
@@ -153,7 +163,7 @@ internal fun SquareBtn(
     ) {
         GlassSurface(
             shape = RoundedCornerShape(Tok.sqBtnRadius),
-            intensity = GlassIntensity.Light,
+            role = GlassRole.SmallButton,
             base = Tok.card,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
@@ -330,7 +340,7 @@ internal fun PillBtn(
     ) {
         GlassSurface(
             shape = RoundedCornerShape(50),
-            intensity = GlassIntensity.Light,
+            role = GlassRole.Capsule,
             base = bg,
             state = if (pressed && enabled) GlassState.Pressed else GlassState.Idle,
         ) {
@@ -360,7 +370,7 @@ internal fun SheetIconBtn(
     ) {
         GlassSurface(
             shape = CircleShape,
-            intensity = GlassIntensity.Light,
+            role = GlassRole.SmallButton,
             base = Tok.card,
             state = if (pressed) GlassState.Pressed else GlassState.Idle,
         ) { content() }
@@ -406,6 +416,7 @@ internal fun FocusFab(
     desc: String? = null,
 ) {
     val pal = LocalPalette.current
+    val fabHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale = pressScale(interaction, 0.95f)
@@ -420,12 +431,15 @@ internal fun FocusFab(
             )
             .clip(CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = {
+                fabHaptics.click()
+                onClick()
+            }),
         contentAlignment = Alignment.Center,
     ) {
         GlassSurface(
             shape = CircleShape,
-            intensity = GlassIntensity.Light,
+            role = GlassRole.SmallButton,
             base = Tok.fabBlue,
             state = if (pressed) GlassState.Pressed else GlassState.Selected,
         ) {

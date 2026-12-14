@@ -1,6 +1,5 @@
 package com.focus.app.ui.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,20 +71,25 @@ fun HintBar(st: AppState, modifier: Modifier = Modifier) {
         modifier.fillMaxSize().statusBarsPadding().padding(top = 12.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(Tok.ink)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+        // 提示胶囊：轻档玻璃 + 墨黑底（胶囊档），白字保留。
+        GlassSurface(
+            Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            shape = RoundedCornerShape(50),
+            role = GlassRole.Capsule,
+            base = Tok.ink,
         ) {
-            Text(
-                hintText(key),
-                fontSize = 14.sp,
-                fontWeight = Tok.w500,
-                color = Tok.card,
-            )
+            Row(
+                Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    hintText(key),
+                    fontSize = 14.sp,
+                    fontWeight = Tok.w500,
+                    color = Tok.card,
+                )
+            }
         }
     }
 }

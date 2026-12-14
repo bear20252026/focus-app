@@ -43,8 +43,12 @@ import com.focus.app.core.Route
 import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Chevron
+import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.shell.UiBridge
@@ -134,33 +138,39 @@ internal fun TaskListScreen(
  */
 @Composable
 internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
-    if (bridge.showSort.value) {
-        PopOverlay(onDismiss = { bridge.showSort.value = false }) {
-            SortSheet(st, kind) { bridge.showSort.value = false }
-        }
+    PopOverlay(
+        visible = bridge.showSort.value,
+        onDismiss = { bridge.showSort.value = false },
+    ) {
+        SortSheet(st, kind) { bridge.showSort.value = false }
     }
-    if (bridge.showDeleteConfirm.value) {
-        PopOverlay(onDismiss = { bridge.showDeleteConfirm.value = false }) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                Text(stringResource(R.string.tasks_delete_confirm), fontSize = Tok.body, color = Tok.ink)
-                PressableRow(
-                    onClick = { st.clearDeleted(); bridge.showDeleteConfirm.value = false },
-                    mod = Modifier.fillMaxWidth().padding(top = 16.dp),
-                ) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.tasks_delete_action), color = Tok.danger, fontWeight = Tok.w600)
-                    }
+    PopOverlay(
+        visible = bridge.showDeleteConfirm.value,
+        onDismiss = { bridge.showDeleteConfirm.value = false },
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+            Text(stringResource(R.string.tasks_delete_confirm), fontSize = Tok.body, color = Tok.ink)
+            PressableRow(
+                onClick = { st.clearDeleted(); bridge.showDeleteConfirm.value = false },
+                mod = Modifier.fillMaxWidth().padding(top = 16.dp),
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.tasks_delete_action), color = Tok.danger, fontWeight = Tok.w600)
                 }
             }
         }
     }
-    bridge.actionFor.value?.let { d ->
-        PopOverlay(onDismiss = { bridge.actionFor.value = null }) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                Text(d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
-                    fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
+    val action = bridge.actionFor.value
+    PopOverlay(
+        visible = action != null,
+        onDismiss = { bridge.actionFor.value = null },
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+            Text(action?.title.orEmpty().ifEmpty { stringResource(R.string.tasks_untitled) },
+                fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
+            if (action != null) {
                 PressableRow(
-                    onClick = { st.restoreTask(d.id); bridge.actionFor.value = null },
+                    onClick = { st.restoreTask(action.id); bridge.actionFor.value = null },
                     mod = Modifier.fillMaxWidth().padding(top = 12.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -168,7 +178,7 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
                     }
                 }
                 PressableRow(
-                    onClick = { st.purgeTask(d.id); bridge.actionFor.value = null },
+                    onClick = { st.purgeTask(action.id); bridge.actionFor.value = null },
                     mod = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -196,16 +206,18 @@ internal fun SortSheet(st: AppState, kind: TaskKind, onPick: () -> Unit = {}) {
 }
 
 @Composable
-internal fun PopOverlay(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        val scrim = remember { MutableInteractionSource() }
-        Box(
-            Modifier.fillMaxSize().background(Tok.ink.copy(alpha = 0.16f))
-                .clickable(interactionSource = scrim, indication = null, onClick = onDismiss),
-        )
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 14.dp).width(250.dp)
-                .clip(RoundedCornerShape(24.dp)).background(Tok.card).padding(9.dp),
+internal fun PopOverlay(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    BubbleOverlay(
+        visible = visible,
+        onDismiss = onDismiss,
+        anchor = Alignment.TopEnd,
+    ) {
+        // 气泡菜单底板：Capsule 档玻璃 + 卡片白底。
+        GlassSurface(
+            Modifier.padding(top = 92.dp, end = 14.dp).width(250.dp).padding(9.dp),
+            shape = RoundedCornerShape(24.dp),
+            role = GlassRole.Capsule,
+            base = Tok.card,
         ) { content() }
     }
 }
@@ -238,13 +250,17 @@ private fun TaskRow(
     onOpen: () -> Unit,
 ) {
     val palette = LocalPalette.current
+    val rowHaptics = rememberHaptics()
     PressableRow(onClick = onOpen) {
         val interaction = remember { MutableInteractionSource() }
         val ring = if (done) Modifier.background(palette.accent)
         else Modifier.border(2.dp, palette.accent, CircleShape)
         Box(
             Modifier.size(24.dp).clip(CircleShape).then(ring)
-                .clickable(interactionSource = interaction, indication = null, onClick = onToggleDone),
+                .clickable(interactionSource = interaction, indication = null, onClick = {
+                    rowHaptics.click()
+                    onToggleDone()
+                }),
             contentAlignment = Alignment.Center,
         ) {
             if (done) Ico.Check(size = 14.dp, tint = palette.onAccent)

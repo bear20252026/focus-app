@@ -31,6 +31,8 @@
 
 注：backdrop 要求 Compose 1.13+ / compileSdk 37+，本批已随工具链升级落地，坐标已写入 `app/build.gradle.kts`。Paparazzi 1.3.5 仅支持 AGP 8.x，已随升级移除（出图改由 CI emulator 截图链路接手）。
 
+> 持久化编解码（C2）使用 Android 内置 `org.json`（`JSONObject` / `JSONArray`），属 SDK 自带、**零新增依赖**；本地纯 JVM 单测走纯 Kotlin 的 `KotlinJsonCodec` 兜底，不触碰 android.jar 桩。
+
 **禁止**引入 material-icons-extended、navigation-compose、hilt、dagger、accompanist。**所有图标一律用 `ui/common/Icons.kt` 里自绘的 `Ico.*`（§5 全表 41 个），禁止使用 `material-icons` 的 `Icons.*`**——两套图标混用会造成同一图形两种粗细，属于重复实现。
 
 ---
@@ -125,7 +127,7 @@ mergeThreshold = 56.dp 的滚动量（scrollState.value > with(density){56.dp.to
 
 ## 4. 状态规范
 
-- **唯一状态容器**：`class AppState`（`core/State.kt`）。持久化用 `SharedPreferences("focus")`，键：`theme`、`tasks`(json 字符串，手写拼接，禁止引入 JSON 库)、`timerLeft`。
+- **唯一状态容器**：`class AppState`（`core/State.kt`）门面，组合 `AppViewModel` 持有的计时控制器 / 任务 / 活动 / 设置仓库。持久化走 `FileStore`（`filesDir/focus/<key>`，先写 `.tmp` 再 rename 原子写）；v3 用内置 `org.json` 编码对象数组，标题可含任意字符；旧 v1/v2 `|` 分隔文本按字段数校验迁移，缺字段补默认、坏单条跳过记日志；文件缺失时一次性回退读旧 `SharedPreferences("focus")`。键：`theme`、`lang`、`goal`、`weekStart`、`reminders`、`appIcon`、`tasks`、`records`、`deleted`、`timer`、`dashOrder`、`dashHidden`、`schema`。
 - 屏幕内**不得**再建业务状态（如“我这份任务列表”）；只允许 UI 态（展开、hover、动画 target）。UI 态也只能放在 screen 内的 `remember`。
 - 计时引擎单点实现：`AppState` 内 `LaunchedEffect` 循环 `delay(200)`，按“开始时间戳 + 总时长”重算 `left`，**禁止**在组件里 `delay(1000)` 递减，禁止多处同时驱动。
 - 数据模型：
@@ -211,7 +213,16 @@ sealed interface Route {
 |---|---|---|
 | 入口 + 主题挂载 + attachBaseContext | `MainActivity.kt` | Foundation |
 | 令牌 | `core/Tokens.kt` | Foundation |
-| 状态/数据/持久化/计时引擎/`lang` | `core/State.kt` | Foundation |
+| 状态门面：`AppState` + `AppViewModel` 组合（方法签名与旧版一致，屏幕侧不改） | `core/State.kt` | Foundation |
+| 计时控制器：相位 / 剩余 / 启停 / 跳过 / 时间戳模型 / 快照 | `core/TimerController.kt` | Foundation |
+| 任务仓库：任务列表 + 回收站 + 增删改查 + 迁移 | `core/TaskRepository.kt` | Foundation |
+| 活动仓库：记录列表 + 区间聚合查询 + 迁移 | `core/ActivityRepository.kt` | Foundation |
+| 设置仓库：休息时长 / 主题 / 语言 / 目标 / 周起始 / 提醒 / 图标 + Dashboard 编辑态 | `core/SettingsRepository.kt` | Foundation |
+| 编解码接口 + 纯 Kotlin 兜底实现 | `core/Json.kt` | Foundation |
+| 日志出口：JVM 单测吞掉 `android.util.Log` 桩异常，设备上照常打 warning | `core/Logger.kt` | Foundation |
+| org.json 生产适配（仅设备运行） | `core/OrgJson.kt` | Foundation |
+| 持久化后端：`Store` / `MemoryStore` / `FileStore`（原子写）/ `PrefsStore` | `core/Store.kt` | Foundation |
+| 前台计时服务 + 常驻 / 到点通知；进程级状态持有者 | `TimerService.kt`、`AppHolder.kt` | Foundation |
 | 路由与导航栈 | `core/Nav.kt` | Foundation |
 | 语言包装 + 日期/星期/时长格式化 | `core/LocaleHelper.kt`（§9.4 新增） | Foundation |
 | 自绘图标 | `ui/common/Icons.kt`（必要时 + `ui/common/Glyphs.kt`） | Foundation |

@@ -15,8 +15,17 @@ on:
 
 jobs:
   screenshots:
-    name: emulator screenshots (API 34)
+    name: emulator screenshots (API 34, glass=${{ matrix.glass-tier }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # auto：按系统版本自选档位（API 34 → AGSL）；static：强制复现 <31 降级档，
+        # 核验自绘白罩 + 1dp 亮暗描边 + 高光带，禁止纯灰块。
+        glass-tier: [auto, static]
+
+    env:
+      GLASS_TIER: ${{ matrix.glass-tier }}
 
     steps:
       - uses: actions/checkout@v4
@@ -27,10 +36,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 不锁死 Gradle 版本：工具链升级由另一条线负责，这里只用 setup-gradle
-      # 提供的 `gradle` 命令（仓库没有 wrapper 脚本，禁止调 ./gradlew）。
+      # 必须锁 Gradle 9.9.3：AGP 9.5.3 不支持 8.x，setup-gradle 不指定版本时
+      # 会装默认的 8.x 导致构建直接失败。仓库没有 wrapper 脚本，禁止调 ./gradlew。
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '9.9.3'
 
       - name: Lint icon paths
         # 非法 path 分隔符会让 PathParser 抛异常 → 首帧闪退。
@@ -60,6 +71,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-shots
+          name: emulator-shots-${{ matrix.glass-tier }}
           path: shots/
           if-no-files-found: error

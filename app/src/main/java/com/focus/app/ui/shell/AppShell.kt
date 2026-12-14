@@ -1,12 +1,24 @@
 package com.focus.app.ui.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,16 +34,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.focus.app.core.AppState
 import com.focus.app.core.ActSheet
 import com.focus.app.core.LocaleHelper
@@ -39,9 +56,14 @@ import com.focus.app.core.Route
 import com.focus.app.core.Motion
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.UiMotion
+import com.focus.app.ui.common.ScrimDark
 import com.focus.app.ui.common.enterDp
 import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.FocusFab
+import com.focus.app.ui.common.GlassConfig
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
@@ -125,19 +147,36 @@ internal fun AppShell(
 
     // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
     val ctx = LocalContext.current
+    // 出图通道：启动 Intent extra `glass_tier`（agsl/blur/static）强制玻璃档位；未带 extra 不动。
+    remember { GlassConfig.applyTierFromIntent((ctx as? android.app.Activity)?.intent?.extras) }
     val localCtx = remember(ctx, st.lang) { LocaleHelper.wrap(ctx, st.lang) }
+
+    // 计时面板打开时，内容层由 1.0 微缩到 backdropScaleClosed（纯视觉层，不改架构）；关闭反向。
+    val backdropScale by animateFloatAsState(
+        targetValue = if (st.timerOpen) UiMotion.backdropScaleClosed else 1f,
+        animationSpec = spring(
+            dampingRatio = UiMotion.sheetReboundDamping,
+            stiffness = UiMotion.sheetReboundStiffness,
+        ),
+        label = "contentBackdropScale",
+    )
 
     CompositionLocalProvider(LocalContext provides localCtx) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
-            // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）
-            ScreenContentLayer(st, scroll, captureMode, startScroll, bridge)
+            // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；计时面板展开时整体微缩。
+            Box(Modifier.graphicsLayer {
+                scaleX = backdropScale
+                scaleY = backdropScale
+            }) {
+                ScreenContentLayer(st, scroll, captureMode, startScroll, bridge)
+            }
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）
             GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge)
         }
     }
 }
 
-/** 内容层：按路由分发屏幕，并挂 tab / push 入场转场；不再注入外层 verticalScroll。 */
+/** 内容层：按路由分发屏幕，并挂 push 推入转场 + 左缘跟手返回；不再注入外层 verticalScroll。 */
 @Composable
 private fun ScreenContentLayer(
     st: AppState,
@@ -147,49 +186,128 @@ private fun ScreenContentLayer(
     bridge: UiBridge,
 ) {
     val route = st.route
-    val push = st.prevRoute != null
-    val easing = if (push) PushInEasing else TabInEasing
-    val duration = if (push) PushInMs else TabInMs
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val edgePx = with(density) { UiMotion.edgeZone.toPx() }
+    var widthPx by remember { mutableStateOf(1) }
+    val dragX = remember { Animatable(0f) }
 
-    // key(route)：路由一变即重建该组 remember 状态，animate*AsState 从 initialValue 重新起播；
-    // 否则动画状态被同一 slot 记住，target 恒为终值，切换路由不会重播入场。
-    key(route) {
-        // tab-in：opacity .35→1 + translateY 8dp；push-in：横向推入（透明度保持 1）。
-        val alpha = enterFloat(if (push) 1f else 0.35f, 1f, durationMs = duration, easing = easing)
-        val shiftY = enterDp(if (push) 0.dp else 8.dp, 0.dp, durationMs = duration, easing = easing)
-        val shiftX = enterDp(if (push) 60.dp else 0.dp, 0.dp, durationMs = duration, easing = easing)
+    // B1 推入弹簧：新页 100%→0%，旧页 0→-25%；damping 0.92 / stiffness 360。
+    val pushSpec = spring<Float>(
+        dampingRatio = UiMotion.pushDampingRatio,
+        stiffness = UiMotion.pushStiffness,
+    )
 
-        if (startScroll != 0) {
-            LaunchedEffect(startScroll) { scroll.scrollTo(startScroll) }
+    LaunchedEffect(route) { dragX.snapTo(0f) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { widthPx = it.size.width },
+    ) {
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                if (st.prevRoute != null) {
+                    slideInHorizontally(
+                        spring(
+                            dampingRatio = UiMotion.pushDampingRatio,
+                            stiffness = UiMotion.pushStiffness,
+                        ),
+                        { widthPx },
+                    ) + fadeIn(tween(0)) togetherWith
+                        slideOutHorizontally(
+                            spring(
+                                dampingRatio = UiMotion.pushDampingRatio,
+                                stiffness = UiMotion.pushStiffness,
+                            ),
+                            { -widthPx / 4 },
+                        ) + fadeOut(tween(0))
+                } else {
+                    fadeIn(tween(Motion.tabInMs)) togetherWith fadeOut(tween(Motion.tabInMs))
+                }
+            },
+            label = "route-transition",
+        ) { current ->
+            if (startScroll != 0) {
+                LaunchedEffect(startScroll) { scroll.scrollTo(startScroll) }
+            }
+            // 旧页（出屏层）压暗 0.08；新页（入屏层）不挂遮罩。判定：本槽位状态 != 当前路由（转场目标态）。
+            val isOutgoing = current != st.route
+            val scrimAlpha by animateFloatAsState(
+                targetValue = if (isOutgoing) 0.08f else 0f,
+                animationSpec = spring(0.92f, 360f),
+                label = "oldPageScrim",
+            )
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .then(
+                            if (captureMode) Modifier.onGloballyPositioned {
+                                CaptureProbe.maxScroll = scroll.value
+                            } else Modifier,
+                        )
+                        .graphicsLayer {
+                            translationX = dragX.value
+                        },
+                ) {
+                    when (current) {
+                        Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
+                        Route.Dashboard -> DashboardScreen(st, scroll = scroll)
+                        Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
+                        Route.Activity -> ActivityScreen(st, scroll = scroll)
+                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
+                        Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
+                        Route.Search -> SearchScreen(st, scroll = scroll)
+                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = scroll)
+                        Route.YearOverview -> YearOverviewScreen(st, scroll = scroll)
+                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
+                        Route.ActivityShare -> ActivityShareSheet(st) { st.pop() }
+                    }
+                }
+                // 旧页暗幕：仅压暗本槽位，不挂全局遮罩，不拦截入屏层手势。
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(ScrimDark.copy(alpha = scrimAlpha)),
+                )
+            }
         }
 
-        Box(
-            Modifier
-                .fillMaxSize()
-                // 统一注入系统状态栏 inset：所有路由的内容列从真状态栏下方开始；
-                // 浮层（吸顶栏 / 计时面板 / 提示行）各自再按自身层级避让。
-                .statusBarsPadding()
-                // 出图：布局完成后记录“真正生效”的滚动量（越界会被 clamp），供拼接精确裁边
-                .then(if (captureMode) Modifier.onGloballyPositioned { CaptureProbe.maxScroll = scroll.value } else Modifier)
-                .graphicsLayer {
-                    this.alpha = alpha
-                    translationY = shiftY.toPx()
-                    translationX = shiftX.toPx()
-                },
-        ) {
-            when (route) {
-                Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
-                Route.Dashboard -> DashboardScreen(st, scroll = scroll)
-                Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
-                Route.Activity -> ActivityScreen(st, scroll = scroll)
-                is Route.TaskList -> TaskListScreen(st, route.kind, bridge, scroll = scroll)
-                Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
-                Route.Search -> SearchScreen(st, scroll = scroll)
-                is Route.Detail -> TaskDetail(st, route, bridge, scroll = scroll)
-                Route.YearOverview -> YearOverviewScreen(st, scroll = scroll)
-                Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
-                Route.ActivityShare -> ActivityShareSheet(st) { st.pop() }
+        // 左缘跟手返回：仅左缘 24dp 起手区内起手，水平位移 1:1 跟手；
+        // 松手判定：位移 > 屏宽 30% 或速度 > 800dp/s 关闭，未达阈值 spring 回弹。
+        // 速度取自 draggable 的 onDragStopped(velocity: Float)，单位 px/s；
+        // velocityDp = velocityPx / density.density（px/dp）换算成 dp/s，与 closeVelocityDp 比较。
+        if (st.prevRoute != null) {
+            var inEdge by remember { mutableStateOf(false) }
+            val edgeDragState = rememberDraggableState { delta ->
+                if (!inEdge) return@rememberDraggableState
+                scope.launch {
+                    dragX.snapTo((dragX.value + delta).coerceIn(0f, widthPx.toFloat()))
+                }
             }
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .draggable(
+                        state = edgeDragState,
+                        orientation = Orientation.Horizontal,
+                        onDragStarted = { start -> inEdge = start.x <= edgePx },
+                        onDragStopped = { velocityPx ->
+                            if (!inEdge) return@draggable
+                            val velocityDp = velocityPx / density.density
+                            val far = dragX.value > widthPx * UiMotion.closeWidthFraction
+                            val fast = velocityDp > UiMotion.closeVelocityDp
+                            if (far || fast) {
+                                st.pop()
+                            } else {
+                                scope.launch { dragX.animateTo(0f, pushSpec) }
+                            }
+                        },
+                    ),
+            )
         }
     }
 }
@@ -260,7 +378,7 @@ private fun GlassOverlayLayer(
  *
  * 滚动量超过 [Motion.mergeThreshold]（56dp，与底栏合并态同源阈值）后，紧凑顶栏浮现：
  * 居中标题 + 左右两侧圆钮 / 胶囊；未超阈值时大标题仍留在内容列里滚动，顶栏不占位、不拦截。
- * 背板为顶部渐变羽化（bg 0.95 → 24dp 全透明）；玻璃 / backdrop 后续只在本组合内替换背景层。
+ * 背板为本组合内的中档真玻璃面板（见 [GlassSurface]），底部圆角羽化；不再使用渐变Brush。
  *
  * 仅挂载到可滚动的主列表 / 总览屏：仪表板 / 任务总览与任务子页；活动页自带永久固定的
  * Header（大标题 + 日期条不折叠成居中标题），不挂吸顶栏；详情 / 设置 / 添加活动 / 搜索 /
@@ -295,14 +413,8 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
         else -> ""
     }
 
-    // 背板：吸顶态顶部渐变羽化，高 88dp，顶端 0.95 不透明、24dp 处全透明，
-    // 防止内容上滑穿过时与居中标题文字打架。活动页不挂吸顶栏（固定前景 Header 自带羽化），
-    // 本背板不生效。
-    val backdropBrush = Brush.verticalGradient(
-        colors = listOf(Tok.bg.copy(alpha = 0.95f), Tok.bg.copy(alpha = 0f)),
-        startY = 0f,
-        endY = with(density) { 24.dp.toPx() },
-    )
+    // 背板：中档玻璃铺满吸顶栏后方（顶栏档），底部 24dp 圆角羽化；半透明底色压住上滑内容，
+    // 防止与居中标题文字打架。活动页不挂吸顶栏（固定前景 Header 自带羽化），本背板不生效。
 
     Box(
         Modifier
@@ -314,14 +426,16 @@ private fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 translationY = slidePx
             },
     ) {
-        // 背板层（最底）：渐变羽化铺满顶栏后方，向下方透明。
-        Box(
-            Modifier
+        // 背板层（最底）：真玻璃面板，向下延伸 88dp 羽化范围。
+        GlassSurface(
+            mod = Modifier
                 .fillMaxWidth()
                 .height(88.dp)
-                .align(Alignment.TopStart)
-                .background(backdropBrush),
-        )
+                .align(Alignment.TopStart),
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+            role = GlassRole.Bar,
+            base = Tok.bg.copy(alpha = 0.95f),
+        ) {}
 
         // 左侧圆钮
         Box(Modifier.align(Alignment.CenterStart).padding(start = Tok.screenPadH)) {

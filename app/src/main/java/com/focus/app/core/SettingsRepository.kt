@@ -1,0 +1,140 @@
+package com.focus.app.core
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * 设置仓库：休息时长 / 主题 / 语言 / 目标 / 周起始 / 提醒开关 / 应用图标，
+ * 以及 Dashboard 卡片显隐与排序的编辑态落库（C4）。
+ * 标量经 [Store] 持久化；Dashboard 两组列表以 JSON 文本存同一 Store。
+ */
+class SettingsRepository(
+    private val store: Store,
+    private val codec: JsonCodec = KotlinJsonCodec,
+    initial: Persisted? = null,
+) {
+    // ---------- 休息时长（冷启动读回；相位时长随设置生效） ----------
+    private var _shortBreakMin by mutableStateOf(initial?.shortBreakMin ?: store.getInt("shortBreakMin", 5))
+    val shortBreakMin: Int get() = _shortBreakMin
+    fun setShortBreakMin(min: Int) {
+        _shortBreakMin = min.coerceAtLeast(1)
+        store.putInt("shortBreakMin", _shortBreakMin)
+    }
+
+    private var _longBreakMin by mutableStateOf(initial?.longBreakMin ?: store.getInt("longBreakMin", 20))
+    val longBreakMin: Int get() = _longBreakMin
+    fun setLongBreakMin(min: Int) {
+        _longBreakMin = min.coerceAtLeast(1)
+        store.putInt("longBreakMin", _longBreakMin)
+    }
+
+    // ---------- 主题 ----------
+    private var _themeIndex by mutableStateOf(
+        (initial?.themeIndex ?: store.getInt("theme", 0))
+            .coerceIn(0, Palette.THEMES.size - 1),
+    )
+    val themeIndex: Int get() = _themeIndex
+    val palette: Palette get() = Palette.THEMES[_themeIndex]
+
+    fun setTheme(i: Int) {
+        _themeIndex = i.coerceIn(0, Palette.THEMES.size - 1)
+        store.putInt("theme", _themeIndex)
+    }
+
+    // ---------- 语言 ----------
+    private var _lang by mutableStateOf(initial?.lang ?: readSavedLang())
+    val lang: Lang get() = _lang
+    fun setLang(l: Lang) {
+        _lang = l
+        store.putString("lang", l.name)
+    }
+
+    private fun readSavedLang(): Lang {
+        val v = store.getString("lang") ?: return Lang.ZH
+        return runCatching { Lang.valueOf(v) }.getOrDefault(Lang.ZH)
+    }
+
+    // ---------- 每日目标（可配置项，非统计结果） ----------
+    private var _goal by mutableStateOf(initial?.goal ?: store.getInt("goal", Repo.GOAL_DEFAULT))
+    val goal: Int get() = _goal
+    fun setGoal(n: Int) {
+        _goal = n.coerceAtLeast(1)
+        store.putInt("goal", _goal)
+    }
+
+    // ---------- 周起始日（0 = 周日 … 6 = 周六） ----------
+    private var _weekStart by mutableStateOf(initial?.weekStart ?: store.getInt("weekStart", 0))
+    val weekStart: Int get() = _weekStart
+    fun setWeekStart(i: Int) {
+        _weekStart = i.coerceIn(0, 6)
+        store.putInt("weekStart", _weekStart)
+    }
+
+    // ---------- 提醒开关 ----------
+    private var _reminders by mutableStateOf(initial?.reminders ?: store.getBoolean("reminders", false))
+    val reminders: Boolean get() = _reminders
+    fun setReminders(b: Boolean) {
+        _reminders = b
+        store.putBoolean("reminders", b)
+    }
+
+    // ---------- 应用图标 ----------
+    private var _appIcon by mutableStateOf(initial?.appIcon ?: store.getInt("appIcon", 0))
+    val appIcon: Int get() = _appIcon
+    fun setAppIcon(i: Int) {
+        _appIcon = i
+        store.putInt("appIcon", i)
+    }
+
+    // ---------- Dashboard 编辑态：顺序 + 显隐（C4 真落库） ----------
+    /** 合法卡片键；未知 / 损坏键在读回时丢弃，避免旧数据污染布局。 */
+    val dashKeys: List<String> = listOf(DASH_OVERVIEW, DASH_TIMELINE)
+
+    private var _dashOrder by mutableStateOf(readDashOrder())
+    val dashOrder: List<String> get() = _dashOrder
+
+    private var _dashHidden by mutableStateOf(readDashHidden())
+    val dashHidden: Set<String> get() = _dashHidden
+
+    private fun readDashOrder(): List<String> {
+        val saved = store.getString("dashOrder") ?: return dashKeys
+        val parsed = runCatching { codec.decodeStrings(saved) }.getOrDefault(emptyList())
+        val cleaned = parsed.filter { it in dashKeys }.distinct()
+        if (cleaned.isEmpty()) return dashKeys
+        // 已保存的排在前，缺省补齐在后；未识别键丢弃。
+        val missing = dashKeys.filter { it !in cleaned }
+        return cleaned + missing
+    }
+
+    private fun readDashHidden(): Set<String> {
+        val saved = store.getString("dashHidden") ?: return emptySet()
+        val parsed = runCatching { codec.decodeStrings(saved) }.getOrDefault(emptyList())
+        return parsed.filter { it in dashKeys }.toSet()
+    }
+
+    /** 整组覆写顺序（编辑面板上移 / 下移后落库）。 */
+    fun setDashOrder(order: List<String>) {
+        val cleaned = order.filter { it in dashKeys }.distinct()
+        val missing = dashKeys.filter { it !in cleaned }
+        _dashOrder = cleaned + missing
+        store.putString("dashOrder", codec.encodeStrings(_dashOrder))
+    }
+
+    /** 整组覆写显隐集合。 */
+    fun setDashHidden(hidden: Set<String>) {
+        _dashHidden = hidden.filter { it in dashKeys }.toSet()
+        store.putString("dashHidden", codec.encodeStrings(_dashHidden.toList()))
+    }
+
+    /** 单卡片显隐切换；切换后即时落库。 */
+    fun toggleDashHidden(key: String) {
+        val next = if (key in _dashHidden) _dashHidden - key else _dashHidden + key
+        setDashHidden(next)
+    }
+
+    companion object {
+        const val DASH_OVERVIEW = "overview"
+        const val DASH_TIMELINE = "timeline"
+    }
+}

@@ -52,6 +52,7 @@ import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.SquareBtn
+import com.focus.app.ui.common.tnumStyle
 
 // 时间线几何：08:00–20:00 共 13 格，每格 56dp，左侧 56dp 刻度栏。
 private const val START_HOUR = 8
@@ -77,10 +78,10 @@ internal fun DashboardScreen(
     mod: Modifier = Modifier,
     scroll: ScrollState = ScrollState(0),
 ) {
-    // 编辑态仅本轮内存持有：State.kt 冻结，本轮不做卡片显隐 / 排序持久化，重启复位。
+    // 编辑态落库（C4）：顺序 / 显隐由 SettingsRepository 持久化，重启后保持；本地仅做可变镜像。
     var editing by remember { mutableStateOf(false) }
-    val order = remember { mutableStateListOf(DashModule.OVERVIEW.key, DashModule.TIMELINE.key) }
-    val hidden = remember { mutableStateSetOf<String>() }
+    val order = remember { mutableStateListOf(*st.dashOrder.toTypedArray()) }
+    val hidden = remember { mutableStateSetOf(*st.dashHidden.toTypedArray()) }
 
     Column(
         modifier = mod
@@ -121,6 +122,7 @@ internal fun DashboardScreen(
                 hidden = hidden,
                 onToggle = { key ->
                     if (hidden.contains(key)) hidden.remove(key) else hidden.add(key)
+                    st.toggleDashHidden(key)
                 },
                 onMove = { key, dir ->
                     val i = order.indexOf(key)
@@ -128,6 +130,7 @@ internal fun DashboardScreen(
                     if (i != j) {
                         val moved = order.removeAt(i)
                         order.add(j, moved)
+                        st.setDashOrder(order)
                     }
                 },
             )
@@ -181,7 +184,7 @@ private fun QuoteBlock() {
     }
 }
 
-/** 编辑态面板：逐行显隐开关 + 上移 / 下移；只改本轮内存中的顺序与显隐，不落库。 */
+/** 编辑态面板：逐行显隐开关 + 上移 / 下移；变更即时回写 SettingsRepository 持久化。 */
 @Composable
 private fun EditPanel(
     order: List<String>,
@@ -269,7 +272,7 @@ private fun OverviewCard(st: AppState) {
                 .align(Alignment.CenterHorizontally).background(Tok.panelDeep, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(st.segmentsToday().toString(), fontSize = Tok.zeroNum, fontWeight = Tok.w700, color = Tok.sub)
+            Text(st.segmentsToday().toString(), style = tnumStyle, fontSize = Tok.zeroNum, fontWeight = Tok.w700, color = Tok.sub)
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -302,7 +305,7 @@ private fun RowScope.StatCell(
             )
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(value.toString(), fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink)
+            Text(value.toString(), style = tnumStyle, fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink)
             Text(
                 stringResource(R.string.dash_unit_min),
                 fontSize = 13.sp, fontWeight = Tok.w500, color = Tok.ink,
