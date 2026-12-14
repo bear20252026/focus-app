@@ -56,39 +56,20 @@ jobs:
           # 启动失败时不要静默跳过，必须让 job 红
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            export API_LEVEL=${{ matrix.api-level }}
             set -x
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
             adb shell am start -W -n com.focus.app/.MainActivity | tee start.txt
-            if ! grep -q "Status: ok" start.txt; then echo "::error::am start not ok"; exit 1; fi
+            grep -q "Status: ok" start.txt
             sleep 8
             adb shell pidof com.focus.app
             mkdir -p ci-artifacts
             adb exec-out screencap -p > ci-artifacts/first-frame-api${{ matrix.api-level }}.png
             adb logcat -d -b crash > ci-artifacts/crash-api${{ matrix.api-level }}.txt
             adb logcat -d '*:E' > ci-artifacts/errors-api${{ matrix.api-level }}.txt
-            adb shell "run-as com.focus.app cat files/crash/last.txt" > ci-artifacts/crashlog-api${{ matrix.api-level }}.txt 2>&1
-            python3 - <<'EOF'
-import os, sys
-api = os.environ.get("API_LEVEL", "")
-base = "ci-artifacts"
-crash = os.path.join(base, f"crash-api{api}.txt")
-errors = os.path.join(base, f"errors-api{api}.txt")
-crashlog = os.path.join(base, f"crashlog-api{api}.txt")
-ok = True
-if os.path.exists(crash) and os.path.getsize(crash) > 0:
-    print("::error::crash buffer is not empty"); print(open(crash).read()); ok = False
-if os.path.exists(errors):
-    txt = open(errors, errors="replace").read()
-    if "FATAL EXCEPTION" in txt:
-        print("::error::FATAL EXCEPTION found"); ok = False
-if os.path.exists(crashlog):
-    txt = open(crashlog, errors="replace").read()
-    if "last.txt" not in txt and "No such file" not in txt and txt.strip():
-        print("::error::CrashLog file exists -> previous crash"); print(txt); ok = False
-sys.exit(0 if ok else 1)
-EOF
+            adb shell "run-as com.focus.app cat files/crash/last.txt" > ci-artifacts/crashlog-api${{ matrix.api-level }}.txt 2>&1 || true
+            set +x
+            API_LEVEL=${{ matrix.api-level }} python3 tools/ci_crash_check.py
       - name: Upload crash evidence
         if: always()
         uses: actions/upload-artifact@v4
