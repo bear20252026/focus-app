@@ -83,9 +83,14 @@ jobs:
           # -skin 1080x1920：手机尺寸，避免默认小屏 320x640 裁断。
           # 注：emulator 37 既不认旧 -dpi-device（obsolete 忽略），也不认 -dpi（unknown option
           # 直接退出）；密度不在启动参数里设，改由 shots.sh 起机稳定后 `wm density 420` 下发。
+          # 回归到已知可用组合（73ba306 那次 7m29s 成功的那套）：
+          # - swiftshader_indirect 是 emulator 37 合法值；`swiftshader` 不是，会被判非法/回退到 host，
+          #   随后 input 服务 Broken pipe、exit 224（本轮连续 4 次失败即此因）；
+          # - 移除 -change-locale：它会在 boot 完成瞬间重启 framework，正撞上 runner 的
+          #   `input keyevent 82`，必断管；中文环境改由 shots.sh 在设备稳定后写 persist 属性 + 广播。
           emulator-options: >-
-            -no-snapshot -no-window -gpu swiftshader -noaudio -no-boot-anim
-            -change-locale zh-CN -skin 1080x1920
+            -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back none -camera-front none -skin 1080x1920
           script: bash tools/shots.sh
 
       - name: Upload screenshots
