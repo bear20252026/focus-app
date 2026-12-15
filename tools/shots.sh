@@ -26,7 +26,7 @@
 #
 # 可覆盖环境变量：
 #   ADB=adb / APK=... / PACKAGE / ACTIVITY / SHOTS_OUT / SETTLE / SETTLE_OVERLAY /
-#   GLASS_TIER=auto|agsl|blur|static
+#   GLASS_TIER=auto|agsl|blur|static / GLASS_EXTRA=附加 am start extra（对照实验）
 # =============================================================================
 set -uo pipefail
 
@@ -52,6 +52,12 @@ AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
 # 否则回前台的新进程会丢掉强制档位、退回系统自选（AGSL），破坏档位对照实验。
 START_EXTRA=()
 if [ "$GLASS_TIER" != "auto" ]; then START_EXTRA=(--es glass_tier "$GLASS_TIER"); fi
+# 对照实验附加 extra（GLASS_EXTRA，如 `--es glass_backdrop off`）：同样在冷启 / 回前台
+# 每次 am start 带上，避免重启后通道丢失。
+if [ -n "${GLASS_EXTRA:-}" ]; then
+  # shellcheck disable=SC2086
+  START_EXTRA+=( $GLASS_EXTRA )
+fi
 
 # 唯一起包入口：冷启动 / assert_fg 回前台 / tap 后回前台都走这里，保证 extra 一致。
 launch_app() {
@@ -147,9 +153,10 @@ LOCALE_RO="$(_adb shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
   echo "package: $PACKAGE"
   echo "activity: $ACTIVITY"
   echo "glass_tier: $GLASS_TIER"
+  echo "glass_extra: ${GLASS_EXTRA:-}"
 } > "$OUT/device.txt"
 
-echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY} scale=${SCALE} glass_tier=${GLASS_TIER}"
+echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY} scale=${SCALE} glass_tier=${GLASS_TIER} glass_extra='${GLASS_EXTRA:-}'"
 
 # =============================================================================
 # dump 驱动导航基础层

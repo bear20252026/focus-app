@@ -140,7 +140,14 @@ internal fun AppShell(
     // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
     val ctx = LocalContext.current
     // 出图通道：启动 Intent extra `glass_tier`（agsl/blur/static）强制玻璃档位；未带 extra 不动。
-    remember { GlassConfig.applyTierFromIntent((ctx as? android.app.Activity)?.intent?.extras) }
+    // 采样摘除通道：`glass_backdrop=off` extra / `focus.glass.backdrop=off` 系统属性；
+    // 该开关只影响 backdrop 录制 / 采样与玻璃绘制，不改尺寸、间距、动画、颜色与布局。
+    remember {
+        val extras = (ctx as? android.app.Activity)?.intent?.extras
+        GlassConfig.applyTierFromIntent(extras)
+        GlassConfig.applyBackdropFromIntent(extras)
+        GlassConfig.applyBackdropFromSystemProperty()
+    }
     val localCtx = remember(ctx, st.lang) { LocaleHelper.wrap(ctx, st.lang) }
 
     // 计时面板打开时，内容层由 1.0 微缩到 backdropScaleClosed（纯视觉层，不改架构）；关闭反向。
@@ -154,19 +161,27 @@ internal fun AppShell(
     )
 
     // 采样源：录制内容层最终画面（含计时面板展开时的微缩变换），供浮层玻璃表面真实采样。
-    val backdrop = rememberLayerBackdrop()
+    // backdropDisabled 为 true 时：不创建采样层、LocalBackdrop 传 null、不挂 layerBackdrop；
+    // 其余布局 / 转场 / 缩放原样保留，生产路径仍为真采样。
+    val backdropDisabled = GlassConfig.backdropDisabled
+    val backdrop = if (!backdropDisabled) rememberLayerBackdrop() else null
 
     CompositionLocalProvider(LocalContext provides localCtx, LocalBackdrop provides backdrop) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
             // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
             // 保证录进采样层的是缩放后的最终画面，而不是缩放前的原始尺寸。
-            Box(Modifier.layerBackdrop(backdrop)) {
+            val contentBox: @Composable () -> Unit = {
                 Box(Modifier.graphicsLayer {
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
                     ScreenContentLayer(st, scroll, captureMode, startScroll, bridge)
                 }
+            }
+            if (backdrop != null) {
+                Box(Modifier.layerBackdrop(backdrop)) { contentBox() }
+            } else {
+                contentBox()
             }
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）
             GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge)
