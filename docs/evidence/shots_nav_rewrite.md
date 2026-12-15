@@ -50,6 +50,7 @@
 |---|---|---|---|---|---|
 | 第 1 轮 | 49442802454 | `emulator screenshots (API 34, glass=auto)` | a6fed08 | **failure** | id 16834144377 `emulator-shots-auto`（5.47 MB） |
 | 第 1 轮 | 49442802454 | `emulator screenshots (API 34, glass=static)` | a6fed08 | **failure** | id 16836455067 `emulator-shots-static`（5.68 MB） |
+| 第 2 轮 | 49448381054 | `emulator screenshots (API 34, glass=static)`（判别实验，单档） | f7deefa | **failure** | id 16839035167 `emulator-shots-static`（5.47 MB） |
 
 - 工作流 `emulator-shots`（id 453289946），`ref=feat/shots-nav`。
 - 两个 tier 都产出了 artifact（upload `always()` 生效）。
