@@ -10,14 +10,17 @@
 
 ## 0. 环境回读（device.txt 实测值，CI 跑后回填）
 
-| 项 | 期望 | 实测回读 | 是否生效 |
+| 项 | 期望 | 实测回读（run 49565251690） | 是否生效 |
 |---|---|---|---|
-| wm size | 1080x1920 | 待回填 | 待回填 |
-| wm density (physical) | — | 待回填 | — |
-| wm density (override) | 420 | 待回填 | 待回填 |
-| locale (persist.sys.locale) | zh-CN | 待回填 | 待回填 |
-| locale (ro.product.locale) | — | 待回填 | — |
-| locale_effective | yes / no | 待回填 | 待回填 |
+| wm size | 1080x1920 | 1080x1920 | 是 |
+| wm density (physical) | — | 160 | — |
+| wm density (override) | 420 | 420 | **是**（override 已置 420；physical 160 为基板值，不可改） |
+| locale (persist.sys.locale) | zh-CN | （空） | 否 |
+| locale (ro.product.locale) | — | en-US | — |
+| locale_effective | yes / no | no | **否**：`setprop persist.sys.locale zh-CN` + `LOCALE_CHANGED` 广播后回读仍为空；脚本走中英双语 needle 兜底。App 侧默认 Lang=ZH，本轮文案实际仍为中文。 |
+
+> 密度旧版只读 Physical 行（160），把 Override 420 误报成未生效；本轮改为优先回读
+> `Override density`，不达标先 `wm density reset` 再重设一次。出图分辨率实测 1080×1920（PIL 核对）。
 
 > 说明：density 旧版只读 Physical 行（160），把 Override 420 误报成未生效；本轮改为优先回读
 > `Override density`，不达标先 `wm density reset` 再重设一次。locale 若未生效，脚本全部 needle
@@ -29,82 +32,84 @@
 
 | 文件名 | 期望屏 | 期望特征文本（中 / 英任一命中） | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 01-onboarding-color.png | 引导 · 选颜色 | 选择你的颜色 / Choose your color | 待回填 | 待回填 |
-| 02-onboarding-icon.png | 引导 · 选图标 | 选择你的应用图标 / Choose your app icon | 待回填 | 待回填 |
-| 03-onboarding-done.png | 引导 · 完成态 | 设置完成 / All set | 待回填 | 待回填 |
+| 01-onboarding-color.png | 引导 · 选颜色 | 选择你的颜色 / Choose your color | **拿到**（Read 亲验：9 色块 + 底部「下一步」） | — |
+| 02-onboarding-icon.png | 引导 · 选图标 | 选择你的应用图标 / Choose your app icon | **拿到**（Read 亲验：3 枚图标候选 + 下一步） | — |
+| 03-onboarding-done.png | 引导 · 完成态 | 设置完成 / All set | **拿到**（Read 亲验：对勾 + 设置完成 + 「打开 Focus」；manifest hit=0 是截图时机过早，图本身为真完成态） | — |
 
 ### 1.2 仪表板（顶态 + 滚动态）
 
 | 文件名 | 期望屏 | 期望特征文本 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 04-dashboard.png | 仪表板顶态 | 仪表板 / Dashboard | 待回填 | 待回填 |
-| 05-dashboard-scrolled.png | 仪表板滚动态（吸顶紧凑标题浮现） | 仪表板 / Dashboard | 待回填 | 待回填 |
+| 04-dashboard.png | 仪表板顶态 | 仪表板 / Dashboard | **未拿到**：04 实为引导完成态残留帧；脚本从引导进入仪表板的 dump 时机过早（仍在完成态）。真仪表板见 05/06 残留帧 | 脚本定位不到（时机过早） |
+| 05-dashboard-scrolled.png | 仪表板滚动态（吸顶紧凑标题浮现） | 仪表板 / Dashboard | **拿到**（Read 亲验：头像 + 仪表板、引语、活动概要/星期二/0 大圆、FOCUS/休息/读书 0 分钟、底部胶囊 05:00 + 搜索钮） | — |
 
 ### 1.3 任务总览（四色卡 + 已删除行 + FAB）
 
 | 文件名 | 期望屏 | 期望特征文本 / 结构断言 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 06-tasks.png | 任务总览 | 今日/Today、即将到期/Due soon、全部/All、已完成/Done/Completed、已删除/Deleted；FAB desc=新建任务/New task（计数 ≥1） | 待回填 | 待回填 |
+| 06-tasks.png | 任务总览 | 今日/Today、即将到期/Due soon、全部/All、已完成/Done/Completed、已删除/Deleted；FAB desc=新建任务/New task（计数 ≥1） | **未拿到**：06 帧实为仪表板残留 | 脚本定位不到——底栏进入紧凑态（compact，阈值 56dp）后未选中 tab 宽度归零、标签不渲染，dump 中也无「任务/Tasks」标签，文本 needle 找不到落点；叠加 app 侧紧凑态/灰罩（app/src 由另一代理修） |
 
 ### 1.4 任务五子页
 
 | 文件名 | 期望屏 | 期望特征文本 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 07-tasks-today.png | 今日子页 | 今日 / Today | 待回填 | 待回填 |
-| 08-tasks-due.png | 即将到期子页 | 即将到期 / Due soon | 待回填 | 待回填 |
-| 09-tasks-all.png | 全部子页 | 全部任务 / All tasks | 待回填 | 待回填 |
-| 10-tasks-done.png | 已完成子页 | 已完成 / Done | 待回填 | 待回填 |
-| 11-tasks-deleted.png | 已删除子页 | 已删除 / Deleted | 待回填 | 待回填 |
+| 07-tasks-today.png | 今日子页 | 今日 / Today | **未拿到** | 脚本定位不到（任务总览未到达，同源阻塞） |
+| 08-tasks-due.png | 即将到期子页 | 即将到期 / Due soon | **未拿到** | 同上 |
+| 09-tasks-all.png | 全部子页 | 全部任务 / All tasks | **未拿到** | 同上 |
+| 10-tasks-done.png | 已完成子页 | 已完成 / Done | **未拿到** | 同上 |
+| 11-tasks-deleted.png | 已删除子页 | 已删除 / Deleted | **未拿到** | 同上 |
 
 ### 1.5 活动页（初始 / 滚 300dp / 滚到底合并态）
 
 | 文件名 | 期望屏 | 期望特征文本 / 结构断言 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 12-activity-top.png | 活动初始态 | 每日目标/Daily goal、今天/Today | 待回填 | 待回填 |
-| 13-activity-mid.png | 滚 300dp 中途帧 | 概要 / Summary | 待回填 | 待回填 |
-| 14-activity-topbar.png | 顶栏单实例断言 | 概要/Summary；头像(设置/Settings)×1、日历/Calendar、分享/Share、添加/Add、更多/More 各×1 | 待回填 | 待回填 |
-| 15-activity-bottom.png | 滚到底合并态 | 时间线/Timeline；计时胶囊 HH:MM 必须在（合并态三元素：胶囊时钟 + 左圆钮 + 搜索圆钮，后两者无语义标签，人工看图核） | 待回填 | 待回填 |
+| 12-activity-top.png | 活动初始态 | 每日目标/Daily goal、今天/Today | **未拿到**：13 帧实为仪表板残留 | 脚本定位不到（「活动/Activity」tab 标签未入 dump） |
+| 13-activity-mid.png | 滚 300dp 中途帧 | 概要 / Summary | **未拿到** | 同上 |
+| 14-activity-topbar.png | 顶栏单实例断言 | 概要/Summary；头像(设置/Settings)×1、日历/Calendar、分享/Share、添加/Add、更多/More 各×1 | **未拿到** | 同上 |
+| 15-activity-bottom.png | 滚到底合并态 | 时间线/Timeline；计时胶囊 HH:MM 必须在（合并态三元素：胶囊时钟 + 左圆钮 + 搜索圆钮，后两者无语义标签，人工看图核） | **未拿到** | 同上 |
 
 ### 1.6 分享四页（HorizontalPager）
 
 | 文件名 | 期望屏 | 期望特征文本 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 16-share-quote.png | 分享第 1 页 · 引语 | 全新的开始 / A fresh start | 待回填 | 待回填 |
-| 17-share-ring.png | 分享第 2 页 · 圆环 | 今天 / Today | 待回填 | 待回填 |
-| 18-share-progress.png | 分享第 3 页 · 进度环 | 准备开始今天的专注之旅 / Ready to start today's focus journey | 待回填 | 待回填 |
-| 19-share-month.png | 分享第 4 页 · 月报 | 专注时间 / Focus time | 待回填 | 待回填 |
+| 16-share-quote.png | 分享第 1 页 · 引语 | 全新的开始 / A fresh start | **未拿到** | 脚本定位不到（活动页未到达，分享 sheet 未打开） |
+| 17-share-ring.png | 分享第 2 页 · 圆环 | 今天 / Today | **未拿到** | 同上 |
+| 18-share-progress.png | 分享第 3 页 · 进度环 | 准备开始今天的专注之旅 / Ready to start today's focus journey | **未拿到** | 同上 |
+| 19-share-month.png | 分享第 4 页 · 月报 | 专注时间 / Focus time | **未拿到** | 同上 |
 
 ### 1.7 添加活动 7 态
 
 | 文件名 | 期望屏 | 期望特征文本 / 结构断言 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 20-add-default.png | 添加默认态 | 添加 / Add | 待回填 | 待回填 |
-| 21-add-kind-menu.png | 类型菜单展开 | Focus 时段 / Focus session | 待回填 | 待回填 |
-| 22-add-short.png | 短休选中态 | 休息 / Break | 待回填 | 待回填 |
-| 23-add-long.png | 长休选中态 | 长时间休息 / Long break | 待回填 | 待回填 |
-| 24-add-wheel-start.png | 开始时间滚轮 | 添加/Add；滚轮结构：两位数字节点 ≥4 | 待回填 | 待回填 |
-| 25-add-wheel-end.png | 结束时间滚轮 | 添加/Add；滚轮结构：两位数字节点 ≥4 | 待回填 | 待回填 |
-| 26-add-discard.png | 放弃更改确认胶囊 | 放弃更改 / Discard changes | 待回填 | 待回填 |
+| 20-add-default.png | 添加默认态 | 添加 / Add | **未拿到**：19/20 帧为仪表板/搜索残留 | 脚本定位不到（活动页未到达，添加入口不可达） |
+| 21-add-kind-menu.png | 类型菜单展开 | Focus 时段 / Focus session | **未拿到** | 同上 |
+| 22-add-short.png | 短休选中态 | 休息 / Break | **未拿到** | 同上 |
+| 23-add-long.png | 长休选中态 | 长时间休息 / Long break | **未拿到** | 同上 |
+| 24-add-wheel-start.png | 开始时间滚轮 | 添加/Add；滚轮结构：两位数字节点 ≥4 | **未拿到** | 同上 |
+| 25-add-wheel-end.png | 结束时间滚轮 | 添加/Add；滚轮结构：两位数字节点 ≥4 | **未拿到** | 同上 |
+| 26-add-discard.png | 放弃更改确认胶囊 | 放弃更改 / Discard changes | **未拿到** | 同上 |
 
 ### 1.8 计时器面板全屏
 
 | 文件名 | 期望屏 | 期望特征文本 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 27-timer-sheet.png | 全屏计时面板 | 计时器 / Timer | 待回填 | 待回填 |
+| 27-timer-sheet.png | 全屏计时面板 | 计时器 / Timer | **未拿到**：圆点结构定位命中的是底部搜索圆钮，误触进入搜索页 | 脚本定位不到（时钟右侧首个 clickable 与搜索钮几何重叠，结构定位落点错误） |
 
 ### 1.9 设置页（上 / 中 / 下三帧）
 
 | 文件名 | 期望屏 | 期望特征文本 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 28-settings-top.png | 设置 · 顶部（推广卡/账户） | 设置 / Settings | 待回填 | 待回填 |
-| 29-settings-mid.png | 设置 · 中部（通用组） | 通用/General、时段/Session | 待回填 | 待回填 |
-| 30-settings-bottom.png | 设置 · 底部（隐私/关于/评价） | 隐私/Privacy、关于/About | 待回填 | 待回填 |
+| 28-settings-top.png | 设置 · 顶部（推广卡/账户） | 设置 / Settings | **未拿到**：22–24 帧实为搜索页（全部/未完成/已完成、搜索任务、麦克风、X 关闭） | 脚本定位不到（「设置/Settings」desc 节点错配到底部搜索圆钮） |
+| 29-settings-mid.png | 设置 · 中部（通用组） | 通用/General、时段/Session | **未拿到** | 同上 |
+| 30-settings-bottom.png | 设置 · 底部（隐私/关于/评价） | 隐私/Privacy、关于/About | **未拿到** | 同上 |
 
 ### 1.10 年度概览
 
 | 文件名 | 期望屏 | 期望特征文本 | 本轮是否拿到 | 未拿到原因 |
 |---|---|---|---|---|
-| 31-year-overview.png | 年度概览整页 | 专注时间/Focus time、活跃/Active、本年度还没有专注记录/No focus records this year | 待回填 | 待回填 |
+| 31-year-overview.png | 年度概览整页 | 专注时间/Focus time、活跃/Active、本年度还没有专注记录/No focus records this year | **未拿到**：25 帧为搜索页残留 | 脚本定位不到（活动页未到达，「全部/All」尾钮不可达） |
+
+> 本轮未发现「UI 真不可达」：所有未达屏在源码路由上均有入口（见第 4 节）。阻塞均为脚本侧定位问题，叠加 app 侧紧凑态/灰罩问题（app/src 由另一代理修复）。
 
 ## 2. 诊断 / 放大帧（不计入 10 类屏有效率门槛）
 
@@ -118,8 +123,8 @@
 
 | 轮次 | run id | sha | matrix | 结论 | 备注 |
 |---|---|---|---|---|---|
-| 第 1 轮（环境验证） | 待回填 | 待回填 | auto | 待回填 | 主要验 density/locale 回读；灰罩可能仍挡部分子页（app 侧另修，属预期） |
-| 第 2 轮（覆盖复核，如有富余） | 待回填 | 待回填 | auto | 待回填 | 待回填 |
+| 第 1 轮（环境验证） | 49565251690 | 1203a72 | auto | 未过有效率门槛（artifact 已上传） | 密度 override=420 生效；locale 未生效走双语兜底；阻塞在底栏紧凑态 tab 标签定位（详见 1.3–1.10） |
+| 第 2 轮（覆盖复核） | 待回填 | 待回填 | auto | 待回填 | 脚本补 scroll_to_top 回顶展开 pill、延长引导落地等待后复核 |
 
 ## 4. 与源码路由的可达性核对（只读 app/src，未改动）
 

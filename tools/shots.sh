@@ -442,6 +442,14 @@ go_home() {
   dump_xml
 }
 
+# 回顶：把当前列表滚回顶部，尝试恢复底部 pill 展开态（紧凑态会隐藏未选中 tab 的标签，
+# 文本定位不到；回顶后再点底栏 tab，提高标签入 dump 的概率）。
+scroll_to_top() {
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 300
+  sleep "$SETTLE"
+  dump_xml
+}
+
 # 时间滚轮结构断言：滚轮展开时是两列两位数字（00–23 / 00–59），可见行 ≥4 个两位数节点；
 # 滚轮无文本标签，不能靠文案断言，用两位数节点个数做结构判定。
 _wheel_present() {
@@ -697,6 +705,7 @@ capture_tab_sequence() {
   _adb shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_glass_tab.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 0.6
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 300
   tap_node2 "任务" "Tasks" || true
   sleep 2.4
   wait "$rec" 2>/dev/null || true
@@ -761,6 +770,7 @@ main() {
       assert_screen "设置完成" "All set" || true
       shot "onboarding-done" "设置完成" "All set"
       tap_node2 "打开 Focus" "Open Focus" || true
+      sleep 3
     else
       fatal_record "not-on-page" "onboarding-done" "第二步「下一步/Next」未定位到，完成态未到达"
     fi
@@ -782,6 +792,7 @@ main() {
   capture_tab_sequence
 
   # ===== 三、任务总览（四色卡 + 已删除行 + FAB）+ 五子页 =====
+  scroll_to_top
   tap_node2 "任务" "Tasks" || true
   sleep "$SETTLE_OVERLAY"
   # 总览一张图里要同时体现：今日/即将到期/全部/已完成四色卡 + 已删除入口行。
@@ -807,6 +818,7 @@ main() {
   # 进入任务子页并截图；返回失联时 am start 回主入口再重进任务总览（容错，不死等灰罩）。
   nav_task_subpage() {
     local zh_card="$1" en_card="$2" shot_name="$3" zh_title="$4" en_title="$5"
+    scroll_to_top
     tap_node2 "$zh_card" "$en_card" || true
     sleep "$SETTLE_OVERLAY"
     shot "$shot_name" "$zh_title" "$en_title"
@@ -816,6 +828,7 @@ main() {
     if ! _py_has "$STATE_XML" "任务" "Tasks"; then
       echo "[shots] 返回后不在任务总览，am start 回主入口后重进任务"
       go_home
+      scroll_to_top
       tap_node2 "任务" "Tasks" || true
       sleep "$SETTLE_OVERLAY"
     fi
@@ -828,6 +841,7 @@ main() {
   nav_task_subpage "已删除" "Deleted" "tasks-deleted" "已删除" "Deleted"
 
   # ===== 四、活动页：初始 / 滚 300dp（顶栏单实例断言）/ 滚到底（合并态） =====
+  scroll_to_top
   tap_node2 "活动" "Activity" || true
   sleep "$SETTLE_OVERLAY"
   shot "activity-top" "每日目标" "Daily goal" "今天" "Today"
@@ -948,6 +962,7 @@ main() {
 
   # ===== 七、计时器面板全屏 =====
   # 先回到活动 tab：添加页隐藏底部簇，胶囊圆点不可见；回 tab 后再定位「更多」圆点。
+  scroll_to_top
   tap_node2 "活动" "Activity" || true
   sleep "$SETTLE_OVERLAY"
   dump_xml
@@ -974,6 +989,7 @@ main() {
   tap_node2 "关闭" "Close" || true
 
   # ===== 九、年度概览 =====
+  scroll_to_top
   tap_node2 "活动" "Activity" || true
   sleep "$SETTLE_OVERLAY"
   # 时间线卡「全部 / All」尾钮进年度概览；先上滑确保尾钮在视口内。
