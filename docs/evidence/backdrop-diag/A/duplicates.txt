@@ -1,0 +1,3 @@
+7558519bfdee87d05c174506380edc6e  /home/runner/work/focus-app/focus-app/shots/06-tasks.png  ==  /home/runner/work/focus-app/focus-app/shots/07-tasks-today.png
+f70c6f64c8ad64008639bc0a9c69343f  /home/runner/work/focus-app/focus-app/shots/12-activity-top.png  ==  /home/runner/work/focus-app/focus-app/shots/14-activity-mid.png
+6a174f3a50d79a9be71106d673156db6  /home/runner/work/focus-app/focus-app/shots/17-share-quote.png  ==  /home/runner/work/focus-app/focus-app/shots/18-add-default.png

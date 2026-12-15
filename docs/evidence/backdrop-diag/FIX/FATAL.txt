@@ -1,0 +1,23 @@
+[06:29:25] not-on-page | dashboard | 期望文案 仪表板 未在层级中命中
+[06:29:56] not-on-page | tasks-due | 期望文案 即将到期 未在层级中命中
+[06:30:06] not-on-page | tasks-all | 期望文案 全部任务 未在层级中命中
+[06:30:16] not-on-page | tasks-done | 期望文案 已完成 未在层级中命中
+[06:30:26] not-on-page | tasks-deleted | 期望文案 已删除 未在层级中命中
+[06:30:39] not-on-page | activity-mid | 期望文案 概要 未在层级中命中
+[06:30:44] mismatch | 顶栏 设置 | 节点未出现（0 次，期望 1）
+[06:30:44] mismatch | 顶栏 日历 | 节点未出现（0 次，期望 1）
+[06:30:44] mismatch | 顶栏 分享 | 节点未出现（0 次，期望 1）
+[06:30:45] mismatch | 顶栏 添加 | 节点未出现（0 次，期望 1）
+[06:30:45] mismatch | 顶栏 更多 | 节点未出现（0 次，期望 1）
+[06:30:47] not-on-page | activity-topbar | 期望文案 概要 未在层级中命中
+[06:30:50] not-on-page | activity-bottom | 期望文案 时间线 未在层级中命中
+[06:31:00] not-on-page | share-quote | 期望文案 分享活动 未在层级中命中
+[06:31:00] not-on-page | share | 分享 sheet 未打开
+[06:31:07] not-on-page | add-default | 期望文案 添加 未在层级中命中
+[06:31:12] not-on-page | add-kind-menu | 类型行「Focus」未定位到，菜单未展开
+[06:31:15] not-on-page | add-wheel-start | 期望文案 添加 未在层级中命中
+[06:31:16] not-on-page | add-wheel-end | 未定位到结束时间胶囊
+[06:31:24] not-on-page | add-discard | 拖拽打脏后「放弃更改」胶囊未出现
+[06:31:29] not-on-page | timer-sheet | 期望文案 计时器 未在层级中命中
+[06:31:38] not-on-page | settings | 期望文案 设置 未在层级中命中
+[06:31:53] not-on-page | year-overview | 期望文案 年 月度活动 未在层级中命中

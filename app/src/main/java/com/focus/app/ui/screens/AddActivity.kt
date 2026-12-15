@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -61,12 +62,16 @@ import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮。 */
 internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
@@ -138,32 +143,29 @@ internal fun ActivityAddScreen(
     val overlay = bridge.addOverlay.value
     val dirty = bridge.addDirty.value
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(scroll)
-            .padding(
-                top = Tok.screenPadTop, start = Tok.screenPadH,
-                end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav,
-            ),
-    ) {
-        // ---- 顶栏：左 X / 中标题 / 右保存对勾 ----
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(onClick = { if (dirty) bridge.discardAsked.value = true else onClose() },
-                desc = stringResource(R.string.common_close)) {
-                Ico.X(tint = Tok.ink)
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.act_add_page_title), fontSize = Tok.h2,
-                    fontWeight = Tok.w700, color = Tok.ink)
-            }
-            SaveCheckBtn(onClick = {
-                st.addManualRecord(kind, startMs, endMs)
-                onClose()
-            })
-        }
+    // 本屏自建采样源：录制滚动表单，供顶栏兄弟节点真采样；表单子树内不回读本源。
+    val screenBackdrop = if (!GlassConfig.backdropDisabled && !GlassConfig.panicDisabled) {
+        rememberLayerBackdrop()
+    } else {
+        null
+    }
 
-        // ---- 该时段 ----
+    Box(Modifier.fillMaxSize()) {
+        // 被录制子树：滚动表单。
+        Box(if (screenBackdrop != null) Modifier.layerBackdrop(screenBackdrop) else Modifier) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(
+                        // 让出悬浮顶栏（screenPadTop 上留白 + 46dp 钮高），表单位置与改版前一致。
+                        top = Tok.screenPadTop + Tok.btnSize,
+                        start = Tok.screenPadH,
+                        end = Tok.screenPadH,
+                        bottom = Tok.screenPadBottomNoNav,
+                    ),
+            ) {
+                // ---- 该时段 ----
         SectionLabel(stringResource(R.string.act_add_section_period))
         Card(Modifier.padding(bottom = 14.dp)) {
             Row(
@@ -233,8 +235,32 @@ internal fun ActivityAddScreen(
                 }
             }
         }
-    }
+            }
+        }
 
+        // 顶栏兄弟：关闭钮 / 保存钮，仅在这一支消费本屏采样源。
+        CompositionLocalProvider(LocalBackdrop provides screenBackdrop) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleBtn(onClick = { if (dirty) bridge.discardAsked.value = true else onClose() },
+                    desc = stringResource(R.string.common_close)) {
+                    Ico.X(tint = Tok.ink)
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.act_add_page_title), fontSize = Tok.h2,
+                        fontWeight = Tok.w700, color = Tok.ink)
+                }
+                SaveCheckBtn(onClick = {
+                    st.addManualRecord(kind, startMs, endMs)
+                    onClose()
+                })
+            }
+        }
+    }
 }
 
 /**

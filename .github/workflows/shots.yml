@@ -12,6 +12,11 @@ on:
     branches: [main, emulator-shots]
   pull_request:
   workflow_dispatch:
+    inputs:
+      glass_extra:
+        description: "附加 am start extra（对照实验用，如 --es glass_backdrop off；空 = 基线）"
+        default: ""
+        required: false
 
 jobs:
   screenshots:
@@ -22,10 +27,15 @@ jobs:
       matrix:
         # auto：按系统版本自选档位（API 34 → AGSL）；static：强制复现 <31 降级档，
         # 核验自绘白罩 + 1dp 亮暗描边 + 高光带，禁止纯灰块。
+        # 判别实验轮（run 49448381054, sha f7deefa）曾临时收成 [static] 单档，结论见
+        # docs/evidence/shots_nav_rewrite.md §9；实验结束已恢复双档。
+        # R16 集成分支出图轮临时收成 [auto] 单档省一半时间；合 main 前恢复双档。
         glass-tier: [auto, static]
 
     env:
       GLASS_TIER: ${{ matrix.glass-tier }}
+      # 对照实验附加 extra（workflow_dispatch input 透传；非 dispatch 为空）。
+      GLASS_EXTRA: ${{ inputs.glass_extra || '' }}
 
     steps:
       - uses: actions/checkout@v4

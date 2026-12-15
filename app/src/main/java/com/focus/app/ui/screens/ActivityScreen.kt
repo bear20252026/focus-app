@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,13 +55,17 @@ import com.focus.app.core.Type
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.a11y
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 活动页组装：固定前景 Header（顶栏行 + 大标题 + 正序日期条）+ 独立滚动内容区。
@@ -79,43 +84,56 @@ internal fun ActivityScreen(
     // Header 实测高度：内容列顶部占位同高，首屏卡片不被固定 Header 遮挡。
     var headerHeight by remember { mutableStateOf(0.dp) }
 
+    // 本屏自建采样源：录制滚动内容，供固定头兄弟节点真采样。
+    // 被录制子树内不挂任何回读本源的消费者；采样源只下发给固定头兄弟，
+    // 避免录制层 ↔ 消费层互为父子（上轮栈溢出成环点）。
+    val screenBackdrop = if (!GlassConfig.backdropDisabled && !GlassConfig.panicDisabled) {
+        rememberLayerBackdrop()
+    } else {
+        null
+    }
+
     Box(mod.fillMaxSize()) {
-        // 内容层：独立垂直滚动，卡片从 Header 下方穿过。
-        Column(
-            modifier = Modifier
-                .verticalScroll(scroll)
-                .padding(PaddingValues(
-                    top = headerHeight, start = Tok.screenPadH,
-                    end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-                )),
-        ) {
-            GoalCard(st)
-            SummaryCard(st)
-            RecentCard(st)
-            TaskActivityCard(st)
-            ActivityTimelineCard(st)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
-            BottomPills(st)
+        // 被录制子树：独立垂直滚动，卡片从 Header 下方穿过。
+        Box(if (screenBackdrop != null) Modifier.layerBackdrop(screenBackdrop) else Modifier) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(scroll)
+                    .padding(PaddingValues(
+                        top = headerHeight, start = Tok.screenPadH,
+                        end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                    )),
+            ) {
+                GoalCard(st)
+                SummaryCard(st)
+                RecentCard(st)
+                TaskActivityCard(st)
+                ActivityTimelineCard(st)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
+                BottomPills(st)
+            }
         }
 
         // 固定前景 Header：顶栏行 / 大标题 / 日期条；滚动时位置完全不动。
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(Tok.bg)
-                .onGloballyPositioned { headerHeight = with(density) { it.size.height.toDp() } },
-        ) {
-            Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
-                .padding(top = Tok.screenPadTop)) {
-                ActivityTopBar(st)
-                Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
-                    color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
-                    modifier = Modifier.padding(vertical = 8.dp))
-                WeekStrip(st)
+        CompositionLocalProvider(LocalBackdrop provides screenBackdrop) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Tok.bg)
+                    .onGloballyPositioned { headerHeight = with(density) { it.size.height.toDp() } },
+            ) {
+                Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
+                    .padding(top = Tok.screenPadTop)) {
+                    ActivityTopBar(st)
+                    Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
+                        color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
+                        modifier = Modifier.padding(vertical = 8.dp))
+                    WeekStrip(st)
+                }
+                // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
+                Box(Modifier.fillMaxWidth().height(24.dp)
+                    .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
             }
-            // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
-            Box(Modifier.fillMaxWidth().height(24.dp)
-                .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
         }
     }
 }

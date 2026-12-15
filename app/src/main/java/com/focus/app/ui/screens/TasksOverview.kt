@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,8 +41,12 @@ import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.a11y
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** 统计卡按压：scale .972 + brightness .96（§4 statcard）。 */
 private const val StatCardPress = 0.972f
@@ -53,25 +58,29 @@ internal fun TasksOverviewScreen(
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
+    // 本屏自建采样源：录制滚动内容，供顶栏兄弟节点真采样；内容子树内不回读本源。
+    val screenBackdrop = if (!GlassConfig.backdropDisabled && !GlassConfig.panicDisabled) {
+        rememberLayerBackdrop()
+    } else {
+        null
+    }
+
     Box(mod.fillMaxSize()) {
-        Column(
-            Modifier
-                .verticalScroll(scroll)
-                .fillMaxWidth()
-                .padding(
-                    top = 12.dp,
-                    start = 20.dp,
-                    end = 20.dp,
-                    bottom = Tok.screenPadBottom,
-                ),
-        ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                CircleBtn(
-                    onClick = { st.push(Route.Settings) },
-                    mod = Modifier.a11y(R.string.tasks_settings_desc),
-                ) { Ico.User() }
-            }
-            Text(
+        // 被录制子树：滚动列表（统计卡 / 已删除入口）。
+        Box(if (screenBackdrop != null) Modifier.layerBackdrop(screenBackdrop) else Modifier) {
+            Column(
+                Modifier
+                    .verticalScroll(scroll)
+                    .fillMaxWidth()
+                    .padding(
+                        // 让出悬浮顶栏（12dp 上留白 + 46dp 钮高），标题位置与改版前一致。
+                        top = 12.dp + Tok.btnSize,
+                        start = 20.dp,
+                        end = 20.dp,
+                        bottom = Tok.screenPadBottom,
+                    ),
+            ) {
+                Text(
                 stringResource(R.string.tasks_title),
                 fontSize = Tok.h1,
                 lineHeight = 43.2.sp,
@@ -121,10 +130,21 @@ internal fun TasksOverviewScreen(
                     mod = Modifier.weight(1f),
                 )
             }
-            DeletedRow(
-                onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 49.dp),
-            )
+                DeletedRow(
+                    onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 49.dp),
+                )
+            }
+        }
+
+        // 顶栏兄弟：设置钮，仅在这一支消费本屏采样源。
+        CompositionLocalProvider(LocalBackdrop provides screenBackdrop) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 20.dp), Arrangement.End) {
+                CircleBtn(
+                    onClick = { st.push(Route.Settings) },
+                    mod = Modifier.a11y(R.string.tasks_settings_desc),
+                ) { Ico.User() }
+            }
         }
     }
 }

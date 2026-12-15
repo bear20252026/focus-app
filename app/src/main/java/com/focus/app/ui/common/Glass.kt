@@ -137,11 +137,29 @@ object GlassConfig {
     @Volatile
     var shaderCreations: Int = 0
 
+    /**
+     * 采样摘除开关（默认关闭）。**只影响 backdrop 录制 / 采样与玻璃绘制**：为 true 时
+     * [AppShell] 不建 `rememberLayerBackdrop()`、`LocalBackdrop` 传 null、不挂 `layerBackdrop`；
+     * 尺寸、间距、动画、颜色与布局一律原样保留。生产路径恒为真采样。
+     *
+     * 两个来源（任一命中即置位；未带值保持现状）：
+     * - 启动 Intent extra `glass_backdrop=off`（CI 出图对照通道，见 [applyBackdropFromIntent]）；
+     * - 系统属性 `focus.glass.backdrop=off`（见 [applyBackdropFromSystemProperty]，读不到就忽略）。
+     */
+    @Volatile
+    var backdropDisabled: Boolean = false
+
     /** 启动 Intent extra 键：`adb shell am start --es glass_tier static` 强制档位。 */
     const val EXTRA_TIER = "glass_tier"
 
     /** JVM 系统属性 / 环境变量键：`-Dfocus.glass.tier=static` 或环境变量同名。 */
     const val PROP_TIER_KEY = "focus.glass.tier"
+
+    /** 启动 Intent extra 键：`adb shell am start --es glass_backdrop off` 摘除采样链。 */
+    const val EXTRA_BACKDROP = "glass_backdrop"
+
+    /** 系统属性 / JVM 属性 / 环境变量键：`focus.glass.backdrop=off` 摘除采样链。 */
+    const val PROP_BACKDROP_KEY = "focus.glass.backdrop"
 
     /**
      * 从 JVM 系统属性（回退环境变量）解析档位并覆盖 [forceTier]。
@@ -172,6 +190,41 @@ object GlassConfig {
             "static" -> GlassTier.STATIC
             "auto" -> null
             else -> forceTier
+        }
+    }
+
+    /** 反射读 Android 系统属性 `android.os.SystemProperties`；读不到回退 JVM 属性 / 环境变量。 */
+    private fun readSystemProperty(prop: String): String? = runCatching {
+        val cls = Class.forName("android.os.SystemProperties")
+        val get = cls.getMethod("get", String::class.java, String::class.java)
+        get.invoke(null, prop, "") as? String
+    }.getOrNull() ?: System.getProperty(prop) ?: System.getenv(prop)
+
+    /**
+     * 从系统属性（回退 JVM 属性 / 环境变量）解析采样摘除开关。
+     * 取值 `off` 禁用采样；`on` / 空 / null 恢复；无法识别保持现状。返回解析后实际开关。
+     */
+    fun applyBackdropFromSystemProperty(prop: String = PROP_BACKDROP_KEY): Boolean {
+        val raw = readSystemProperty(prop)?.trim()?.lowercase() ?: return backdropDisabled
+        // 未设置（空 / null）不得覆盖 Intent 通道已置位的状态；只有显式 on 才恢复。
+        backdropDisabled = when (raw) {
+            "off" -> true
+            "on" -> false
+            else -> backdropDisabled
+        }
+        return backdropDisabled
+    }
+
+    /**
+     * 从启动 Intent extra 解析采样摘除开关（CI 出图对照通道）。
+     * 未带 extra 时保持现状；`off` 禁用，`on` 恢复，其余保持现状。
+     */
+    fun applyBackdropFromIntent(extras: android.os.Bundle?) {
+        val raw = extras?.getString(EXTRA_BACKDROP)?.trim()?.lowercase() ?: return
+        backdropDisabled = when (raw) {
+            "off" -> true
+            "on" -> false
+            else -> backdropDisabled
         }
     }
 
