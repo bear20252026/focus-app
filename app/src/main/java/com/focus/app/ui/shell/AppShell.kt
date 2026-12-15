@@ -175,10 +175,14 @@ internal fun AppShell(
     val backdropDisabled = GlassConfig.backdropDisabled
     val backdrop = if (!backdropDisabled) rememberLayerBackdrop() else null
 
-    CompositionLocalProvider(LocalContext provides localCtx, LocalBackdrop provides backdrop) {
+    // 采样源只下发给浮层兄弟子树；内容子树不再回读同一个录制层（见下）。
+    CompositionLocalProvider(LocalContext provides localCtx) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
             // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
             // 保证录进采样层的是缩放后的最终画面，而不是缩放前的原始尺寸。
+            // 关键结构：录制子树内不挂任何 `drawBackdrop` 消费者——内容侧玻璃走
+            // `Glass.kt` 的 source==null 兜底白罩，不再回读本层录制画面，切断
+            // 「录制层 ↔ 消费层」自引用边（H1 成环点）。
             val contentBox: @Composable () -> Unit = {
                 Box(Modifier.graphicsLayer {
                     scaleX = backdropScale
@@ -192,8 +196,11 @@ internal fun AppShell(
             } else {
                 contentBox()
             }
-            // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）
-            GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge)
+            // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
+            // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
+            CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge)
+            }
         }
     }
 }
