@@ -47,6 +47,17 @@ case "$GLASS_TIER" in
   *) echo "[shots] FATAL: 非法 GLASS_TIER='$GLASS_TIER'（auto/agsl/blur/static）"; exit 1 ;;
 esac
 
+AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
+# 启动 extra：非 auto 档位强制 glass_tier；冷启动与崩溃后回前台的每次 am start 都要带上，
+# 否则回前台的新进程会丢掉强制档位、退回系统自选（AGSL），破坏档位对照实验。
+START_EXTRA=()
+if [ "$GLASS_TIER" != "auto" ]; then START_EXTRA=(--es glass_tier "$GLASS_TIER"); fi
+
+# 唯一起包入口：冷启动 / assert_fg 回前台 / tap 后回前台都走这里，保证 extra 一致。
+launch_app() {
+  _adb shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" >/dev/null 2>&1 || true
+}
+
 OUT="$ROOT/$SHOTS_OUT"
 UI_DIR="$OUT/ui"
 MANIFEST="$OUT/manifest.tsv"
@@ -297,7 +308,7 @@ assert_fg() {
     pkg="$(fg_pkg)"
     if [ "$pkg" = "$PACKAGE" ]; then return 0; fi
     echo "[shots] WARN: 前台包='$pkg'（期望 $PACKAGE），第 $((tries+1)) 次回前台"
-    _adb shell am start -W -n "$AM_COMPONENT" >/dev/null 2>&1 || true
+    launch_app
     sleep "$SETTLE"
     dump_xml
     tries=$((tries+1))
@@ -324,7 +335,7 @@ tap_at() {
   local pkg; pkg="$(fg_pkg)"
   if [ "$pkg" != "$PACKAGE" ]; then
     echo "[shots] WARN: tap 后前台='$pkg'，疑似误触手势区 / 被退出；回前台"
-    _adb shell am start -W -n "$AM_COMPONENT" >/dev/null 2>&1 || true
+    launch_app
     sleep "$SETTLE"
     dump_xml
     return 1
@@ -614,13 +625,15 @@ main() {
   _adb shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
   wait_device_stable || return 1
 
-  AM_COMPONENT="${PACKAGE}/${ACTIVITY}"
-  START_EXTRA=()
-  if [ "$GLASS_TIER" != "auto" ]; then START_EXTRA=(--es glass_tier "$GLASS_TIER"); fi
   echo "[shots] am start -n $AM_COMPONENT ${START_EXTRA[*]:-}"
   _adb shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" | tee "$OUT/start.txt"
   sleep 8
   _adb shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; return 1; }
+
+  # 档位 extra 落地核对：从 top activity 的 Intent 里回捞 glass_tier，证明强制档确实进了进程
+  # （不只看本地 env）。进程已死时该转储可能为空，如实记录。
+  _adb shell dumpsys activity top 2>/dev/null | grep -i "glass_tier" | tr -d '\r' > "$OUT/intent.txt" || true
+  echo "[shots] intent glass_tier probe: $(cat "$OUT/intent.txt" 2>/dev/null || echo '<empty>')"
 
   dismiss_permission_dialog
 

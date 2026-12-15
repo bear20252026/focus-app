@@ -20,9 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # auto：按系统版本自选档位（API 34 → AGSL）；static：强制复现 <31 降级档，
-        # 核验自绘白罩 + 1dp 亮暗描边 + 高光带，禁止纯灰块。
-        glass-tier: [auto, static]
+        # 玻璃档位判别实验轮：只跑 static 单档（强制 extra glass_tier=static），
+        # 对照首轮 auto/static 同位置崩溃，判断崩溃是否随玻璃档位变化。
+        # 结论落档后恢复 [auto, static]。
+        glass-tier: [static]
 
     env:
       GLASS_TIER: ${{ matrix.glass-tier }}
