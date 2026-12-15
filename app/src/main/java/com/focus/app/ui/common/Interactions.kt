@@ -144,14 +144,18 @@ internal fun BubbleOverlay(
     panel: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(scrim)
-                .pointerInput(Unit) {
-                    detectTapGestures { onDismiss() }
-                },
-        )
+        // 遮罩只在面板可见时挂载：关闭态既不绘制灰罩，也不挂触点拦截；
+        // 若遮罩常驻，不可见气泡仍会留一个全尺寸 matchParentSize 层吃掉下层点击。
+        if (visible) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(scrim)
+                    .pointerInput(Unit) {
+                        detectTapGestures { onDismiss() }
+                    },
+            )
+        }
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(anchor),
