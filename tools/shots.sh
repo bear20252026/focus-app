@@ -266,6 +266,8 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
     d = re.search(r'content-desc="([^"]*)"', tag)
     nodes.append((t.group(1) if t else "", d.group(1) if d else ""))
 for tok in tokens:
+    if not tok:
+        continue
     for text, desc in nodes:
         if tok in text or tok in desc:
             sys.exit(0)
@@ -825,7 +827,9 @@ main() {
     tap_node2 "返回" "Back" || true
     sleep "$SETTLE_OVERLAY"
     dump_xml
-    if ! _py_has "$STATE_XML" "任务" "Tasks"; then
+    # 总览判据用四色卡标签（即将到期/Due soon），不用底栏「任务」标签：
+    # 子页灰罩残留时底栏标签仍在 dump 里，会误判已回总览。
+    if ! _py_has "$STATE_XML" "即将到期" "Due soon"; then
       echo "[shots] 返回后不在任务总览，am start 回主入口后重进任务"
       go_home
       scroll_to_top
@@ -844,7 +848,8 @@ main() {
   scroll_to_top
   tap_node2 "活动" "Activity" || true
   sleep "$SETTLE_OVERLAY"
-  shot "activity-top" "每日目标" "Daily goal" "今天" "Today"
+  # 注意：不用「今天/Today」做二级 needle——子页副标题「今天到期或已逾期」会造成子串误命中。
+  shot "activity-top" "每日目标" "Daily goal"
 
   shot_zoom "act-topbar" "每日目标" 228 56 140 46 3.0 \
     "活动页顶栏胶囊放大（$GLASS_TIER 档）"
