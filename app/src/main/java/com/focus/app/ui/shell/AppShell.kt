@@ -150,7 +150,10 @@ internal fun AppShell(
         GlassConfig.applyBackdropFromSystemProperty()
         // 诊断探针：把解析后的档位 / 采样开关落地到文件与 logcat，供 CI 对照确认通道确实生效
         // （不靠 manifest 自述）。字段名 glass-diag；只读诊断，不影响布局与绘制。
-        val diag = "tier=${GlassConfig.forceTier} backdropDisabled=${GlassConfig.backdropDisabled} keys=${extras?.keySet()}"
+        val extraMap = extras?.let { b ->
+            b.keySet().joinToString(",") { "$it=〈${b.get(it)}〉" }
+        } ?: "<null>"
+        val diag = "tier=${GlassConfig.forceTier} backdropDisabled=${GlassConfig.backdropDisabled} extras=$extraMap"
         runCatching { FileStore(ctx).putString("glass-diag", diag) }
         android.util.Log.i("GlassDiag", diag)
     }

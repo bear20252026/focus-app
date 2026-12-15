@@ -205,10 +205,11 @@ object GlassConfig {
      * 取值 `off` 禁用采样；`on` / 空 / null 恢复；无法识别保持现状。返回解析后实际开关。
      */
     fun applyBackdropFromSystemProperty(prop: String = PROP_BACKDROP_KEY): Boolean {
-        val raw = readSystemProperty(prop)?.trim()?.lowercase()
+        val raw = readSystemProperty(prop)?.trim()?.lowercase() ?: return backdropDisabled
+        // 未设置（空 / null）不得覆盖 Intent 通道已置位的状态；只有显式 on 才恢复。
         backdropDisabled = when (raw) {
             "off" -> true
-            "on", "", "null" -> false
+            "on" -> false
             else -> backdropDisabled
         }
         return backdropDisabled
