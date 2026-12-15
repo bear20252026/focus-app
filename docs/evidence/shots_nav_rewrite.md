@@ -85,7 +85,7 @@
 
 **判断**：崩溃发生在引导完成、进入主页面（Dashboard 为首屏 tab）的渲染阶段；auto / static 两个
 玻璃档位都崩，说明不是单一 blur 路径触发。具体是哪个 Composable 的 RenderNode 层级过深 / 几何
-异常，tombstone 无 App 符号，需 UI 侧在带符号栈的环境下复现定位（见 §9）。
+异常，tombstone 无 App 符号，需 UI 侧在带符号栈的环境下复现定位（见 §8、§9.6）。
 
 ## 5. 逐图核对表（auto 档；montage 见 `nav-r1/auto-montage.png`）
 
@@ -185,11 +185,106 @@
    但可在 harness 里补一条崩溃弹窗（`keeps stopping`）关闭动作，便于回前台重试。
 5. 参考视频未就位，首页比例项待视频补齐后比对。
 
-## 9. 改动边界声明
+## 9. 玻璃档位判别实验（第 2 轮，static 单档）
 
-- 本分支只改 `tools/shots.sh`（commit `a6fed08`，分支 `feat/shots-nav`）；未改
-  `app/src`、`core/`、`res/`、`build.gradle.kts`、其它 `tools/*.py`；`.github/workflows/shots.yml`
-  未改。
+### 9.1 实验目的与做法
+
+待回答的问题：**进主界面即崩溃，是不是 `com.kyant.backdrop` 的 `drawBackdrop` 渲染环造成的？**
+`prepareTreeImpl` 512 帧自我递归通常指向渲染节点图成环（自引用），而非单纯布局深。本轮不改动
+`app/src`，只通过启动 Intent extra 把玻璃档位强制降到 `static`，单档跑一轮 CI 对照：
+
+- 工作流 dispatch `ref=feat/shots-nav`；matrix 临时收成 `glass-tier: [static]`（workflow_dispatch
+  无 inputs，只能改 matrix 控档）。
+- 启动命令：`am start -W -n com.focus.app/.MainActivity --es glass_tier static`。
+  本轮脚本补了一处加固：冷启动 / `assert_fg` 回前台 / tap 后回前台三条路径统一走 `launch_app()`，
+  每次 `am start` 都带上 `glass_tier` extra（原先回前台重起不带 extra，新进程会退回系统自选 AGSL，
+  破坏档位对照）。另新增 `intent.txt`：启动后从 `dumpsys activity top` 回捞 `glass_tier` 行核对落地。
+
+| 轮次 | run id | artifact | sha | 结论 |
+|---|---|---|---|---|
+| 第 2 轮 | 49448381054 | id 16839035167 `emulator-shots-static`（5.47 MB） | f7deefa | **failure** |
+
+### 9.2 结论：static 档**仍崩**，崩溃不随玻璃档位变化
+
+- `crash-buffer.txt`：**99 次** `Fatal signal 11 (SIGSEGV), code 2 (SEGV_ACCERR)`，线程全部是
+  `RenderThread`，进程 `com.focus.app`；签名与首轮逐字一致：
+  `Cause: stack pointer is not in a rw map; likely due to stack overflow.`，backtrace 全部落在
+  `libhwui.so RenderNode::prepareTreeImpl` 自递归（每崩约 512 帧），**0 帧**非 libhwui/libc 的 App `.so`
+  符号；无 Java / Kotlin 异常栈。
+- 三轮同型崩溃计数对照：首轮 auto 99 次、首轮 static 102 次、本轮 static 99 次。
+- 首块 tombstone：进程 uptime 42s；设备时钟 2:51 引导正常，`FATAL.txt` 首条 not-on-page 在
+  02:52:13（dashboard），前台已是 `com.google.android.dialer`。
+- **04-dashboard 及之后仍是崩溃 / 拨号器**：04 帧是 03 完成态残影（同 md5 `7c397a03…`，DUPLICATE）；
+  05–20 前台全部 `com.google.android.dialer`，未截到任何 Dashboard / 任务 / 活动 / 添加页真实画面。
+- `gfxinfo.txt`：`No process found for: com.focus.app`；`errors.txt` 无 `AndroidRuntime` / Compose
+  measure 异常 / App 自身崩溃文件。
+
+### 9.3 本轮有效 / 无效 / 不可达数字（static 单档）
+
+口径与 §6 一致；20 个出图帧 + 10 个未出图步骤。
+
+| 类别 | 数量 | 明细 |
+|---|---|---|
+| 有效图 | 3 | 01 选色、02 选图标、03 引导完成态（均在 `com.focus.app`） |
+| 无效图 | 17 | 04 完成态残影；05/13 两张落空 zoom；06–12、14–20 拨号器画面（含多张 DUPLICATE） |
+| 未出图（不可达） | 10 | 与 §6.3 同一批：share-ring / progress / month、add-kind-menu / short / long、
+  add-wheel-start / end、add-discard、timer-sheet；全部被前置崩溃阻断 |
+
+**逐图所见（本轮本人打开看过的帧）**：
+
+| 文件 | 图里实际看到什么 | 判定 |
+|---|---|---|
+| 01-onboarding-color | 弧形蓝头；12 色 3 列；右上「跳过」；底部「下一步」胶囊完整；分页圆点 1/3 | 有效（hit=1，fg=focus） |
+| 02-onboarding-icon | 三枚圆形图标候选（左枚选中描边）；「更多选项可在设置中找到。」；「下一步」胶囊完整 | 有效（hit=1，fg=focus） |
+| 03-onboarding-done | 蓝色对勾圆；「设置完成」；「现在，让我们开始专注吧！」；底部「打开 Focus」胶囊 | 画面真实有效；manifest hit=0（dump 时刻断言未命中），并与 04 同 md5 |
+| 04-dashboard | 与 03 同一完成态残影，未出现 Dashboard；dump 层级已是拨号器 | 无效（进主页面前后崩溃） |
+| 09-tasks-all | 拨号器：「Search contacts & places」搜索条、人物插画、「Add a favorite」、底栏
+  Favorites/Recents/Contacts/Voicemail | 无效（前台非本包） |
+| 18-add-default | 同上拨号器画面 | 无效（前台非本包） |
+| 20-year-overview | 同上拨号器画面 | 无效（前台非本包） |
+
+其余拨号器帧：06、18 已直接打开确认；07=08、11=12、16=17 同 md5（`duplicates.txt`）；05/13 为
+裁剪落空的 zoom 帧。未打开的帧没有写成通过。
+
+### 9.4 解释力边界（本轮结论不能外推到哪里）
+
+**STATIC 档并没有禁用 backdrop 录制 / 采样**，本轮只摘掉了 BLUR / LENS 两个效果算子：
+
+- `Glass.kt:268-270`：`AGSL/BLUR → COLOR_FILTER+BLUR+LENS`，`STATIC → COLOR_FILTER`；
+  STATIC 仍保留 COLOR_FILTER，即仍对身后采样画面染色透出。
+- `Glass.kt:369-395`：只要 `source != null && !GlassConfig.panicDisabled`，无论档位都走
+  `Modifier.drawBackdrop(...)`；档位只影响 effects 里挂不挂 `blur()` / `lens()`。
+- `AppShell.kt:163`：`Modifier.layerBackdrop(backdrop)` 无条件包住内容层，backdrop 录制始终存在。
+- 熔断 `panicDisabled` 只在上次 App 侧崩溃文本命中 `Corner size in Px` / `drawBackdrop` /
+  `GlassSurface` / `Glass.kt` 时置位（`Glass.kt:206-236`）；本轮是 RenderThread 原生 SIGSEGV，
+  不写 App 崩溃文件，熔断未触发，backdrop 一路保持启用。
+
+因此「static 仍崩」只能说明：**崩溃不是 BLUR / LENS 算子单独触发的**；它**不能**证明 backdrop
+录制 / 采样环本身无关。首轮 static job 同样带 `glass_tier=static` extra 且在同位置崩溃，与本轮互证。
+
+### 9.5 blur 档对照（推断，未实测）
+
+按约束本轮只跑 static 一档，未再跑 blur。`glassOps` 把 AGSL 与 BLUR 归为同一算子组
+（`COLOR_FILTER+BLUR+LENS`，`Glass.kt:269`）；首轮 auto 在 API 34 走 AGSL 已同型崩溃，据此
+**推断** blur 档极可能同崩——此条为推断，不是实测结论。
+
+### 9.6 下一步判断
+
+1. 现有证据不支持「单一 blur 路径触发」，但 **backdrop 成环嫌疑尚未被排除**：STATIC 仍录
+   layerBackdrop、仍 drawBackdrop 采样。要把 backdrop 这条路判死，需要一次**真正摘掉采样**的对照
+   （源码侧临时置 `panicDisabled=true` 或注释 `layerBackdrop` / `drawBackdrop`，本轮未改 app/src）。
+2. 若摘 backdrop 后仍在 Dashboard 首屏栈溢出，则倾向**布局层级过深 / 0 或无限约束**导致的
+   RenderNode 树过深，而非节点自引用环；需在带符号栈的环境抓 hwui 之上的 App 帧定位具体 Composable。
+3. `intent.txt` 为空：`dumpsys activity top` 在进程已崩溃时未回捞到 extra 行；`start.txt` 仅能确认
+   `(has extras)`，env 记录 `glass_tier: static`。extra 的**取值**未能从运行进程独立回读，此项存疑，
+   不影响「static 同位置崩溃」的画面 / 崩溃栈结论。
+
+## 10. 改动边界声明
+
+- 第 1 轮只改 `tools/shots.sh`（commit `a6fed08`）；第 2 轮判别实验改 `tools/shots.sh`
+  （commit `f7deefa`：`launch_app` 统一带 extra、补 `intent.txt` 探测）与
+  `.github/workflows/shots.yml`（matrix 临时收 static 单档，实验结论落档后恢复 `[auto, static]`）。
+  未改 `app/src`、`core/`、`res/`、`build.gradle.kts`、其它 `tools/*.py`。
 - 未 push main、未 merge、未 force / reset / stash。
-- 报告中所有「无效 / 不可达」均可在 `nav-r1/` 的 manifest、FATAL、crash-buffer 中复核；
+- 报告中所有「无效 / 不可达」均可在 `nav-r1/`、`nav-r2/` 的 manifest、FATAL、crash-buffer 中复核；
   未打开看过的帧没有写成通过。
