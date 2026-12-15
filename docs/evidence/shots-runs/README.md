@@ -9,3 +9,5 @@
 | R2 | 49570892051 | 4fc13da | emulator-shots-auto（3.81 MB） |
 
 对照结论见上层目录 `../shots_coverage.md`。
+| R3 | 49576229611 | 30128ed | emulator-shots-auto（5.90 MB，integrate/r16） |
+| R4 | 49581708915 | 5ec6204 | emulator-shots-auto/static（main，双档） |
