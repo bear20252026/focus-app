@@ -1,0 +1,25 @@
+[15:16:34] not-on-page | tasks-due | 期望文案 即将到期 Due soon 未在层级中命中
+[15:16:58] not-on-page | tasks-all | 期望文案 全部任务 All tasks 未在层级中命中
+[15:17:21] not-on-page | tasks-done | 期望文案 已完成 Done 未在层级中命中
+[15:17:45] not-on-page | tasks-deleted | 期望文案 已删除 Deleted 未在层级中命中
+[15:18:07] not-on-page | activity-mid | 期望文案 概要 Summary 未在层级中命中
+[15:18:09] mismatch | 顶栏 设置 | 节点未出现（0 次，期望 1）
+[15:18:09] mismatch | 顶栏 日历 | 节点未出现（0 次，期望 1）
+[15:18:09] mismatch | 顶栏 分享 | 节点未出现（0 次，期望 1）
+[15:18:09] mismatch | 顶栏 添加 | 节点未出现（0 次，期望 1）
+[15:18:09] mismatch | 顶栏 更多 | 节点未出现（0 次，期望 1）
+[15:18:12] not-on-page | activity-topbar | 期望文案 概要 Summary 未在层级中命中
+[15:18:15] not-on-page | activity-bottom | 期望文案 时间线 Timeline 未在层级中命中
+[15:18:32] not-on-page | share-quote | 期望文案 分享活动 Share activity 未在层级中命中
+[15:18:32] not-on-page | share | 分享 sheet 未打开
+[15:18:45] not-on-page | add-default | 期望文案 添加 Add 未在层级中命中
+[15:18:55] not-on-page | add-kind-menu | 类型行「Focus」未定位到，菜单未展开
+[15:18:57] not-on-page | add-wheel-start | 期望文案 添加 Add 未在层级中命中
+[15:18:57] mismatch | add-wheel-start | 开始滚轮未展开（两位数字节点 < 4）
+[15:18:58] not-on-page | add-wheel-end | 未定位到结束时间胶囊
+[15:19:11] not-on-page | add-discard | 拖拽打脏后「放弃更改/Discard changes」胶囊未出现
+[15:19:24] not-on-page | timer-sheet | 期望文案 计时器 Timer 未在层级中命中
+[15:19:39] not-on-page | settings-top | 期望文案 设置 Settings 未在层级中命中
+[15:19:42] not-on-page | settings-mid | 期望文案 通用 General 时段 Session 未在层级中命中
+[15:19:46] not-on-page | settings-bottom | 期望文案 隐私 Privacy 关于 About 未在层级中命中
+[15:20:18] not-on-page | year-overview | 期望文案 专注时间 Focus time 活跃 Active 本年度还没有专注记录 No focus records this year 未在层级中命中
