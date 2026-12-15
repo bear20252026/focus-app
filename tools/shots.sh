@@ -129,34 +129,80 @@ disable_animations() {
   echo "[shots] 动画缩放已置 0（失败不致命）"
 }
 
-# ---- 设备几何 ----------------------------------------------------------------
-wait_device_stable || exit 1
-disable_animations
-_adb shell wm density 420 2>/dev/null || true
+# ---- 设备环境：locale / 密度 / 尺寸（必须在 App 冷启动之前设好） ----------------
+# 回读 wm size / wm density。输出形如：
+#   Physical size: 1080x1920 / Override size: 1080x1920
+#   Physical density: 160    / Override density: 420
+# 旧版只 grep 第一个数字，会把 Physical 160 当成实测值，覆盖项 420 被误报成未生效。
+_wm_readback() {
+  local size_raw dens_raw
+  size_raw="$(_adb shell wm size 2>/dev/null | tr -d '\r')"
+  dens_raw="$(_adb shell wm density 2>/dev/null | tr -d '\r')"
+  WM_SIZE="$(echo "$size_raw" | grep -oE '[0-9]+x[0-9]+' | head -1)"
+  WM_DENSITY_OVERRIDE="$(echo "$dens_raw" | sed -n 's/^Override density: *//p' | grep -oE '[0-9]+' | head -1)"
+  WM_DENSITY_PHYS="$(echo "$dens_raw" | sed -n 's/^Physical density: *//p' | grep -oE '[0-9]+' | head -1)"
+}
 
-WM_SIZE="$(_adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -1)"
-WM_DENSITY="$(_adb shell wm density 2>/dev/null | grep -oE '[0-9]+' | head -1)"
-PHYS_W="${WM_SIZE%x*}"
-PHYS_H="${WM_SIZE#*x}"
-DENSITY="${WM_DENSITY:-160}"
-SCALE="$(awk -v d="$DENSITY" 'BEGIN{printf "%.6f", d/160}')"
+# 应用设备环境：locale 置 zh-CN（失败不硬等，走双语兜底）→ 尺寸/密度下发并回读复核。
+# 密度变更会让已在前台的 App 重新布局，故必须在任何 am start 冷启动之前完成。
+apply_device_env() {
+  wait_device_stable || exit 1
+  disable_animations
 
-LOCALE_PERSIST="$(_adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
-LOCALE_RO="$(_adb shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
+  # --- locale：先尝试系统属性置 zh-CN；未生效则脚本侧全部 needle 中英双语兜底 ---
+  _adb shell setprop persist.sys.locale zh-CN 2>/dev/null || true
+  _adb shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
+  wait_device_stable || true
+  LOCALE_PERSIST="$(_adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+  LOCALE_RO="$(_adb shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
+  case "$LOCALE_PERSIST" in
+    zh*) LOCALE_OK=1 ;;
+    *) LOCALE_OK=0 ;;
+  esac
 
-{
-  echo "wm size: $WM_SIZE"
-  echo "wm density: $WM_DENSITY"
-  echo "screen: ${PHYS_W}x${PHYS_H}"
-  echo "locale(persist): $LOCALE_PERSIST"
-  echo "locale(ro.product): $LOCALE_RO"
-  echo "package: $PACKAGE"
-  echo "activity: $ACTIVITY"
-  echo "glass_tier: $GLASS_TIER"
-  echo "glass_extra: ${GLASS_EXTRA:-}"
-} > "$OUT/device.txt"
+  # --- 尺寸 / 密度：下发后回读确认；不达标先 reset 再重设一次 ---
+  _adb shell wm size 1080x1920 2>/dev/null || true
+  _adb shell wm density 420 2>/dev/null || true
+  sleep 1
+  _wm_readback
 
-echo "[shots] device ${PHYS_W}x${PHYS_H} density=${DENSITY} scale=${SCALE} glass_tier=${GLASS_TIER} glass_extra='${GLASS_EXTRA:-}'"
+  if [ "$WM_DENSITY_OVERRIDE" != "420" ]; then
+    echo "[shots] 密度回读 override=$WM_DENSITY_OVERRIDE（期望 420）；reset 后重设一次"
+    _adb shell wm density reset 2>/dev/null || true
+    sleep 1
+    _adb shell wm density 420 2>/dev/null || true
+    sleep 1
+    _wm_readback
+  fi
+
+  PHYS_W="${WM_SIZE%x*}"; PHYS_H="${WM_SIZE#*x}"
+  DENSITY="${WM_DENSITY_OVERRIDE:-$WM_DENSITY_PHYS:-160}"
+  SCALE="$(awk -v d="$DENSITY" 'BEGIN{printf "%.6f", d/160}')"
+
+  {
+    echo "wm size: $WM_SIZE"
+    echo "wm density(physical): $WM_DENSITY_PHYS"
+    echo "wm density(override): $WM_DENSITY_OVERRIDE"
+    echo "screen: ${PHYS_W}x${PHYS_H}"
+    echo "locale(persist): $LOCALE_PERSIST"
+    echo "locale(ro.product): $LOCALE_RO"
+    if [ "$LOCALE_OK" -eq 1 ]; then
+      echo "locale_effective: yes"
+      echo "locale_note: 系统 locale 已置 zh-CN"
+    else
+      echo "locale_effective: no"
+      echo "locale_note: locale 未生效，回退英文匹配（脚本 needle 中英双语）"
+    fi
+    echo "package: $PACKAGE"
+    echo "activity: $ACTIVITY"
+    echo "glass_tier: $GLASS_TIER"
+    echo "glass_extra: ${GLASS_EXTRA:-}"
+  } > "$OUT/device.txt"
+
+  echo "[shots] device ${PHYS_W}x${PHYS_H} density(override)=$DENSITY physical=$WM_DENSITY_PHYS scale=$SCALE locale_ok=$LOCALE_OK glass_tier=$GLASS_TIER"
+}
+
+apply_device_env
 
 # =============================================================================
 # dump 驱动导航基础层
@@ -379,6 +425,59 @@ tap_xy() {
   tap_at "$x" "$y" "$reason"
 }
 
+# 双语定位：先按中文 needle，未命中再按英文 needle。$1=zh $2=en $3=重试(可选)。
+# locale 未生效时 App 可能整体渲染英文；两条 needle 任一命中即可继续导航。
+tap_node2() {
+  local zh="$1" en="$2" tries="${3:-2}"
+  if tap_node "$zh" "$tries"; then return 0; fi
+  echo "[shots] 中文 '$zh' 未命中，尝试英文 '$en'"
+  tap_node "$en" "$tries"
+}
+
+# 回主入口：冷启/崩溃/返回失联后 am start 回前台，再重导航。
+go_home() {
+  launch_app
+  sleep "$SETTLE"
+  dismiss_permission_dialog
+  dump_xml
+}
+
+# 时间滚轮结构断言：滚轮展开时是两列两位数字（00–23 / 00–59），可见行 ≥4 个两位数节点；
+# 滚轮无文本标签，不能靠文案断言，用两位数节点个数做结构判定。
+_wheel_present() {
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+n = 0
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    t = re.search(r'text="([^"]*)"', m.group(0))
+    if t and re.fullmatch(r'\d{2}', t.group(1)):
+        n += 1
+sys.exit(0 if n >= 4 else 1)
+PYEOF
+}
+
+# 计时胶囊时钟断言：存在任一 HH:MM 文本节点即命中（合并态胶囊时钟）。
+_py_clock_present() {
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    t = re.search(r'text="([^"]*)"', m.group(0))
+    if t and re.fullmatch(r'\d{1,2}:\d{2}', t.group(1)):
+        sys.exit(0)
+sys.exit(1)
+PYEOF
+}
+
+# content-desc 双语计数：$1=zh $2=en，返回命中总数（两个描述任一即算该控件）。
+_count_desc_bi() {
+  local zh="$1" en="$2" z e
+  z="$(_py_count_desc "$zh")"
+  e="$(_py_count_desc "$en")"
+  echo $(( z + e ))
+}
+
 swipe_px() {
   local x1="$1" y1="$2" x2="$3" y2="$4" dur="${5:-300}"
   # 起终点都避开底部手势区。
@@ -396,20 +495,20 @@ assert_screen() {
 # 守卫 BACK：仅当 dump 确证弹层特征 token 存在才发一次 BACK；发完再 dump 确认关闭。
 # 引导页 / tab 页 / 全屏主页面禁止调用本函数。
 guard_back() {
-  local token="$1"
+  local zh="$1" en="$2"
   dump_xml
-  if _py_has "$STATE_XML" "$token"; then
-    echo "[shots] BACK 关闭已确证弹层（$token）"
+  if _py_has "$STATE_XML" "$zh" "$en"; then
+    echo "[shots] BACK 关闭已确证弹层（$zh / $en）"
     _adb shell input keyevent 4
     sleep 0.4
     dump_xml
-    if _py_has "$STATE_XML" "$token"; then
-      echo "[shots] WARN: BACK 后弹层 '$token' 仍在"
+    if _py_has "$STATE_XML" "$zh" "$en"; then
+      echo "[shots] WARN: BACK 后弹层 '$zh' 仍在"
       return 1
     fi
     return 0
   fi
-  echo "[shots] 弹层未打开（'$token' 不可见），跳过 BACK"
+  echo "[shots] 弹层未打开（'$zh' 不可见），跳过 BACK"
   return 1
 }
 
@@ -558,29 +657,32 @@ PYEOF
 assert_activity_topbar_single() {
   local desc want got item
   dump_xml
-  if ! _py_has "$STATE_XML" "每日目标" "今天"; then
+  if ! _py_has "$STATE_XML" "每日目标" "Daily goal" "今天" "Today"; then
     echo "[shots] 不在活动页，尝试导航回「活动」"
-    tap_node "活动" || true
+    tap_node2 "活动" "Activity" || true
     sleep "$SETTLE"
     dump_xml
   fi
-  if ! _py_has "$STATE_XML" "每日目标" "今天"; then
-    fatal_record "not-on-page" "activity-topbar" "导航后仍不在活动页（无「每日目标/今天」）；跳过双顶栏断言"
+  if ! _py_has "$STATE_XML" "每日目标" "Daily goal" "今天" "Today"; then
+    fatal_record "not-on-page" "activity-topbar" "导航后仍不在活动页（无「每日目标/Today」）；跳过双顶栏断言"
     return 0
   fi
 
   local mismatch=0
-  for item in 设置 日历 分享 添加 更多; do
-    got="$(_py_count_desc "$item")"
+  local pairs="设置|Settings 日历|Calendar 分享|Share 添加|Add 更多|More"
+  local pair zh en got
+  for pair in $pairs; do
+    zh="${pair%|*}"; en="${pair#*|}"
+    got="$(_count_desc_bi "$zh" "$en")"
     if [ "$got" != "1" ]; then
       if [ "$got" = "0" ]; then
-        fatal_record "mismatch" "顶栏 $item" "节点未出现（0 次，期望 1）"
+        fatal_record "mismatch" "顶栏 $zh" "节点未出现（0 次，期望 1）"
       else
-        fatal_record "mismatch" "顶栏 $item" "出现 $got 次（期望 1）；疑似第二套顶栏"
+        fatal_record "mismatch" "顶栏 $zh" "出现 $got 次（期望 1）；疑似第二套顶栏"
       fi
       mismatch=1
     else
-      echo "[shots] 顶栏节点 desc='$item' ×$got"
+      echo "[shots] 顶栏节点 desc='$zh'/'$en' ×$got"
     fi
   done
   [ "$mismatch" -ne 0 ] && echo "[shots] 顶栏存在不符项（已记入 FATAL.txt，继续）"
@@ -595,7 +697,7 @@ capture_tab_sequence() {
   _adb shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_glass_tab.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 0.6
-  tap_node "任务" || true
+  tap_node2 "任务" "Tasks" || true
   sleep 2.4
   wait "$rec" 2>/dev/null || true
   _adb pull /sdcard/_glass_tab.mp4 "$vid" >/dev/null 2>&1 || true
@@ -628,9 +730,7 @@ main() {
 
   _adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
-  _adb shell setprop persist.sys.locale zh-CN 2>/dev/null || true
-  _adb shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
-  wait_device_stable || return 1
+  # locale / 密度 / 尺寸已在 apply_device_env() 冷启动前完成，这里不再重复置属性。
 
   echo "[shots] am start -n $AM_COMPONENT ${START_EXTRA[*]:-}"
   _adb shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" | tee "$OUT/start.txt"
@@ -649,88 +749,111 @@ main() {
 
   dismiss_permission_dialog
 
-  # ===== 一、引导三步：选颜色 → 下一步 → 选图标 → 下一步 → 完成 =====
-  shot "onboarding-color" "选择你的颜色"
+  # ===== 一、引导三屏：选颜色 → 下一步 → 选图标 → 下一步 → 完成 =====
+  shot "onboarding-color" "选择你的颜色" "Choose your color"
 
-  if tap_node "下一步"; then
-    assert_screen "选择你的应用图标" || true
-    shot "onboarding-icon" "选择你的应用图标"
+  if tap_node2 "下一步" "Next"; then
+    assert_screen "选择你的应用图标" "Choose your app icon" || true
+    shot "onboarding-icon" "选择你的应用图标" "Choose your app icon"
     # 选中一枚图标候选（desc=应用图标选项），再前进到完成态。
-    tap_node "应用图标选项" || true
-    if tap_node "下一步"; then
-      assert_screen "设置完成" || true
-      shot "onboarding-done" "设置完成"
-      tap_node "打开 Focus" || true
+    tap_node "应用图标选项" || tap_node "App icon option" || true
+    if tap_node2 "下一步" "Next"; then
+      assert_screen "设置完成" "All set" || true
+      shot "onboarding-done" "设置完成" "All set"
+      tap_node2 "打开 Focus" "Open Focus" || true
     else
-      fatal_record "not-on-page" "onboarding-done" "第二步「下一步」未定位到，完成态未到达"
+      fatal_record "not-on-page" "onboarding-done" "第二步「下一步/Next」未定位到，完成态未到达"
     fi
   else
-    fatal_record "not-on-page" "onboarding-icon" "第一步「下一步」未定位到（dump 文案见 diag）"
+    fatal_record "not-on-page" "onboarding-icon" "第一步「下一步/Next」未定位到（dump 文案见 diag）"
   fi
 
-  # ===== 二、仪表板 =====
+  # ===== 二、仪表板：顶态 + 滚动态各一张 =====
   assert_fg || true
-  shot "dashboard" "仪表板"
+  shot "dashboard" "仪表板" "Dashboard"
 
   shot_zoom "nav-pill" "仪表板" 22 761 276 62 3.0 \
     "底栏 pill 放大（$GLASS_TIER 档）"
 
+  # 上滑约 300dp 取滚动态（吸顶紧凑标题浮现）；断言仍在仪表板。
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
+  shot "dashboard-scrolled" "仪表板" "Dashboard"
+
   capture_tab_sequence
 
-  # ===== 三、任务总览 + 五子页 =====
-  tap_node "任务" || true
-  shot "tasks" "任务"
+  # ===== 三、任务总览（四色卡 + 已删除行 + FAB）+ 五子页 =====
+  tap_node2 "任务" "Tasks" || true
+  sleep "$SETTLE_OVERLAY"
+  # 总览一张图里要同时体现：今日/即将到期/全部/已完成四色卡 + 已删除入口行。
+  shot "tasks" "今日" "Today" "即将到期" "Due soon" "全部" "All" "已完成" "Done" "Completed" "已删除" "Deleted"
+
+  # FAB（新建任务 / New task）描述单独断言；缺记 mismatch，不静默放过。
+  local fab_cnt
+  fab_cnt="$(_count_desc_bi "新建任务" "New task")"
+  if [ "$fab_cnt" -lt 1 ]; then
+    fatal_record "mismatch" "tasks-fab" "FAB（新建任务/New task）未出现"
+  else
+    echo "[shots] FAB desc ×$fab_cnt"
+  fi
 
   # 任务页顶栏核验：仅头像圆钮；不得出现活动页专属的日历/分享/添加胶囊。
   local tasks_topbar_ok=1
   dump_xml
-  for f in 日历 分享 添加; do
+  for f in 日历 Calendar 分享 Share 添加 Add; do
     if _py_has "$STATE_XML" "$f"; then tasks_topbar_ok=0; fi
   done
   [ "$tasks_topbar_ok" -ne 1 ] && fatal_record "mismatch" "tasks-topbar" "任务页串入活动页工具钮（日历/分享/添加）"
 
-  tap_node "今日" || true
-  shot "tasks-today" "今日"
-  tap_node "返回" || true
+  # 进入任务子页并截图；返回失联时 am start 回主入口再重进任务总览（容错，不死等灰罩）。
+  nav_task_subpage() {
+    local zh_card="$1" en_card="$2" shot_name="$3" zh_title="$4" en_title="$5"
+    tap_node2 "$zh_card" "$en_card" || true
+    sleep "$SETTLE_OVERLAY"
+    shot "$shot_name" "$zh_title" "$en_title"
+    tap_node2 "返回" "Back" || true
+    sleep "$SETTLE_OVERLAY"
+    dump_xml
+    if ! _py_has "$STATE_XML" "任务" "Tasks"; then
+      echo "[shots] 返回后不在任务总览，am start 回主入口后重进任务"
+      go_home
+      tap_node2 "任务" "Tasks" || true
+      sleep "$SETTLE_OVERLAY"
+    fi
+  }
 
-  tap_node "即将到期" || true
-  shot "tasks-due" "即将到期"
-  tap_node "返回" || true
+  nav_task_subpage "今日" "Today" "tasks-today" "今日" "Today"
+  nav_task_subpage "即将到期" "Due soon" "tasks-due" "即将到期" "Due soon"
+  nav_task_subpage "全部" "All" "tasks-all" "全部任务" "All tasks"
+  nav_task_subpage "已完成" "Completed" "tasks-done" "已完成" "Done"
+  nav_task_subpage "已删除" "Deleted" "tasks-deleted" "已删除" "Deleted"
 
-  tap_node "全部" || true
-  shot "tasks-all" "全部任务"
-  tap_node "返回" || true
-
-  tap_node "已完成" || true
-  shot "tasks-done" "已完成"
-  tap_node "返回" || true
-
-  tap_node "已删除" || true
-  shot "tasks-deleted" "已删除"
-  tap_node "返回" || true
-
-  # ===== 四、活动页：初始 / 中途 / 滚到底 =====
-  tap_node "活动" || true
-  shot "activity-top" "每日目标" "今天"
+  # ===== 四、活动页：初始 / 滚 300dp（顶栏单实例断言）/ 滚到底（合并态） =====
+  tap_node2 "活动" "Activity" || true
+  sleep "$SETTLE_OVERLAY"
+  shot "activity-top" "每日目标" "Daily goal" "今天" "Today"
 
   shot_zoom "act-topbar" "每日目标" 228 56 140 46 3.0 \
     "活动页顶栏胶囊放大（$GLASS_TIER 档）"
 
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
-  shot "activity-mid" "概要"
-
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 200
-  dump_xml
+  # 滚 300dp 后取中途帧，并断言顶栏只有一套：头像×1、日历/分享/添加/更多 各×1。
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*4/10))" 300
+  shot "activity-mid" "概要" "Summary"
   assert_activity_topbar_single
-  shot "activity-topbar" "概要"
+  shot "activity-topbar" "概要" "Summary"
 
+  # 滚到底：合并态三元素（计时胶囊时钟 + 左侧圆钮 + 搜索圆钮）。时钟是唯一有文本的元素，
+  # 用 HH:MM 正则断言胶囊在；左圆钮 / 搜索圆钮无语义标签，列入报告人工核对。
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
-  shot "activity-bottom" "时间线"
+  shot "activity-bottom" "时间线" "Timeline"
+  dump_xml
+  if ! _py_clock_present; then
+    fatal_record "mismatch" "activity-merged" "合并态计时胶囊时钟（HH:MM）未出现"
+  fi
 
   # ===== 五、分享 sheet（四页 pager） =====
-  tap_node "分享" || true
-  if assert_screen "分享活动"; then
-    shot "share-quote" "全新的开始"
+  tap_node2 "分享" "Share" || true
+  if assert_screen "分享活动" "Share activity"; then
+    shot "share-quote" "全新的开始" "A fresh start"
 
     pager_step() {
       local before after
@@ -738,7 +861,7 @@ main() {
       swipe_px "$((PHYS_W*7/10))" "$((PHYS_H*45/100))" "$((PHYS_W*3/10))" "$((PHYS_H*45/100))" 350
       after="$(current_md5)"
       dump_xml
-      if ! _py_has "$STATE_XML" "分享活动"; then
+      if ! _py_has "$STATE_XML" "分享活动" "Share activity"; then
         echo "[shots] WARN: 翻页后分享 sheet 已关闭"
       elif [ "$before" = "$after" ]; then
         echo "[shots] WARN: pager 前后帧相同"
@@ -746,36 +869,37 @@ main() {
     }
 
     pager_step
-    shot "share-ring" "今天"
+    shot "share-ring" "今天" "Today"
     pager_step
-    shot "share-progress" "准备开始今天的专注之旅"
+    shot "share-progress" "准备开始今天的专注之旅" "Ready to start today's focus journey"
     pager_step
-    shot "share-month" "专注时间"
-    guard_back "分享活动" || true
+    shot "share-month" "专注时间" "Focus time"
+    guard_back "分享活动" "Share activity" || true
   else
-    shot "share-quote" "分享活动"
+    shot "share-quote" "分享活动" "Share activity"
     fatal_record "not-on-page" "share" "分享 sheet 未打开"
   fi
 
-  # ===== 六、添加活动全屏页 =====
-  tap_node "添加" || true
-  shot "add-default" "添加"
+  # ===== 六、添加活动全屏页 7 态 =====
+  tap_node2 "添加" "Add" || true
+  sleep "$SETTLE_OVERLAY"
+  shot "add-default" "添加" "Add"
 
   # 类型菜单：点类型行（初始文本 Focus）展开 KIND_MENU。
-  if tap_node "Focus"; then
-    shot "add-kind-menu" "Focus 时段"
-    # 选「短暂休息」→ 菜单关闭，类型行变为「休息」。
-    if tap_node "短暂休息"; then
-      shot "add-short" "休息"
+  if tap_node2 "Focus" "Focus"; then
+    shot "add-kind-menu" "Focus 时段" "Focus session"
+    # 选「短暂休息」→ 菜单关闭，类型行变为「休息 / Break」。
+    if tap_node2 "短暂休息" "Short break"; then
+      shot "add-short" "休息" "Break"
       # 再次展开菜单，选「长时间休息」。
-      tap_node "休息" || true
-      if tap_node "长时间休息"; then
-        shot "add-long" "长时间休息"
+      tap_node2 "休息" "Break" || true
+      if tap_node2 "长时间休息" "Long break"; then
+        shot "add-long" "长时间休息" "Long break"
       else
-        fatal_record "not-on-page" "add-long" "类型菜单中「长时间休息」未定位到"
+        fatal_record "not-on-page" "add-long" "类型菜单中「长时间休息/Long break」未定位到"
       fi
     else
-      fatal_record "not-on-page" "add-short" "菜单中「短暂休息」未定位到"
+      fatal_record "not-on-page" "add-short" "菜单中「短暂休息/Short break」未定位到"
     fi
   else
     fatal_record "not-on-page" "add-kind-menu" "类型行「Focus」未定位到，菜单未展开"
@@ -787,7 +911,10 @@ main() {
   if [ -n "$box" ]; then
     local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<< "$box"
     tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "开始日期时间胶囊"
-    shot "add-wheel-start" "添加"
+    shot "add-wheel-start" "添加" "Add"
+    if ! _wheel_present; then
+      fatal_record "mismatch" "add-wheel-start" "开始滚轮未展开（两位数字节点 < 4）"
+    fi
     # 滚轮遮罩点按关闭（遮罩 matchParentSize，点顶部中性区域；无可定位语义节点）。
     tap_xy 60 200 "关闭时间滚轮遮罩（BubbleOverlay matchParentSize onDismiss）"
   else
@@ -799,7 +926,10 @@ main() {
   if [ -n "$box" ]; then
     read -r x1 y1 x2 y2 <<< "$box"
     tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "结束日期时间胶囊"
-    shot "add-wheel-end" "添加"
+    shot "add-wheel-end" "添加" "Add"
+    if ! _wheel_present; then
+      fatal_record "mismatch" "add-wheel-end" "结束滚轮未展开（两位数字节点 < 4）"
+    fi
     tap_xy 60 200 "关闭时间滚轮遮罩（BubbleOverlay matchParentSize onDismiss）"
   else
     fatal_record "not-on-page" "add-wheel-end" "未定位到结束时间胶囊"
@@ -807,37 +937,51 @@ main() {
 
   # 放弃更改：时间线横向拖拽打脏，再点左上关闭钮，弹出「放弃更改」胶囊。
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2+40))" "$((PHYS_H*3/4))" 200
-  tap_node "关闭" || true
-  if assert_screen "放弃更改"; then
-    shot "add-discard" "放弃更改"
+  tap_node2 "关闭" "Close" || true
+  if assert_screen "放弃更改" "Discard changes"; then
+    shot "add-discard" "放弃更改" "Discard changes"
     # 放弃胶囊已确证打开：发一次 BACK 退出添加页（BackHandler 收栈），发完校验回上一层。
-    guard_back "放弃更改" || true
+    guard_back "放弃更改" "Discard changes" || true
   else
-    fatal_record "not-on-page" "add-discard" "拖拽打脏后「放弃更改」胶囊未出现"
+    fatal_record "not-on-page" "add-discard" "拖拽打脏后「放弃更改/Discard changes」胶囊未出现"
   fi
 
-  # ===== 七、计时器面板 =====
+  # ===== 七、计时器面板全屏 =====
+  # 先回到活动 tab：添加页隐藏底部簇，胶囊圆点不可见；回 tab 后再定位「更多」圆点。
+  tap_node2 "活动" "Activity" || true
+  sleep "$SETTLE_OVERLAY"
   dump_xml
   box="$(_py_dots_after_clock)"
   if [ -n "$box" ]; then
     read -r x1 y1 x2 y2 <<< "$box"
     tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "计时胶囊更多圆点（结构定位：时钟右侧首个 clickable）"
-    shot "timer-sheet" "计时器"
-    guard_back "计时器" || true
+    shot "timer-sheet" "计时器" "Timer"
+    guard_back "计时器" "Timer" || true
   else
     fatal_record "not-on-page" "timer-sheet" "未定位到计时胶囊更多圆点（时钟右侧无 clickable 节点）"
   fi
 
-  # ===== 八、设置页 =====
-  tap_node "设置" || true
-  shot "settings" "设置"
-  tap_node "关闭" || true
+  # ===== 八、设置页：上 / 中 / 下三帧 =====
+  tap_node2 "设置" "Settings" || true
+  sleep "$SETTLE_OVERLAY"
+  shot "settings-top" "设置" "Settings"
+
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+  shot "settings-mid" "通用" "General" "时段" "Session"
+
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+  shot "settings-bottom" "隐私" "Privacy" "关于" "About"
+  tap_node2 "关闭" "Close" || true
 
   # ===== 九、年度概览 =====
-  tap_node "活动" || true
-  tap_node "全部" || true
-  shot "year-overview" "年" "月度活动"
-  guard_back "月度活动" || true
+  tap_node2 "活动" "Activity" || true
+  sleep "$SETTLE_OVERLAY"
+  # 时间线卡「全部 / All」尾钮进年度概览；先上滑确保尾钮在视口内。
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
+  tap_node2 "全部" "All" || true
+  sleep "$SETTLE_OVERLAY"
+  shot "year-overview" "专注时间" "Focus time" "活跃" "Active" "本年度还没有专注记录" "No focus records this year"
+  guard_back "专注时间" "Focus time" || true
 
   # ---- 性能采样（gfxinfo） ----
   _adb shell dumpsys gfxinfo "$PACKAGE" > "$OUT/gfxinfo.txt" 2>/dev/null || true
@@ -923,7 +1067,7 @@ capture_push_sequence() {
   _adb shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_b_push.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 0.6
-  tap_node "设置" || true
+  tap_node2 "设置" "Settings" || true
   sleep 2.4
   wait "$rec" 2>/dev/null || true
   _adb pull /sdcard/_b_push.mp4 "$vid" >/dev/null 2>&1 || true
@@ -943,7 +1087,7 @@ capture_sheet_drag() {
   _adb shell screenrecord --time-limit 3 --size 1080x2400 /sdcard/_b_sheet.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 0.6
-  tap_node "分享" || true
+  tap_node2 "分享" "Share" || true
   sleep 1.2
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/3))" "$((PHYS_W/2))" "$((PHYS_H*2/3))" 280
   sleep 1.6
