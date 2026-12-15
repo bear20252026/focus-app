@@ -1,0 +1,9 @@
+wm size: 1080x1920
+wm density: 160
+screen: 1080x1920
+locale(persist): 
+locale(ro.product): en-US
+package: com.focus.app
+activity: .MainActivity
+glass_tier: auto
+glass_extra: --es glass_backdrop off

@@ -1,0 +1,21 @@
+01	onboarding-color	选择你的颜色	1	com.focus.app	a819eaea1f58de2816d65a654e86c2fb	/home/runner/work/focus-app/focus-app/shots/01-onboarding-color.png	
+02	onboarding-icon	选择你的应用图标	1	com.focus.app	53a6d8f641e517595ce352da83376cfa	/home/runner/work/focus-app/focus-app/shots/02-onboarding-icon.png	
+03	onboarding-done	设置完成	1	com.focus.app	57f8a9e281341a774712bf7867dc32ae	/home/runner/work/focus-app/focus-app/shots/03-onboarding-done.png	
+04 dashboard 仪表板 0 com.google.android.dialer 72a21b66dd6ec9d3447d0d2f51a50351 /home/runner/work/focus-app/focus-app/shots/04-dashboard.png  fg=com.google.android.dialer hit=0 DUPLICATE
+05	zoom-nav-pill	仪表板	0	com.google.android.dialer	c38b27ed5372dd051990ed5d8146bf75	/home/runner/work/focus-app/focus-app/shots/zoom-05-nav-pill.png	底栏 pill 放大（auto 档）
+-	tab-sequence	任务	1	com.google.android.dialer	-	/home/runner/work/focus-app/focus-app/shots/seq-tab	每 8 帧抽 1 张
+06 tasks 任务 0 com.google.android.dialer 72a21b66dd6ec9d3447d0d2f51a50351 /home/runner/work/focus-app/focus-app/shots/06-tasks.png  fg=com.google.android.dialer hit=0 DUPLICATE
+07 tasks-today 今日 0 com.google.android.dialer ae89eabeafe5b731e15637ae45e5c31f /home/runner/work/focus-app/focus-app/shots/07-tasks-today.png  fg=com.google.android.dialer hit=0 DUPLICATE
+08 tasks-due 即将到期 0 com.google.android.dialer ae89eabeafe5b731e15637ae45e5c31f /home/runner/work/focus-app/focus-app/shots/08-tasks-due.png  fg=com.google.android.dialer hit=0 DUPLICATE
+09	tasks-all	全部任务	0	com.google.android.dialer	5fb84ed02e7f8818359a4ec0d8a88556	/home/runner/work/focus-app/focus-app/shots/09-tasks-all.png	 fg=com.google.android.dialer hit=0
+10	tasks-done	已完成	0	com.google.android.dialer	055b23331124735ee3031537a21713b9	/home/runner/work/focus-app/focus-app/shots/10-tasks-done.png	 fg=com.google.android.dialer hit=0
+11 tasks-deleted 已删除 0 com.google.android.dialer 450d3f4a8c1cb5c49beb376d61ece18a /home/runner/work/focus-app/focus-app/shots/11-tasks-deleted.png  fg=com.google.android.dialer hit=0 DUPLICATE
+12 activity-top 每日目标 今天 0 com.google.android.dialer 450d3f4a8c1cb5c49beb376d61ece18a /home/runner/work/focus-app/focus-app/shots/12-activity-top.png  fg=com.google.android.dialer hit=0 DUPLICATE
+13	zoom-act-topbar	每日目标	0	com.google.android.dialer	adf4396e8e40da1275fa66568801b6f2	/home/runner/work/focus-app/focus-app/shots/zoom-13-act-topbar.png	活动页顶栏胶囊放大（auto 档）
+14 activity-mid 概要 0 com.google.android.dialer 7a84509ee0fe97f9a0f085e2b36e342a /home/runner/work/focus-app/focus-app/shots/14-activity-mid.png  fg=com.google.android.dialer hit=0 DUPLICATE
+15 activity-topbar 概要 0 com.google.android.dialer 7a84509ee0fe97f9a0f085e2b36e342a /home/runner/work/focus-app/focus-app/shots/15-activity-topbar.png  fg=com.google.android.dialer hit=0 DUPLICATE
+16	activity-bottom	时间线	0	com.google.android.dialer	46f70269652a14848b271944071a8192	/home/runner/work/focus-app/focus-app/shots/16-activity-bottom.png	 fg=com.google.android.dialer hit=0
+17 share-quote 分享活动 0 com.google.android.dialer 4fcde983d6e57cde3de93b6efbb1204d /home/runner/work/focus-app/focus-app/shots/17-share-quote.png  fg=com.google.android.dialer hit=0 DUPLICATE
+18 add-default 添加 0 com.google.android.dialer 4fcde983d6e57cde3de93b6efbb1204d /home/runner/work/focus-app/focus-app/shots/18-add-default.png  fg=com.google.android.dialer hit=0 DUPLICATE
+19 settings 设置 0 com.google.android.dialer 4ca16af0be3b9b82c141c5ffc61b37a4 /home/runner/work/focus-app/focus-app/shots/19-settings.png  fg=com.google.android.dialer hit=0 DUPLICATE
+20 year-overview 年 月度活动 0 com.google.android.dialer 4ca16af0be3b9b82c141c5ffc61b37a4 /home/runner/work/focus-app/focus-app/shots/20-year-overview.png  fg=com.google.android.dialer hit=0 DUPLICATE

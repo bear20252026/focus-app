@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.focus.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.focus.app/.MainActivity
+TotalTime: 1667
+WaitTime: 1668
+Complete
