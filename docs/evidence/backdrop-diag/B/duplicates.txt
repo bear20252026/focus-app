@@ -1,0 +1,5 @@
+d605f12aaf7cde1a4a2ec6b052511a18  /home/runner/work/focus-app/focus-app/shots/03-onboarding-done.png  ==  /home/runner/work/focus-app/focus-app/shots/04-dashboard.png
+2221b0805c37bd97a170cf44c73dc021  /home/runner/work/focus-app/focus-app/shots/06-tasks.png  ==  /home/runner/work/focus-app/focus-app/shots/07-tasks-today.png
+f70c6f64c8ad64008639bc0a9c69343f  /home/runner/work/focus-app/focus-app/shots/10-tasks-done.png  ==  /home/runner/work/focus-app/focus-app/shots/11-tasks-deleted.png
+6a174f3a50d79a9be71106d673156db6  /home/runner/work/focus-app/focus-app/shots/15-activity-topbar.png  ==  /home/runner/work/focus-app/focus-app/shots/16-activity-bottom.png
+c5d15427325928d945ef62c44fc3e68c  /home/runner/work/focus-app/focus-app/shots/17-share-quote.png  ==  /home/runner/work/focus-app/focus-app/shots/18-add-default.png

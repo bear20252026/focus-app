@@ -637,6 +637,11 @@ main() {
   sleep 8
   _adb shell pidof "$PACKAGE" || { echo "[shots] FATAL: 进程未起来"; return 1; }
 
+  # 诊断探针：拉取 App 落地的 GlassConfig 解析结果（档位 / 采样开关 / extra 键），
+  # 同时存一份 logcat；用于对照实验确认 Intent 通道确实进了进程（不靠 manifest 自述）。
+  _adb shell run-as "$PACKAGE" cat files/focus/glass-diag > "$OUT/glass-diag.txt" 2>/dev/null || true
+  _adb shell logcat -d -s GlassDiag:I >> "$OUT/glass-diag.txt" 2>/dev/null || true
+
   # 档位 extra 落地核对：从 top activity 的 Intent 里回捞 glass_tier，证明强制档确实进了进程
   # （不只看本地 env）。进程已死时该转储可能为空，如实记录。
   _adb shell dumpsys activity top 2>/dev/null | grep -i "glass_tier" | tr -d '\r' > "$OUT/intent.txt" || true

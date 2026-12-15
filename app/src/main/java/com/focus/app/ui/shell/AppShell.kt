@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.focus.app.core.AppState
 import com.focus.app.core.ActSheet
+import com.focus.app.core.FileStore
 import com.focus.app.core.LsRole
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
@@ -147,6 +148,11 @@ internal fun AppShell(
         GlassConfig.applyTierFromIntent(extras)
         GlassConfig.applyBackdropFromIntent(extras)
         GlassConfig.applyBackdropFromSystemProperty()
+        // 诊断探针：把解析后的档位 / 采样开关落地到文件与 logcat，供 CI 对照确认通道确实生效
+        // （不靠 manifest 自述）。字段名 glass-diag；只读诊断，不影响布局与绘制。
+        val diag = "tier=${GlassConfig.forceTier} backdropDisabled=${GlassConfig.backdropDisabled} keys=${extras?.keySet()}"
+        runCatching { FileStore(ctx).putString("glass-diag", diag) }
+        android.util.Log.i("GlassDiag", diag)
     }
     val localCtx = remember(ctx, st.lang) { LocaleHelper.wrap(ctx, st.lang) }
 
