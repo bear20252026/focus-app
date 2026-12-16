@@ -185,6 +185,7 @@ class AppState(
     fun phaseKind(index: Int): String = vm.timer.phaseKind(index)
     fun openTimer() = vm.timer.openTimer()
     fun closeTimer() = vm.timer.closeTimer()
+    fun finishEarly() = vm.timer.finishEarly()
     fun toggleTimer() = vm.timer.toggleTimer()
     fun next() = vm.timer.next()
     fun prev() = vm.timer.prev()

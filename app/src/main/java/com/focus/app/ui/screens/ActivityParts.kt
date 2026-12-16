@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -188,17 +189,34 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
     }
 }
 
+/** 柱宽自适应决策（纯函数，供 JVM 单测锁定）：7 天 24dp；10 天 16dp；本月（28–31 根）弹性细柱 ≤8dp。 */
+internal fun barWidthMode(bucketCount: Int): Int = when {
+    bucketCount <= 7 -> 0
+    bucketCount <= 10 -> 1
+    else -> 2
+}
+
+/** 横轴标签是否显示：7 天 / 10 天全显；本月稀疏（首、尾、每 5 天）避免挤成一团。 */
+internal fun barLabelVisible(bucketCount: Int, index: Int): Boolean =
+    bucketCount <= 10 || index == 0 || index == bucketCount - 1 || (index + 1) % 5 == 0
+
 @Composable
-internal fun BarCol(mod: Modifier, label: String, v: Int, maxW: Int, index: Int) {
+internal fun BarCol(mod: Modifier, label: String, v: Int, maxW: Int, index: Int, bucketCount: Int = 7) {
     val palette = LocalPalette.current
-    val anim = enterFloat(0f, 1f, delayMs = index * 45)
+    val anim = enterFloat(0f, 1f, delayMs = (index * 30).coerceAtMost(240))
     val barHeight = maxOf(4.dp, (v.toFloat() / maxW * 88f).dp * anim)
+    val barMod = when (barWidthMode(bucketCount)) {
+        0 -> Modifier.width(24.dp)
+        1 -> Modifier.fillMaxWidth().widthIn(max = 16.dp)
+        else -> Modifier.fillMaxWidth(0.72f).widthIn(max = 8.dp)
+    }
     Column(mod, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-        Box(Modifier.width(24.dp).height(barHeight)
+        Box(barMod.height(barHeight)
             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
             .background(palette.accent.copy(alpha = if (v == 0) 0.2f else 1f)))
-        Text(label, fontSize = 11.sp, color = Tok.sub,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(if (barLabelVisible(bucketCount, index)) label else "", fontSize = 11.sp, color = Tok.sub,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+            modifier = Modifier.padding(top = 8.dp))
     }
 }
 

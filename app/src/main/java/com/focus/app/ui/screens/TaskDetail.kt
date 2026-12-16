@@ -109,10 +109,8 @@ internal fun TaskDetail(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CircleBtn(
-                onClick = { st.pop() },
-                mod = Modifier.a11y(R.string.tasks_back_desc),
-            ) { Ico.Prev(tint = Tok.ink) }
+            // R18：返回圆钮已提升到 AppShell 浮层，这里留等宽占位保持标题对齐。
+            Spacer(Modifier.size(Tok.btnSize))
             Text(
                 stringResource(R.string.detail_title),
                 fontSize = 20.sp,

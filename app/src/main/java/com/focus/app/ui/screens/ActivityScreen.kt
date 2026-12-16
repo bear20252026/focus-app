@@ -213,6 +213,7 @@ private fun RecentCard(st: AppState) {
                         Modifier.weight(1f),
                         barLabel(range, base, b.iso, i),
                         b.count, maxW, i,
+                        bucketCount = buckets.size,
                     )
                 }
             }

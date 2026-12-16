@@ -77,11 +77,12 @@ private val WeekdayRes = listOf(
 @Composable
 internal fun DashboardScreen(
     st: AppState,
+    bridge: com.focus.app.ui.shell.UiBridge,
     mod: Modifier = Modifier,
     scroll: ScrollState = ScrollState(0),
 ) {
-    // 编辑态落库（C4）：顺序 / 显隐由 SettingsRepository 持久化，重启后保持；本地仅做可变镜像。
-    var editing by remember { mutableStateOf(false) }
+    // 编辑态（R18 提升到浮层共享）：顺序 / 显隐由 SettingsRepository 持久化，重启后保持；本地仅做可变镜像。
+    val editing by bridge.dashEditing
     val order = remember { mutableStateListOf(*st.dashOrder.toTypedArray()) }
     val hidden = remember { mutableStateSetOf(*st.dashHidden.toTypedArray()) }
 
@@ -90,28 +91,12 @@ internal fun DashboardScreen(
             .verticalScroll(scroll)
             .padding(
                 PaddingValues(
-                    // 顶部留白与吸顶栏高度（46dp）对齐，避免初始内容贴到状态栏 / 吸顶栏下沿。
-                    top = Tok.screenPadTop, start = 20.dp,
+                    // R18：顶栏圆钮已提升到 AppShell 浮层，内容顶部留出 12dp + 46dp 圆钮高度。
+                    top = 12.dp + Tok.btnSize + 8.dp, start = 20.dp,
                     end = 20.dp, bottom = Tok.screenPadBottom,
                 ),
             ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircleBtn(
-                onClick = { st.push(Route.Settings) },
-                mod = Modifier.a11y(R.string.dash_desc_settings),
-            ) { Ico.User(tint = Tok.ink) }
-            SquareBtn(
-                onClick = { editing = !editing },
-                mod = Modifier.a11y(
-                    if (editing) R.string.dash_edit_done else R.string.dash_desc_edit,
-                ),
-            ) { if (editing) Ico.X(tint = Tok.ink) else Ico.Grid(tint = Tok.ink) }
-        }
         Text(
             stringResource(R.string.dash_title),
             fontSize = Tok.h1, lineHeight = 43.2.sp, fontWeight = Tok.w900,

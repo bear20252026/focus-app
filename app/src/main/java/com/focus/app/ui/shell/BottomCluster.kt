@@ -138,9 +138,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val playSize by animateDpAsState(if (compact) 40.dp else 44.dp, compactSpring)
 
     val barsBottom = WindowInsets.navigationBars.getBottom(density)
-    val total = st.timerTotalSec.coerceAtLeast(1)
-    val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
-    val isFocus = st.timerMode == "focus"
+    // R18：计时相关状态（timerLeftSec / timerProgress / timerRunning / timerMode / timerTaskId）
+    // 全部下沉到胶囊内部的叶子组件读取，顶部不再读取；整秒跳动时仅重绘时间文字与圆环。
 
     val clusterShadow = hair(0.1f)
     val clusterBorder = hair(0.03f)
@@ -255,25 +254,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .padding(start = if (compact) 2.dp else 12.dp),
                     horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
-                    Text(
-                        text = LocaleHelper.clock(st.timerLeftSec),
-                        style = tnumStyle,
-                        fontSize = Tok.capsuleTime,
-                        fontWeight = Tok.w700,
-                        letterSpacing = Type.spacing(LsRole.Clock),
-                        color = Tok.ink,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    if (isFocus && !compact) {
-                        val title = st.taskById(st.timerTaskId)?.title.orEmpty()
-                        Text(
-                            text = if (title.isBlank()) stringResource(R.string.timer_focus) else title,
-                            fontSize = Tok.navItemLabel,
-                            color = Tok.sub,
-                            maxLines = 1,
-                        )
-                    }
+                    CapsuleClockText(st)
+                    if (!compact) CapsuleTitle(st)
                 }
 
                 if (!compact) {
@@ -287,57 +269,104 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.size(playSize).clickable { haptics.click(); st.toggleTimer() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
+                    CapsulePlayIcon(st)
                 }
                 }
             }
 
             // 58 圆环 + 48 白圆，垂直居中、上下溢出胶囊边界。
-            Box(
-                Modifier.align(Alignment.CenterStart).padding(start = 6.dp).size(iconSize),
-                contentAlignment = Alignment.Center,
+            CapsuleRing(
+                st = st,
+                iconSize = iconSize,
+                innerSize = innerSize,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp),
+            )
+        }
+    }
+}
+
+/** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
+@Composable
+private fun CapsuleClockText(st: AppState) {
+    Text(
+        text = LocaleHelper.clock(st.timerLeftSec),
+        style = tnumStyle,
+        fontSize = Tok.capsuleTime,
+        fontWeight = Tok.w700,
+        letterSpacing = Type.spacing(LsRole.Clock),
+        color = Tok.ink,
+        maxLines = 1,
+        softWrap = false,
+    )
+}
+
+/** 胶囊任务名 / Focus 标签（仅此处读 timerMode / timerTaskId）。 */
+@Composable
+private fun CapsuleTitle(st: AppState) {
+    if (st.timerMode == "focus") {
+        val title = st.taskById(st.timerTaskId)?.title.orEmpty()
+        Text(
+            text = if (title.isBlank()) stringResource(R.string.timer_focus) else title,
+            fontSize = Tok.navItemLabel,
+            color = Tok.sub,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 胶囊播放/暂停图标（最小叶子）：只读 timerRunning。 */
+@Composable
+private fun CapsulePlayIcon(st: AppState) {
+    if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
+}
+
+/** 胶囊左侧进度圆环 + 白圆（最小叶子）：只在此读取 timerLeftSec / timerMode。 */
+@Composable
+private fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    val total = st.timerTotalSec.coerceAtLeast(1)
+    val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
+    val isFocus = st.timerMode == "focus"
+    Box(modifier.size(iconSize), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(iconSize)) {
+            val stroke = 6.dp.toPx()
+            val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
+            val topLeft = Offset(
+                (size.width - arcSize.width) / 2f,
+                (size.height - arcSize.height) / 2f,
+            )
+            drawArc(
+                color = palette.accentRing,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(stroke, cap = StrokeCap.Round),
+            )
+            if (progress > 0f) {
+                drawArc(
+                    color = palette.accent,
+                    startAngle = -90f,
+                    sweepAngle = progress * 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Box(
+            Modifier.size(innerSize).clip(CircleShape)
+                .clickable { st.toggleMode() },
+            contentAlignment = Alignment.Center,
+        ) {
+            GlassSurface(
+                shape = RoundedCornerShape(999.dp),
+                role = GlassRole.SmallButton,
+                base = Color.Transparent,
             ) {
-                Canvas(Modifier.size(iconSize)) {
-                    val stroke = 6.dp.toPx()
-                    val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
-                    val topLeft = Offset(
-                        (size.width - arcSize.width) / 2f,
-                        (size.height - arcSize.height) / 2f,
-                    )
-                    drawArc(
-                        color = palette.accentRing,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(stroke, cap = StrokeCap.Round),
-                    )
-                    if (progress > 0f) {
-                        drawArc(
-                            color = palette.accent,
-                            startAngle = -90f,
-                            sweepAngle = progress * 360f,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(stroke, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-                Box(
-                    Modifier.size(innerSize).clip(CircleShape)
-                        .clickable { st.toggleMode() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    GlassSurface(
-                        shape = RoundedCornerShape(999.dp),
-                        role = GlassRole.SmallButton,
-                        base = Color.Transparent,
-                    ) {
-                        if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
-                    }
-                }
+                if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
             }
         }
     }

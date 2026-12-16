@@ -79,12 +79,11 @@ internal fun SettingsScreen(
             modifier = Modifier
                 .verticalScroll(scroll)
                 .padding(
-                    PaddingValues(top = 12.dp, start = Tok.screenPadH,
+                    // R18：关闭圆钮已提升到 AppShell 浮层，顶部留出 12dp + 46dp 圆钮高度。
+                    PaddingValues(top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
                         end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
                 ),
         ) {
-            CircleBtn(onClick = { st.pop() }, mod = Modifier.a11y(R.string.common_close)
-                .padding(bottom = 12.dp)) { Ico.X(tint = Tok.ink) }
             Text(
                 stringResource(R.string.set_title), fontSize = Tok.setTtl, fontWeight = Tok.w800,
                 color = Tok.ink,
