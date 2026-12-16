@@ -19,22 +19,23 @@ import java.util.Random
  */
 class ShellInvariantFuzzTest {
 
-    private fun check(m: ShellModel, seq: List<ShellOp>): String? {
+    private fun check(m: ShellModel, last: ShellOp?, before: ShellModel?): String? {
         val s = m.scrolls[m.route]
         if (s == null) return "I1 缺 scroll 摘要 route=${m.route}"
         if (s.value < 0 || s.value > s.max) return "I1 scroll 越界 ${s.value}/${s.max}"
         if (m.transition >= 1f && m.oldSlots.isNotEmpty()) return "I2 旧 slot 未释放 ${m.oldSlots}"
-        if (m.transition >= 1f && (m.inEdge || m.dragX != 0f)) return "I3 残留手势锁 inEdge=${m.inEdge} dragX=${m.dragX}"
         if (m.overlays.isNotEmpty() && s.inProgress) return "I4 全屏弹层下内容列仍在滚 ${m.overlays}"
         if (m.backStack.isEmpty() && m.route != tabRoot(m.tab)) return "I5 route=${m.route} 与 tab=${m.tab} 不一致"
-        // 切 Tab / push / pop 后必须已复位：不允许带着上一屏的 inProgress 进新屏
-        if (seq.isNotEmpty()) {
-            val last = seq.last()
-            val switched = last == ShellOp.TAB_DASHBOARD || last == ShellOp.TAB_TASKS ||
-                last == ShellOp.TAB_ACTIVITY || last == ShellOp.PUSH_SETTINGS ||
-                last == ShellOp.PUSH_DETAIL || last == ShellOp.PUSH_ADD || last == ShellOp.POP
+        // I3：切 Tab / push / pop 或转场 settle 后必须已复位——手势锁清、不带着上一屏的 inProgress、
+        // 无残余全屏弹层/编辑态进新屏。（纯 EDGE_START 进行中的边缘拖拽本身合法，不在此列。）
+        if (last != null) {
+            // 以「前后帧路由/tab 是否真的变了」判定切页（no-op POP 不算切页）。
+            val switched = before != null && (m.route != before.route || m.tab != before.tab)
+            if ((switched || last == ShellOp.TRANSITION_SETTLE) && (m.inEdge || m.dragX != 0f))
+                return "I3 切页/转场后残留手势锁 inEdge=${m.inEdge} dragX=${m.dragX}"
             if (switched && m.scrolls.values.any { it.inProgress }) return "切页后残留 inProgress"
-            if (switched && last.name.startsWith("TAB_") && (m.overlays.isNotEmpty() || m.dashEditing || m.actEditing))
+            if (switched && before != null && before.tab != m.tab &&
+                (m.overlays.isNotEmpty() || m.dashEditing || m.actEditing))
                 return "切 Tab 后残留浮层/编辑态 overlays=${m.overlays}"
         }
         return null
@@ -43,8 +44,9 @@ class ShellInvariantFuzzTest {
     private fun run(seq: List<ShellOp>): String? {
         var m = ShellModel()
         seq.forEachIndexed { i, op ->
+            val before = m
             m = shellStep(m, op)
-            val err = check(m, seq.subList(0, i + 1))
+            val err = check(m, op, before)
             if (err != null) return "第 ${i + 1} 步失败：$err｜序列=${seq.subList(0, i + 1)}"
         }
         return null
@@ -92,7 +94,7 @@ class ShellInvariantFuzzTest {
             repeat(3) { m = shellStep(m, ShellOp.SCROLL_START); m = shellStep(m, ShellOp.SCROLL_MOVE); m = shellStep(m, ShellOp.SCROLL_END) }
             m = shellStep(m, ShellOp.TAB_TASKS)
             m = shellStep(m, ShellOp.SCROLL_START); m = shellStep(m, ShellOp.SCROLL_MOVE); m = shellStep(m, ShellOp.SCROLL_END)
-            assertTrue(check(m, listOf(ShellOp.SCROLL_END)) == null)
+            assertTrue(check(m, ShellOp.SCROLL_END, m) == null)
         }
         // 活动页应仍可滚（max>0），任务总览固定页 max=0 且 value=0（无越界）
         val act = m.scrolls["Activity"]!!

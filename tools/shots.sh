@@ -1425,6 +1425,90 @@ run_monkey_fuzz() {
   scroll_to_top >/dev/null 2>&1 || true
 }
 
+# ==============================================================================
+# R25 黄金复现 2（设置中心往返，用户第二条可靠路径）：循环 20 次
+#   点主屏左上小人头像(desc 设置) → 等设置页出现 → 设置页 swipe 上/下 → 返回(× 关闭或 BACK) →
+#   等回到主屏 → 主屏 swipe → 读 dbgstate 探针 + md5 前后差判断是否仍可滑；记录第几次开始失效。
+# 另含二分小段：B1 只进设置立即返回（不滑设置页）×5；B2 设置页滑到底再返回 ×5（与主循环对照，
+# 定位引入步骤是「打开设置」本身还是「设置页内滑动」）。输出 $OUT/golden-settings.txt。
+# ==============================================================================
+GOLDEN2_LOG="$OUT/golden-settings.txt"
+
+_gold_probe_home() {
+  # $1=轮次标签；要求当前在主屏(今天)；返回 0=可滑 1=滑不动
+  local tag="$1" m0 m1
+  dump_xml
+  if ! _py_has "$STATE_XML" "每日目标" "Daily goal"; then
+    echo "  [$tag] 未回到主屏（每日目标/Daily goal 未命中）" >> "$GOLDEN2_LOG"; return 1
+  fi
+  scroll_to_top >/dev/null 2>&1 || true
+  sleep 0.3
+  dump_xml; m0="$(current_md5)"
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 280
+  sleep 0.35
+  dump_xml; m1="$(current_md5)"
+  echo "  [$tag] 主屏可滑: $( [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ] && echo PASS || echo FAIL ) md5 $m0→$m1｜$(_py_dbgstate || echo dbg缺失)" >> "$GOLDEN2_LOG"
+  if [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; else return 1; fi
+}
+
+run_golden_settings() {
+  : > "$GOLDEN2_LOG"
+  echo "# R25 黄金复现 2：主屏 点小人头像→进设置→设置内 swipe→返回→主屏 swipe ×20（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$GOLDEN2_LOG"
+  local i
+  tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+  scroll_to_top >/dev/null 2>&1 || true
+
+  # ---- B1 二分：只进设置等动画完全结束(1.2s)即返回，不在设置页滑动 ×5 ----
+  for i in $(seq 1 5); do
+    tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
+    sleep 1.2
+    _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.8
+    _gold_probe_home "B1-$i" || echo "[shots] 设置往返 B1 第 $i 次主屏滑不动" >> "$FATAL"
+  done
+  echo "B1 只进设置即返回 ×5 完成" >> "$GOLDEN2_LOG"
+
+  # ---- B2 二分：设置页内滑到底再返回 ×5 ----
+  for i in $(seq 1 5); do
+    tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
+    sleep 0.7
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 250
+    sleep 0.3
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 250
+    sleep 0.3
+    tap_node2 "关闭" "Close" >/dev/null 2>&1 || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.8
+    _gold_probe_home "B2-$i" || echo "[shots] 设置往返 B2 第 $i 次主屏滑不动" >> "$FATAL"
+  done
+  echo "B2 设置页滑动后返回 ×5 完成" >> "$GOLDEN2_LOG"
+
+  # ---- 主循环：点小人→进设置→设置内 swipe 上/下→返回→主屏 swipe，×20，记录首次失效轮次 ----
+  local first_fail=""
+  for i in $(seq 1 20); do
+    tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
+    sleep 0.6
+    dump_xml
+    if _py_has "$STATE_XML" "设置" "Settings"; then
+      swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/3))" 200
+      sleep 0.25
+      swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/3))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 200
+      sleep 0.25
+      echo "轮 $i｜设置页内: $(_py_dbgstate || echo dbg缺失)" >> "$GOLDEN2_LOG"
+    else
+      echo "轮 $i｜设置页未打开（点不动？）" >> "$GOLDEN2_LOG"
+    fi
+    tap_node2 "关闭" "Close" >/dev/null 2>&1 || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.8
+    if ! _gold_probe_home "轮$i"; then
+      [ -z "$first_fail" ] && first_fail="$i"
+      echo "[shots] 黄金复现2 主屏第 $i 轮滑不动（见 $GOLDEN2_LOG）" >> "$FATAL"
+    fi
+  done
+  echo "主循环 20 轮结束：首次失效轮次=${first_fail:-无（20/20 全通过）}。" >> "$GOLDEN2_LOG"
+  tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+  scroll_to_top >/dev/null 2>&1 || true
+}
+
 run_scroll_smoke() {
   : > "$SCROLL_SMOKE"
   echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
@@ -1994,6 +2078,7 @@ PYEOF
   run_ops_storm
   run_stress_bisect
   run_golden_repro
+  run_golden_settings
   run_monkey_fuzz
   run_scroll_smoke
 

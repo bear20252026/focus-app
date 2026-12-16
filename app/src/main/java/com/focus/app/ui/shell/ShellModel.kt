@@ -140,6 +140,7 @@ internal fun shellStep(m: ShellModel, op: ShellOp): ShellModel {
         }
         ShellOp.EDGE_START -> m.copy(inEdge = true, dragX = 12f)
         ShellOp.EDGE_END -> m.copy(inEdge = false, dragX = 0f)
-        ShellOp.TRANSITION_SETTLE -> m.copy(transition = 1f, oldSlots = emptySet())
+        // 转场落定：旧 slot 释放，且边缘手势锁一并复位（不允许转场结束还挂着 inEdge/dragX）。
+        ShellOp.TRANSITION_SETTLE -> m.copy(transition = 1f, oldSlots = emptySet(), inEdge = false, dragX = 0f)
     }
 }
