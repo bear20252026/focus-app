@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.focus.app.core.AppState
@@ -82,6 +83,7 @@ import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.screens.ActivityAddScreen
 import com.focus.app.ui.screens.ActivityAddSheet
 import com.focus.app.ui.screens.ActivityScreen
+import com.focus.app.ui.screens.ActivityHeaderBand
 import com.focus.app.ui.screens.ActivityShareSheet
 import com.focus.app.ui.screens.OnboardingScreen
 import com.focus.app.ui.screens.SaveCheckBtn
@@ -177,6 +179,9 @@ internal fun AppShell(
     val backdropDisabled = GlassConfig.backdropDisabled
     val backdrop = if (!backdropDisabled) rememberLayerBackdrop() else null
 
+    // 活动页固定 Header 浮层（R23 #5 由屏内提升到浮层）：测量整带高度回传内容列顶部占位。
+    val activityHeaderHeight = remember { mutableStateOf(0.dp) }
+
     // 采样源只下发给浮层兄弟子树；内容子树不再回读同一个录制层（见下）。
     CompositionLocalProvider(LocalContext provides localCtx) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
@@ -190,7 +195,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scroll, captureMode, startScroll, bridge)
+                    ScreenContentLayer(st, scroll, captureMode, startScroll, bridge, activityHeaderHeight.value)
                 }
             }
             if (backdrop != null) {
@@ -201,7 +206,9 @@ internal fun AppShell(
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
             // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge)
+                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge) {
+                    activityHeaderHeight.value = it
+                }
             }
         }
     }
@@ -215,6 +222,7 @@ private fun ScreenContentLayer(
     captureMode: Boolean,
     startScroll: Int,
     bridge: UiBridge,
+    activityHeaderHeight: Dp,
 ) {
     val route = st.route
     val density = LocalDensity.current
@@ -289,7 +297,7 @@ private fun ScreenContentLayer(
                         Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
                         Route.Dashboard -> DashboardScreen(st, bridge, scroll = scroll)
                         Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
-                        Route.Activity -> ActivityScreen(st, scroll = scroll)
+                        Route.Activity -> ActivityScreen(st, scroll = scroll, headerHeight = activityHeaderHeight)
                         is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
                         Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
                         Route.Search -> SearchScreen(st, scroll = scroll)
@@ -356,9 +364,16 @@ private fun GlassOverlayLayer(
     captureMode: Boolean,
     hideCluster: Boolean,
     bridge: UiBridge,
+    onActivityHeaderHeight: (Dp) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
+
+        // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
+        // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
+        if (st.route is Route.Activity) {
+            ActivityHeaderBand(st, onHeight = onActivityHeaderHeight)
+        }
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
         TopActionsOverlay(st, bridge, scroll)
