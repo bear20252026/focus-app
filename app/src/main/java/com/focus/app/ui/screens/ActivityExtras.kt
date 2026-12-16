@@ -143,7 +143,8 @@ internal fun ActivityAddSheet(st: AppState, onClose: () -> Unit) {
 @Composable
 internal fun ActivityShareSheet(st: AppState, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    val summary = remember(st.nowDate, st.records.size) { shareText(st, ctx) }
+    // 分享文案随 records 现算：记录增删 / 秒数变化即刷新，不按 size 缓存后失效。
+    val summary = shareText(st, ctx)
     val today = st.summaryOf(st.nowDate)
     val month = st.rangeSummary(DateRange.MONTH)
     val pagerState = rememberPagerState(pageCount = { 4 })

@@ -173,6 +173,7 @@ class AppState(
     // ---------- 计时转发 ----------
     val timerPhase: Int get() = vm.timer.timerPhase
     val timerTotalSec: Int get() = vm.timer.timerTotalSec
+    val timerTick: Long get() = vm.timer.timerTick
     val timerLeftSec: Int get() = vm.timer.timerLeftSec
     val timerRunning: Boolean get() = vm.timer.timerRunning
     val timerTaskId: String get() = vm.timer.timerTaskId
