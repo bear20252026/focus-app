@@ -14,11 +14,15 @@
 | --- | --- |
 | build.yml run（integrate/r24 首次） | `49808148563` failure — `BottomCluster.kt:102` Float→Int 类型错（滞回阈值接线） |
 | 修复 commit | `1934384` fix: BottomCluster 滞回阈值 Int 类型修正 |
-| build.yml run（最终） | **`49808561783` success** |
+| build.yml run（integrate/r24 复跑） | `49808561783` success（245 单测 0 失败） |
+| build.yml run（main 39f89ab） | `49814527367` success（245 单测 0 失败） |
+| build.yml run（main 最终 f8e1f81，含白罩 0.78 + 环几何修复 + shots 修复） | **`49819855586` success** |
 | 单测 | **`UNIT_TEST_SUMMARY files=41 tests=245 failures=0 errors=0 skipped=0`**（R23 基线 221 → R24 245，新增 24：LauncherIcon 6 / BottomCluster 滞回 6 / ActivityCardOrder 5 / GlassR24Params 7） |
-| 静态闸门（integrate/r24 本地纯 Python） | `spec_lint.py` exit 0（FAIL 0 / WARN 895，无 FAIL）· `path_lint.py` PASS（checked=57 bad=0）· `color_gate.py` 通过 · `icon_gate.py` 通过 · `check_launcher_assets.py` 通过 · `bash -n tools/shots.sh` 通过 · workflows yaml 可解析 |
-| emulator-shots | 见第六节（如实记录 run id / 有效率 / 命中帧） |
-| 最终 APK | 见第七节（路径 / 字节 / md5 / sha256 / 证书） |
+| crash-check（main f8e1f81） | `49819857183` **success** |
+| 静态闸门（本地纯 Python） | `spec_lint.py` exit 0（FAIL 0 / WARN 895，无 FAIL）· `path_lint.py` PASS（checked=57 bad=0）· `color_gate.py` 通过 · `icon_gate.py` 通过 · `check_launcher_assets.py` 通过 · `bash -n tools/shots.sh` 通过 · workflows yaml 可解析 |
+| emulator-shots（main 39f89ab） | run `49814527454`：**双档命中 33/34 = 0.971**（R23 基线 23/30 = 0.767），仅 `33-year-overview` not-on-page；`24/26-timer-sheet` 已改为 `29-timer-sheet` 并命中。脚本两轮修复（放弃确认钮定位 + 漂移恢复/计时器 BACK 复核 token）见第六节 |
+| emulator-shots（main 最终 f8e1f81，含环几何修复） | run `49819855985`：**本报告落笔时仍 in_progress**（已跑约 19 分钟，与上轮 20 分钟量级相当）——最终一版截图未目验，状态如实记 PARTIAL，见第六节 |
+| 最终 APK | 见第七节 |
 
 ---
 
@@ -39,7 +43,7 @@
 
 | 项 | 改前 | 改后 |
 | --- | --- | --- |
-| `veilAlpha`（白罩） | SmallButton 0.06 / Bar 0.10 / Capsule 0.10 / TabIndicator 0.14；STATIC 0.40；按压封顶 0.20 | SmallButton **0.66** / Bar **0.70** / Capsule **0.68** / TabIndicator **0.76**；STATIC **0.74**；按压 +0.04 封顶 **0.78**（区间 0.65~0.78） |
+| `veilAlpha`（白罩） | SmallButton 0.06 / Bar 0.10 / Capsule 0.10 / TabIndicator 0.14；STATIC 0.40；按压封顶 0.20 | 首版 B 线：0.66 / 0.70 / 0.68 / 0.76，STATIC 0.74；**CI 出图 04-dashboard / 13-activity-top 目检底栏胶囊下仍见底层「FOCUS/休息」字样后，全部抬到专家区间上界：SmallButton 0.76 / Bar 0.78 / Capsule 0.78 / TabIndicator 0.78；STATIC 0.78**；按压 +0.04 封顶 0.78（区间 0.65~0.78） |
 | 外投影 | `Shadow.Default` 24dp / offset(0,4dp) / 黑@10% | 极轻中性黑：半径 **10dp** / offset(0,1dp) / alpha **0.05** |
 | 内阴影 | `InnerShadow.Default` 24dp / offset(0,24dp) / 黑@15% | **摘除**（`innerShadow = null`） |
 | 高光描边 | `Highlight.Default` 0.5dp 宽 / 0.25dp 模糊 / alpha 1 | **1dp 宽 / 0.5dp 模糊 / alpha 0.9**（亮白 `Tok.glassRimWhite`）；按压态 1dp / 0.5dp / alpha 1 |
@@ -64,8 +68,8 @@
 | # | 项 | 改在哪 | CI / 截图验证 | 状态 |
 | --- | --- | --- | --- | --- |
 | 4-1 | `TimerSheet` 纯白面板 | `ui/shell/TimerSheet.kt:113-159` 去 GlassSurface 半透，改 `Tok.card` 不透明纯白 + 26dp 外侧轻投影 + 浅色把手；保留 80dp 播放 / 46dp 跳过（L228/233/242）、沙漏+、finishEarly 跳过钮、叶子下沉、tick 节流、`closeTimer` 不落库、`setCustomDuration` 死锁修复 | build 编译 + 单测通过；`26-timer-sheet` 见第六节 | **DONE** |
-| 4-2 | Dashboard 活动概要环 | `ui/screens/Dashboard.kt:254-272`：死灰实心圆 → 暖橙空心进度圆环（`Tok.goalTrack` 轨 + `Tok.goalArc` 弧描边 + 纯白内圆 + `Tok.goalNum` 橙数字，进度 = 今日时段数/goal） | 编译通过；`04-dashboard` 见第六节 | **DONE** |
-| 4-3 | 活动每日目标环白底空心 | `ui/screens/ActivityParts.kt:137-140`：内圆 `Tok.goalFill` 淡橙饼 → `Tok.card` 纯白，保留外圈橙弧 + 中心橙数字 | 编译通过；`13-activity-top` 见第六节 | **DONE** |
+| 4-2 | Dashboard 活动概要环 | `ui/screens/Dashboard.kt:254-278`：死灰实心圆 → 暖橙空心进度圆环（`Tok.goalTrack` 轨 + `Tok.goalArc` 弧描边 + 纯白内圆 + `Tok.goalNum` 橙数字）；**首版缺陷**：`size(150.dp).padding(top=8,bottom=22)` 使内容区变 150×120，`matchParentSize` 内圆被 CircleShape 裁成椭圆，把环左右两侧整段盖白、只剩上下两段弧（CI 04 出图暴露）→ commit `f882bb3` 修：padding 移到 size 外层保持 1:1 正方形，内圆 padding 9→15dp（半径 60<环内沿 61），露出完整 14dp 橙环 | build `49819855586` 编译 + 245 单测通过；修复后截图在 run `49819855985`（落笔时 in_progress，未目验） | **DONE（代码+编译）· 修复后出图待验 PARTIAL** |
+| 4-3 | 活动每日目标环白底空心 | `ui/screens/ActivityParts.kt:137-142`：内圆 `Tok.goalFill` 淡橙饼 → `Tok.card` 纯白 + 内圆 padding 9→15dp（半径 80<环内沿 81，露出完整 14dp 环带）；run `49814527454` 的 `13-activity-top` 已目验（橙环 + 白底 + 橙 0） | 编译通过；出图已目验 | **DONE** |
 | 4-4 | 活动顶栏补第 4 枚 `...` + 菜单可用 | `ActivityScreen.kt:256-269` 顶栏顺序 日历/分享/+/...；`...` 打开 `ActivityMoreMenu`（L281-317，`BubbleOverlay` 右上锚点气泡）；菜单「编辑活动」→ `actEditing=true` → 内容列顶部渲染 `ActivityEditPanel`（L124-167），五卡（目标/概要/近期/任务/时间线）逐行 上移/下移/隐藏(红 `XCircle`)/显示，隐藏卡真实不渲染（L100-103）；顶栏 ✓ 退出并复位；返回键优先级 菜单 → 编辑态 → 既有浮层（`UiBridge.kt:137-138`）；路由切换 `reset()` 清残留（L175-177） | 新增 `ActivityCardOrderTest`（5 例 `actMove`）随 build 通过；静态路径核对 | **DONE**（编辑态为面板式编排，卡片内联 `-`/`+` 角标属指南描述增强，留 PARTIAL 见第五节） |
 | 4-5 | BottomCluster 收起/展开防抖 | `ui/shell/BottomCluster.kt:82-90` 纯函数 `clusterStateFor(scroll, threshold, hysteresis, wasCompact)`：进入收起 > threshold，退回展开 < threshold − hysteresis（=threshold/3），带内保持当前态；接线 L96-103（`1934384` 修 Int 类型）；两态仍互斥 | 新增 `BottomClusterHysteresisTest`（6 例）随 build 通过 | **DONE** |
 | 4-6 | 收起态时间文字不截断 | 已核符合：`BottomClusterParts.kt:59-70` `CapsuleClockText` `maxLines=1, softWrap=false`，`widthIn(min=56.dp)`（D 线未改动，核验通过） | 静态 | **已核符合** |
@@ -119,7 +123,37 @@
 4. `Tok.goalFill` 令牌保留未删（主代码已无引用）。
 5. R23 遗留项（主线程 IO、specialUse 真机、§8.1 登记等）仍在 `docs/evidence/r23_acceptance.md`，本轮未扩 scope。
 
-## 五、产物
+## 五、CI 出图目验与遗留（第六节前移）
+
+**emulator-shots run `49814527454`（main 39f89ab；双档 auto + static，各 34 张目标帧）**
+- manifest：**33 / 34 hit = 0.971**（auto 与 static 相同）；仅 `33-year-overview` not-on-page（脚本尾部 drift，见下）。
+- R23 遗留的 add 簇全部转有效：`22-add-default`、`23-add-kind-menu`、`24-add-short`、`25-add-long`、`26-add-wheel-start`、`27-add-wheel-end`、`28-add-discard` 全部 hit=1；STATIC-GROUP 豁免生效（`16 activity-topbar` 等）；`settings-top/mid/bottom` 全部 hit=1；`29-timer-sheet` hit=1（R24 改名自 26）。
+- 目验（截图已复制到 `/home/user/Doubao/chats/38460199372331266/r24_shots/`）：
+  - `auto-02-onboarding-icon.png` / `static-02-onboarding-icon.png`：引导页三枚图标白圆角方卡完整不裁切，下一步禁用态可见，已核符合。
+  - `auto-13-activity-top.png` / `static-13-activity-top.png`：活动顶栏玻璃胶囊 **4 枚完整图标 日历 / 分享 / + / ...** ✓；每日目标卡**白底 + 暖橙空心环 + 中心橙 0** ✓；7 天日期条周日→周六正序 ✓。
+  - `auto-29-timer-sheet.png` / `static-29-timer-sheet.png`：全屏计时面板 **不透明纯白**（无底层透出）、顶部浅灰把手、标题「计时器」、右上沙漏+、大号蓝环 + 等宽 05:00、4 阶段圆点、3 枚实心主题蓝控制钮（46/80/46）✓。
+  - `auto-04-dashboard.png`：底栏导航胶囊 + 计时胶囊为亮白磨砂，无灰边/重影；底层卡片的「FOCUS/休息」字样在 0.78 白罩下仅剩极淡痕迹（首版 0.66~0.70 时较明显，已抬到区间上界）；**但概要环此时被椭圆内圆遮断成上下两段弧** → commit `f882bb3` 修复；`r24_shots/auto-04-dashboard.png` 是修复前版本，修复后的 04 帧在 run `49819855985`（落笔时 in_progress，未目验）。
+- 脚本修复（tools/shots.sh，均不涉产品代码）：`_py_discard_ok` 点「放弃更改」胶囊右侧 ✓ 确认钮（BACK 只会收胶囊，原写法导致后续全卡在添加页）；`_py_dots_after_clock` 把 max_x2 参数真正传入 python（排除搜索圆钮）；`recover_from_drift` 的添加页 token 改「该时段/Session」（原「添加」会命中活动顶栏 + 钮 desc 把根 Activity BACK 掉）；计时面板 BACK 复核/指纹改「下一时段/Next:」（底栏圆点 desc「计时器更多选项」含「计时器」会误报）。修后 run `49814527454` 从 29/33 提升到 33/34。
+- icon-dump.txt：API 34 模拟器 `cmd package get-component-enabled-setting` 不支持（Unknown command）；`query-activities -a MAIN -c LAUNCHER` 命中 com.focus.app 条数 10（含 3 个 alias 入口）；`dumpsys package` 列出 Launcher1/2/3 三条 MAIN/LAUNCHER filter。**无法在模拟器直接回读 enabled 态**，单入口由 `LauncherIconTest` 21 例单测锁定。
+- run `49819855985`（main f8e1f81，最终 APK 同源）：落笔时 in_progress，**未取到 artifact、未目验** → 本项记 **PARTIAL**。
+
+## 六、最终 APK
+
+- 路径：`/home/user/Doubao/chats/38460199372331266/FocusApp-debug-r24.apk`
+- 来源：main `f8e1f81` → build.yml run **`49819855586`** artifact `focus-app-debug`（id `17011820443`）
+- 字节：**39,550,732**
+- md5：**d234e9f50dbef2e90461349793cfdc5c**
+- sha256：**e8dd6b692b4412db3e6f48494939a6a9ca302aa91d9b66e2066b7bc590a300b4**
+- versionCode **5** / versionName **1.4**（aapt2 dump badging 实测）
+- 证书 SHA-256：**9c189394a4daf37f10ab8e3a809947740c7c0338f63a347cb68aa7cd488b01da**（CN=Focus Debug, O=Focus, C=CN）
+- 单测：`files=41 tests=245 failures=0 errors=0 skipped=0`
+
+## 七、产物
 
 - APK：`/home/user/Doubao/chats/38460199372331266/FocusApp-debug-r24.apk`
+- 重点截图：`/home/user/Doubao/chats/38460199372331266/r24_shots/`（auto/static 各 02、04、13、29 + manifest + icon-dump）
 - 验收 / 参数 / 核对：`docs/evidence/r24_acceptance.md`（本文件）、`docs/evidence/glass_r24_params.md`、`docs/evidence/r24_interaction_guide_audit.md`
+
+## 八、提交轨迹（main）
+
+`fd648f1` 基线 → 各线合并 → `2c04aaa` R24 merge → `39f89ab` 白罩上界 0.78 + shots 放弃确认/参数修 → `f882bb3` Dashboard 环几何修复 + Activity 内环 15dp + shots token 修正 → **`f8e1f81` R24 最终 merge**
