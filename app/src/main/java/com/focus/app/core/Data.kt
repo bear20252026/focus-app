@@ -1,7 +1,7 @@
 package com.focus.app.core
 
+import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Calendar
 
 /**
  * 数据层：模型、纯派生计算与持久化快照。
@@ -164,12 +164,12 @@ object Repo {
         maxOf(4f, value.toFloat() / max.coerceAtLeast(1) * 88f)
 
     /**
-     * 记录所属 ISO 日期（由 startMs 按时钟时区推导）。
-     * 已知边界（DEFERRED，未在本机验证）：DST 切换日的墙钟偏移按 [Clock] 时区日历实例折算；
-     * 跨午夜记录归起始当天，时间轴未截断到当日；与既有记录的区间重叠未做检测（需产品口径）。
+     * 记录所属 ISO 日期（由 startMs 按时区显式折算，java.time 口径）。
+     * DST 边界（23h/25h 切换日）归属日按偏移后的墙钟日期定；跨午夜记录归起始当天，时间轴未截断到当日；
+     * 与既有记录的区间重叠由写入闸门校验（见 [ActivityRepository.addRecord]）。
      */
     fun recordDate(r: Record, zone: ZoneId): String =
-        isoDate(calendarOf(r.startMs, zone))
+        localDateIso(r.startMs, zone)
 
     /** 按分类计数（原型第 541–544 行）；DELETED 计数走回收站列表。 */
     fun count(tasks: List<Task>, kind: TaskKind, deletedCount: Int, today: String): Int =
@@ -256,13 +256,12 @@ object Repo {
 
     /**
      * 本周锚点日期（ISO）：最近一个星期几等于 [weekStart] 的日期。
-     * [weekStart] 语义与设置项一致：0 = 周日 … 6 = 周六；映射到 Calendar 周日=1 … 周六=7。
+     * [weekStart] 语义与设置项一致：0 = 周日 … 6 = 周六（与 [isoWeekdayIndex] 同口径）。
      * 未传偏好的滚动区间调用不受影响。
      */
     fun weekAnchorIso(today: String, weekStart: Int, zone: ZoneId): String {
-        val cal = calendarOf(isoToMs(today, zone), zone)
-        val todayDow = cal.get(Calendar.DAY_OF_WEEK)
-        val targetDow = (weekStart.coerceIn(0, 6) % 7) + 1
+        val todayDow = isoWeekdayIndex(today)
+        val targetDow = weekStart.coerceIn(0, 6)
         val back = ((todayDow - targetDow) % 7 + 7) % 7
         return shiftDay(today, -back, zone)
     }
@@ -310,13 +309,9 @@ object Repo {
         return (0..11).map { MonthExtra(sessions[it], days[it].size) }
     }
 
-    /** 当月天数（按 today 的 yyyy-MM 推导；跨年 / 闰月由日历实例给出，不写死 30/31）。 */
-    fun daysInMonth(today: String): Int {
-        val cal = Calendar.getInstance()
-        val y = today.substring(0, 4).toIntOrNull() ?: cal.get(Calendar.YEAR)
-        val m = today.substring(5, 7).toIntOrNull() ?: (cal.get(Calendar.MONTH) + 1)
-        return cal.apply { set(y, m - 1, 1) }.getActualMaximum(Calendar.DAY_OF_MONTH)
-    }
+    /** 当月天数（按 today 的 yyyy-MM 推算；闰年 / 闰月由 [LocalDate.lengthOfMonth] 给出，不写死 30/31，不依赖默认时区）。 */
+    fun daysInMonth(today: String): Int =
+        LocalDate.parse(today).lengthOfMonth().toInt()
 
     /**
      * 区间按日聚合（仅 focus 记录）：

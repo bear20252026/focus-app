@@ -195,6 +195,8 @@ class AppState(
     fun minutes(range: DateRange): Int = vm.activities.minutes(range)
     fun weekBars(): List<Int> = vm.activities.weekBars()
     val week: List<Int> get() = vm.activities.week
+    /** 按周起始日对齐的本周 7 根柱转发（周起始偏好取自设置仓库）。 */
+    fun alignedWeekBars(): List<DayBucket> = vm.activities.alignedWeekBars()
     fun timelineToday(): List<TimelineSegment> = vm.activities.timelineToday()
     fun yearMonths(year: Int): List<Int> = vm.activities.yearMonths(year)
     fun rangeSummary(range: DateRange): Summary = vm.activities.rangeSummary(range)

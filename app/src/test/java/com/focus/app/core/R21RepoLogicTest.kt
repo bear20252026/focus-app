@@ -76,7 +76,7 @@ class R21RepoLogicTest {
         val base = c.ms
         // 当月两条 focus 同一活跃日；去年一条 focus 不计入 2026 年。
         repo.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
-        repo.addRecord(Record("b", Record.KIND_FOCUS, null, null, base, base + 40 * 60_000L, 20 * 60))
+        repo.addRecord(Record("b", Record.KIND_FOCUS, null, null, base + 20 * 60_000L, base + 40 * 60_000L, 20 * 60))
         repo.addRecord(Record("c", Record.KIND_FOCUS, null, null,
             base - 400L * 86_400_000L, base - 400L * 86_400_000L + 15 * 60_000L, 15 * 60))
 

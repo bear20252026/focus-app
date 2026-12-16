@@ -1,6 +1,9 @@
 package com.focus.app.core
 
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -28,7 +31,7 @@ class FixedClock(var ms: Long, private val zone: ZoneId? = null) : Clock {
     override fun zone(): ZoneId = zone ?: ZoneId.systemDefault()
 }
 
-/** 从毫秒数取日历实例（按时钟时区）。 */
+/** 从毫秒数取日历实例（按时区）。仅留给仍依赖 [Calendar] 的存量调用点；新日期计算走下方 java.time 重载。 */
 internal fun calendarOf(ms: Long, zone: ZoneId): Calendar =
     Calendar.getInstance(TimeZone.getTimeZone(zone)).apply { timeInMillis = ms }
 
@@ -39,27 +42,29 @@ internal fun isoDate(cal: Calendar): String = "%04d-%02d-%02d".format(
     cal.get(Calendar.DAY_OF_MONTH),
 )
 
-/** ISO 日期按天偏移；入参出参均为 `yyyy-MM-dd`。 */
-internal fun shiftDay(iso: String, days: Int, zone: ZoneId): String {
-    val cal = calendarOf(isoToMs(iso, zone), zone)
-    cal.add(Calendar.DAY_OF_YEAR, days)
-    return isoDate(cal)
-}
+/**
+ * 毫秒 → ISO `yyyy-MM-dd`（按时区显式折算，java.time 口径）。
+ * DST 边界：[LocalDate.ofInstant] 按 zone 偏移归日；23h/25h 切换日的归属日由偏移后的墙钟日期决定。
+ */
+internal fun localDateIso(ms: Long, zone: ZoneId): String =
+    LocalDate.ofInstant(Instant.ofEpochMilli(ms), zone).toString()
 
-/** ISO 日期 → 毫秒（当天 00:00）。 */
-internal fun isoToMs(iso: String, zone: ZoneId): Long {
-    val parts = iso.split("-")
-    val y = parts[0].toIntOrNull() ?: return 0L
-    val m = parts.getOrNull(1)?.toIntOrNull() ?: 1
-    val d = parts.getOrNull(2)?.toIntOrNull() ?: 1
-    val cal = Calendar.getInstance(TimeZone.getTimeZone(zone))
-    cal.clear()
-    cal.set(y, m - 1, d, 0, 0, 0)
-    return cal.timeInMillis
-}
+/** ISO 日期按天偏移；入参出参均为 `yyyy-MM-dd`，纯日历推算，不涉及时区墙钟。 */
+internal fun shiftDay(iso: String, days: Int, zone: ZoneId): String =
+    LocalDate.parse(iso).plusDays(days.toLong()).toString()
 
-/** 一天内的分钟数（0–1439），由毫秒数推导，替代旧实现里的 `Date().hours*60+minutes`。 */
+/** ISO 日期 → 毫秒（当天 00:00，按 zone 折算；DST 缺口日由 atStartOfDay 归一到合法偏移）。 */
+internal fun isoToMs(iso: String, zone: ZoneId): Long =
+    LocalDate.parse(iso).atStartOfDay(zone).toInstant().toEpochMilli()
+
+/** 一天内的分钟数（0–1439），由毫秒数按时区墙钟折算；替代旧实现里的 `Date().hours*60+minutes`。 */
 internal fun minuteOfDay(ms: Long, zone: ZoneId): Int {
-    val cal = calendarOf(ms, zone)
-    return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val zdt = ZonedDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
+    return zdt.hour * 60 + zdt.minute
 }
+
+/**
+ * ISO 日期 → 星期下标：周日=0 … 周六=6（与 [Calendar.DAY_OF_WEEK] 减一口径一致）。纯日历推算，不读时区。
+ */
+internal fun isoWeekdayIndex(iso: String): Int =
+    LocalDate.parse(iso).dayOfWeek.value % 7

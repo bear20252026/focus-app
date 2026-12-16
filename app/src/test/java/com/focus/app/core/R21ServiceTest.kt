@@ -123,6 +123,15 @@ class R21ServiceTest {
         assertEquals(1, ServicePolicy.crossedPhases(3, 0, 4))
     }
 
+    @Test
+    fun skippedMultiplePhases_flagsOnlyWhenCrossingMoreThanOne() {
+        assertFalse(ServicePolicy.skippedMultiplePhases(1, 1, 4))
+        assertFalse(ServicePolicy.skippedMultiplePhases(1, 2, 4))
+        // 1 → 3 跨过 2 段（中间相位被刷新循环跳过），通知仍合并一条。
+        assertTrue(ServicePolicy.skippedMultiplePhases(1, 3, 4))
+        assertEquals(2, ServicePolicy.crossedPhases(1, 3, 4))
+    }
+
     // ---- ServiceDecision 补充矩阵 ----
 
     @Test

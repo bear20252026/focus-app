@@ -38,7 +38,9 @@ import kotlinx.coroutines.launch
  */
 class TimerService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // 通知刷新 / 脉冲都跑在主线程：Main.immediate 让首个调度在当前帧立即执行，
+    // 避免跨线程读写 AppState 可观察状态；持久化仍由 FileStore 的 @Synchronized 兜底互斥。
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var refreshJob: kotlinx.coroutines.Job? = null
     private var lastPhase: Int = -1
 
@@ -107,6 +109,8 @@ class TimerService : Service() {
     private fun refresh() {
         val st = AppHolder.state ?: run { stopSelf(); return }
         st.pulse()
+        // 相位变化：无论跨几段（ServicePolicy.crossedPhases），只合并一条完成通知，
+        // 展示当前相位，不逐段补发中间相位（口径见 ServicePolicy KDoc）。
         if (ServicePolicy.shouldPostFinish(lastPhase, st.timerPhase)) {
             postFinishNotification(st)
             lastPhase = st.timerPhase

@@ -107,11 +107,42 @@ class ActivityRepository(
     }
 
     // ---------- 变更 ----------
-    /** 新增专注记录并即时持久化；统计由记录列表现算。 */
+    /**
+     * 新增记录并即时持久化。写入闸门（产品口径，定版于 R23-P2）：
+     * - 区间倒挂（`endMs <= startMs`）、空时长（`sec <= 0`）、时长 > 24h：拒绝入库并 WarnLog；
+     * - 与既有记录区间相交：**拒绝新记录**，保留先写入的前者。选择「写入拒绝」而非「统计去重」，
+     *   重叠时段不会在任意聚合口径里被重复计数；相邻相切（既有 end == 新 start）不算重叠，放行。
+     */
     fun addRecord(r: Record) {
+        if (!recordValid(r)) return
+        if (overlapsExisting(r)) {
+            WarnLog.w(TAG, "拒绝重叠记录 id=${r.id}")
+            return
+        }
         _records.add(r)
         persistRecords()
     }
+
+    /** 区间 / 时长合法性：end>start、sec ∈ [1, 24h]、墙钟区间不超过 24h。 */
+    private fun recordValid(r: Record): Boolean {
+        if (r.endMs <= r.startMs) {
+            WarnLog.w(TAG, "拒绝倒挂记录 end<=start id=${r.id}")
+            return false
+        }
+        if (r.sec !in 1..Repo.RECORD_MAX_SEC) {
+            WarnLog.w(TAG, "拒绝非法时长记录 sec=${r.sec} id=${r.id}")
+            return false
+        }
+        if (r.endMs - r.startMs > Repo.RECORD_MAX_SEC * 1000L) {
+            WarnLog.w(TAG, "拒绝超 24h 区间记录 id=${r.id}")
+            return false
+        }
+        return true
+    }
+
+    /** 半开区间相交：[startMs, endMs) 与既有任一记录相交即视为重叠；相切不算相交。 */
+    private fun overlapsExisting(r: Record): Boolean =
+        _records.any { it.startMs < r.endMs && r.startMs < it.endMs }
 
     /**
      * 添加非专注活动（读书等）：落库为 kind="reading"，label 为用户输入的活动名；
@@ -138,7 +169,7 @@ class ActivityRepository(
      * 手动添加活动记录（「添加活动」页保存）：按所选 kind 与起止毫秒落库并即时持久化。
      * - [kind]：focus / short / long；
      * - [taskId]：仅 focus 可关联任务，休息类一律写 null（core 兜底过滤）；
-     * - [sec] 按起止差换算；起止倒挂时钳制为 1 秒，不写空记录。
+     * - 合法性 / 重叠校验统一走 [addRecord] 闸门：倒挂、空时长、超 24h、与既有记录重叠均拒绝入库。
      */
     fun addManualRecord(kind: String, startMs: Long, endMs: Long, taskId: String? = null) {
         val clampedEnd = maxOf(startMs, endMs)
@@ -203,7 +234,11 @@ class ActivityRepository(
     fun rangeStartIso(range: DateRange): String =
         Repo.rangeStartIso(range, today, clock.zone())
 
-    private val today: String get() = isoDate(calendarOf(clock.nowMs(), clock.zone()))
+    private val today: String get() = localDateIso(clock.nowMs(), clock.zone())
 
     private fun newRecordId(): String = UUID.randomUUID().toString()
+
+    private companion object {
+        private const val TAG = "ActivityRepository"
+    }
 }
