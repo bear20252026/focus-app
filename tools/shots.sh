@@ -750,8 +750,13 @@ shot_zoom() {
     : > "$file"
   fi
 
-  if [ -s "$SHOT_TMP" ]; then
-    if python3 - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
+  # 选一个能 import PIL 的解释器（setup-python 的 python / python3 与系统 python3 可能不同）。
+  local zoom_py="" p
+  for p in python3 python; do
+    if command -v "$p" >/dev/null 2>&1 && "$p" -c "import PIL" 2>/dev/null; then zoom_py="$p"; break; fi
+  done
+  if [ -n "$zoom_py" ] && [ -s "$SHOT_TMP" ]; then
+    if "$zoom_py" - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
 import sys
 try:
     from PIL import Image
@@ -768,7 +773,7 @@ if x2 < x1: x1, x2 = x2, x1
 if y2 < y1: y1, y2 = y2, y1
 crop = img.crop((x1, y1, x2, y2))
 if crop.width < 1 or crop.height < 1:
-    raise ValueError("crop region empty")
+    sys.exit(3)
 crop = crop.resize((max(1, int(crop.width*zoom)), max(1, int(crop.height*zoom))), Image.LANCZOS)
 crop.save(dst)
 PYEOF
@@ -776,8 +781,11 @@ PYEOF
       pil_ok=1
     elif [ ! -s "$file" ]; then
       cp "$SHOT_TMP" "$file"
-      zoom_note="$note | zoom_unavailable: PIL 缺失，未放大（整屏原图退回）"
+      zoom_note="$note | zoom_failed: 裁剪/放大未成功（解释器或裁剪区域异常），整屏原图退回"
     fi
+  elif [ ! -s "$file" ]; then
+    cp "$SHOT_TMP" "$file"
+    zoom_note="$note | zoom_unavailable: 未找到可导入 PIL 的解释器，整屏原图退回"
   fi
 
   dump_xml
@@ -920,7 +928,7 @@ main() {
   assert_fg || true
   shot "dashboard" "仪表板" "Dashboard"
 
-  shot_zoom "nav-pill" "仪表板" 22 761 276 62 3.0 \
+  shot_zoom "nav-pill" "仪表板" 22 600 276 72 3.0 \
     "底栏 pill 放大（$GLASS_TIER 档）"
 
   # 上滑约 300dp 取滚动态（吸顶紧凑标题浮现）；断言仍在仪表板。
@@ -992,7 +1000,10 @@ main() {
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*4/10))" 300
   shot "activity-mid" "概要" "Summary"
   assert_activity_topbar_single
+  # topbar 复核帧与中途屏同态（仅复核顶栏单实例），标 STATIC-SAME 豁免 md5 去重。
+  STATIC_OK=1
   shot "activity-topbar" "概要" "Summary"
+  STATIC_OK=0
 
   # 滚到下部：保留时间线卡标题在视口内（少滚一点，避免时间线卡被顶出屏幕）；
   # needle 同时兼容「时间线/Timeline」与上一张卡「近期活动/Recent」，按 dump 实际文案命中。
