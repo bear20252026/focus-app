@@ -201,53 +201,51 @@ promo 渐变 linear-gradient(150deg,#F7C14B,#EFA82C)
 
 ## 5. 图标（当前是坏的，必须修）
 
-- 41 个图标的 path 数据已逐字抄进 `ui/common/Glyphs.kt`（`Glyphs.parts`），视口 24×24。
-- 渲染器 `Glyph()` 现状：`Canvas(Modifier.size(size))` + `scale(s, s) { drawPath(...) }`，`s = size.toPx()/24`。
+- 45 个图标的 path 数据分布在 `ui/common/Icons.kt` 与 `ui/common/Glyphs.kt`（`Glyphs.parts`），视口 24×24。
+- 渲染器现状：`Canvas(Modifier.size(size))` + `scale(s, s) { drawPath(...) }`，`s = size.toPx()/24`。
   **真机症状「只剩一条黑边」= 缩放轴心错**：`DrawScope.scale` 默认以画布中心为 pivot，配合路径原始坐标（0..24）会整体外移被裁。修法：`scale(s, s, pivot = Offset.Zero)`，或对路径做 `Path.transform(Matrix().apply{scale(s,s)})`，或干脆给 Canvas 加 `Modifier.size(size)` 后用 `withTransform{ translate(0,0); scale(s,s, Offset.Zero) }`。
 - `stroke` 宽度是**视口单位**（24 视口里的 2px），随缩放自动放大，不要额外乘。
-- 修完必须出「图标接触表」：一张 PNG 里把 41 个图标按 6 列排开，每个 48dp + 名称，与原型 `const I` 的同一路径渲染结果（可用 Chromium 生成 SVG 网格）并排比对，形状必须逐个对。
+- 修完必须出「图标接触表」：一张 PNG 里把 45 个图标按 6 列排开，每个 48dp + 名称，与原型 `const I` 的同一路径渲染结果（可用 Chromium 生成 SVG 网格）并排比对，形状必须逐个对。
 - 任何屏幕**不得**自己画图标、不得用 `Icons.*`（material-icons）、不得用 `Text("×")` 之类字符代替图标。
 
 ## 6. 出图闸门（每轮必跑）
 
+现状出图链路：GitHub Actions `emulator-shots`（`.github/workflows/shots.yml`）在 API 34 模拟器上冷启、dump 驱动导航到每个目标屏并 `screencap`；本地复现入口：
+
 ```bash
 cd FocusApp
-tools/shot.sh                  # 全量截图，内部带 flock，自动串行
-tools/shot.sh com.focus.app.shot.ShotsTest   # 指定测试类
-python3 tools/compose_compare.py settings dashboard   # 生成左原型/右实现并排图
+bash tools/shots.sh            # 全量截图（需已连上的 adb 模拟器 + debug APK）
+# 对照并排图：tools/crop_pair.py / tools/compose_compare.py（按工具头注用法）
 ```
 
-- 实现图：`docs/shots/impl/<name>.png`（Paparazzi 出图，**462×1000**，这是 layoutlib 在 paper 高度 1000px 处的固定缩放，几何完全等价）
-- 原型图：`docs/shots/proto/<name>.png`（Chromium，390×844 视口 @2x → 780×1688）
-- 并排图：`docs/shots/diff/<name>.png`（自动把原型等比缩到实现尺寸，两边同样软，只比几何）
-- 机器只有 4GB 内存：**禁止**直接 `gradle`，禁止并行两个构建，必须走 `tools/shot.sh`（flock 串行 + kotlin in-process 编译）。
-- 颜色闸门：`python3 tools/color_gate.py`（与 `icon_gate.py` 同级，独立脚本 + 独立退出码，不并入 `spec_lint.py`）。按 §3c 口径两端 5×5 均值比对，ΔE00 ≤ 3.0 判 PASS；实现图缺失或对应色块未渲染记 N/A，不计 FAIL。
+- 实现图与层级转储：`shots/<序号>-<屏名>.png`、`shots/ui/<序号>-<屏名>.xml`；`shots/manifest.tsv` 记录序号 / 屏名 / 期望文案 / hit / 前台包 / md5 / 路径 / 备注；另有 `shots/duplicates.txt`（同 md5 重复画面清单，重复即判该步 FAIL）、`device.txt`、`gfxinfo.txt`、`crash-buffer.txt`、`errors.txt`、`FATAL.txt`。
+- 旧 Paparazzi 链路（`tools/shot.sh`、`docs/shots/impl|proto|diff`、462×1000 layoutlib 缩放）已随 AGP 9 升级废弃，不再作为闸门；`tools/shot.sh` 为历史残留脚本，不要按它出图。
+- 颜色闸门：`python3 tools/color_gate.py`（与 `tools/icon_gate.py` 同级，独立脚本 + 独立退出码，不并入 `spec_lint.py`）。按 §3c 口径两端 5×5 均值比对，ΔE00 ≤ 3.0 判 PASS；实现图缺失或对应色块未渲染记 N/A，不计 FAIL。
 
-**截图清单（共 19 张，名字必须一一对应）**：
-`onboarding0 onboarding1 onboarding2 dashboard tasks t-all t-today t-due t-done t-del activity settings search detail-new detail sheet-due sheet-alloc sheet-dur timer`
+**截图清单**：以 `shots/manifest.tsv` 内实际步骤为准（当前为 dump 驱动的全量导航步骤，含引导 / 仪表板 / 任务各子页 / 活动 / 设置 / 详情 / 搜索 / 弹层 / 计时面板）；旧版 19 张固定清单已废弃。
 
 ## 7. 文件所有权（只改自己名下文件）
 
 | 归属 | 文件 |
 |---|---|
-| 基础层 | `core/Tokens.kt` `core/State.kt` `core/Nav.kt` `core/Data.kt`(新) `MainActivity.kt` `ui/common/Glyphs.kt` `ui/common/Icons.kt` |
+| 基础层 | `core/Tokens.kt` `core/State.kt` `core/Nav.kt` `core/Data.kt` `MainActivity.kt` `ui/common/Glyphs.kt` `ui/common/Icons.kt` |
 | 外壳 | `ui/shell/AppShell.kt` `ui/shell/BottomCluster.kt` `ui/common/Atoms.kt` |
 | 仪表板 | `ui/screens/Dashboard.kt` |
-| 任务 | `ui/screens/TasksOverview.kt` `ui/screens/TaskListScreens.kt` `ui/screens/TaskDetail.kt`(新) `ui/screens/SearchScreen.kt`(新) `ui/screens/TaskSheets.kt`(新) |
-| 活动 | `ui/screens/ActivityScreen.kt` `ui/screens/ActivityParts.kt` |
-| 设置 | `ui/screens/SettingsScreen.kt` |
+| 任务 | `ui/screens/TasksOverview.kt` `ui/screens/TaskListScreens.kt` `ui/screens/TaskDetail.kt` `ui/screens/SearchScreen.kt` `ui/screens/TaskSheets.kt` `ui/screens/NewTask.kt` `ui/screens/parts/TaskSheetsParts.kt` |
+| 活动 | `ui/screens/ActivityScreen.kt` `ui/screens/ActivityParts.kt` `ui/screens/ActivityExtras.kt` `ui/screens/parts/ActivityExtrasParts.kt` `ui/screens/parts/AddActivityParts.kt` |
+| 设置 | `ui/screens/SettingsScreen.kt` `ui/screens/parts/SettingsParts.kt` |
 | 计时器 | `ui/shell/TimerSheet.kt` |
 | 引导 | `ui/screens/Onboarding.kt` |
 
-字符串资源同样按归属分文件：`res/values/strings_{common,onb,dash,tasks,act,set}.xml`（及 `values-en`）。
+字符串资源同样按归属分文件：`res/values/strings_{xml,common,hint,onb,dash,tasks,act,set}.xml`（及 `values-en`）。
 `ui/common/Atoms.kt` 是共享组件库：**只有外壳 owner 能改**，其他人需要新组件时向外壳 owner 提需求，不许复制一份到自己文件里。
 
 ## 8. 每轮交付
 
-1. 自己名下屏幕的 `docs/shots/impl/*.png` + `docs/shots/diff/*.png` 全部重新生成；
+1. 自己名下屏幕的 `shots/<屏名>.png` 与 `shots/ui/<屏名>.xml` 全部重新生成；
 2. 逐屏列出「对照了哪些数值」（不许只写"已对齐"）；
 3. 中文 + 英文两套字符串都能编译通过（`values` / `values-en`）；
-4. 最后跑一次 `tools/shot.sh` 全量，确保没有把别人的屏幕弄坏。
+4. 最后跑一次 `bash tools/shots.sh` 全量，确保没有把别人的屏幕弄坏。
 
 ## 9. 真实性验收（优先级高于像素复刻）
 
@@ -268,7 +266,7 @@ python3 tools/compose_compare.py settings dashboard   # 生成左原型/右实�
 ### 9.3 日期与统计全部派生
 - 今天/星期/月份/年度概览/「今天·本周·过去10天·本月」/任务分组（今天 = `due == today`，即将到期 = `due > today`，已完成 = `done`）全部由 Clock + 数据推导。
 - 统计卡数字、柱状图、圆环、时间轴、活动列表、时长合计**全部来自 tasks / records**；禁止任何写死计数、时长或"1 个 Focus 时段 / 1 分钟"式假数据。
-- 生产首启为空数据，示例数据只能来自 `app/src/test/.../Fixtures.kt`（截图专用注入）。
+- 生产首启为空数据；示例数据只能由测试入口注入（当前测试夹具散见 `app/src/test/java/com/focus/app/core/TestTimes.kt` 等测试文件，无独立 `Fixtures.kt`）。
 
 ### 9.4 操作闭环
 新建 → 立即出现在对应列表与统计；勾完成 → 数字与卡片同步；删除 → 进已删除页、可恢复/彻底删除；换主题、切语言、计时状态、任务数据**重启后仍在**。
@@ -283,6 +281,6 @@ python3 tools/compose_compare.py settings dashboard   # 生成左原型/右实�
 | 2 | 新建 +1、完成 −1/+1、删除 +1 且可恢复，统计与列表同步 | 单测断言 |
 | 3 | 相位跑完自动切换；模拟后台 10 分钟，剩余少 10 分钟、进度环同比例 | 单测断言 |
 | 4 | 冷启动后任务/主题/语言/计时状态全在 | 单测断言 |
-| 5 | `grep -rn "2026\|Repo.TODAY\|currentTimeMillis()\|Date()" app/src/main/java` 零命中（Clock 内部除外） | 命令输出 |
+| 5 | `grep -rn "2026\|Repo.TODAY\|currentTimeMillis()\|Date()" app/src/main/java` 零命中（`core/Clock.kt` 内部封装除外）；`Calendar.getInstance()` 仅允许出现在 `Clock.kt` 与时间戳分解场景，业务屏不得直接读墙钟 | 命令输出 |
 
-> 像素对齐继续做，但**不许靠写死数据"看起来像"**。截图里的 19:57 / 05:00 / 星期日 只能由注入的 FixedClock + Fixtures 产生。
+> 像素对齐继续做，但**不许靠写死数据"看起来像"**。截图里的 19:57 / 05:00 / 星期日 只能由注入的 FixedClock + 测试夹具产生。

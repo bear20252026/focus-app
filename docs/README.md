@@ -22,35 +22,32 @@
 
 ---
 
-## 2. 工程结构（一文件一主人，共 18 个 Kotlin 文件 / 3288 行）
+## 2. 工程结构（一文件一主人，主源码 48 个 Kotlin 文件；测试源码 25 个另计）
 
-| 文件 | 行数 | 职责 |
-|---|---:|---|
-| `MainActivity.kt` | 30 | 入口、主题挂载、`attachBaseContext` 语言包装、计时驱动挂载 |
-| `core/Tokens.kt` | 188 | 颜色/尺寸/字号/字重/字距/动效令牌，`Palette.of` 12 主题推导 |
-| `core/State.kt` | 260 | 唯一状态容器 `AppState`、数据模型、持久化、**唯一计时引擎** |
-| `core/Nav.kt` | 44 | `Route` / `TaskKind` / 导航栈与返回语义 |
-| `core/LocaleHelper.kt` | 69 | `Lang`、locale 包装、日期/星期/时长格式化 |
-| `ui/common/Atoms.kt` | 168 | `Card / CircleBtn / SquareBtn / Pill / SectionHead / Chevron / PressableRow` |
-| `ui/common/Icons.kt` | 93 | 41 个 `Ico.*` 图标 API |
-| `ui/common/Glyphs.kt` | 211 | 图标 path 数据与渲染器（由原型 `const I` 逐条转换） |
-| `ui/shell/AppShell.kt` | 96 | 屏幕分发、滚动归属、tab/push 转场、`BackHandler` |
-| `ui/shell/BottomCluster.kt` | 260 | 底部导航 + 计时胶囊 + **合并动效唯一实现** |
-| `ui/shell/TimerSheet.kt` | 253 | 全屏计时面板、下拉关闭 |
-| `ui/screens/Onboarding.kt` | 252 | 引导三步：选色 → 选图标 → 完成 |
-| `ui/screens/Dashboard.kt` | 230 | 仪表板：引语、活动概要、时间线 |
-| `ui/screens/TasksOverview.kt` | 187 | 任务总览：2×2 统计卡、已删除入口、FAB |
-| `ui/screens/TaskListScreens.kt` | 257 | 5 个任务子页 + `SortSheet` + `PopOverlay` |
-| `ui/screens/ActivityScreen.kt` | 188 | 活动页组装、近期活动卡、任务活动卡 |
-| `ui/screens/ActivityParts.kt` | 241 | 活动页纯展示块（日期条/环/柱/时间线/底部胶囊） |
-| `ui/screens/SettingsScreen.kt` | 260 | 设置页 + 语言三选一 |
+> 下表为早期快照，行数与文件清单以 `git ls-files 'app/src/main/java/**/*.kt'` 实测为准；完整归属表见 `DEV_SPEC §8.1`。
 
-字符串资源 6 对，中英各 146 条键（`strings_common 40 / onb 10 / dash 11 / tasks 30 / act 26 / set 28`，另有 plurals），两侧键集合逐对一致。
+| 文件 | 职责 |
+|---|---|
+| `MainActivity.kt` | 入口、主题挂载、`attachBaseContext` 语言包装、计时驱动挂载 |
+| `core/Tokens.kt` | 颜色/尺寸/字号/字重/字距/动效令牌，`Palette.of` 12 主题推导 |
+| `core/State.kt` | 唯一状态容器 `AppState`、数据模型、持久化、**唯一计时引擎** |
+| `core/Nav.kt` | `Route` / `TaskKind` / 导航栈与返回语义 |
+| `core/LocaleHelper.kt` | `Lang`、locale 包装、日期/星期/时长格式化 |
+| `ui/common/Atoms.kt` | `Card / CircleBtn / SquareBtn / Pill / SectionHead / Chevron / PressableRow` |
+| `ui/common/Icons.kt` | 45 个 `Ico.*` 图标 API |
+| `ui/common/Glyphs.kt` | 图标 path 数据拆分 |
+| `ui/shell/AppShell.kt` | 屏幕分发、滚动归属、tab/push 转场、`BackHandler` |
+| `ui/shell/BottomCluster.kt` | 底部导航 + 计时胶囊 + **合并动效唯一实现** |
+| `ui/shell/TimerSheet.kt` | 全屏计时面板、下拉关闭 |
+| `ui/screens/Onboarding.kt` | 引导三步：选色 → 选图标 → 完成 |
+| `ui/screens/Dashboard.kt` | 仪表板：引语、活动概要、时间线 |
+| `ui/screens/TasksOverview.kt` | 任务总览：2×2 统计卡、已删除入口、FAB |
+| `ui/screens/TaskListScreens.kt` | 5 个任务子页 + `SortSheet` + `PopOverlay` |
+| `ui/screens/ActivityScreen.kt` | 活动页组装、近期活动卡、任务活动卡 |
+| `ui/screens/ActivityParts.kt` | 活动页纯展示块（日期条/环/柱/时间线/底部胶囊） |
+| `ui/screens/SettingsScreen.kt` | 设置页 + 语言三选一 |
 
-**没有编译器时做的三道静态审计**（自己写的脚本，结果均为 0 问题）：
-1. 符号引用审计：全工程对 `Tok.*` / `Motion.*` / `Type.*` / `Palette.*` / `AppState.*` / `Ico.*` 的引用逐个比对定义处，**0 个未定义引用**；
-2. 资源引用审计：`R.string.*` / `R.plurals.*` 引用比对 146 个资源键，**0 个引用缺失**；
-3. 签名审计：6 个屏幕 + 3 个外壳 composable 的签名与 `AppShell` 的调用点、`§5` 冻结签名逐字一致。
+字符串资源 8 对（`strings.xml` / `strings_common` / `strings_hint` / `strings_onb` / `strings_dash` / `strings_tasks` / `strings_act` / `strings_set`），中英键集合逐对一致；键前缀与归属见 `DEV_SPEC §9.2`。
 
 ---
 
@@ -67,18 +64,15 @@
 
 ---
 
-## 4. 本轮明确未实现（不得当成 bug）
+## 4. 现状功能与未绑定项
 
-按 `DEV_SPEC §8.2` 冻结，**以下功能一个入口都没有留**，避免半成品：
+按 `DEV_SPEC §8.2` 现状核对：原型中的任务详情 / 编辑页、搜索页、任务各编辑 sheet、添加活动弹层、分享活动弹层、年度概览**均已接线**，路由与源文件见 `DEV_SPEC §8.2` 对照表。
 
-1. 任务详情/编辑页（原型 `vDetail`）
-2. 搜索页（原型 `vSearch`）
-3. 任务编辑弹层、到期日、时段分配、时长选择四个 sheet
-4. 添加活动弹层、分享活动弹层
-5. 2026 年度概览、活动页全部子页
+仍未绑定跳转 / 仅视觉态的条目：
+- 设置页除「语言」与每日目标 / 周起始行之外的分组行（账户、订阅、同步、iCloud、学习、声音、实时活动、智能提醒、隐私、无障碍、关于、评价等原型占位项）；
+- 设置各子页尚未落地。
 
-因此下列控件**只做视觉按压、不绑跳转**（有意为之，不是漏写）：
-底栏搜索圆钮、任务页 FAB、任务行、活动页顶部 Share/Plus/Dots、两处「全部 ›」、底部「分享 / 编辑活动」、设置页除关闭与语言外的全部行。
+上述占位项不构成半成品死链；后续功能开工前先在 `DEV_SPEC §8.1` 登记再实现。
 
 ---
 
@@ -117,13 +111,12 @@
 
 ## 7. 下阶段事项（按优先级）
 
-1. **首次编译修复**：在带 SDK 的环境跑 `assembleDebug`，处理 Compose 版本/API 细节错误（预计存在，本轮无法预知）。
-2. 把屏内一屏专用字号/间距统一上提为命名常量（`§3.2b`），消掉剩余 289 条尺寸类 WARN。
+1. ~~首次编译修复~~：CI `Build APK` 已跑通，`:app:testDebugUnitTest` 全绿；后续如在带 SDK 环境复现编译/API 细节错误，按报错逐条修。
+2. 把屏内一屏专用字号/间距统一上提为命名常量（`§3.2b`），消掉剩余尺寸类 WARN。
 3. 为 `tween` 的逐项错峰延迟补 `Motion.staggerMs` 令牌（活动页柱图目前写死 45ms）。
 4. 补 `LocaleHelper` 的星期短称（`EEE`），活动页日期条英文更紧凑。
-5. 下一轮功能：任务详情/编辑、搜索、四个编辑弹层、活动弹层与年度概览、设置各子页（开工前先登记进 `DEV_SPEC §8.1`）。
-6. 设置页「外观」补 12 色选择入口（注意：与引导页选色必须共用同一套实现，不许出现第二个主题选择器）。
-7. 正式版替换 iOS 语汇，并确认「休息/阅读」统计格语义。
+5. 设置各子页、设置页「外观」12 色选择入口（与引导页选色共用同一套实现，不许出现第二个主题选择器）。
+6. 正式版替换 iOS 语汇，并确认「休息/阅读」统计格语义。
 
 ---
 

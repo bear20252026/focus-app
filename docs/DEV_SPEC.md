@@ -33,7 +33,7 @@
 
 > 持久化编解码（C2）使用 Android 内置 `org.json`（`JSONObject` / `JSONArray`），属 SDK 自带、**零新增依赖**；本地纯 JVM 单测走纯 Kotlin 的 `KotlinJsonCodec` 兜底，不触碰 android.jar 桩。
 
-**禁止**引入 material-icons-extended、navigation-compose、hilt、dagger、accompanist。**所有图标一律用 `ui/common/Icons.kt` 里自绘的 `Ico.*`（§5 全表 41 个），禁止使用 `material-icons` 的 `Icons.*`**——两套图标混用会造成同一图形两种粗细，属于重复实现。
+**禁止**引入 material-icons-extended、navigation-compose、hilt、dagger、accompanist。**所有图标一律用 `ui/common/Icons.kt` 里自绘的 `Ico.*`（§5 全表 45 个），禁止使用 `material-icons` 的 `Icons.*`**——两套图标混用会造成同一图形两种粗细，属于重复实现。
 
 ---
 
@@ -76,13 +76,14 @@ app/src/main/java/com/focus/app/
 ## 3. 设计令牌（只准引用，不准写死）
 
 ### 3.1 颜色
+> 色值唯一基准为 `core/Tokens.kt`（`Tok`）与 `VISUAL_SPEC.md §3c.2` 实测值；下表旧 HTML 抄录值已作废。
 ```
-bg        #F6F7F9      card     #FFFFFF      ink     #111214
-sub       #8A8F98      line     #F0F2F4      stroke  #EDEFF2
-chipBg    #F1F3F6      danger   #E5484D      navCircle #FFFFFF
+bg        #F7F7FA      card     #FFFFFF      ink     #000000
+sub       #87878B      line     #E7E7E8      stroke  #EDEFF2
+chipBg    #EBEBEC      danger   #DF433D      navCircle #FFFFFF
 ```
-主题色 12 色（顺序固定，用户可切）：
-`#5AA9F0 #8A12E8 #C21FDC #E0245E #EC6A5E #F08A2C #F0C13C #6FBF5A #0A0A0A #7FB8EF #7C6BF5 #EF5A9C`
+主题色 12 色（顺序固定，用户可切；实测值对齐 `VISUAL_SPEC.md §3c.1`，与 `Tokens.kt: Palette.HEXES` 一致）：
+`#55A5F8 #7E17ED #BC36E2 #E0406A #EC6865 #EC8E43 #F2BB4B #78B855 #000000 #7FB5F2 #6B70F6 #E56196`
 
 由选色推导整套色板（`Palette.of(hex)`）：
 - `accent = hex`
@@ -163,7 +164,7 @@ sealed interface Route {
 | `SectionHead` | Atoms.kt | `@Composable fun SectionHead(icon: (@Composable () -> Unit)? = null, title: String, trailing: (@Composable () -> Unit)? = null)` | 卡片内标题行 + 下划线；`icon` 传 `Ico.Xxx(tint = accent)` 而不是 Painter（全项目无 Painter 图标体系） |
 | `Chevron` | Atoms.kt | `@Composable fun Chevron(color: Color = Color(0xFFC3C7CD), size: Dp = 16.dp)` | 右尖角 |
 | `PressableRow` | Atoms.kt | `@Composable fun PressableRow(onClick: () -> Unit, mod: Modifier = Modifier, content: @Composable RowScope.() -> Unit)` | 统一按压反馈（1.0→0.98 + 微底色），禁止各屏自己写 clickable 反馈 |
-| `Icons.kt` | Icons.kt | `@Composable fun Ico.<Name>(size: Dp = <原型基准>, tint: Color = LocalContentColor.current)`，共 41 个：`User Grid Bars Lamp Coffee Calendar Share Plus Dots Tray CalDots CheckCircle Check Trash TrashFill Prev Next Play Pause Search X XCircle Home Tasks Sort Pie Clock Book Hourglass Bell Speaker Sun Realtime Alarm Lock Access Heart Star Cloud Bulb Inbox` | 全部 Canvas/Path，path 数据取自原型 `const I`；24 基准以外的按原型 svg width 定基准；`tint` 必须可传 |
+| `Icons.kt` | Icons.kt | `@Composable fun Ico.<Name>(size: Dp = <原型基准>, tint: Color = LocalContentColor.current)`，共 45 个：`User Grid Bars Lamp Coffee Calendar Share Plus Dots Tray CalDots CheckCircle Check Trash TrashFill Prev Next SkipPrev SkipNext Play Pause Search X XCircle Home Tasks Sort Pie Clock Book Hourglass HourglassPlus Bell Speaker Sun Realtime Alarm Lock Access Heart Star Cloud Bulb Inbox Mic` | 全部 Canvas/Path，path 数据取自原型 `const I`；24 基准以外的按原型 svg width 定基准；`tint` 必须可传 |
 | `AppShell` | AppShell.kt | `@Composable fun AppShell(st: AppState)` | 唯一的屏幕容器 + BottomCluster 挂载 |
 | `BottomCluster` | BottomCluster.kt | `@Composable fun BottomCluster(st: AppState, scroll: ScrollState)` | **合并动效只在这里**，屏幕不得自绘底栏 |
 | `TimerSheet` | TimerSheet.kt | `@Composable fun TimerSheet(st: AppState)` | 全屏面板 + 拖拽关闭 |
@@ -208,12 +209,15 @@ sealed interface Route {
 
 ## 8. 本轮范围冻结（Scope Freeze，由 organizer 维护，subagent 不得自行扩大）
 
-### 8.1 本轮唯一合法实现范围（共 17 个 Kotlin 文件 + 6 对字符串资源）
+### 8.1 当前实现范围（主源码 48 个 Kotlin 文件 + 8 对字符串资源）
+
+> 本表按现状登记；owner 仅为交接参考，具体所有权以各轮次任务划分说明为准。
+
 | 路由 / 职责 | 文件 | owner |
 |---|---|---|
 | 入口 + 主题挂载 + attachBaseContext | `MainActivity.kt` | Foundation |
 | 令牌 | `core/Tokens.kt` | Foundation |
-| 状态门面：`AppState` + `AppViewModel` 组合（方法签名与旧版一致，屏幕侧不改） | `core/State.kt` | Foundation |
+| 状态门面：`AppState` + `AppViewModel` 组合 | `core/State.kt` | Foundation |
 | 计时控制器：相位 / 剩余 / 启停 / 跳过 / 时间戳模型 / 快照 | `core/TimerController.kt` | Foundation |
 | 任务仓库：任务列表 + 回收站 + 增删改查 + 迁移 | `core/TaskRepository.kt` | Foundation |
 | 活动仓库：记录列表 + 区间聚合查询 + 迁移 | `core/ActivityRepository.kt` | Foundation |
@@ -224,32 +228,55 @@ sealed interface Route {
 | 持久化后端：`Store` / `MemoryStore` / `FileStore`（原子写）/ `PrefsStore` | `core/Store.kt` | Foundation |
 | 前台计时服务 + 常驻 / 到点通知；进程级状态持有者 | `TimerService.kt`、`AppHolder.kt` | Foundation |
 | 路由与导航栈 | `core/Nav.kt` | Foundation |
-| 语言包装 + 日期/星期/时长格式化 | `core/LocaleHelper.kt`（§9.4 新增） | Foundation |
+| 语言包装 + 日期/星期/时长格式化 | `core/LocaleHelper.kt` | Foundation |
+| 时钟封装（生产 `SystemClock`，测试 `FixedClock`） | `core/Clock.kt` | Foundation |
+| 数据模型 / 区间聚合兜底 | `core/Data.kt` | Foundation |
+| 启动图标切换 | `core/LauncherIcon.kt` | Foundation |
+| 崩溃堆栈落盘 + 兜底对话框 | `core/CrashLog.kt` | Foundation |
+| 服务决策（FGS 拒绝回退） | `core/ServiceDecision.kt` | Foundation |
 | 自绘图标 | `ui/common/Icons.kt`（必要时 + `ui/common/Glyphs.kt`） | Foundation |
 | 原子组件 | `ui/common/Atoms.kt` | Foundation |
+| 玻璃材质 / 兜底渲染 | `ui/common/Glass.kt` | Foundation |
+| 提示条（业务态 hint） | `ui/common/Hint.kt` | Foundation |
+| 按压 / 交互封装 | `ui/common/Interactions.kt` | Foundation |
 | 屏幕容器 + 转场 + 返回键 | `ui/shell/AppShell.kt` | Shell |
 | 底部导航 + 计时胶囊 + 合并动效 | `ui/shell/BottomCluster.kt` | Shell |
 | 全屏计时面板 | `ui/shell/TimerSheet.kt` | Shell |
+| 外壳 / 状态桥接 | `ui/shell/UiBridge.kt` | Shell |
 | 引导页 | `ui/screens/Onboarding.kt` | A |
 | 仪表板 | `ui/screens/Dashboard.kt` | B |
 | 任务总览 | `ui/screens/TasksOverview.kt` | C |
 | 任务列表 5 子页 + SortSheet | `ui/screens/TaskListScreens.kt` | C |
-| 活动 | `ui/screens/ActivityScreen.kt` + `ui/screens/ActivityParts.kt`（D 为压行数而合法拆分） | D |
-| 设置（含语言三选一） | `ui/screens/SettingsScreen.kt` | E |
+| 任务详情 / 编辑页 | `ui/screens/TaskDetail.kt` | C |
+| 任务编辑 / 到期 / 分配 / 时长 sheet | `ui/screens/TaskSheets.kt` | C |
+| 搜索页 | `ui/screens/SearchScreen.kt` | C |
+| 新建任务草稿 | `ui/screens/NewTask.kt` | C |
+| 活动 | `ui/screens/ActivityScreen.kt` + `ui/screens/ActivityParts.kt` | D |
+| 添加活动 / 分享活动 / 年度概览 | `ui/screens/ActivityExtras.kt` + `ui/screens/parts/ActivityExtrasParts.kt` | D |
+| 添加活动表单拆分 | `ui/screens/parts/AddActivityParts.kt` | D |
+| 设置（含语言三选一） | `ui/screens/SettingsScreen.kt` + `ui/screens/parts/SettingsParts.kt` | E |
+| 任务 sheet 拆分 | `ui/screens/parts/TaskSheetsParts.kt` | C |
 
-字符串资源 6 对（`values/` 与 `values-en/` 同名同键，见 §9.2）：`strings_common.xml`（Foundation+Shell，前缀 `common_/nav_/timer_`）、`strings_onb`（A）、`strings_dash`（B）、`strings_tasks`（C）、`strings_act`（D）、`strings_set`（E）。
+字符串资源 8 对（`values/` 与 `values-en/` 同名同键，见 §9.2）：`strings.xml`（app_name / 崩溃对话框 / 日期占位）、`strings_common.xml`（Foundation+Shell，前缀 `common_/nav_/timer_`）、`strings_hint.xml`（业务态提示，前缀 `hint_`）、`strings_onb`（A）、`strings_dash`（B）、`strings_tasks`（C）、`strings_act`（D）、`strings_set`（E）。
 
-### 8.2 本轮明确不做（禁止擅自实现，禁止留半成品入口）
-1. 任务详情 / 编辑页（原型 `vDetail`）
-2. 搜索页（原型 `vSearch`）
-3. 任务编辑弹层 `sheetTask`、到期日 `sheetDue`、时段分配 `sheetAlloc`、时长选择 `sheetDur`
-4. 添加活动弹层、分享活动弹层
-5. 2026 年度概览、活动页全部子页
+### 8.2 已接线功能与未绑定项（现状）
+
+R19 审计时核对：原型中下列条目**已在生产接线**，对应路由、容器与源文件如下（与 `core/Nav.kt`、`ui/shell/AppShell.kt` 现状一致）：
+
+| 功能 | 路由 | 容器 / 源文件 |
+|---|---|---|
+| 任务详情 / 编辑页 | `Route.Detail(taskId, isNew)` | `TaskDetail.kt`；新建草稿走同一路由 |
+| 搜索页 | `Route.Search` | `SearchScreen.kt` |
+| 任务编辑 / 到期 / 分配 / 时长 sheet | — | `TaskSheets.kt`、`parts/TaskSheetsParts.kt` |
+| 添加活动弹层 | `Route.ActivityAdd`（弹层态 `ActSheet.ADD`） | `ActivityExtras.kt`、`parts/AddActivityParts.kt` |
+| 分享活动弹层 | `Route.ActivityShare`（弹层态 `ActSheet.SHARE`） | `ActivityExtras.kt`、`parts/ActivityExtrasParts.kt` |
+| 2026 年度概览 | `Route.YearOverview` | `ActivityExtras.kt`（`YearOverviewScreen`） |
+
+仍未绑定跳转 / 占位状态：设置页除「语言」与首项目标 / 周起始行之外的分组行（账户、订阅、隐私、无障碍、关于等原型占位项）；其余原型子页（设置各子页）尚未落地，开工前先在本表登记再实现。
 
 处理约定：
-- `Route.Detail` 仍按第 4 节定义保留在 `Nav.kt` 中，但 `AppShell` 不渲染它（不注册跳转即不产生死链）。
-- 任务列表行、底栏搜索圆钮只保留视觉按压反馈，**不绑定跳转**，不做假行为；差异如实写进 `docs/README.md`。
-- 上述条目进入 `docs/README.md` 的「下阶段事项」，下一轮开工前先在本节 §8.1 登记再实现。
+- `Route.Detail` 已在 `AppShell` 注册渲染（`TaskDetail`），不再是保留未用路由。
+- 上述条目如后续调整完成度，须同步回填本表与 `docs/README.md §4`。
 
 ### 8.3 px → dp 换算基准（全项目唯一口径）
 原型 `.phone` 视口为 **390 × 844**，所有 CSS `px` 数值按 **1px = 1dp** 直接取值（`390dp` 屏宽基准）。
@@ -277,6 +304,8 @@ sealed interface Route {
 | C 任务 | `strings_tasks.xml` | 同名 | `tasks_` |
 | D 活动 | `strings_act.xml` | 同名 | `act_` |
 | E 设置 | `strings_set.xml` | 同名 | `set_` |
+| Foundation | `strings.xml` | 同名 | `app_name` / `crash_` / 日期占位 |
+| Foundation | `strings_hint.xml` | 同名 | `hint_` |
 
 （`values/` 与 `values-en/` 下文件名必须一一对应；两侧键集合必须完全相同，缺一个视为未完成。）
 
