@@ -183,10 +183,14 @@ internal fun AppShell(
                     activityHeaderHeight.value = it
                 }
             }
-            // R25 时序压力取证探针（仅截图 captureMode 下渲染，不影响正常使用）：一个 2dp 语义节点，
+            // R25 时序压力取证探针（仅 debuggable 构建渲染，release 无影响）：一个 2dp 语义节点，
             // 把「当前路由 / 该路由 ScrollState 的 value/maxValue/isScrollInProgress / 返回栈深度 /
             // 编辑态与弹层可见态」写进 content-desc，uiautomator dump 可逐轮读取，定位谁被锁死。
-            if (captureMode) {
+            val dbgCtx = LocalContext.current
+            val debuggable = remember(dbgCtx) {
+                (dbgCtx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            }
+            if (debuggable) {
                 val cur = scrollRegistry[st.route]
                 val dbg = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
                 Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
