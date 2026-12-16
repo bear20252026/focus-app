@@ -1259,6 +1259,66 @@ run_ops_storm() {
   echo "风暴结束，当前页切换/滑动判定见 scroll-smoke.txt" >> "$STORM_LOG"
 }
 
+# ==============================================================================
+# R25 设置页入口点检：时段弹层 / 外观弹层 / 语言切换（中文→English→中文，触发 recreate）
+# / 活动行跳转活动 tab。结果写 shots/settings-walk.txt（逐项 ✓/✗，不单独触发 FATAL）。
+# ==============================================================================
+WALK_LOG="$OUT/settings-walk.txt"
+
+run_settings_walk() {
+  : > "$WALK_LOG"
+  echo "# R25 设置页入口点检（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$WALK_LOG"
+  ensure_tab "活动" "Activity" "每日目标" "Daily goal"
+  tap_node2_recover "设置" "Settings" || true
+  sleep "$SETTLE_OVERLAY"
+  dump_xml
+  if _py_has "$STATE_XML" "设置" "Settings"; then echo "进入设置页 ✓" >> "$WALK_LOG"; else echo "进入设置页 ✗" >> "$WALK_LOG"; fi
+
+  # 1) 时段 → 底部弹层（弹层专有文案「周起始日 / Week starts on」）
+  if tap_node2 "时段" "Session"; then
+    sleep "$SETTLE_OVERLAY"; dump_xml
+    if _py_has "$STATE_XML" "周起始日" "Week starts on"; then echo "时段弹层打开 ✓" >> "$WALK_LOG"; else echo "时段弹层未打开 ✗" >> "$WALK_LOG"; fi
+    tap_xy 60 200 "关闭时段弹层遮罩"; sleep "$SETTLE_OVERLAY"
+  else echo "入口未命中: 时段 ✗" >> "$WALK_LOG"; fi
+
+  # 2) 外观 → 主题色弹层（弹层无文案：校验「外观」节点由 1 个变 2 个）
+  if tap_node2 "外观" "Appearance"; then
+    sleep "$SETTLE_OVERLAY"; dump_xml
+    cnt="$(python3 - "$STATE_XML" "外观" "Appearance" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+zh, en = sys.argv[2], sys.argv[3]
+n = 0
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    t = re.search(r'text="([^"]*)"', tag)
+    d = re.search(r'content-desc="([^"]*)"', tag)
+    if zh in (t.group(1) if t else "") or zh in (d.group(1) if d else "") \
+       or en in (t.group(1) if t else "") or en in (d.group(1) if d else ""):
+        n += 1
+print(n)
+PYEOF
+)"
+    if [ "${cnt:-0}" -ge 2 ]; then echo "外观/主题弹层打开 ✓（'外观' 节点数=$cnt）" >> "$WALK_LOG"; else echo "外观/主题弹层未打开 ✗（节点数=${cnt:-0}）" >> "$WALK_LOG"; fi
+    tap_xy 60 200 "关闭主题弹层遮罩"; sleep "$SETTLE_OVERLAY"
+  else echo "入口未命中: 外观 ✗" >> "$WALK_LOG"; fi
+
+  # 3) 语言：中文 → English（Activity.recreate，仍停留设置页）→ Chinese/中文 切回
+  if tap_node2 "English" "English"; then
+    sleep 1.6; dump_xml
+    if _py_has "$STATE_XML" "Settings" "设置"; then echo "语言切换 English ✓" >> "$WALK_LOG"; else echo "语言切换 English 后未回到设置页 ✗" >> "$WALK_LOG"; fi
+  else echo "入口未命中: English ✗" >> "$WALK_LOG"; fi
+  tap_node2 "Chinese" "中文" || true
+  sleep 1.6; dump_xml
+  if _py_has "$STATE_XML" "设置" "Settings"; then echo "语言切回 中文 ✓" >> "$WALK_LOG"; else echo "语言切回 中文失败 ✗" >> "$WALK_LOG"; fi
+
+  # 4) 活动行 → 跳转活动 tab（设置随之关闭）
+  if tap_node2 "活动" "Activity"; then
+    sleep "$SETTLE"; dump_xml
+    if _py_has "$STATE_XML" "每日目标" "Daily goal"; then echo "活动行跳转活动 tab ✓" >> "$WALK_LOG"; else echo "活动行跳转失败 ✗" >> "$WALK_LOG"; fi
+  else echo "入口未命中: 活动 ✗" >> "$WALK_LOG"; fi
+}
+
 # ---- 主流程 ------------------------------------------------------------------
 main() {
   STEP_TOTAL=0; STEP_VALID=0
@@ -1614,6 +1674,9 @@ main() {
   shot "settings-bottom" "语言" "Language"
   STATIC_OK=0
   tap_node2 "关闭" "Close" || true
+
+  # R25：设置页全部入口（时段/外观/语言切换/活动跳转）点检。
+  run_settings_walk
 
   # ===== 九、年度概览 =====
   ensure_tab "活动" "Activity" "每日目标" "Daily goal"
