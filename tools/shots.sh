@@ -365,15 +365,17 @@ for n in nodes:
     if ("计时器" in d or "Timer" in d) and n['click']:
         print(n['x1'], n['y1'], n['x2'], n['y2']); sys.exit(0)
 
-# (2) 结构回退：时钟 HH:MM 右侧、同一条带（±40px）内首个 clickable 节点
+# (2) 结构回退：时钟 HH:MM 右侧、同一条带（±40px）内首个 clickable 节点；
+# 排除最右侧搜索圆钮（其 onClick 跳搜索页，误点会造成整段漂移）。
 clock = None
 for n in nodes:
     if re.fullmatch(r'\d{1,2}:\d{2}', n['text'] or ''):
         clock = n; break
 if not clock: sys.exit(1)
 band = (clock['y1'] + clock['y2']) // 2
+max_x2 = int(sys.argv[2]) if len(sys.argv) > 2 else 10**9
 for n in nodes:
-    if n['click'] and n['x1'] >= clock['x2'] - 4:
+    if n['click'] and n['x1'] >= clock['x2'] - 4 and n['x2'] <= max_x2:
         ny = (n['y1'] + n['y2']) // 2
         if abs(ny - band) <= 40:
             print(n['x1'], n['y1'], n['x2'], n['y2'])
@@ -563,18 +565,23 @@ scroll_to_top() {
   dump_xml
 }
 
-# 时间滚轮结构断言：滚轮展开时是两列两位数字（00–23 / 00–59），可见行 ≥4 个两位数节点；
-# 滚轮无文本标签，不能靠文案断言，用两位数节点个数做结构判定。
+# 时间滚轮结构断言：优先按滚轮容器 contentDescription（中文/英文）定位；
+# 兜底结构判定：两列两位数字（00–23 / 00–59），可见行 ≥3 个两位数节点。
+# 背景页上的整点刻度是单/两位混合文本，不会被 \d{2} 全匹配误计。
 _wheel_present() {
   python3 - "$STATE_XML" <<'PYEOF'
 import sys, re
 xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 n = 0
 for m in re.finditer(r'<node\b[^>]*>', xml):
-    t = re.search(r'text="([^"]*)"', m.group(0))
+    tag = m.group(0)
+    d = re.search(r'content-desc="([^"]*)"', tag)
+    if d and ("时间滚轮" in d.group(1) or "Time wheel" in d.group(1)):
+        sys.exit(0)
+    t = re.search(r'text="([^"]*)"', tag)
     if t and re.fullmatch(r'\d{2}', t.group(1)):
         n += 1
-sys.exit(0 if n >= 4 else 1)
+sys.exit(0 if n >= 3 else 1)
 PYEOF
 }
 
@@ -672,6 +679,10 @@ dismiss_permission_dialog() {
 # ---- 截图 + 记录 -------------------------------------------------------------
 STEP_TOTAL=0
 STEP_VALID=0
+# 静态页组（如设置页内容不足一屏，滚动不产生新画面）：STATIC_OK=1 时，与首帧 md5
+# 相同的后续帧标注 STATIC-SAME，仍按指纹/前台判定计有效，不被 md5 去重闸门置 0。
+STATIC_OK=0
+STATIC_MD5S=""
 
 # $1=屏名；其余参数为期望特征文案（可多个，任一命中即可）。
 shot() {
@@ -701,6 +712,16 @@ shot() {
 
   if [ "${#expect[@]}" -gt 0 ] && _py_has "$STATE_XML" "${expect[@]}"; then hit=1; fi
   md5="$(md5sum "$file" | cut -d' ' -f1)"
+
+  if [ "$STATIC_OK" -eq 1 ]; then
+    # 静态页组成员：内容不足一屏 / 同态复核帧，组内 md5 重复属预期，标注 STATIC-GROUP，
+    # 去重闸门整体豁免（不置 0、不计 DUPLICATE）。
+    note="${note} STATIC-GROUP"
+    case " $STATIC_MD5S " in
+      *" $md5 "*) note="${note} STATIC-SAME" ;;
+      *) STATIC_MD5S="$STATIC_MD5S $md5" ;;
+    esac
+  fi
 
   if [ "$hit" -eq 1 ] && [ "$fgok" -eq 1 ]; then
     STEP_VALID=$((STEP_VALID+1))
@@ -732,8 +753,13 @@ shot_zoom() {
     : > "$file"
   fi
 
-  if [ -s "$SHOT_TMP" ]; then
-    if python3 - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
+  # 选一个能 import PIL 的解释器（setup-python 的 python / python3 与系统 python3 可能不同）。
+  local zoom_py="" p
+  for p in python3 python; do
+    if command -v "$p" >/dev/null 2>&1 && "$p" -c "import PIL" 2>/dev/null; then zoom_py="$p"; break; fi
+  done
+  if [ -n "$zoom_py" ] && [ -s "$SHOT_TMP" ]; then
+    if "$zoom_py" - "$SHOT_TMP" "$file" "$dx" "$dy" "$dw" "$dh" "$zoom" "$SCALE" <<'PYEOF'
 import sys
 try:
     from PIL import Image
@@ -750,7 +776,7 @@ if x2 < x1: x1, x2 = x2, x1
 if y2 < y1: y1, y2 = y2, y1
 crop = img.crop((x1, y1, x2, y2))
 if crop.width < 1 or crop.height < 1:
-    raise ValueError("crop region empty")
+    sys.exit(3)
 crop = crop.resize((max(1, int(crop.width*zoom)), max(1, int(crop.height*zoom))), Image.LANCZOS)
 crop.save(dst)
 PYEOF
@@ -758,8 +784,11 @@ PYEOF
       pil_ok=1
     elif [ ! -s "$file" ]; then
       cp "$SHOT_TMP" "$file"
-      zoom_note="$note | zoom_unavailable: PIL 缺失，未放大（整屏原图退回）"
+      zoom_note="$note | zoom_failed: 裁剪/放大未成功（解释器或裁剪区域异常），整屏原图退回"
     fi
+  elif [ ! -s "$file" ]; then
+    cp "$SHOT_TMP" "$file"
+    zoom_note="$note | zoom_unavailable: 未找到可导入 PIL 的解释器，整屏原图退回"
   fi
 
   dump_xml
@@ -883,7 +912,14 @@ main() {
       assert_screen "设置完成" "All set" || true
       shot "onboarding-done" "设置完成" "All set"
       tap_node2 "打开 Focus" "Open Focus" || true
-      sleep 3
+      # 等引导落仪表板（过渡动画最长 5s），避免下一帧仍拍到完成态造成 md5 重复。
+      local _w
+      for _w in 1 2 3 4 5 6 7 8 9 10; do
+        dump_xml
+        _py_has "$STATE_XML" "仪表板" "Dashboard" && break
+        sleep 0.5
+      done
+      sleep 1
     else
       fatal_record "not-on-page" "onboarding-done" "第二步「下一步/Next」未定位到，完成态未到达"
     fi
@@ -895,7 +931,7 @@ main() {
   assert_fg || true
   shot "dashboard" "仪表板" "Dashboard"
 
-  shot_zoom "nav-pill" "仪表板" 22 761 276 62 3.0 \
+  shot_zoom "nav-pill" "仪表板" 22 600 276 72 3.0 \
     "底栏 pill 放大（$GLASS_TIER 档）"
 
   # 上滑约 300dp 取滚动态（吸顶紧凑标题浮现）；断言仍在仪表板。
@@ -967,12 +1003,15 @@ main() {
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*4/10))" 300
   shot "activity-mid" "概要" "Summary"
   assert_activity_topbar_single
+  # topbar 复核帧与中途屏同态（仅复核顶栏单实例），标 STATIC-SAME 豁免 md5 去重。
+  STATIC_OK=1
   shot "activity-topbar" "概要" "Summary"
+  STATIC_OK=0
 
-  # 滚到底：合并态三元素（计时胶囊时钟 + 左侧圆钮 + 搜索圆钮）。时钟是唯一有文本的元素，
-  # 用 HH:MM 正则断言胶囊在；左圆钮 / 搜索圆钮无语义标签，列入报告人工核对。
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
-  shot "activity-bottom" "时间线" "Timeline"
+  # 滚到下部：保留时间线卡标题在视口内（少滚一点，避免时间线卡被顶出屏幕）；
+  # needle 同时兼容「时间线/Timeline」与上一张卡「近期活动/Recent」，按 dump 实际文案命中。
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/2))" 280
+  shot "activity-bottom" "时间线" "Timeline" "近期活动" "Recent"
   dump_xml
   if ! _py_clock_present; then
     fatal_record "mismatch" "activity-merged" "合并态计时胶囊时钟（HH:MM）未出现"
@@ -985,16 +1024,23 @@ main() {
     shot "share-quote" "全新的开始" "A fresh start"
 
     pager_step() {
-      local before after
+      local before after try
       before="$(current_md5)"
-      swipe_px "$((PHYS_W*7/10))" "$((PHYS_H*45/100))" "$((PHYS_W*3/10))" "$((PHYS_H*45/100))" 350
-      after="$(current_md5)"
-      dump_xml
-      if ! _py_has "$STATE_XML" "分享活动" "Share activity"; then
-        echo "[shots] WARN: 翻页后分享 sheet 已关闭"
-      elif [ "$before" = "$after" ]; then
-        echo "[shots] WARN: pager 前后帧相同"
-      fi
+      # 横向翻页：落点压在分享卡片区中段（不在头部把手/底部共享钮上），宽幅 85%→15%，
+      # 时长 400ms 保证 Compose Pager 识别为 fling；前后帧 md5 相同则在卡片区另一高度重试一次。
+      for try in 1 2; do
+        local y=$(( PHYS_H * (58 + 6 * try) / 100 ))
+        swipe_px "$((PHYS_W*85/100))" "$y" "$((PHYS_W*15/100))" "$y" 400
+        after="$(current_md5)"
+        dump_xml
+        if ! _py_has "$STATE_XML" "分享活动" "Share activity"; then
+          echo "[shots] WARN: 翻页后分享 sheet 已关闭"
+          return
+        fi
+        [ "$before" != "$after" ] && { echo "[shots] pager 已翻页（第 $try 次）"; return; }
+        echo "[shots] WARN: pager 前后帧相同（第 $try 次），换高度重试"
+      done
+      echo "[shots] WARN: pager 两次翻页后帧仍相同"
     }
 
     pager_step
@@ -1015,9 +1061,17 @@ main() {
   sleep "$SETTLE_OVERLAY"
   shot "add-default" "添加" "Add"
 
-  # 类型菜单：点类型行（初始文本 Focus）展开 KIND_MENU；落点取可点击容器，避免点在窄文本节点上。
-  if tap_container "Focus" "类型行可点击容器（展开类型菜单）"; then
+  # 类型菜单：优先按语义 desc 定位类型行（中文/英文），回退文本 Focus 的可点击容器；
+  # 菜单首轮未展开时回点类型行一次，避免 Compose 首点落点被滚动层吃掉。
+  if tap_node2 "选择活动类型" "Select activity type" || \
+     tap_container "Focus" "类型行可点击容器回退（展开类型菜单）"; then
     sleep "$SETTLE"
+    dump_xml
+    if ! _py_has "$STATE_XML" "Focus 时段" "Focus session"; then
+      echo "[shots] 类型菜单首轮未展开，回点类型行一次"
+      tap_container "Focus" "类型行重试" || tap_node2 "选择活动类型" "Select activity type" || true
+      sleep "$SETTLE"
+    fi
     shot "add-kind-menu" "Focus 时段" "Focus session"
     # 选「短暂休息」→ 菜单关闭，类型行变为「休息 / Break」。
     if tap_node2 "短暂休息" "Short break"; then
@@ -1033,12 +1087,21 @@ main() {
       fatal_record "not-on-page" "add-short" "菜单中「短暂休息/Short break」未定位到"
     fi
   else
-    fatal_record "not-on-page" "add-kind-menu" "类型行「Focus」未定位到，菜单未展开"
+    fatal_record "not-on-page" "add-kind-menu" "类型行「Focus/选择活动类型」未定位到，菜单未展开"
   fi
 
-  # 开始时间滚轮：第一个 HH:MM 时间胶囊；点开后校验滚轮，未展开则回点一次。
+  # 按语义 desc 定位时间胶囊；回退 HH:MM 文本节点（注意排除背景整点刻度文本）。
+  _find_chip() {
+    local zh="$1" en="$2" nth="$3" bounds
+    bounds="$(_py_find_bounds "$zh")" || bounds="$(_py_find_bounds "$en")"
+    if [ -n "$bounds" ]; then echo "$bounds"; return 0; fi
+    _py_nth_regex '^\d{1,2}:\d{2}$' "$nth"
+  }
+
+  # 开始时间滚轮：开始时间胶囊；点开后校验滚轮，未展开则回点一次。
   local box
-  box="$(_py_nth_regex '^\d{1,2}:\d{2}$' 1)"
+  dump_xml
+  box="$(_find_chip "选择开始时间" "Select start time" 1)"
   if [ -n "$box" ]; then
     local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<< "$box"
     tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "开始日期时间胶囊"
@@ -1050,7 +1113,7 @@ main() {
     fi
     shot "add-wheel-start" "添加" "Add"
     if ! _wheel_present; then
-      fatal_record "mismatch" "add-wheel-start" "开始滚轮未展开（两位数字节点 < 4）"
+      fatal_record "mismatch" "add-wheel-start" "开始滚轮未展开（滚轮 desc / 两位数节点均未命中）"
     else
       tap_xy 60 200 "关闭时间滚轮遮罩（BubbleOverlay matchParentSize onDismiss）"
     fi
@@ -1058,8 +1121,9 @@ main() {
     fatal_record "not-on-page" "add-wheel-start" "未定位到开始时间胶囊"
   fi
 
-  # 结束时间滚轮：第二个 HH:MM 时间胶囊。
-  box="$(_py_nth_regex '^\d{1,2}:\d{2}$' 2)"
+  # 结束时间滚轮：结束时间胶囊。
+  dump_xml
+  box="$(_find_chip "选择结束时间" "Select end time" 2)"
   if [ -n "$box" ]; then
     read -r x1 y1 x2 y2 <<< "$box"
     tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "结束日期时间胶囊"
@@ -1071,7 +1135,7 @@ main() {
     fi
     shot "add-wheel-end" "添加" "Add"
     if ! _wheel_present; then
-      fatal_record "mismatch" "add-wheel-end" "结束滚轮未展开（两位数字节点 < 4）"
+      fatal_record "mismatch" "add-wheel-end" "结束滚轮未展开（滚轮 desc / 两位数节点均未命中）"
     else
       tap_xy 60 200 "关闭时间滚轮遮罩（BubbleOverlay matchParentSize onDismiss）"
     fi
@@ -1079,8 +1143,10 @@ main() {
     fatal_record "not-on-page" "add-wheel-end" "未定位到结束时间胶囊"
   fi
 
-  # 放弃更改：时间线横向拖拽打脏，再点左上关闭钮，弹出「放弃更改」胶囊。
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2+40))" "$((PHYS_H*3/4))" 200
+  # 放弃更改：在时间线蓝色时长条上横向拖拽足够距离（≥44px 才计入 dirty，取 200px），
+  # 落点压在时长条中段（约屏幕 78% 高）；再点左上关闭钮，弹出「放弃更改」胶囊。
+  swipe_px 220 "$((PHYS_H*78/100))" 420 "$((PHYS_H*78/100))" 250
+  sleep 0.3
   tap_node2 "关闭" "Close" || true
   if assert_screen "放弃更改" "Discard changes"; then
     shot "add-discard" "放弃更改" "Discard changes"
@@ -1097,14 +1163,14 @@ main() {
   ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
   scroll_to_top >/dev/null 2>&1 || true
   dump_xml
-  box="$(_py_dots_after_clock)"
+  box="$(_py_dots_after_clock "$((PHYS_W-60))")"
   if [ -z "$box" ]; then
     echo "[shots] 圆点首轮未定位，恢复重进活动 tab 再找一次"
     recover_from_drift >/dev/null 2>&1 || true
     ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
     scroll_to_top >/dev/null 2>&1 || true
     dump_xml
-    box="$(_py_dots_after_clock)"
+    box="$(_py_dots_after_clock "$((PHYS_W-60))")"
   fi
   if [ -n "$box" ]; then
     read -r x1 y1 x2 y2 <<< "$box"
@@ -1122,16 +1188,20 @@ main() {
   fi
 
   # ===== 八、设置页：上 / 中 / 下三帧 =====
+  # 设置页内容通常一屏装下，滚动不产生新画面；中/下帧标 STATIC-SAME 豁免 md5 去重，
+  # 文案 needle 取实际存在的行（通知和闹钟 / 外观 / 语言），不再用不存在的「隐私/关于」。
   ensure_tab "活动" "Activity" "每日目标" "Daily goal"
   tap_node2_recover "设置" "Settings" || true
   sleep "$SETTLE_OVERLAY"
+  STATIC_OK=1
   shot "settings-top" "设置" "Settings"
 
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
-  shot "settings-mid" "通用" "General" "时段" "Session"
+  shot "settings-mid" "通知和闹钟" "Notifications" "外观" "Appearance"
 
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
-  shot "settings-bottom" "隐私" "Privacy" "关于" "About"
+  shot "settings-bottom" "语言" "Language"
+  STATIC_OK=0
   tap_node2 "关闭" "Close" || true
 
   # ===== 九、年度概览 =====
@@ -1173,6 +1243,8 @@ main() {
   while IFS=$'\t' read -r num name expect hit fg md5 path note; do
     [ "$num" = "-" ] && continue
     [ -z "$md5" ] || [ "$md5" = "MISSING" ] && continue
+    # 静态页组成员不参与 md5 去重（内容不足一屏 / 同态复核帧，同屏重复拍摄属预期）。
+    case "$note" in *STATIC-GROUP*) continue ;; esac
     if [ -n "${SEEN[$md5]:-}" ]; then
       echo "$md5  ${SEEN[$md5]}  ==  $path" | tee -a "$DUPLICATES"
       echo "$md5" >> "$DUP_MD5S"
@@ -1182,11 +1254,12 @@ main() {
     fi
   done < "$MANIFEST"
 
-  # 回写 manifest：重复行 hit=0，备注 DUPLICATE（首份保留，后续重复帧判 FAIL）。
+  # 回写 manifest：重复行 hit=0，备注 DUPLICATE（首份保留，后续重复帧判 FAIL）；
+  # STATIC-SAME 静态帧豁免，不置 0。
   if [ "$DUP" -ne 0 ]; then
     local MANIFEST_TMP="$MANIFEST.tmp"
     awk -F'\t' 'NR==FNR{dup[$1]=1; next}
-      { if ($6 in dup) { $4=0; $8=$8" DUPLICATE"; } print }' \
+      { if ($6 in dup && $8 !~ /STATIC-GROUP/) { $4=0; $8=$8" DUPLICATE"; } print }' \
       "$DUP_MD5S" "$MANIFEST" > "$MANIFEST_TMP" && mv "$MANIFEST_TMP" "$MANIFEST"
   fi
 

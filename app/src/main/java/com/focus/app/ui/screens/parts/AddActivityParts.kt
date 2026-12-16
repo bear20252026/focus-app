@@ -45,6 +45,7 @@ import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -78,7 +79,7 @@ internal fun KindRing(kind: String) {
 
 /** 日期行：标签灰字居左，日期单行右对齐占满弹性宽度，时间在浅灰胶囊内；激活态胶囊文字变蓝。 */
 @Composable
-internal fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, onClick: () -> Unit) {
+internal fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, chipDescRes: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = Tok.body, color = Tok.sub, maxLines = 1, softWrap = false)
         Text(LocaleHelper.yearMonthDay(lang, ms), fontSize = Tok.body,
@@ -88,6 +89,7 @@ internal fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, onCli
             Modifier.padding(start = 14.dp).clip(RoundedCornerShape(50)).background(Tok.chipBg)
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = null, onClick = onClick)
+                .a11y(chipDescRes)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
             Text(clockText(ms), style = tnumStyle, fontSize = Tok.body, fontWeight = Tok.w500,
@@ -155,7 +157,8 @@ internal fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier
 
     // 滚轮底板：中档玻璃 + 卡片白底（气泡底板档）。
     GlassSurface(
-        modifier.width(230.dp).height(132.dp).padding(vertical = 14.dp),
+        modifier.width(230.dp).height(132.dp).padding(vertical = 14.dp)
+            .a11y(R.string.act_add_wheel_desc),
         shape = RoundedCornerShape(Tok.cardRadius),
         role = GlassRole.Capsule,
         base = Color.Transparent,
