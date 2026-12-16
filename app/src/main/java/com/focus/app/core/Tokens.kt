@@ -94,6 +94,10 @@ object Tok {
     val up = Color(0xFF65C466)
     val hair = Color(0xFFE6E8EC)
 
+    // ---- 引语卡辅助灰（中性灰阶未覆盖的取色点） ----
+    val quoteMark = Color(0xFF9AA0A6)
+    val quoteText = Color(0xFF54585E)
+
     // ---- 图标专用固定色 ----
     val iconCheck = Color(0xFFADADAD)
     val trashFill = Color(0xFFEE7B7B)
@@ -103,6 +107,10 @@ object Tok {
     val goalRing = Color(0xFFF5A83C)
     val goalTrack = Color(0xFFFBE7CE)
     val goalInner = Color(0xFFFDF8F1)
+    // 真机录屏采样的弧 / 环心填充 / 中心数字色（t22.png 同帧取色）；与原型目标环口径待设计复核。
+    val goalArc = Color(0xFFE8823C)
+    val goalFill = Color(0xFFFBEADB)
+    val goalNum = Color(0xFFE8823C)
 
     // ---- 任务卡四种固定配色（不随主题） ----
     // 极轻 135° 渐变（左上→右下，色停 0f/1f，无中间色）；旧单色字段保留为渐变中点，
