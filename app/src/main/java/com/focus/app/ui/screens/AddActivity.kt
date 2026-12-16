@@ -62,16 +62,15 @@ import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.rememberSafeBackdrop
 import com.focus.app.ui.common.tnumStyle
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮。 */
 internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
@@ -144,11 +143,8 @@ internal fun ActivityAddScreen(
     val dirty = bridge.addDirty.value
 
     // 本屏自建采样源：录制滚动表单，供顶栏兄弟节点真采样；表单子树内不回读本源。
-    val screenBackdrop = if (!GlassConfig.backdropDisabled && !GlassConfig.panicDisabled) {
-        rememberLayerBackdrop()
-    } else {
-        null
-    }
+    // 双条件判定与创建逻辑收口到 ui/common/SafeBackdrop.kt。
+    val screenBackdrop = rememberSafeBackdrop()
 
     Box(Modifier.fillMaxSize()) {
         // 被录制子树：滚动表单。

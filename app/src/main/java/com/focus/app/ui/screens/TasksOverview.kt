@@ -41,12 +41,11 @@ import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.a11y
+import com.focus.app.ui.common.rememberSafeBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** 统计卡按压：scale .972 + brightness .96（§4 statcard）。 */
 private const val StatCardPress = 0.972f
@@ -59,11 +58,8 @@ internal fun TasksOverviewScreen(
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
     // 本屏自建采样源：录制滚动内容，供顶栏兄弟节点真采样；内容子树内不回读本源。
-    val screenBackdrop = if (!GlassConfig.backdropDisabled && !GlassConfig.panicDisabled) {
-        rememberLayerBackdrop()
-    } else {
-        null
-    }
+    // 双条件判定与创建逻辑收口到 ui/common/SafeBackdrop.kt。
+    val screenBackdrop = rememberSafeBackdrop()
 
     Box(mod.fillMaxSize()) {
         // 被录制子树：滚动列表（统计卡 / 已删除入口）。

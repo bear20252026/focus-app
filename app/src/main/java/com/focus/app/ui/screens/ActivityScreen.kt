@@ -57,17 +57,16 @@ import com.focus.app.core.isoToMs
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
+import com.focus.app.ui.common.rememberSafeBackdrop
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.a11y
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 活动页组装：固定前景 Header（顶栏行 + 大标题 + 正序日期条）+ 独立滚动内容区。
@@ -89,11 +88,8 @@ internal fun ActivityScreen(
     // 本屏自建采样源：录制滚动内容，供固定头兄弟节点真采样。
     // 被录制子树内不挂任何回读本源的消费者；采样源只下发给固定头兄弟，
     // 避免录制层 ↔ 消费层互为父子（上轮栈溢出成环点）。
-    val screenBackdrop = if (!GlassConfig.backdropDisabled && !GlassConfig.panicDisabled) {
-        rememberLayerBackdrop()
-    } else {
-        null
-    }
+    // 双条件判定与创建逻辑收口到 ui/common/SafeBackdrop.kt。
+    val screenBackdrop = rememberSafeBackdrop()
 
     Box(mod.fillMaxSize()) {
         // 被录制子树：独立垂直滚动，卡片从 Header 下方穿过。

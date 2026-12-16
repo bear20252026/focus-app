@@ -1,9 +1,6 @@
 package com.focus.app.ui.shell
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.TweenSpec
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,21 +93,10 @@ internal fun TimerSheet(st: AppState) {
         }
     }
 
-    val total = st.timerTotalSec.coerceAtLeast(1)
-    val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
-    val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
-    val currentLabel = stringResource(phaseRes(st.phaseKind(st.timerPhase)))
-    val nextLabel = stringResource(phaseRes(nextKind))
-    val sub = if (st.timerRunning) currentLabel else stringResource(R.string.timer_sub_next, nextLabel)
-
-    // 相位完成触觉：相位边界跳变且计时仍在运行时给一次轻 tick（初始相位不触发）。
-    var prevPhase by remember { mutableStateOf(st.timerPhase) }
-    LaunchedEffect(st.timerPhase) {
-        if (st.timerPhase != prevPhase) {
-            if (st.timerRunning) haptics.tick()
-            prevPhase = st.timerPhase
-        }
-    }
+    // R19：计时态（timerLeftSec / timerRunning / timerPhase / timerTotalSec / timerProgress）
+    // 全部下沉到下列最小叶子读取；整秒跳动只重组叶子，根作用域不再直读计时状态。
+    // 相位边界触觉也隔离到独立叶子，主体不订阅 timerPhase。
+    SheetPhaseHaptics(st)
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -211,39 +197,18 @@ internal fun TimerSheet(st: AppState) {
                     .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center,
             ) {
-                TimerRing(progress, palette, Modifier.matchParentSize())
+                SheetRing(st, palette, Modifier.matchParentSize())
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = LocaleHelper.clock(st.timerLeftSec),
-                        style = tnumStyle,
-                        fontSize = 58.sp,
-                        fontWeight = Tok.w800,
-                        color = palette.accent,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = sub,
-                        fontSize = 17.sp,
-                        fontWeight = Tok.w500,
-                        color = Tok.sub,
-                        maxLines = 2,
-                    )
+                    SheetClockText(st)
+                    SheetSubtitle(st)
                 }
             }
 
-            Row(
+            SheetPhaseDots(
+                st,
+                palette,
                 Modifier.padding(top = 30.dp).align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                repeat(PHASE_COUNT) { i ->
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(if (i == st.timerPhase) palette.accent else Tok.line),
-                    )
-                }
-            }
+            )
 
             Spacer(Modifier.weight(1f))
             Row(
@@ -262,8 +227,7 @@ internal fun TimerSheet(st: AppState) {
                     size = 80.dp,
                     bg = palette.accent,
                 ) {
-                    if (st.timerRunning) Ico.Pause(size = 30.dp, tint = palette.onAccent)
-                    else Ico.Play(size = 30.dp, tint = palette.onAccent)
+                    SheetPlayIcon(st, palette.onAccent)
                 }
                 ControlBtn(
                     onClick = { st.next() },
@@ -276,9 +240,19 @@ internal fun TimerSheet(st: AppState) {
     }
 }
 
-/** 进度圆环：底色环 + accent 进度弧，12 点方向起笔。 */
+/**
+ * 环形进度纯函数：totalSec 保底 1s，进度裁剪到 [0,1]。
+ * 抽出纯函数供 JVM 单测锁定（对照 BottomCluster 的 clusterNavPillVisible）。
+ */
+internal fun sheetRingProgress(totalSec: Int, leftSec: Int): Float {
+    val total = totalSec.coerceAtLeast(1)
+    return minOf(1f, (total - leftSec).toFloat() / total)
+}
+
+/** 计时面板圆环（最小叶子）：只在此读取 timerTotalSec / timerLeftSec。 */
 @Composable
-private fun TimerRing(progress: Float, palette: Palette, modifier: Modifier) {
+private fun SheetRing(st: AppState, palette: Palette, modifier: Modifier) {
+    val progress = sheetRingProgress(st.timerTotalSec, st.timerLeftSec)
     Canvas(modifier) {
         val stroke = 9.dp.toPx()
         val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
@@ -287,6 +261,76 @@ private fun TimerRing(progress: Float, palette: Palette, modifier: Modifier) {
         drawArc(palette.accentRing, 0f, 360f, false, topLeft, arcSize, style = ringStyle)
         if (progress > 0f) {
             drawArc(palette.accent, -90f, progress * 360f, false, topLeft, arcSize, style = ringStyle)
+        }
+    }
+}
+
+/** 时钟文字（最小叶子）：只在此读取 timerLeftSec。 */
+@Composable
+private fun SheetClockText(st: AppState) {
+    val palette = LocalPalette.current
+    Text(
+        text = LocaleHelper.clock(st.timerLeftSec),
+        style = tnumStyle,
+        fontSize = 58.sp,
+        fontWeight = Tok.w800,
+        color = palette.accent,
+        maxLines = 1,
+    )
+}
+
+/** 副标题（最小叶子）：运行态显示当前阶段，暂停态显示下一阶段；只读 timerPhase / timerRunning。 */
+@Composable
+private fun SheetSubtitle(st: AppState) {
+    val text = if (st.timerRunning) {
+        stringResource(phaseRes(st.phaseKind(st.timerPhase)))
+    } else {
+        val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
+        stringResource(R.string.timer_sub_next, stringResource(phaseRes(nextKind)))
+    }
+    Text(
+        text = text,
+        fontSize = 17.sp,
+        fontWeight = Tok.w500,
+        color = Tok.sub,
+        maxLines = 2,
+    )
+}
+
+/** 相位分段点（最小叶子）：只在此读取 timerPhase。 */
+@Composable
+private fun SheetPhaseDots(st: AppState, palette: Palette, modifier: Modifier) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        repeat(PHASE_COUNT) { i ->
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (i == st.timerPhase) palette.accent else Tok.line),
+            )
+        }
+    }
+}
+
+/** 播放 / 暂停图标（最小叶子）：只在此读取 timerRunning。 */
+@Composable
+private fun SheetPlayIcon(st: AppState, onAccent: Color) {
+    if (st.timerRunning) Ico.Pause(size = 30.dp, tint = onAccent)
+    else Ico.Play(size = 30.dp, tint = onAccent)
+}
+
+/** 相位边界触觉（隔离叶子）：持有 prevPhase 与 LaunchedEffect，主体不订阅 timerPhase / timerRunning。 */
+@Composable
+private fun SheetPhaseHaptics(st: AppState) {
+    val haptics = rememberHaptics()
+    var prevPhase by remember { mutableStateOf(st.timerPhase) }
+    LaunchedEffect(st.timerPhase) {
+        if (st.timerPhase != prevPhase) {
+            if (st.timerRunning) haptics.tick()
+            prevPhase = st.timerPhase
         }
     }
 }
