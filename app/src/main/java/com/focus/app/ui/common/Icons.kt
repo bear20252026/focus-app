@@ -42,6 +42,10 @@ internal object Ico {
         Glyph(size, tint, GlyphRes.map.getValue("Prev"), desc)
     @Composable fun Next(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Next"), desc)
+    @Composable fun SkipPrev(size: Dp = 20.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("SkipPrev"), desc)
+    @Composable fun SkipNext(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("SkipNext"), desc)
     @Composable fun Play(size: Dp = 22.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Play"), desc)
     @Composable fun Pause(size: Dp = 20.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
@@ -66,6 +70,8 @@ internal object Ico {
         Glyph(size, tint, GlyphRes.map.getValue("Book"), desc)
     @Composable fun Hourglass(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Hourglass"), desc)
+    @Composable fun HourglassPlus(size: Dp = 20.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("HourglassPlus"), desc)
     @Composable fun Bell(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Bell"), desc)
     @Composable fun Speaker(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =

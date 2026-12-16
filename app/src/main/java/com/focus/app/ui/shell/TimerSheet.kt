@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
@@ -178,7 +179,7 @@ internal fun TimerSheet(st: AppState) {
                     maxLines = 1,
                 )
                 CircleBtn(onClick = { extOpen = !extOpen }, size = 44.dp) {
-                    Ico.Plus(tint = palette.accent)
+                    Ico.HourglassPlus(tint = Tok.ink)
                 }
             }
 
@@ -247,21 +248,28 @@ internal fun TimerSheet(st: AppState) {
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 34.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // 左右跳段钮 46dp 主蓝实心 + 白图标；中央播放 / 暂停钮 80dp 主蓝实心 + 白图标。
                 ControlBtn(
                     onClick = { st.prev() },
-                    bg = Tok.chipBg,
-                ) { Ico.Prev(tint = Tok.sub) }
-                ControlBtn(onClick = { haptics.click(); st.toggleTimer() }, bg = palette.accent) {
-                    if (st.timerRunning) Ico.Pause(tint = palette.onAccent)
-                    else Ico.Play(tint = palette.onAccent)
+                    size = 46.dp,
+                    bg = palette.accent,
+                ) { Ico.SkipPrev(size = 20.dp, tint = palette.onAccent) }
+                ControlBtn(
+                    onClick = { haptics.click(); st.toggleTimer() },
+                    size = 80.dp,
+                    bg = palette.accent,
+                ) {
+                    if (st.timerRunning) Ico.Pause(size = 30.dp, tint = palette.onAccent)
+                    else Ico.Play(size = 30.dp, tint = palette.onAccent)
                 }
                 ControlBtn(
                     onClick = { st.next() },
-                    bg = palette.accent.copy(alpha = 0.9f),
-                ) { Ico.Next(tint = palette.onAccent) }
+                    size = 46.dp,
+                    bg = palette.accent,
+                ) { Ico.SkipNext(size = 20.dp, tint = palette.onAccent) }
             }
             }
         }
@@ -291,14 +299,15 @@ private fun phaseRes(kind: String): Int = when (kind) {
     else -> R.string.timer_phase_long
 }
 
-/** 圆形控制钮：底色覆盖在白底按钮之上，保留统一按压缩放。 */
+/** 圆形控制钮：主蓝实心圆底覆盖在玻璃按钮之上，保留统一按压缩放；尺寸由调用点按基准图给定。 */
 @Composable
 private fun ControlBtn(
     onClick: () -> Unit,
+    size: Dp,
     bg: Color,
     icon: @Composable () -> Unit,
 ) {
-    CircleBtn(onClick = onClick, size = 64.dp) {
+    CircleBtn(onClick = onClick, size = size) {
         Box(Modifier.matchParentSize().clip(CircleShape).background(bg))
         icon()
     }

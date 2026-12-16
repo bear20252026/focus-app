@@ -1,6 +1,7 @@
 package com.focus.app.core
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -28,6 +29,13 @@ class TimerController(
     private var _taskId by mutableStateOf("")
     private var _open by mutableStateOf(false)
 
+    /**
+     * 可观察脉冲计数：[tick] 每次驱动都自增并写状态。
+     * 运行中剩余时长由时间戳重算、本身不写状态；界面读 [timerLeftSec] 时订阅本计数，
+     * 脉冲到达即触发重组，胶囊时间 / 圆环 / 相位点随之刷新（否则 200ms 脉冲不产生可观察变化，界面静止）。
+     */
+    private var _tick by mutableLongStateOf(0L)
+
     init {
         restoreTimer(snapshot)
     }
@@ -45,8 +53,15 @@ class TimerController(
     // ---------- 只读状态 ----------
     val timerPhase: Int get() = _phaseIndex
     val timerTotalSec: Int get() = _totalSec
-    val timerLeftSec: Int get() =
-        (timerTotalSec - elapsedMs() / 1000).toInt().coerceAtLeast(0)
+
+    /** 脉冲计数（对外只读）：每次 [tick] 自增，供界面订阅驱动重组。 */
+    val timerTick: Long get() = _tick
+
+    val timerLeftSec: Int get() {
+        // 读一次 _tick 建立状态订阅：剩余时长虽由时间戳现算，但脉冲到达要能唤醒重组。
+        _tick
+        return (timerTotalSec - elapsedMs() / 1000).toInt().coerceAtLeast(0)
+    }
     val timerRunning: Boolean get() = _running
     val timerTaskId: String get() = _taskId
     val timerOpen: Boolean get() = _open
@@ -151,6 +166,8 @@ class TimerController(
 
     /** 驱动脉冲：运行中按真实经过时间判断是否走完；不做每秒自减。internal 供单测拨动后同步。 */
     internal fun tick() {
+        // 每脉冲写一次可观察计数：即便暂停态也保持计数新鲜，唤醒订阅了计时值的界面重组。
+        _tick += 1
         if (!_running) return
         if (elapsedMs() >= _totalSec * 1000L) onFinish()
     }
