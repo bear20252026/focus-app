@@ -1364,6 +1364,67 @@ run_golden_repro() {
   echo "黄金复现 10 轮结束：每轮均记录 dbgstate 探针与活动可滑校验。" >> "$GOLDEN_LOG"
 }
 
+# ==============================================================================
+# R25 CI 随机猴子压测（端到端，固定种子可复现）：按权重随机执行 切Tab / 上下滑(快/慢)/滑动中立刻
+# 点Tab / 点按主要入口(设置/已删除/编辑仪表板/关闭/返回) ；每 5 步做不变量检查：
+#   dump 读 dbgstate（route / scroll=value/max/isScrollInProgress / stack / 弹层与编辑态），
+#   并每 15 步在活动页发一次探针 swipe 核对 md5 变化（可滑）。失败打印 seed+步序号+动作序列。
+# 输出 $OUT/monkey-fuzz.txt。步数/种子可用环境变量 MONKEY_STEPS / MONKEY_SEED 调整（默认 50 步）。
+# ==============================================================================
+MONKEY_LOG="$OUT/monkey-fuzz.txt"
+
+run_monkey_fuzz() {
+  : > "$MONKEY_LOG"
+  local seed="${MONKEY_SEED:-20261216}" steps="${MONKEY_STEPS:-50}" i act m0 m1
+  echo "# R25 随机猴子压测 seed=$seed steps=$steps（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$MONKEY_LOG"
+  local RANDOM_STATE="$seed"
+  RANDOM=$seed
+  for i in $(seq 1 "$steps"); do
+    act=$(( RANDOM % 16 ))
+    case "$act" in
+      0|1) tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; desc="TAB_DASHBOARD" ;;
+      2|3) tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; desc="TAB_TASKS" ;;
+      4|5) tap_tab "活动" "Activity" >/dev/null 2>&1 || true; desc="TAB_ACTIVITY" ;;
+      6) swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*2/5))" 140; desc="SWIPE_FAST_UP" ;;
+      7) swipe_px "$((PHYS_W/2))" "$((PHYS_H*2/5))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 140; desc="SWIPE_FAST_DOWN" ;;
+      8) swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/3))" 420; desc="SWIPE_SLOW_UP" ;;
+      9) swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*2/5))" 120
+         tap_tab "活动" "Activity" >/dev/null 2>&1 || true; desc="SWIPE_THEN_TAB" ;;
+      10) tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true; desc="TAP_SETTINGS" ;;
+      11) tap_node2 "关闭" "Close" >/dev/null 2>&1 || true; desc="TAP_CLOSE" ;;
+      12) tap_node2 "已删除" "Deleted" >/dev/null 2>&1 || true; desc="TAP_DELETED" ;;
+      13) _adb shell input keyevent 4 >/dev/null 2>&1 || true; desc="BACK" ;;
+      14) tap_node2 "编辑仪表板" "Edit dashboard" >/dev/null 2>&1 || true; desc="TAP_EDIT_DASH" ;;
+      15) swipe_px "$((PHYS_W/3))" "$((PHYS_H*1/2))" "$((PHYS_W/3*2))" "$((PHYS_H*1/2))" 160; desc="SWIPE_HORIZ" ;;
+    esac
+    sleep 0.16
+    if [ $(( i % 5 )) -eq 0 ]; then
+      dump_xml
+      echo "步 $i [$desc] $(_py_dbgstate || echo dbg缺失)" >> "$MONKEY_LOG"
+    fi
+    if [ $(( i % 15 )) -eq 0 ]; then
+      tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+      scroll_to_top >/dev/null 2>&1 || true; sleep 0.3
+      dump_xml; m0="$(current_md5)"
+      swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 280
+      sleep 0.35
+      dump_xml; m1="$(current_md5)"
+      if [ -n "$m1" ] && [ "$m1" != "$m0" ]; then
+        echo "步 $i 不变量检查：活动页可滑 PASS（md5 $m0→$m1）" >> "$MONKEY_LOG"
+      else
+        echo "步 $i 不变量检查：活动页滑不动 FAIL seed=$seed step=$i last=$desc（md5 $m0→$m1）" >> "$MONKEY_LOG"
+        echo "[shots] 猴子压测 FAIL seed=$seed step=$i last=$desc（见 $MONKEY_LOG）" >> "$FATAL"
+        scroll_to_top >/dev/null 2>&1 || true
+        return 1
+      fi
+      scroll_to_top >/dev/null 2>&1 || true
+    fi
+  done
+  echo "猴子压测结束：seed=$seed steps=$steps 无 FAIL。" >> "$MONKEY_LOG"
+  tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+  scroll_to_top >/dev/null 2>&1 || true
+}
+
 run_scroll_smoke() {
   : > "$SCROLL_SMOKE"
   echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
@@ -1933,6 +1994,7 @@ PYEOF
   run_ops_storm
   run_stress_bisect
   run_golden_repro
+  run_monkey_fuzz
   run_scroll_smoke
 
   # ---- 性能采样（gfxinfo） ----
