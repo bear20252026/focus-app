@@ -63,10 +63,10 @@ class MainActivity : ComponentActivity() {
         val st = vm.state
         AppHolder.publish(st)
         requestNotificationPermissionIfNeeded()
-        // 冷启动只对账：apply() 现在只「启用目标、不禁用任何人」，避免前台禁用当前入口导致任务被回收；
-        // 旧入口只在 reconcile() 里、且确认当前进程不是由它启动时，才安全下线。
+        // 冷启动对账：apply() 内部先启用目标、再立即禁用其余别名并回读确认；
+        // reconcile() 兜底把所有非 selected 别名强制 DISABLED，保证恰有一个桌面入口生效。
         runCatching {
-            if (LauncherIcon.enabledAliasIndex(this) != st.appIcon) {
+            if (LauncherIcon.effectiveSelectedIndex(this) != st.appIcon) {
                 LauncherIcon.apply(this, st.appIcon)
             }
             LauncherIcon.reconcile(this)

@@ -120,7 +120,37 @@
 
 ---
 
-## 8. 文档索引
+## 8. 下载与安装（真机反馈）
+
+最新 debug APK 发布在 GitHub Release：
+
+- 发布页：<https://github.com/bear20252026/focus-app/releases/latest>
+- 当前版本：`versionCode = 3`，`versionName = 1.2`（v1.2）。
+
+**安装步骤**
+
+1. 用**系统浏览器**（Chrome / 系统自带浏览器）打开上面的 Release 链接；**不要**在微信、QQ 等 App 的内置预览里直接点安装。
+2. 在浏览器下载通知，或文件管理 → `Downloads` 目录里找到刚下载的 APK，点按安装。
+3. 若提示「该应用无访问权限 / has no access」：用「分享 → 包安装器」打开，或回到浏览器的下载管理列表里点开该文件重试。
+
+**覆盖安装与卸载说明**
+
+- 自 v1.2 起 debug 签名固定为本仓库 `keystore/focus-debug.jks`，**同签名**覆盖安装无需卸载旧包。
+- v1.1 及更早的旧包使用的是临时 debug key，与 v1.2 签名不一致；**首次升级到 v1.2 时仍可能需要先卸载一次旧包**再安装。卸载会清除本机计时与任务记录，请先确认已不需要保留。
+
+**校验包签名**
+
+安装前可在能跑 `keytool` 的机器上核对证书指纹：
+
+```bash
+keytool -printcert -jarfile app-debug.apk | grep -A1 SHA256
+```
+
+指纹应与 `keystore/README.md` 记录的调试证书 SHA-256 一致；不一致说明 APK 不是本工程构建，请勿安装。
+
+---
+
+## 9. 文档索引
 
 - `docs/DEV_SPEC.md` —— 开发规范（技术栈、令牌、状态、组件清单、红线、范围冻结、双语、职责归属）
 - `docs/CONTRACT.md` —— 基础层接口契约（冻结 v1，含全部签名与 40 条公共字符串键）
