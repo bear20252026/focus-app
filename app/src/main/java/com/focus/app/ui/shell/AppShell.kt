@@ -57,6 +57,7 @@ import com.focus.app.core.Motion
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.common.ScrimDark
 import com.focus.app.ui.common.enterDp
@@ -124,10 +125,14 @@ internal fun AppShell(
 
     // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层打开时由应用收掉；
     // 不再逐路由枚举，Detail / Search / YearOverview / ActivityAdd / ActivityShare 由栈态统一覆盖。
+    // 收浮层优先于弹栈：计时面板 → 活动弹层 → 外壳桥接浮层（气泡 / sheet / 滚轮 / 丢弃确认）→ 路由弹栈。
     BackHandler(enabled = st.canGoBack()) {
         when {
             st.timerOpen -> st.closeTimer()
             st.actSheet != ActSheet.NONE -> st.closeActSheet()
+            bridge.dismissTopmost() -> Unit
+            // 添加活动草稿有改动：与页内关闭钮一致，先弹「放弃更改」确认，不直接丢稿。
+            st.route is Route.ActivityAdd && bridge.addDirty.value -> bridge.discardAsked.value = true
             else -> st.pop()
         }
     }
@@ -321,9 +326,11 @@ private fun ScreenContentLayer(
                         onDragStopped = { velocityPx ->
                             if (!inEdge) return@draggable
                             val velocityDp = velocityPx / density.density
-                            val far = dragX.value > widthPx * UiMotion.closeWidthFraction
-                            val fast = velocityDp > UiMotion.closeVelocityDp
-                            if (far || fast) {
+                            val commit = ExitDecision.commitHorizontal(
+                                dragX.value, widthPx.toFloat(), UiMotion.closeWidthFraction,
+                                velocityDp, UiMotion.closeVelocityDp,
+                            )
+                            if (commit) {
                                 backDispatcher?.onBackPressed() ?: st.pop()
                             } else {
                                 scope.launch { dragX.animateTo(0f, pushSpec) }

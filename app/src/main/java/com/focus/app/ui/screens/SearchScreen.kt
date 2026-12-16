@@ -138,21 +138,6 @@ internal fun SearchScreen(
             )
         }
 
-        // 语音钮（.micbtn）：左 62、底 64、38 圆 accent。
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 62.dp, bottom = 64.dp)
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(palette.accent)
-                .a11y(R.string.search_mic_desc)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.showHint("voice_search") },
-            contentAlignment = Alignment.Center,
-        ) {
-            Ico.Mic(size = 18.dp, tint = palette.onAccent)
-        }
-
         // 关闭钮（.searchclose）：右 16、底 22、52 圆白底描边。
         Box(
             Modifier

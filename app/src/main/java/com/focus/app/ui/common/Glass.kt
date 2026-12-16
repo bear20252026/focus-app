@@ -375,6 +375,31 @@ internal fun rememberGlassTier(): GlassTier {
     }
 }
 
+/** 颜色相对亮度（0..1，Rec.601 加权；纯函数，不依赖 Compose 运行时，可在 JVM 单测中断言）。 */
+internal fun colorLuminance(c: Color): Float =
+    (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue).coerceIn(0f, 1f)
+
+/** 采样不可用时深色基底降级罩的 alpha（低 alpha 白罩，不压暗身后内容）。 */
+internal const val FALLBACK_VEIL_ALPHA: Float = 0.18f
+
+/**
+ * 采样源不可用（[LocalBackdrop] 为 null / panic 熔断）时的兜底实心基底。
+ *
+ * 背景：真机 / 预览 / 单测下采样层缺失时，若仍把深色实心 base（如墨黑 [Tok.ink]）画上，
+ * 无身后内容可透，整块就是一屏黑块。这里收口：**深色基底绝不画黑**，一律降级为低 alpha
+ * 白罩；浅色 / 主题色基底保留但 alpha 压到 0.25 以内，避免实色块盖住身后内容。
+ *
+ * 纯函数：入参颜色、出参颜色均可在 JVM 单测中断言亮度 > 0.8。
+ */
+internal fun glassFallbackBase(base: Color, tint: Color): Color {
+    if (base == Color.Transparent) return tint
+    return if (colorLuminance(base) < 0.5f) {
+        tint.copy(alpha = FALLBACK_VEIL_ALPHA)
+    } else {
+        base.copy(alpha = base.alpha.coerceAtMost(0.22f))
+    }
+}
+
 // ---------- 表面组件 ----------
 
 /**
@@ -419,7 +444,12 @@ internal fun GlassSurface(
     val lensHeightPx = with(density) { spec.lensHeight.toPx() }
     val ops = glassOps(tier)
 
-    val glassMod = if (source != null && !GlassConfig.panicDisabled) {
+    // 采样链是否存活：源非空且未被 panic 熔断。任一不满足走兜底分支，不碰 drawBackdrop。
+    val backdropLive = source != null && !GlassConfig.panicDisabled
+    // 兜底基底：无采样时深色 base 降级为白罩（见 [glassFallbackBase]），绝不画黑。
+    val effectiveBase = if (backdropLive) base else glassFallbackBase(base, tint)
+
+    val glassMod = if (backdropLive) {
         Modifier.drawBackdrop(
             backdrop = source,
             // 形状已在组合期过 [toBackdropSafe] 收口为绝对圆角，尺寸为 0 / 无限约束时不会再算 NaN。
@@ -453,9 +483,9 @@ internal fun GlassSurface(
 
     Box(mod.then(glassMod)) {
         // 实心基底（仅主按钮 / FAB 等实心强调色）；真玻璃 base 为透明，跳过以露出身后采样。
-        // 基底同样裁到 safeShape，实心件不露方角。
-        if (base != Color.Transparent) {
-            Box(Modifier.matchParentSize().clip(safeShape).background(base))
+        // 基底同样裁到 safeShape，实心件不露方角；无采样时用降级后的 [effectiveBase]。
+        if (effectiveBase != Color.Transparent) {
+            Box(Modifier.matchParentSize().clip(safeShape).background(effectiveBase))
         }
         content()
     }

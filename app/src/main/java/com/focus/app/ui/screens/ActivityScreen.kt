@@ -46,12 +46,14 @@ import com.focus.app.R
 import com.focus.app.core.ActSheet
 import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
+import com.focus.app.core.DayInfo
 import com.focus.app.core.Record
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
+import com.focus.app.core.isoToMs
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
@@ -164,9 +166,6 @@ private fun ActivityTopBar(st: AppState) {
                 ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
                     Ico.Plus(tint = Tok.ink)
                 }
-                ToolBtn(stringResource(R.string.act_desc_more), { st.showHint("activity_more") }) {
-                    Ico.Dots(tint = Tok.ink)
-                }
             }
         }
     }
@@ -183,21 +182,23 @@ private fun ToolBtn(desc: String, onClick: () -> Unit, content: @Composable () -
         contentAlignment = Alignment.Center) { content() }
 }
 
-/** 近期活动：分段 + 区间摘要 + 7 柱 + 纵轴；0 值柱 alpha 0.2，入场逐根延迟。 */
+/** 近期活动：分段 + 区间摘要 + 柱图 + 纵轴；三段（本周 / 过去 10 天 / 本月）均取真实聚合；0 值柱 alpha 0.2。 */
 @Composable
 private fun RecentCard(st: AppState) {
     val ctx = LocalContext.current
     val palette = LocalPalette.current
+    var range by remember { mutableStateOf(DateRange.WEEK) }
     Card(Modifier.padding(bottom = 14.dp)) {
         SectionHead(icon = { Ico.Bars(tint = palette.accent) }, title = stringResource(R.string.act_recent),
             trailing = { AllTrailing(st) })
-        SegRow(st)
-        val weekStats = st.rangeStats(DateRange.WEEK)
+        SegRow(st, range) { range = it }
+        val stats = st.rangeStats(range)
+        val buckets = st.dailyBuckets(range)
         val base = st.nowDate
-        val startMs = dayMsAt(base, 6)
+        val startMs = isoToMs(st.rangeStartIso(range), st.clock.zone())
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
-            Text(stringResource(R.string.act_range_week), fontSize = 13.sp, color = Tok.sub)
-            Text(sessionMinLine(ctx, weekStats.sessions, weekStats.focusMinutes), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700,
+            Text(stringResource(rangeTitleRes(range)), fontSize = 13.sp, color = Tok.sub)
+            Text(sessionMinLine(ctx, stats.sessions, stats.focusMinutes), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700,
                 color = Tok.ink, modifier = Modifier.padding(vertical = 2.dp))
             Text(stringResource(R.string.act_range_label,
                 LocaleHelper.monthDay(ctx, startMs), LocaleHelper.monthDay(ctx, base.ms)),
@@ -205,33 +206,56 @@ private fun RecentCard(st: AppState) {
         }
         Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.Bottom) {
-            val week = st.week
-            val maxW = maxOf(1, week.maxOrNull() ?: 1)
+            val maxW = maxOf(1, buckets.maxOfOrNull { it.count } ?: 1)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                week.forEachIndexed { i, v -> BarCol(Modifier.weight(1f), base, v, maxW, i) }
+                buckets.forEachIndexed { i, b ->
+                    BarCol(
+                        Modifier.weight(1f),
+                        barLabel(range, base, b.iso, i),
+                        b.count, maxW, i,
+                    )
+                }
             }
             AxisCol(st.goal)
         }
     }
 }
 
-/** 三段区间控件：仅第一段为本周（本轮唯一数据），另两段未接入，点击给明确提示。 */
+/** 分段区间 → 标题文案资源（本周 / 过去 10 天 / 本月）。 */
+private fun rangeTitleRes(range: DateRange): Int = when (range) {
+    DateRange.WEEK -> R.string.act_range_week
+    DateRange.LAST_10 -> R.string.act_range_10d
+    DateRange.MONTH -> R.string.act_range_month
+    else -> R.string.act_range_week
+}
+
+/** 柱底标签：周 / 10 天段用星期短称（下标 0 = 今天）；本月段用日号。 */
 @Composable
-private fun SegRow(st: AppState) {
+private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int): String = when (range) {
+    DateRange.MONTH -> stringResource(R.string.act_day_fmt, iso.substring(8, 10).toIntOrNull() ?: 1)
+    else -> stringResource(ActivityWeekdayRes[weekdayAt(base, index)])
+}
+
+private val ActivityWeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
+    R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
+
+/** 三段区间控件：选中态真实切换，图表 / 汇总 / 区间文案随 [range] 一起更新。 */
+@Composable
+private fun SegRow(st: AppState, selected: DateRange, onSelect: (DateRange) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(999.dp))
         .background(Tok.panelDeep).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        SegBtn(stringResource(R.string.act_range_week), true, null)
-        SegBtn(stringResource(R.string.act_range_10d), false) { st.showHint("range_10d") }
-        SegBtn(stringResource(R.string.act_range_month), false) { st.showHint("range_month") }
+        SegBtn(stringResource(R.string.act_range_week), selected == DateRange.WEEK) { onSelect(DateRange.WEEK) }
+        SegBtn(stringResource(R.string.act_range_10d), selected == DateRange.LAST_10) { onSelect(DateRange.LAST_10) }
+        SegBtn(stringResource(R.string.act_range_month), selected == DateRange.MONTH) { onSelect(DateRange.MONTH) }
     }
 }
 
 @Composable
-private fun RowScope.SegBtn(label: String, selected: Boolean, onClick: (() -> Unit)?) {
+private fun RowScope.SegBtn(label: String, selected: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
         .then(if (selected) Modifier.shadow(1.dp, RoundedCornerShape(999.dp)).background(Tok.card) else Modifier)
-        .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick) else Modifier),
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) {
         Text(label, fontSize = 15.sp, fontWeight = if (selected) Tok.w600 else Tok.w400,
             color = if (selected) Tok.ink else Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -21,15 +21,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.RowScope
+import android.content.Context
+import android.view.Gravity
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import com.focus.app.R
 import com.focus.app.core.AppState
@@ -74,7 +82,8 @@ internal fun OnboardingScreen(
         if (st.onboardStep < 2) {
             Box(
                 Modifier.align(Alignment.TopEnd)
-                    .padding(top = Tok.screenPadTop, end = 26.dp),
+                    // 落到波浪主带（底边约 127dp）下方的白区，避免压在蓝波浪上看不清。
+                    .padding(top = 140.dp, end = 26.dp),
             ) {
                 SkipButton { finishOnboarding(st) }
             }
@@ -87,6 +96,58 @@ private fun finishOnboarding(st: AppState) {
     st.markOnboarded()
     st.setTab(Route.Dashboard)
     st.setOnboardStep(0)
+}
+
+/** 下一步是否可点：本步内已主动选择任一图标才启用，未选择保持灰色禁用。 */
+internal fun onbNextEnabled(chosen: Int?): Boolean = chosen != null
+
+/** 下标 → launcher mipmap 资源名（与 Manifest 三个 activity-alias 一一对齐）。 */
+internal fun launcherIconStem(index: Int): String =
+    "ic_launcher_${index.coerceIn(0, LauncherIcon.COUNT - 1) + 1}"
+
+/** 下标 → 对应 launcher 图标 mipmap 资源 id。 */
+private fun launcherIconRes(index: Int): Int = when (launcherIconStem(index)) {
+    "ic_launcher_1" -> R.mipmap.ic_launcher_1
+    "ic_launcher_2" -> R.mipmap.ic_launcher_2
+    else -> R.mipmap.ic_launcher_3
+}
+
+/**
+ * 切换成功提示：自绘 Toast View，左侧带我方应用图标。
+ * 不走系统默认文字 Toast——后者在部分 ROM 上回退展示系统安卓机器人占位图标。
+ */
+private fun showSwitchToast(context: Context, index: Int) {
+    val density = context.resources.displayMetrics.density
+    val iconSize = (24 * density).toInt()
+    val row = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundResource(R.drawable.toast_bg)
+        val padH = (16 * density).toInt()
+        val padV = (12 * density).toInt()
+        setPadding(padH, padV, padH, padV)
+        addView(ImageView(context).apply {
+            setImageResource(launcherIconRes(index))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
+        })
+        addView(TextView(context).apply {
+            text = context.getString(R.string.app_icon_switched)
+            setTextColor(Tok.sub.toArgb())
+            textSize = 15f
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            lp.marginStart = (10 * density).toInt()
+            layoutParams = lp
+        })
+    }
+    Toast(context).apply {
+        setView(row)
+        duration = Toast.LENGTH_SHORT
+        show()
+    }
 }
 
 /** 顶部波浪装饰：accent 主波 + accentMid 副波，纯装饰，不引图片资源。 */
@@ -160,6 +221,8 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
 private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
     val context = LocalContext.current
+    // 本步内是否已主动选择；未选择时「下一步」保持灰色禁用且不可点。
+    var chosen by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             StepTitle(stringResource(R.string.onb_title_icon))
@@ -169,58 +232,70 @@ private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollSta
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 repeat(3) { i ->
-                    IconOption(st.appIcon == i, iconDesc, {
+                    IconCard(chosen == i, iconDesc, {
+                        chosen = i
                         st.setAppIcon(i)
                         LauncherIcon.apply(context, i)
-                        Toast.makeText(context, R.string.app_icon_switched, Toast.LENGTH_SHORT).show()
+                        showSwitchToast(context, i)
                     }) { AppIcon(i) }
                 }
             }
+        }
+        OnbDots(st.onboardStep)
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Text(
                 stringResource(R.string.onb_icon_more),
                 fontSize = Tok.fsSub, color = Tok.sub, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
+            OnbPill(
+                stringResource(R.string.onb_next),
+                enabled = onbNextEnabled(chosen),
+            ) { st.setOnboardStep(2) }
         }
-        OnbDots(st.onboardStep)
-        OnbPill(stringResource(R.string.onb_next)) { st.setOnboardStep(2) }
     }
 }
 
 /**
- * 96dp 饱满正圆候选；选中态 = 圆外 3dp 白缝 + 3dp accentDark 环（不放大、不打勾）。
- * 环在 [drawBehind] 里按固定半径绘制：子项测量会把 102dp 环压回 96dp，故不走嵌套 Box。
+ * 图标候选白圆角方卡（squircle）：卡内居中一枚正圆图标；卡片白底、轻描边与浅阴影。
+ * 选中态 = 卡边换成 accentDark 描边（不放大、不打勾）。
  */
 @Composable
-private fun RowScope.IconOption(
+private fun RowScope.IconCard(
     selected: Boolean, desc: String, onClick: () -> Unit, content: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
+    val cardShape = RoundedCornerShape(Tok.cardRadius)
     Box(
-        Modifier.size(96.dp)
-            .drawBehind {
-                if (selected) {
-                    val outerR = 102.dp.toPx() / 2
-                    val gapR = 99.dp.toPx() / 2
-                    drawCircle(palette.accentDark, radius = outerR, center = center)
-                    drawCircle(Tok.card, radius = gapR, center = center)
-                }
-            }
+        Modifier
+            .weight(1f)
+            .aspectRatio(1f)
+            .clip(cardShape)
+            .background(Tok.card)
+            .border(
+                if (selected) 2.dp else 1.dp,
+                if (selected) palette.accentDark else Tok.stroke,
+                cardShape,
+            )
+            .shadow(8.dp, cardShape, ambientColor = Tok.line, spotColor = Tok.line)
             .semantics { contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
-/** 候选图标本体：0 渐变文字标 / 1 白底文字标 / 2 渐变 Lamp。 */
+/** 候选图标本体（卡内正圆）：0 渐变文字标 / 1 白底文字标 / 2 渐变 Lamp。 */
 @Composable
 private fun AppIcon(kind: Int) {
     val palette = LocalPalette.current
     val white = kind == 1
     Box(
-        Modifier.size(96.dp).clip(CircleShape)
+        Modifier.size(76.dp).clip(CircleShape)
             .then(
                 if (white) Modifier.background(Tok.card)
                 else Modifier.background(Brush.linearGradient(listOf(palette.accent, palette.accentDark))),
@@ -317,18 +392,20 @@ private fun SkipButton(onClick: () -> Unit) {
     )
 }
 
-/** 主胶囊按钮：accent 底、onAccent 字，高 62、999 圆角；按压反馈走 Pill 统一实现。 */
+/** 主胶囊按钮：可选态 accent 底、onAccent 字；禁用态浅灰底 + 灰字且不可点。高 62、999 圆角。 */
 @Composable
-private fun OnbPill(text: String, mod: Modifier = Modifier, onClick: () -> Unit) {
+private fun OnbPill(text: String, mod: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val bg = if (enabled) palette.accent else Tok.panelDeep
+    val fg = if (enabled) palette.onAccent else Tok.faintStrong
     Pill(
         mod.fillMaxWidth().height(62.dp)
             .shadow(10.dp, RoundedCornerShape(50), ambientColor = palette.accentShadow, spotColor = palette.accentShadow),
-        bg = palette.accent,
-        onClick = onClick,
+        bg = bg,
+        onClick = if (enabled) onClick else null,
     ) {
         Text(
-            text, fontSize = 18.sp, fontWeight = Tok.w600, color = palette.onAccent,
+            text, fontSize = 18.sp, fontWeight = Tok.w600, color = fg,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

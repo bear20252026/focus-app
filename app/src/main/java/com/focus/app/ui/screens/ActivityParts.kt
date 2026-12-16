@@ -189,7 +189,7 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
 }
 
 @Composable
-internal fun BarCol(mod: Modifier, base: DayInfo, v: Int, maxW: Int, index: Int) {
+internal fun BarCol(mod: Modifier, label: String, v: Int, maxW: Int, index: Int) {
     val palette = LocalPalette.current
     val anim = enterFloat(0f, 1f, delayMs = index * 45)
     val barHeight = maxOf(4.dp, (v.toFloat() / maxW * 88f).dp * anim)
@@ -197,7 +197,7 @@ internal fun BarCol(mod: Modifier, base: DayInfo, v: Int, maxW: Int, index: Int)
         Box(Modifier.width(24.dp).height(barHeight)
             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
             .background(palette.accent.copy(alpha = if (v == 0) 0.2f else 1f)))
-        Text(stringResource(WeekdayRes[weekdayAt(base, index)]), fontSize = 11.sp, color = Tok.sub,
+        Text(label, fontSize = 11.sp, color = Tok.sub,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
     }
 }
@@ -274,9 +274,6 @@ internal fun BottomPills(st: AppState) {
         PillBtn(ghost = false, onClick = { st.openActSheet(ActSheet.SHARE) }) {
             Text(stringResource(R.string.act_share), fontSize = 18.sp, fontWeight = Tok.w600,
                 color = LocalPalette.current.onAccent)
-        }
-        PillBtn(ghost = true, onClick = { st.showHint("edit_activity") }) {
-            Text(stringResource(R.string.act_edit), fontSize = 18.sp, fontWeight = Tok.w600, color = Tok.ink)
         }
     }
 }

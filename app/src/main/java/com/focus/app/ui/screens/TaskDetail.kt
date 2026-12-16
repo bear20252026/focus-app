@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,17 +120,7 @@ internal fun TaskDetail(
                 color = Tok.ink,
                 letterSpacing = Type.letterSpacing(st.lang),
             )
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Tok.card)
-                    .padding(3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToolIconBtn(onClick = { st.showHint("task_share") }) { Ico.Share(tint = Tok.ink) }
-                ToolIconBtn(onClick = { st.showHint("detail_add") }) { Ico.Plus(tint = Tok.ink) }
-                ToolIconBtn(onClick = { st.showHint("detail_more") }) { Ico.Dots(tint = Tok.ink) }
-            }
+            Spacer(Modifier.weight(1f))
             Box(
                 Modifier
                     .size(44.dp)

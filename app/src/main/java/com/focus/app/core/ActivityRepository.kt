@@ -181,6 +181,14 @@ class ActivityRepository(
     /** 指定区间统计（仅 focus，兼容旧入口）。 */
     fun rangeStats(range: DateRange): Stats = Repo.rangeStats(records, range, today, clock.zone())
 
+    /** 区间按日聚合桶（WEEK 7 / LAST_10 10 / MONTH 当月天数），供柱图读取。 */
+    fun dailyBuckets(range: DateRange): List<DayBucket> =
+        Repo.dailyBuckets(records, range, today, clock.zone())
+
+    /** 区间起始 ISO 日期（区间文案用）。 */
+    fun rangeStartIso(range: DateRange): String =
+        Repo.rangeStartIso(range, today, clock.zone())
+
     private val today: String get() = isoDate(calendarOf(clock.nowMs(), clock.zone()))
 
     private fun newRecordId(): String = UUID.randomUUID().toString()
