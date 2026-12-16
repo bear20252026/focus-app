@@ -4,7 +4,8 @@
 - 可清理的旧远端分支（均已在 main 历史中）：`origin/crash-check`、`origin/emulator-shots`、`origin/feat/glass-backdrop-diag`、`origin/feat/round-c`、`origin/feat/shell-fix`、`origin/feat/shots-nav`、`origin/fix/shots-env`、`origin/integrate/r16`、`origin/integrate/r20`、`origin/r18/fixes`、`origin/r19/arch-audit`、`origin/r20/a-data`、`origin/r20/b-timer-perf`、`origin/r20/c-nav`、`origin/r20/d-ci-shots`、`origin/r20/e-spec-sec`。R21 各线 `r21/a-data`、`r21/b-svc`、`r21/c-layer`、`r21/d-shots` 与 `r22/icon-sign`、`integrate/r21` 在合并后可一并清理。
 - R21 分支：`r21/a-data`（0722f10）、`r21/b-svc`（8faf44c）、`r21/c-layer`（c61158d）、`r21/d-shots`（3dfb35a/ef5a0bf/d253b3e）；R22 分支 `r22/icon-sign`（bc61ae1/130e0ad）；合并分支 `integrate/r21`。
 - CI（integrate/r21 最终）：Build APK run **49778635753**（及同 commit 重复触发 49778637543）**success**，`UNIT_TEST_SUMMARY files=30 tests=194 failures=0 errors=0 skipped=0`（R20 基线 152 → 194，+42）；APK artifact 16987934261；证书 SHA-256 `9c189394a4daf37f10ab8e3a809947740c7c0338f63a347cb68aa7cd488b01da`（连续 3 个 run 一致）。静态五闸门 exit 0（spec_lint FAIL 0 / WARN 879；icon_gate/color_gate/path_lint/check_launcher_assets PASS）。
-- emulator-shots（integrate/r21，run 49777706625，commit 56d95d9 = A/B/C/D/R22 合并态，之后仅 #9 门面接线 3 行不影响视觉）：见 §四。
+- emulator-shots（integrate/r21，run 49777706625，commit 56d95d9 = A/B/C/D/R22 合并态）：截稿仍在跑未出结果，见 §四。
+- main 合并 commit：`0fc649a`（`--no-ff` 合 integrate/r21）；文档 commit `09d22af`（+ 本行修正）。
 
 ## 一、R20 遗留 3 条 PARTIAL → 本轮
 
@@ -12,7 +13,7 @@
 |---|---|---|---|---|
 | 5 | 三屏嵌套 LayerBackdrop 层数 | `ui/common/SafeBackdrop.kt` 新增 `innerBackdropBudget(route)`（Activity=1，Tasks/ActivityAdd=0）；`TasksOverview.kt`、`AddActivity.kt` 屏内 `Modifier.layerBackdrop` 删除、固定头/按钮提升到 `AppShell.kt:479-510` `TopActionsOverlay` 浮层分支；`ActivityScreen.kt:92-95` 保留 1 内层并注明原因；`AppShell.kt:197` 外壳层保留为兄弟关系，浮层读外壳 `LocalBackdrop`，无自引用环 | `BackdropBudgetTest`：`liftedScreens_haveZeroInnerBackdrop` / `activityScreen_retainsSingleInnerBackdrop` / `everyRoute_innerBudgetAtMostOne_totalAtMostTwo` | **PARTIAL**：全帧录制层数 **4 → ≤2**（外壳 1 + 屏内 ≤1；Tasks / ActivityAdd 屏内 0，仅 Activity 保留 1 层）。Activity 固定 band 含非玻璃结构件（大标题/星期条/渐变羽化），未在真机回归验证前强拆，避免成环；如实标 PARTIAL |
 | 11 | `actSheet` 与 `UiBridge` 双轨 | 唯一 `MutableState`：`ui/shell/UiBridge.kt:75` `val actSheet: MutableState<ActSheet>`；`core/State.kt:55-61` `OverlayBridge` 接口扩展 `actSheet()/openActSheet/closeActSheet`；`State.kt:304-311` 委托（bridge 未注册走 `_actSheetFallback` 兜底）；已纳入 `hasOverlay()` 首位、`dismissTopmost()` 首位、`reset()` 清 | `RouteExitMatrixTest.actSheet_bridgeRegistered_singleSource_hasOverlayAndDismissConsistent`、`actSheet_bridgeUnregistered_fallbackDoesNotCrash`；`UiBridgeResetTest` seed `actSheet=ADD` 后 `reset()` 归 NONE | **DONE** |
-| 15 | 出图脚本有效率 0.58 → ≥0.90 | `tools/shots.sh`（+ `AddActivity.kt`/`AddActivityParts.kt` 加 a11y desc、`strings_act.xml` 中英 4 对；`shots.yml` Pillow 双解释器探测；删除旧 `tools/shot.sh`） | r21/d-shots 实测见 §四 | 见 §四（**未达 0.90 则为 PARTIAL**） |
+| 15 | 出图脚本有效率 0.58 → ≥0.90 | `tools/shots.sh`（+ `AddActivity.kt`/`AddActivityParts.kt` 加 a11y desc、`strings_act.xml` 中英 4 对；`shots.yml` Pillow 双解释器探测；删除旧 `tools/shot.sh`） | r21/d-shots run 49773206119 实测 22/30=0.733；修好分享四页/计时面板/年度/设置 bottom/activity-bottom/zoom；integrate/r21 run 49777706625 卡在 Capture screens 未出结果 | **PARTIAL**：0.58→0.733，未达 0.90。主因 add 簇（add-kind-menu/wheel×2/short/long/discard）点击 Card 内行/胶囊在模拟器不触发 onClick；静态组豁免（d253b3e）未获 CI 复验 |
 
 ## 二、R20 遗留 4 条 NOT DONE → 本轮
 
@@ -57,7 +58,7 @@ R21-D 两轮 CI（r21/d-shots）：
 - 剩余未命中：15 activity-mid / 16 activity-topbar / 27 settings-top / 28 settings-mid / 22 add-default 同 md5 被去重闸门置 0（d253b3e 已改 STATIC-GROUP 整组豁免，待 integrate/r21 run 复验）；add-kind-menu / add-wheel-start / add-wheel-end / add-short / add-long / add-discard —— 添加页 Card 内 clickable 行/时间胶囊在模拟器上点击未触发 onClick，类型菜单/滚轮浮层未展开（顶栏圆钮、活动页尾钮点击正常，无 Compose 异常，静态排查未定位拦截层，需真机/事件级抓包）。
 - tools/shot.sh 已删；shots.yml 安装 Pillow 双解释器。
 
-**integrate/r21 emulator-shots run 49777706625（commit 56d95d9）**：见下节「最终 CI 记录」。
+**integrate/r21 emulator-shots run 49777706625（commit 56d95d9）**：作业 `Capture screens on emulator` 长时间运行（2026-12-16T10:42Z 启动后 >30 分钟未完成，同 R20 有过模拟器卡住先例），截至收尾未出 artifact/命中率；#15 采用 r21/d-shots 实测 0.733 记 PARTIAL。main 合并后新触发的 emulator-shots run 49781087580 亦未在收尾前完成。
 
 ## 五、最终 CI 与 APK
 
@@ -72,7 +73,7 @@ R21-D 两轮 CI（r21/d-shots）：
 | sha256 | `7c47644ac7ad696a1a48f8fde2695848b173bf3d3d59182772a63e18b2a011e9` |
 | versionCode / versionName | 3 / 1.2 |
 | 证书 SHA-256 | `9c189394a4daf37f10ab8e3a809947740c7c0338f63a347cb68aa7cd488b01da`（CN=Focus Debug, O=Focus, C=CN；r22 run 49768406895 与 integrate run 一致） |
-| GitHub Release 直链 | https://github.com/bear20252026/focus-app/releases/download/v1.2/Focus-v1.2-debug.apk （Release tag `v1.2`，asset `Focus-v1.2-debug.apk`，39,664,773 B，md5 `57b1e6977f4ff41bcb36840794f23334` —— 该 asset 为 r22/icon-sign（bc61ae1+130e0ad）单线构建，缺 R21 A/B/C/D 改动；最终 integrate 包见上表，是否覆盖 Release 见交付说明） |
+| GitHub Release 直链 | https://github.com/bear20252026/focus-app/releases/download/v1.2/Focus-v1.2-debug.apk —— tag `v1.2`，asset `Focus-v1.2-debug.apk` 已用 `gh release upload --clobber` 覆盖为最终 integrate 包（39,666,605 B = 上表 md5 `59bc8509…`）；`curl -sIL`：302 → 200，`content-type: application/vnd.android.package-archive`，`content-length: 39666605` |
 
 ## 六、R22 真机反馈两项
 
