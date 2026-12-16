@@ -121,12 +121,14 @@ internal fun AppShell(
 
     // 浮层临时 UI 态桥接：气泡菜单由外壳持有，触发控件（内容层）与弹层（浮层）同读一份。
     val bridge = remember { UiBridge() }
+    // 注册桥接浮层钩子：core `canGoBack()` 经此接口读 shell 浮层态（core 不反向依赖 shell）。
+    st.overlayBridge = bridge
 
     val route = st.route
     // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
     LaunchedEffect(route) { bridge.reset() }
 
-    // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层打开时由应用收掉；
+    // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层 / 外壳桥接浮层打开时由应用收掉；
     // 不再逐路由枚举，Detail / Search / YearOverview / ActivityAdd / ActivityShare 由栈态统一覆盖。
     // 收浮层优先于弹栈：计时面板 → 活动弹层 → 外壳桥接浮层（气泡 / sheet / 滚轮 / 丢弃确认）→ 路由弹栈。
     BackHandler(enabled = st.canGoBack()) {
@@ -423,7 +425,7 @@ private fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollStat
     val compact = scroll.value > thresholdPx
     val route = st.route
     val rowMod = Modifier.fillMaxWidth().statusBarsPadding()
-        .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = 12.dp)
+        .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = Tok.topActionInset)
     when (route) {
         Route.Dashboard -> if (!compact) {
             Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

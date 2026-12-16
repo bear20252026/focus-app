@@ -3,6 +3,7 @@ package com.focus.app.ui.shell
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import com.focus.app.core.DeletedTask
+import com.focus.app.core.OverlayBridge
 import com.focus.app.core.Record
 import com.focus.app.ui.screens.AddOverlay
 import com.focus.app.ui.screens.TaskDraft
@@ -22,7 +23,7 @@ internal enum class SetSheet { None, Session, Theme }
  *
  * 纯界面态：不进 `core/State.kt`，不落库、不持久化。
  */
-internal class UiBridge {
+internal class UiBridge : OverlayBridge {
 
     // ---------- 仪表板（Dashboard） ----------
 
@@ -74,14 +75,32 @@ internal class UiBridge {
     val setSheet: MutableState<SetSheet> = mutableStateOf(SetSheet.None)
 
     /**
-     * 按层级收起当前最外层浮层：丢弃确认胶囊 → 类型菜单 / 时间滚轮 → 详情 / 设置 sheet → 任务气泡。
+     * 是否存在任一已展开的浮层：与 [dismissTopmost] 同一套判定，供 core `canGoBack()` 读取。
+     * 气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿任一非关闭态即返回 true；
+     * `addKind / addDirty / addStartMs / addEndMs` 是添加活动表单的草稿态，不计作浮层。
+     */
+    override fun hasOverlay(): Boolean = when {
+        discardAsked.value -> true
+        addOverlay.value != AddOverlay.NONE -> true
+        detailSub.value != null -> true
+        setSheet.value != SetSheet.None -> true
+        showSort.value -> true
+        showDeleteConfirm.value -> true
+        actionFor.value != null -> true
+        draft.value != null -> true
+        else -> false
+    }
+
+    /**
+     * 按层级收起当前最外层浮层：丢弃确认胶囊 → 类型菜单 / 时间滚轮 → 详情 / 设置 sheet →
+     * 任务气泡 → 详情草稿（末位清残留草稿，避免下次详情回填旧稿）。
      *
      * 系统返回键 / 边缘拖拽最终都收敛到这条链：先收最上层浮层，浮层全关后才回退路由弹栈。
      * 策略与手势解耦：这里只改桥接态，不碰路由。
      *
      * @return true 表示有浮层被收起；false 表示没有可收的浮层（调用方应回退路由弹栈）。
      */
-    fun dismissTopmost(): Boolean = when {
+    override fun dismissTopmost(): Boolean = when {
         discardAsked.value -> { discardAsked.value = false; true }
         addOverlay.value != AddOverlay.NONE -> { addOverlay.value = AddOverlay.NONE; true }
         detailSub.value != null -> { detailSub.value = null; true }
@@ -89,6 +108,7 @@ internal class UiBridge {
         showSort.value -> { showSort.value = false; true }
         showDeleteConfirm.value -> { showDeleteConfirm.value = false; true }
         actionFor.value != null -> { actionFor.value = null; true }
+        draft.value != null -> { draft.value = null; true }
         else -> false
     }
 
