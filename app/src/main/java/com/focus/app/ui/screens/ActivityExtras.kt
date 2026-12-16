@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import android.content.ContentUris
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -243,10 +244,11 @@ internal fun buildShareSpec(text: String, imageUri: String?): ShareSpec =
 private fun launchShare(ctx: Context, spec: ShareSpec): Boolean {
     val intent = Intent(spec.action).apply {
         type = spec.mimeType
+        // 跨应用授予接收方对分享 URI 的读权限（chooser 不转授 flags，必须挂在原始 Intent）。
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         spec.stream?.let { putExtra(Intent.EXTRA_STREAM, Uri.parse(it)) }
         putExtra(Intent.EXTRA_TEXT, spec.text)
     }
-    Log.i("ActivityShare", "share intent action=${intent.action} type=${intent.type} stream=${spec.stream}")
     val resolved = runCatching { intent.resolveActivity(ctx.packageManager) }.getOrNull()
     if (resolved != null) {
         ctx.startActivity(Intent.createChooser(intent, ctx.getString(R.string.act_share_title)))
@@ -296,9 +298,10 @@ private fun renderShareImage(ctx: Context, st: AppState): Bitmap {
     return bmp
 }
 
-/** 把 PNG 写入 MediaStore 并返回 content URI；失败返回 null。 */
+/** 把 PNG 写入 MediaStore 并返回 content URI；失败返回 null。写入前先清理同目录旧分享图，避免长期累积。 */
 private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long): String? {
     bmp ?: return null
+    cleanupOldShareImages(ctx)
     val resolver = ctx.contentResolver
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "focus-share-$nowMs.png")
@@ -310,6 +313,23 @@ private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long): String? 
         resolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }.onFailure { return null }
     return uri.toString()
+}
+
+/** 清理 Pictures/FocusApp 下历史 `focus-share-*.png`：每次新分享前删除旧图，目录内最多保留最新一张。 */
+private fun cleanupOldShareImages(ctx: Context) {
+    runCatching {
+        val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
+        ctx.contentResolver.query(collection, proj, null, null, null)?.use { cur ->
+            while (cur.moveToNext()) {
+                val id = cur.getLong(0)
+                val name = cur.getString(1).orEmpty()
+                if (!name.startsWith("focus-share-")) continue
+                val old = ContentUris.withAppendedId(collection, id)
+                runCatching { ctx.contentResolver.delete(old, null, null) }
+            }
+        }
+    }
 }
 
 // ============================== 年度概览 ==============================

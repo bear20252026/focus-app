@@ -286,7 +286,7 @@ fun isoDate(date: Date): String        // yyyy-MM-dd，排序用
 internal fun Ico.Xxx(size: Dp = <原型基准dp>, tint: Color = LocalContentColor.current, desc: String? = null)
 ```
 
-- 41 个图标全部 Canvas 自绘，零第三方依赖；`tint` 必可传；`desc` 为无障碍标签，`null` 表示装饰性图标。
+- 45 个图标全部 Canvas 自绘，零第三方依赖；`tint` 必可传；`desc` 为无障碍标签，`null` 表示装饰性图标。
 - path 数据存 `Glyphs.parts: Map<String, List<Part>>`；`Part` 两种：
   - `Fill(d: String, alpha: Float = 1f, color: Color? = null)`
   - `Stroke(d: String, w: Float = 2f, alpha: Float = 1f, cap = Round, join = Round, color: Color? = null)`
@@ -316,9 +316,11 @@ internal fun Ico.Xxx(size: Dp = <原型基准dp>, tint: Color = LocalContentColo
 | `Search` | `search` | 26 | `X` | `x` | 20 |
 | `XCircle` | `xcircle` | 20 | `Home` | `home` | 24 |
 | `Tasks` | `tasks` | 24 | `Sort` | `sort` | 22 |
-| `Pie` | `pie` | 18 | | | |
+| `Pie` | `pie` | 18 | `Mic` | `mic` | 18 |
+| `SkipPrev` | `skipPrev` | 20 | `SkipNext` | `skipNext` | 18 |
+| `HourglassPlus` | `hourglassPlus` | 20 | | | |
 
-注：`mic` 属下一轮搜索页，本轮不提供。装饰性图标须给 `contentDescription = null`。
+注：装饰性图标须给 `contentDescription = null`。
 
 ## 7. 原子组件（`ui/common/Atoms.kt`）
 
