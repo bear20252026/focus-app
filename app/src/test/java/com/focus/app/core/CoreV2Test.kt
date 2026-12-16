@@ -93,10 +93,10 @@ class CoreV2Test {
         val st = AppState(clock())
         val today = st.today
         st.addRecord(rec(Record.KIND_FOCUS, today, 600, 1500, taskId = "t1"))
-        st.addRecord(rec(Record.KIND_FOCUS, today, 620, 600, taskId = "t1"))
-        st.addRecord(rec(Record.KIND_SHORT, today, 640, 300))
-        st.addRecord(rec(Record.KIND_LONG, today, 650, 1200))
-        st.addRecord(rec(Record.KIND_READING, today, 660, 1800, label = "读书"))
+        st.addRecord(rec(Record.KIND_FOCUS, today, 630, 600, taskId = "t1"))
+        st.addRecord(rec(Record.KIND_SHORT, today, 650, 300))
+        st.addRecord(rec(Record.KIND_LONG, today, 665, 1200))
+        st.addRecord(rec(Record.KIND_READING, today, 695, 1800, label = "读书"))
 
         val day = st.summaryOf(st.nowDate)
         assertEquals(2, day.focus.count)

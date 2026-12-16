@@ -54,6 +54,7 @@ import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
+import com.focus.app.core.isoWeekdayIndex
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
@@ -191,7 +192,12 @@ private fun RecentCard(st: AppState) {
             trailing = { AllTrailing(st) })
         SegRow(st, range) { range = it }
         val stats = st.rangeStats(range)
-        val buckets = st.dailyBuckets(range)
+        // 「本周」段按周起始偏好对齐（alignedWeekBars，下标 0 = 本周锚点日）；
+        // 「过去 10 天 / 本月」仍走滚动 7/10 天或自然月口径（dailyBuckets）。
+        val buckets = when (range) {
+            DateRange.WEEK -> st.alignedWeekBars()
+            else -> st.dailyBuckets(range)
+        }
         val base = st.nowDate
         val startMs = isoToMs(st.rangeStartIso(range), st.clock.zone())
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
@@ -228,10 +234,11 @@ private fun rangeTitleRes(range: DateRange): Int = when (range) {
     else -> R.string.act_range_week
 }
 
-/** 柱底标签：周 / 10 天段用星期短称（下标 0 = 今天）；本月段用日号。 */
+/** 柱底标签：本周段按柱位 ISO 日期取星期（对齐口径）；过去 10 天按下标相对今天取星期；本月段用日号。 */
 @Composable
 private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int): String = when (range) {
     DateRange.MONTH -> stringResource(R.string.act_day_fmt, iso.substring(8, 10).toIntOrNull() ?: 1)
+    DateRange.WEEK -> stringResource(ActivityWeekdayRes[isoWeekdayIndex(iso)])
     else -> stringResource(ActivityWeekdayRes[weekdayAt(base, index)])
 }
 

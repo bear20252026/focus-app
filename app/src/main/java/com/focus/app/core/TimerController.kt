@@ -135,15 +135,25 @@ class TimerController(
         syncReported()
     }
 
-    /** 下一段（跳过当前相位：按实际已过秒数落库后再切换）。 */
+    /**
+     * 下一段（跳过当前相位）：口径定版——先按实际已过秒数落当前段，再切到下一相位。
+     * 已过时长必须记账，不得静默丢弃；sec<1 时 [recordCurrentPhase] 不写记录。
+     */
     fun next() { recordCurrentPhase(); movePhase(_phaseIndex + 1) }
 
-    /** 上一段。 */
+    /**
+     * 上一段：**不落库**，直接回退切段。当前段尚未完成，已累计时长丢弃，不产生新记录；
+     * 与 [next] / [setPhase] 的「显式切段先记账」口径区分开。
+     */
     fun prev() = movePhase(_phaseIndex - 1)
 
-    /** 切到指定段（旧入口保留）。 */
-    fun setPhase(i: Int) = movePhase(i)
+    /**
+     * 切到指定段（旧入口保留）：口径与 [next] 一致——先按实际已过秒数落当前段，再切到目标段；
+     * 显式切段视同跳过当前相位，已过时长记账。
+     */
+    fun setPhase(i: Int) { recordCurrentPhase(); movePhase(i) }
 
+    /** 纯切段：只换相位索引并复位运行态，本身不写记录；记账由调用方在切段前显式完成。 */
     private fun movePhase(target: Int) {
         val i = ((target % phases().size) + phases().size) % phases().size
         _phaseIndex = i

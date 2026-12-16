@@ -9,6 +9,10 @@ import java.io.FileOutputStream
 /**
  * 持久化抽象：生产走文件原子写（[FileStore]），测试走内存实现（[MemoryStore]）。
  * 这样 core 状态机可以在纯 JVM 单测里冷启动重建，不依赖 Android Context。
+ *
+ * 线程约束：生产 [FileStore] 每个读写方法都标 `@Synchronized`，同一实例上的 get/put
+ * 经对象锁互斥，避免并发写半截 JSON；[MemoryStore] 仅供单测 / fixtures，不承诺线程安全。
+ * 主线程文件 IO 的下沉属于高风险 durability 改造，本轮保持现状（见 R23-P2 回报）。
  */
 interface Store {
     fun getString(key: String): String?
