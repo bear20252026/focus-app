@@ -162,7 +162,7 @@ internal fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier
     // 滚轮底板：中档玻璃 + 卡片白底（气泡底板档）；R25 起宽度铺满内容网格（左右 18dp 与
     // 「开始/结束时间」行同缘），两列等宽、行高 40dp 与居中选中带一致、上下渐隐遮罩。
     GlassSurface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
+        mod = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
             .a11y(R.string.act_add_wheel_desc),
         shape = RoundedCornerShape(26.dp),
         role = GlassRole.Capsule,
