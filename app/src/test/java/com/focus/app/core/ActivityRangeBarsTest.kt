@@ -1,6 +1,7 @@
 package com.focus.app.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
@@ -84,5 +85,21 @@ class ActivityRangeBarsTest {
         val buckets = st.dailyBuckets(DateRange.LAST_10)
         assertEquals(0, buckets[0].count)
         assertEquals(0, st.rangeStats(DateRange.LAST_10).sessions)
+    }
+
+    @Test
+    fun barWidthAndLabelDensityAdaptToBucketCount() {
+        // 7 天：宽柱 + 全标签；10 天：中柱 + 全标签；本月：细柱 + 稀疏标签（首尾 + 每 5 天）。
+        assertEquals(0, com.focus.app.ui.screens.barWidthMode(7))
+        assertEquals(1, com.focus.app.ui.screens.barWidthMode(10))
+        assertEquals(2, com.focus.app.ui.screens.barWidthMode(31))
+        assertEquals(2, com.focus.app.ui.screens.barWidthMode(28))
+        assertTrue(com.focus.app.ui.screens.barLabelVisible(10, 3))
+        assertFalse(com.focus.app.ui.screens.barLabelVisible(31, 3))
+        assertTrue(com.focus.app.ui.screens.barLabelVisible(31, 0))
+        assertTrue(com.focus.app.ui.screens.barLabelVisible(31, 4)) // 第 5 天
+        assertTrue(com.focus.app.ui.screens.barLabelVisible(31, 30)) // 末位
+        val shown = (0 until 31).count { com.focus.app.ui.screens.barLabelVisible(31, it) }
+        assertTrue("本月应稀疏显示标签，实际 $shown", shown <= 9)
     }
 }

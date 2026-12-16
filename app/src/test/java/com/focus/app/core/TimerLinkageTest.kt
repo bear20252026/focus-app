@@ -93,20 +93,30 @@ class TimerLinkageTest {
         st.toggleTimer()
         c.ms += 3 * 60_000L + 20_000L // 只跑 3 分 20 秒就提前结束
 
-        st.closeTimer() // 提前结束按实际已过秒数落库
+        st.finishEarly() // 显式「提前结束当前阶段」才结算落库（R18：closeTimer 不再落库）
         assertEquals(1, st.records.size)
         assertEquals(Record.KIND_FOCUS, st.records.first().kind)
         assertEquals(200, st.records.first().sec)
     }
 
     @Test
-    fun tickIncrementsObservablePulseCount() {
+    fun tickAdvancesOnlyOnWholeSecondChangeWhileRunning() {
         val c = clock()
         val st = AppState(c)
         focusTask(st)
-        val before = st.timerTick
+
+        // 暂停态：再多次脉冲也不得推进 timerTick（R18 整秒节流）。
+        val paused = st.timerTick
+        repeat(10) { st.tick() }
+        assertEquals("暂停态 tick 不得推进 timerTick", paused, st.timerTick)
+
+        st.toggleTimer()
+        val started = st.timerTick
+        c.ms += 1000L
+        repeat(5) { st.tick() }
+        assertEquals("同一整秒内 5 次脉冲只推进 1 次", started + 1, st.timerTick)
+        c.ms += 1000L
         st.tick()
-        st.tick()
-        assertEquals(before + 2, st.timerTick)
+        assertEquals("跨过整秒再推进 1 次", started + 2, st.timerTick)
     }
 }

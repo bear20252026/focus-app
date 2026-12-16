@@ -18,7 +18,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +59,7 @@ import com.focus.app.core.Motion
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.SquareBtn
 import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.common.ScrimDark
@@ -281,7 +284,7 @@ private fun ScreenContentLayer(
                 ) {
                     when (current) {
                         Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
-                        Route.Dashboard -> DashboardScreen(st, scroll = scroll)
+                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = scroll)
                         Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
                         Route.Activity -> ActivityScreen(st, scroll = scroll)
                         is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
@@ -354,6 +357,9 @@ private fun GlassOverlayLayer(
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
+        // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
+        TopActionsOverlay(st, bridge, scroll)
+
         // 吸顶顶栏：浮层内落地，背景透明，内容从其下方穿过。
         StickyTopBar(st, bridge, scroll)
 
@@ -400,6 +406,74 @@ private fun GlassOverlayLayer(
 
         // 未接入入口的可见提示行（最上层）。
         HintBar(st)
+    }
+}
+
+/**
+ * 顶栏操作钮浮层（R18）：Dashboard / TaskList / TaskDetail / Settings / YearOverview 的顶栏圆钮
+ * 原先留在 `ScreenContentLayer`（layerBackdrop 采样层内部），无法采样自身 → 退化为白罩。
+ * 统一提升到本浮层（GlassOverlayLayer，LocalBackdrop 可用）后享有真实玻璃折射；
+ * 各屏内容列顶部已留出 `Tok.btnSize + 12dp` 对应内边距，内容从圆钮下方穿过。
+ * Dashboard / TaskList 在滚动进入吸顶态后由 [StickyTopBar] 接管，二者按同一阈值互斥。
+ */
+@Composable
+private fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollState) {
+    val density = LocalDensity.current
+    val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
+    val compact = scroll.value > thresholdPx
+    val route = st.route
+    val rowMod = Modifier.fillMaxWidth().statusBarsPadding()
+        .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = 12.dp)
+    when (route) {
+        Route.Dashboard -> if (!compact) {
+            Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CircleBtn(
+                    onClick = { st.push(Route.Settings) },
+                    mod = Modifier.a11y(R.string.dash_desc_settings),
+                ) { Ico.User(tint = Tok.ink) }
+                val editing = bridge.dashEditing.value
+                SquareBtn(
+                    onClick = { bridge.dashEditing.value = !editing },
+                    mod = Modifier.a11y(if (editing) R.string.dash_edit_done else R.string.dash_desc_edit),
+                ) { if (editing) Ico.X(tint = Tok.ink) else Ico.Grid(tint = Tok.ink) }
+            }
+        }
+        is Route.TaskList -> if (!compact) {
+            val cfg = stickyBarConfig(route.kind)
+            Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CircleBtn(
+                    onClick = { st.pop() },
+                    mod = Modifier.a11y(R.string.tasks_back_desc),
+                ) { Ico.Prev() }
+                when {
+                    cfg.trash -> CircleBtn(
+                        onClick = { bridge.showDeleteConfirm.value = true },
+                        mod = Modifier.a11y(R.string.tasks_trash_desc),
+                    ) { Ico.Trash() }
+                    cfg.sortable -> CircleBtn(
+                        onClick = { bridge.showSort.value = true },
+                        mod = Modifier.a11y(R.string.tasks_sort_desc),
+                    ) { Ico.Sort() }
+                    else -> Spacer(Modifier.size(Tok.btnSize))
+                }
+            }
+        }
+        is Route.Detail -> Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
+            CircleBtn(
+                onClick = { st.pop() },
+                mod = Modifier.a11y(R.string.tasks_back_desc),
+            ) { Ico.Prev(tint = Tok.ink) }
+        }
+        Route.Settings -> Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
+            CircleBtn(
+                onClick = { st.pop() },
+                mod = Modifier.a11y(R.string.common_close),
+            ) { Ico.X(tint = Tok.ink) }
+        }
+        Route.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircleBtn(onClick = { st.pop() }, size = 44.dp) { Ico.X(tint = Tok.ink) }
+        }
+        else -> Unit
     }
 }
 

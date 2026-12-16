@@ -24,6 +24,11 @@ internal enum class SetSheet { None, Session, Theme }
  */
 internal class UiBridge {
 
+    // ---------- 仪表板（Dashboard） ----------
+
+    /** 仪表板编辑态（R18：按钮提升到浮层后由 AppShell 与屏幕共享）。 */
+    val dashEditing: MutableState<Boolean> = mutableStateOf(false)
+
     // ---------- 任务子页（TaskList） ----------
 
     /** 排序浮层是否展开。 */

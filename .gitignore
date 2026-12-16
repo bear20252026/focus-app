@@ -17,3 +17,8 @@ spike-backdrop/
 
 __pycache__/
 *.pyc
+
+# R18 仓库瘦身：构建缓存与过程日志不入库
+.kotlin/
+docs/evidence/*.log
+docs/evidence/**/*.log

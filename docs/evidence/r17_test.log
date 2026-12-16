@@ -1,8 +1,0 @@
-> Task :app:compressDebugJavaRes UP-TO-DATE
-> Task :app:compressDebugUnitTestJavaRes UP-TO-DATE
-> Task :app:extractDebugUnitTestJavaRes UP-TO-DATE
-> Task :app:testDebugUnitTest UP-TO-DATE
-
-BUILD SUCCESSFUL in 1m 55s
-25 actionable tasks: 25 up-to-date
-Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html

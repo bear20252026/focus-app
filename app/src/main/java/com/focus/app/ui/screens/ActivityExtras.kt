@@ -356,9 +356,8 @@ internal fun YearOverviewScreen(
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(onClick = { st.pop() }, size = 44.dp) {
-                Ico.X(tint = Tok.ink)
-            }
+            // R18：关闭圆钮已提升到 AppShell 浮层，这里留等宽占位保持标题对齐。
+            Spacer(Modifier.size(44.dp))
             Text(
                 stringResource(R.string.act_year_title, year),
                 fontSize = Tok.h1, fontWeight = Tok.w900, color = Tok.ink,

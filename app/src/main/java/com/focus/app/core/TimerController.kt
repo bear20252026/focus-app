@@ -36,6 +36,12 @@ class TimerController(
      */
     private var _tick by mutableLongStateOf(0L)
 
+    /**
+     * 上一次对外暴露的整秒剩余值（R18 节流）：只有整秒变化 / 阶段切换 / 显式操作才推进 [_tick]，
+     * 暂停态与同一秒内的 5 次 200ms 脉冲不再写状态（避免整条底栏 + 玻璃每秒被强制重组 5 次）。
+     */
+    private var lastReportedSec: Int = -1
+
     init {
         restoreTimer(snapshot)
     }
@@ -58,9 +64,19 @@ class TimerController(
     val timerTick: Long get() = _tick
 
     val timerLeftSec: Int get() {
-        // 读一次 _tick 建立状态订阅：剩余时长虽由时间戳现算，但脉冲到达要能唤醒重组。
+        // 读一次 _tick 建立状态订阅：剩余时长虽由时间戳现算，但整秒跳变要能唤醒重组。
         _tick
-        return (timerTotalSec - elapsedMs() / 1000).toInt().coerceAtLeast(0)
+        return currentLeftSec()
+    }
+
+    /** 当前剩余整秒（纯计算，不建立状态订阅）。 */
+    private fun currentLeftSec(): Int =
+        (_totalSec - elapsedMs() / 1000).toInt().coerceAtLeast(0)
+
+    /** 任何显式改时长 / 暂停继续 / 切段操作后同步：刷新整秒基线并写一次可观察脉冲。 */
+    private fun syncReported() {
+        lastReportedSec = currentLeftSec()
+        _tick += 1
     }
     val timerRunning: Boolean get() = _running
     val timerTaskId: String get() = _taskId
@@ -87,10 +103,22 @@ class TimerController(
     // ---------- 操作 ----------
     fun openTimer() { _open = true }
 
+    /** 收起全屏面板：仅切 UI 可见性，不结算、不落库（反复开关面板不得刷出重复记录）。 */
     fun closeTimer() {
-        // 提前结束同样按实际已过秒数落库（sec<1 内部跳过），再关闭面板。
-        recordCurrentPhase()
         _open = false
+    }
+
+    /** 显式「提前结束当前阶段」：按实际已过秒数落库，随后归零并暂停，防止重复记账。 */
+    fun finishEarly() {
+        recordCurrentPhase()
+        val i = _phaseIndex
+        _phaseIndex = i
+        _totalSec = phases()[i].min * 60
+        _elapsedBeforePauseMs = 0L
+        _runningSinceMs = null
+        _running = false
+        persistTimer()
+        syncReported()
     }
 
     /** 暂停 / 继续。 */
@@ -104,6 +132,7 @@ class TimerController(
             _running = true
         }
         persistTimer()
+        syncReported()
     }
 
     /** 下一段（跳过当前相位：按实际已过秒数落库后再切换）。 */
@@ -128,20 +157,27 @@ class TimerController(
         _runningSinceMs = null
         _running = false
         persistTimer()
+        syncReported()
     }
 
     /** 延长 min 分钟（5 / 10 / 15 / 20）。 */
     fun addMinutes(min: Int) {
         _totalSec += min.coerceAtLeast(0) * 60
         persistTimer()
+        syncReported()
     }
 
-    /** 自定义当前相位时长（分钟）。 */
+    /**
+     * 自定义当前相位时长（分钟）。
+     * 运行中改时长必须同步重置运行起点：否则 _running=true 而 _runningSinceMs=null，
+     * elapsedMs() 恒为 0，倒计时卡死（R18 修复）。
+     */
     fun setCustomDuration(min: Int) {
         _totalSec = min.coerceAtLeast(1) * 60
         _elapsedBeforePauseMs = 0
-        _runningSinceMs = null
+        _runningSinceMs = if (_running) clock.nowMs() else null
         persistTimer()
+        syncReported()
     }
 
     fun setTimerTaskId(id: String) {
@@ -161,15 +197,25 @@ class TimerController(
             _runningSinceMs = null
             _running = false
             persistTimer()
+            syncReported()
         }
     }
 
-    /** 驱动脉冲：运行中按真实经过时间判断是否走完；不做每秒自减。internal 供单测拨动后同步。 */
+    /**
+     * 驱动脉冲（每 200ms）：不做每秒自减。暂停态直接返回、不写任何状态；
+     * 运行中仅在剩余整秒值真正变化时才推进 [_tick]（每秒最多 1 次重组），走完则结算并切段。
+     */
     internal fun tick() {
-        // 每脉冲写一次可观察计数：即便暂停态也保持计数新鲜，唤醒订阅了计时值的界面重组。
-        _tick += 1
         if (!_running) return
-        if (elapsedMs() >= _totalSec * 1000L) onFinish()
+        if (elapsedMs() >= _totalSec * 1000L) {
+            onFinish()
+            return
+        }
+        val left = currentLeftSec()
+        if (left != lastReportedSec) {
+            lastReportedSec = left
+            _tick += 1
+        }
     }
 
     private fun onFinish() {
@@ -182,6 +228,7 @@ class TimerController(
         _runningSinceMs = if (wasRunning) clock.nowMs() else null
         _running = wasRunning
         persistTimer()
+        syncReported()
     }
 
     /** 结束当前相位并按实际已过秒数落库：focus / short / long 均写记录；sec<1 不写。 */
@@ -242,6 +289,7 @@ class TimerController(
         _runningSinceMs = snap.runningSinceMs
         _running = snap.running
         _taskId = snap.taskId
+        lastReportedSec = currentLeftSec()
     }
 
     /** 旧 v1/v2 计时快照：`phaseIndex|totalSec|elapsedBeforePauseMs|runningSinceMs|running|taskId`。 */

@@ -69,27 +69,11 @@ internal fun TaskListScreen(
             .verticalScroll(scroll)
             .fillMaxWidth()
             .padding(
-                top = 12.dp, start = Tok.screenPadH,
+                // R18：顶栏圆钮已提升到 AppShell 浮层，内容顶部留出 12dp + 46dp 圆钮高度。
+                top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
                 end = Tok.screenPadH, bottom = Tok.screenPadBottom,
             ),
     ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            CircleBtn(
-                onClick = { st.pop() },
-                mod = Modifier.a11y(R.string.tasks_back_desc),
-            ) { Ico.Prev() }
-            when {
-                config.trash -> CircleBtn(
-                    onClick = { bridge.showDeleteConfirm.value = true },
-                    mod = Modifier.a11y(R.string.tasks_trash_desc),
-                ) { Ico.Trash() }
-                config.modes.isNotEmpty() -> CircleBtn(
-                    onClick = { bridge.showSort.value = true },
-                    mod = Modifier.a11y(R.string.tasks_sort_desc),
-                ) { Ico.Sort() }
-                else -> Spacer(Modifier.size(Tok.btnSize))
-            }
-        }
         Text(
             stringResource(config.title), fontSize = Tok.h1, fontWeight = Tok.w800,
             color = Tok.ink,
