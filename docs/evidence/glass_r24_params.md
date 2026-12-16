@@ -18,11 +18,11 @@
 
 | 用途档 / 状态 | 改前 whiteAlpha | 改后 whiteAlpha | 说明 |
 | --- | ---: | ---: | --- |
-| `SmallButton`（小圆钮） | 0.06 | **0.66** | AGSL/BLUR 档基准 |
-| `Bar`（顶栏胶囊 / 底栏 pill） | 0.10 | **0.70** | AGSL/BLUR 档基准 |
-| `Capsule`（胶囊 / 气泡 / Sheet 底板） | 0.10 | **0.68** | AGSL/BLUR 档基准 |
-| `TabIndicator`（底栏选中片） | 0.14 | **0.76** | 抬最高，压住底层 tab 文字 |
-| STATIC 档（<31，无模糊 / 透镜） | 0.40 | **0.74**（`STATIC_VEIL_ALPHA`） | 无模糊透镜，白罩单独担洁净度 |
+| `SmallButton`（小圆钮） | 0.06 | **0.76** | AGSL/BLUR 档基准 |
+| `Bar`（顶栏胶囊 / 底栏 pill） | 0.10 | **0.78** | AGSL/BLUR 档基准 |
+| `Capsule`（胶囊 / 气泡 / Sheet 底板） | 0.10 | **0.78** | AGSL/BLUR 档基准 |
+| `TabIndicator`（底栏选中片） | 0.14 | **0.78** | 抬最高，压住底层 tab 文字 |
+| STATIC 档（<31，无模糊 / 透镜） | 0.40 | **0.78**（`STATIC_VEIL_ALPHA`） | 无模糊透镜，白罩单独担洁净度 |
 | 按压态 Pressed | 基准 +0.04，封顶 0.20 | 基准 +0.04（`PRESSED_VEIL_BONUS`），封顶 **0.78** | 钳制在 `[0.65, 0.78]` |
 
 - 区间常量：`VEIL_ALPHA_MIN = 0.65f`、`VEIL_ALPHA_MAX = 0.78f`（`GlassDraw.kt`）。
@@ -71,7 +71,7 @@
   - 27 / 39：新增 import `DpOffset` / `HighlightStyle`；移除未再使用的 `InnerShadow` import。
   - 43–67：顶部 KDoc 写入 R24 参数口径。
   - 104：`whiteAlpha` 参数注释更新为 R24 区间。
-  - 118 / 121 / 124 / 127：四档 `whiteAlpha` 提白（0.66 / 0.70 / 0.68 / 0.76）。
+  - 118 / 121 / 124 / 127：四档 `whiteAlpha` 提白（0.76 / 0.78 / 0.78 / 0.78；首版 0.66/0.70/0.68/0.76，CI 出图 04/13 目检仍有底字透出后抬到区间上界 0.78）。
   - 200：`veilAlpha` 改走 `glassVeilAlpha(...)`。
   - 234–251：细亮白描边高光、极轻外投影、`innerShadow = null` 摘除暗色内阴影。
 - 测试：新增 `app/src/test/java/com/focus/app/ui/common/GlassR24ParamsTest.kt`（见 §4）。
@@ -88,10 +88,10 @@
 
 - `everyRole_whiteAlpha_isWithinR24VeilRange`：四档白罩都在 `[0.65, 0.78]`。
 - `agslBlur_veilAlpha_followsRole`：AGSL / BLUR 档跟随用途档基准。
-- `staticTier_veilAlpha_usesStaticVeil`：STATIC 档取 `0.74`。
+- `staticTier_veilAlpha_usesStaticVeil`：STATIC 档取 `0.78`。
 - `pressed_veilAlpha_bonusCappedAtMax`：按压 +0.04 且封顶 `0.78`。
 - `allTiersStates_veilAlphaStayInRange`：三档 × 四态 × 四档用途白罩全部落区间。
-- `tabIndicator_veilAlpha_keepsSelectedLabelFromPunchThrough`：选中片白罩 `0.76`。
+- `tabIndicator_veilAlpha_keepsSelectedLabelFromPunchThrough`：选中片白罩 `0.78`。
 - `fallbackVeilAlpha_keptLowForSamplingMissing`：兜底白罩 `0.18` 不被误抬。
 
 ## 5. 闸门结果（纯 Python 静态检查）

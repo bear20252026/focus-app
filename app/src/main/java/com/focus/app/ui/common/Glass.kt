@@ -114,17 +114,17 @@ internal enum class GlassRole(
     val edgeAlpha: Float,
     val highlight: Float,
 ) {
-    /** ≤56dp 小圆钮（FAB / 搜索 / 头像 / 把手）：blur 6 / lens 10 / 白罩 0.66。 */
-    SmallButton(6.dp, 10.dp, 10.dp, false, 0.66f, 0.28f, 0.18f),
+    /** ≤56dp 小圆钮（FAB / 搜索 / 头像 / 把手）：blur 6 / lens 10 / 白罩 0.76。 */
+    SmallButton(6.dp, 10.dp, 10.dp, false, 0.76f, 0.28f, 0.18f),
 
-    /** 顶栏胶囊 / 底栏 pill：blur 8 / lens 24 / 白罩 0.70。 */
-    Bar(8.dp, 24.dp, 24.dp, false, 0.70f, 0.38f, 0.26f),
+    /** 顶栏胶囊 / 底栏 pill：blur 8 / lens 24 / 白罩 0.78。 */
+    Bar(8.dp, 24.dp, 24.dp, false, 0.78f, 0.38f, 0.26f),
 
-    /** 胶囊类（计时胶囊 / HintBar / 气泡底板 / Sheet 面板）：blur 6 / lens 16 / 白罩 0.68。 */
-    Capsule(6.dp, 16.dp, 16.dp, false, 0.68f, 0.38f, 0.26f),
+    /** 胶囊类（计时胶囊 / HintBar / 气泡底板 / Sheet 面板）：blur 6 / lens 16 / 白罩 0.78。 */
+    Capsule(6.dp, 16.dp, 16.dp, false, 0.78f, 0.38f, 0.26f),
 
-    /** 底栏选中片：lens(10,14) + 边缘色散；无背景模糊；白罩 0.76 压住底栏文字。 */
-    TabIndicator(0.dp, 10.dp, 14.dp, true, 0.76f, 0.50f, 0.38f),
+    /** 底栏选中片：lens(10,14) + 边缘色散；无背景模糊；白罩 0.78 压住底栏文字。 */
+    TabIndicator(0.dp, 10.dp, 14.dp, true, 0.78f, 0.50f, 0.38f),
 }
 
 /**

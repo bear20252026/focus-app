@@ -335,7 +335,7 @@ PYEOF
 #   2. 回退结构定位：时钟文本 HH:MM 节点右侧、同一行带 clickable 的第一个节点。
 # 输出 "x1 y1 x2 y2"；找不到退出 1。
 _py_dots_after_clock() {
-  python3 - "$STATE_XML" <<'PYEOF'
+  python3 - "$STATE_XML" "${1:-1000000}" <<'PYEOF'
 import sys, re
 xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 nodes = []
@@ -381,6 +381,45 @@ for n in nodes:
             print(n['x1'], n['y1'], n['x2'], n['y2'])
             sys.exit(0)
 sys.exit(1)
+PYEOF
+}
+
+# 「放弃更改」确认钮定位（AddActivity 顶部胶囊：左侧红字 放弃更改 + 右侧主题色圆底 ✓）。
+# 该胶囊无独立 desc，结构为「文字节点 + 同一行右侧 clickable 容器（无文案）」；
+# 找到文字节点后取中心 y 落在文字带内、中心 x 在文字右侧且距离最近的 clickable 节点中心。
+# 输出 "cx cy"；找不到退出 1。R24：BACK 只会先收胶囊（dismissTopmost 先于 addDirty 判断），
+# 所以退出添加页必须点这枚 ✓ 确认真丢弃。
+_py_discard_ok() {
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+nodes = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    def g(a):
+        mm = re.search(a + r'="([^"]*)"', tag)
+        return mm.group(1) if mm else ""
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b: continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    nodes.append(dict(text=g('text'), desc=g('content-desc'), click=g('clickable') == 'true',
+                      x1=x1, y1=y1, x2=x2, y2=y2))
+label = None
+for n in nodes:
+    if (n['text'] or '') in ('放弃更改', 'Discard changes'):
+        label = n; break
+if not label: sys.exit(1)
+my = (label['y1'] + label['y2']) // 2
+best = None
+for n in nodes:
+    if not n['click']: continue
+    ny = (n['y1'] + n['y2']) // 2
+    nx = (n['x1'] + n['x2']) // 2
+    if abs(ny - my) <= 40 and nx > label['x2'] - 8:
+        if best is None or nx < ((best['x1'] + best['x2']) // 2):
+            best = n
+if best is None: sys.exit(1)
+print((best['x1'] + best['x2']) // 2, (best['y1'] + best['y2']) // 2)
 PYEOF
 }
 
@@ -1246,8 +1285,18 @@ main() {
   tap_clickable "关闭" "添加页左上关闭钮" || tap_node2 "关闭" "Close" || true
   if assert_screen "放弃更改" "Discard changes"; then
     shot "add-discard" "放弃更改" "Discard changes"
-    # 放弃胶囊已确证打开：发一次 BACK 退出添加页（BackHandler 收栈），发完校验回上一层。
-    guard_back "放弃更改" "Discard changes" || true
+    # 放弃胶囊已确证打开：点胶囊右侧主题色 ✓ 确认钮（确认真丢弃并退出添加页）。
+    # 注意：系统 BACK 在这里只会被 dismissTopmost 用来收掉胶囊（addDirty 仍为 true），
+    # 退出后按返回又会再次弹胶囊；所以必须点 ✓ 才真正 pop 回上一层。
+    okxy="$(_py_discard_ok || true)"
+    if [ -n "$okxy" ]; then
+      read -r okx oky <<< "$okxy"
+      tap_at "$okx" "$oky" "放弃更改确认钮（✓ 丢弃并退出添加页）"
+      sleep "$SETTLE_OVERLAY"
+    else
+      echo "[shots] WARN: 放弃更改确认钮未定位到，回退 BACK"
+      guard_back "放弃更改" "Discard changes" || true
+    fi
   else
     fatal_record "not-on-page" "add-discard" "拖拽打脏后「放弃更改/Discard changes」胶囊未出现"
   fi

@@ -66,8 +66,8 @@ class GlassR24ParamsTest {
 
     @Test
     fun tabIndicator_veilAlpha_keepsSelectedLabelFromPunchThrough() {
-        // 底栏选中片白罩 0.76：压住底层 tab 文字，避免选中片与底字糊在一起。
-        assertEquals(0.76f, GlassRole.TabIndicator.whiteAlpha, 1e-6f)
+        // 底栏选中片白罩 0.78（区间上界）：压住底层 tab 文字，避免选中片与底字糊在一起。
+        assertEquals(0.78f, GlassRole.TabIndicator.whiteAlpha, 1e-6f)
     }
 
     @Test

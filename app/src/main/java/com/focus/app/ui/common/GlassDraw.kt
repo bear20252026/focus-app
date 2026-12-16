@@ -72,7 +72,7 @@ internal const val VEIL_ALPHA_MIN: Float = 0.65f
 internal const val VEIL_ALPHA_MAX: Float = 0.78f
 
 /** STATIC 档（<31，无模糊 / 透镜）自绘白罩基准 alpha。 */
-internal const val STATIC_VEIL_ALPHA: Float = 0.74f
+internal const val STATIC_VEIL_ALPHA: Float = 0.78f
 
 /** 按压态在基准白罩上的 alpha 补偿（封顶 [VEIL_ALPHA_MAX]）。 */
 internal const val PRESSED_VEIL_BONUS: Float = 0.04f
