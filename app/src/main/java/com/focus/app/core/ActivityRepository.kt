@@ -20,8 +20,10 @@ class ActivityRepository(
     /** 内部可变列表；对外只读视图见 [records]，写操作一律走本仓库方法。 */
     private val _records = mutableStateListOf<Record>()
 
-    /** 对外只读视图：引用同一状态列表（保留 Compose 订阅），静态类型为 [List]，外部不可经此句柄 add/remove。 */
-    val records: List<Record> get() = _records
+    /** 对外只读视图：稳定包装对象，读操作转发到源状态列表（保留 Compose 订阅）；运行期不可经此句柄 add/remove，强转 MutableList 被拒。 */
+    private val recordsView: List<Record> by lazy { readOnlyView(_records) }
+
+    val records: List<Record> get() = recordsView
 
     init {
         if (initial != null) {
