@@ -135,7 +135,8 @@ internal fun GoalCard(st: AppState) {
                     if (anim > 0f) drawArc(Tok.goalArc, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
                 // 内圆纯白空心：不填淡橙饼，仅保留外圈橙弧描边 + 中心橙色数字。
-                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.card),
+                // padding 15dp → 内圆 160dp（半径 80 < 环内沿 81dp：190dp 盒、14dp 描边），露出完整 14dp 环带。
+                Box(Modifier.matchParentSize().padding(15.dp).clip(CircleShape).background(Tok.card),
                     contentAlignment = Alignment.Center) {
                     Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalNum)
                 }

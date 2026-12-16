@@ -631,8 +631,10 @@ go_home() {
 recover_from_drift() {
   guard_back "分享活动" "Share activity" || true
   guard_back "放弃更改" "Discard changes" || true
-  guard_back "计时器" "Timer" || true
-  guard_back "添加" "Add" || true
+  guard_back "下一时段" "Next:" || true
+  # 注意：不能用 "添加"/"Add" 做添加页 token——活动页顶栏 + 钮 desc「添加」也含该词，
+  # 会在活动页误发 BACK 把根 Activity 结束掉；添加页专属文案用「该时段」（en: Session）。
+  guard_back "该时段" "Session" || true
   go_home
 }
 
@@ -1321,13 +1323,15 @@ main() {
     read -r x1 y1 x2 y2 <<< "$box"
     tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "计时胶囊更多圆点（desc 优先 / 结构回退）"
     sleep "$SETTLE"
-    if ensure_page "计时器" "Timer"; then
+    if ensure_page "下一时段" "Next:"; then
       shot "timer-sheet" "计时器" "Timer"
     else
       fatal_record "not-on-page" "timer-sheet" "圆点点击后未进入计时器面板（指纹不符）"
       shot "timer-sheet" "计时器" "Timer"
     fi
-    guard_back "计时器" "Timer" || true
+    # BACK 收计时面板后的复核 token 用面板专有副标题「下一时段」：底栏圆点 desc
+    # 「计时器更多选项」含「计时器」，拿它复核会在面板已关时误报仍在。
+    guard_back "下一时段" "Next:" || true
   else
     fatal_record "not-on-page" "timer-sheet" "未定位到计时胶囊更多圆点（desc 与结构定位均落空）"
   fi

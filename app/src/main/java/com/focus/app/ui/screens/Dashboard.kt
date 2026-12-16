@@ -253,8 +253,11 @@ private fun OverviewCard(st: AppState) {
         // 暖橙色空心进度圆环：外圈目标轨 + 暖橙弧描边，内圆纯白不填橙饼，中心橙色时段数。
         val goalTotal = st.goal.coerceAtLeast(1)
         val goalPct = minOf(1f, st.segmentsToday().toFloat() / goalTotal)
+        // 注意：size 必须保持 1:1 正方形（padding 放外层）——若把不对称纵向 padding 写在
+        // size 之后，内容区变 150x120，matchParentSize 的内圆会被 CircleShape 裁成椭圆，
+        // 把圆环左右两侧整段盖白，只剩上下两段弧（R24 CI 出图 04-dashboard 暴露）。
         Box(
-            Modifier.size(150.dp).padding(top = 8.dp, bottom = 22.dp)
+            Modifier.padding(top = 8.dp, bottom = 12.dp).size(150.dp)
                 .align(Alignment.CenterHorizontally),
             contentAlignment = Alignment.Center,
         ) {
@@ -266,7 +269,8 @@ private fun OverviewCard(st: AppState) {
                 drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
                 if (goalPct > 0f) drawArc(Tok.goalArc, -90f, goalPct * 360f, false, topLeft, arcSize, style = style)
             }
-            Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.card),
+            // 内圆纯白：半径 60dp < 环内沿 61dp（150dp 盒、14dp 描边），露出完整 14dp 空心环。
+            Box(Modifier.matchParentSize().padding(15.dp).clip(CircleShape).background(Tok.card),
                 contentAlignment = Alignment.Center) {
                 Text(st.segmentsToday().toString(), style = tnumStyle, fontSize = Tok.zeroNum, fontWeight = Tok.w700, color = Tok.goalNum)
             }
