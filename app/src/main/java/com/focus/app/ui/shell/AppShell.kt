@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -180,6 +182,16 @@ internal fun AppShell(
                 GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge) {
                     activityHeaderHeight.value = it
                 }
+            }
+            // R25 时序压力取证探针（仅截图 captureMode 下渲染，不影响正常使用）：一个 2dp 语义节点，
+            // 把「当前路由 / 该路由 ScrollState 的 value/maxValue/isScrollInProgress / 返回栈深度 /
+            // 编辑态与弹层可见态」写进 content-desc，uiautomator dump 可逐轮读取，定位谁被锁死。
+            if (captureMode) {
+                val cur = scrollRegistry[st.route]
+                Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
+                    .semantics {
+                        contentDescription = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
+                    })
             }
         }
     }

@@ -1302,6 +1302,68 @@ run_stress_bisect() {
   echo "二分结论：若某阶段首次出现「滑不动/点不动」，该阶段即为引入时序；全绿则四阶段均通过。" >> "$STRESS_LOG"
 }
 
+# ==============================================================================
+# R25 黄金复现（用户原话时序）：任务 Tab swipe → 切活动 Tab → 活动页上下滑 → 切回任务 → 任务若
+# 可滑再 swipe，如此 10 轮，每次 swipe 后 120ms 内切 Tab（刻意制造转场打断 overscroll/fling 的竞态）。
+# 每轮 dump 一次 dbgstate 探针（content-desc：route / scroll=value/max/inScroll / stack / 弹层态）
+# 写 $OUT/golden-repro.txt；并在活动页做可滑探针（md5 前后差），任一轮失败记 FATAL。
+# ==============================================================================
+GOLDEN_LOG="$OUT/golden-repro.txt"
+
+_py_dbgstate() {
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    d = re.search(r'content-desc="([^"]*)"', tag)
+    if d and d.group(1).startswith('dbgstate'):
+        print(d.group(1)); sys.exit(0)
+sys.exit(1)
+PYEOF
+}
+
+run_golden_repro() {
+  : > "$GOLDEN_LOG"
+  echo "# R25 黄金复现：任务swipe→切活动→活动swipe→切任务→swipe ×10 轮（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$GOLDEN_LOG"
+  local i st0 m0 m1
+  for i in $(seq 1 10); do
+    # 1) 任务 Tab：在（几乎无滚动余量的）任务总览上 swipe 一次 → 120ms 内切活动
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.35
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/2))" 160
+    sleep 0.12
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true
+    sleep 0.12
+    dump_xml; st0="$(_py_dbgstate || true)"
+    # 2) 活动页上下滑若干次（弹层关闭态/合并态都在滑）
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/3))" 180
+    sleep 0.10
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/3))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 180
+    sleep 0.10
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*2/5))" 160
+    sleep 0.12
+    dump_xml; m0="$(current_md5)"
+    # 3) 切回任务 → 在任务页再 swipe（即便不可滚也滑，复现用户动作）
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.12
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/2))" 160
+    sleep 0.12
+    dump_xml
+    echo "轮 $i｜切活动后: ${st0:-dbg缺失}｜回任务: $(_py_dbgstate || true)" >> "$GOLDEN_LOG"
+    # 4) 切回活动做「能否滑动」校验（md5 前后差 + 探针 dbgstate 的 isScrollInProgress）
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.35
+    dump_xml; m0="$(current_md5)"
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 280
+    sleep 0.35
+    dump_xml; m1="$(current_md5)"
+    echo "轮 $i｜活动可滑校验: $( [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ] && echo PASS || echo FAIL ) md5 $m0→$m1" >> "$GOLDEN_LOG"
+    if [ -z "$m1" ] || [ "$m1" = "$m0" ]; then
+      echo "[shots] 黄金复现第 $i 轮后活动页滑不动（见 $GOLDEN_LOG）" >> "$FATAL"
+    fi
+    scroll_to_top >/dev/null 2>&1 || true
+  done
+  echo "黄金复现 10 轮结束：每轮均记录 dbgstate 探针与活动可滑校验。" >> "$GOLDEN_LOG"
+}
+
 run_scroll_smoke() {
   : > "$SCROLL_SMOKE"
   echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
@@ -1870,6 +1932,7 @@ PYEOF
   # ---- R25 滚动冒烟：Dashboard / Activity / Tasks / Settings 垂直滑动 + 中部横滑留证 ----
   run_ops_storm
   run_stress_bisect
+  run_golden_repro
   run_scroll_smoke
 
   # ---- 性能采样（gfxinfo） ----
