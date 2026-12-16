@@ -38,6 +38,21 @@ class AppViewModel(
 }
 
 /**
+ * 外壳桥接浮层钩子（core 定义接口，shell 侧实现并注入）。
+ *
+ * 分层红线：core 不得反向依赖 `com.focus.app.ui`；屏幕侧的气泡 / sheet / 滚轮 / 确认胶囊
+ * 由外壳 `UiBridge` 持有，启动时把自身注册到 [AppState.overlayBridge]。`canGoBack()` 与
+ * 返回拦截链经这一个接口读浮层态，避免在 core 内再写一份 shell 枚举。
+ */
+interface OverlayBridge {
+    /** 是否存在任一已展开的浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿）。 */
+    fun hasOverlay(): Boolean
+
+    /** 按层级收起当前最外层浮层；true 表示有浮层被收起，false 表示无可收浮层。 */
+    fun dismissTopmost(): Boolean
+}
+
+/**
  * 全局唯一状态容器；屏幕内不得再建业务状态。
  *
  * 门面保留原有方法签名，内部实现已拆到 [AppViewModel] 持有的四个仓库 / 控制器；
@@ -214,6 +229,12 @@ class AppState(
     /** 真后退栈：push 压入当前页，pop 出栈末位；setTab 清空。 */
     private val backStack = mutableStateListOf<Route>()
 
+    /**
+     * 外壳桥接浮层钩子：shell 侧创建 `UiBridge` 后注册到这里；core 不持有其具体类型。
+     * 未注册（纯业务 / 测试场景）时按无浮层处理，判定不被空指针打断。
+     */
+    var overlayBridge: OverlayBridge? = null
+
     val route: Route get() = _route.value
     val prevRoute: Route? get() = _prev.value
     val backStackList: List<Route> get() = backStack.toList()
@@ -222,10 +243,13 @@ class AppState(
     fun setTab(r: Route) { backStack.clear(); _prev.value = null; _route.value = r }
 
     /**
-     * 返回键是否需要被应用收掉：真栈非空（子页逐层回退），或计时面板 / 活动弹层打开。
+     * 返回键是否需要被应用收掉：真栈非空（子页逐层回退），或计时面板 / 活动弹层打开，
+     * 或外壳桥接浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿）打开。
      * false 时 BackHandler 不拦截，直接放行系统退出；判定只此一处，UI 层不得另写一份枚举。
      */
-    fun canGoBack(): Boolean = backStack.isNotEmpty() || timerOpen || actSheet != ActSheet.NONE
+    fun canGoBack(): Boolean =
+        backStack.isNotEmpty() || timerOpen || actSheet != ActSheet.NONE ||
+            overlayBridge?.hasOverlay() == true
 
     /**
      * 真栈 pop：回退目标从 [backStack] 末位取出；[canGoBack] 为 false 时 BackHandler 不会触发本方法。

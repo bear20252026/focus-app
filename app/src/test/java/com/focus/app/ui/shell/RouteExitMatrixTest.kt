@@ -11,6 +11,7 @@ import com.focus.app.core.epoch
 import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.screens.AddOverlay
+import com.focus.app.ui.screens.TaskDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -91,6 +92,55 @@ class RouteExitMatrixTest {
     }
 
     // ------------------------------------------------------------------
+    // 1b. 任务子页五种 TaskKind 逐一封装：栈态 / 弹栈归位 / 栈空兜底
+    // ------------------------------------------------------------------
+
+    /** 五个任务子页（ALL / TODAY / DUE / DONE / DELETED）入栈均可返回，逐层弹回 Tasks。 */
+    @Test
+    fun backKey_taskListEachKind_popsToTasksTab() {
+        TaskKind.values().forEach { kind ->
+            val st = state()
+            st.setTab(Route.Tasks)
+
+            st.push(Route.TaskList(kind))
+            assertTrue("$kind 入栈后应可返回", st.canGoBack())
+            assertEquals(Route.TaskList(kind), st.route)
+
+            st.pop()
+            assertEquals("$kind 弹栈后应回任务总览", Route.Tasks, st.route)
+            assertFalse(st.canGoBack())
+        }
+    }
+
+    /** 任务子页栈空兜底：TaskList 无栈可弹时收束到归属 tab Tasks（Nav.kt fallbackRoute）。 */
+    @Test
+    fun backKey_taskListStackEmpty_fallsBackToTasks() {
+        TaskKind.values().forEach { kind ->
+            val st = state()
+            // 防御路径：空栈直接落在 TaskList（等价栈被清空后的收束态），pop 走 fallbackRoute。
+            st.setTab(Route.TaskList(kind))
+
+            st.pop()
+            assertEquals("$kind 栈空应兜底回 Tasks", Route.Tasks, st.route)
+        }
+    }
+
+    /** 新建草稿详情：`Route.Detail(null, true)`（FAB 入口）入栈可返回，弹栈回任务总览。 */
+    @Test
+    fun backKey_newDraftDetail_nullId_isNew_popsToTasksTab() {
+        val st = state()
+        st.setTab(Route.Tasks)
+
+        st.push(Route.Detail(null, true))
+        assertTrue("草稿详情入栈后应可返回", st.canGoBack())
+        assertEquals(Route.Detail(null, true), st.route)
+
+        st.pop()
+        assertEquals("草稿详情弹栈后应回任务总览", Route.Tasks, st.route)
+        assertFalse(st.canGoBack())
+    }
+
+    // ------------------------------------------------------------------
     // 2. 计时面板（TimerSheet）：返回键 / 遮罩点按 / 下滑三条路都归位
     // ------------------------------------------------------------------
 
@@ -161,6 +211,7 @@ class RouteExitMatrixTest {
         bridge.showSort.value = true
         bridge.showDeleteConfirm.value = true
         bridge.actionFor.value = DeletedTask(id = "d1", title = "待恢复", whenLabel = "昨天")
+        bridge.draft.value = TaskDraft(title = "草稿", note = "备注", due = "2026-12-15", segments = 3, minutes = 25)
 
         // ① 丢弃确认胶囊最先收。
         assertTrue(bridge.dismissTopmost())
@@ -191,8 +242,62 @@ class RouteExitMatrixTest {
         assertTrue(bridge.dismissTopmost())
         assertNull(bridge.actionFor.value)
 
+        // ⑧ 末位清残留详情草稿，避免下次详情回填旧稿。
+        assertTrue(bridge.dismissTopmost())
+        assertNull(bridge.draft.value)
+
         // 全关后再收：无可收浮层，返回 false（调用方回退路由弹栈）。
         assertFalse(bridge.dismissTopmost())
+    }
+
+    // ------------------------------------------------------------------
+    // 4b. 详情草稿（bridge.draft）退出链：与 detailSub 同生命周期复位
+    // ------------------------------------------------------------------
+
+    /** draft 与 detailSub 同开同收：收起详情 sheet 时一并清掉残留草稿，hasOverlay 随之为 false。 */
+    @Test
+    fun bridgeDraft_dismissTopmost_clearsDraftAndHasOverlay() {
+        val bridge = UiBridge()
+        assertFalse(bridge.hasOverlay())
+
+        bridge.detailSub.value = "due"
+        bridge.draft.value = TaskDraft(title = "回填", note = "", due = null, segments = 1, minutes = 25)
+        assertTrue("详情草稿 / 弹层打开时应计入浮层", bridge.hasOverlay())
+
+        // 先收 detailSub。
+        assertTrue(bridge.dismissTopmost())
+        assertNull(bridge.detailSub.value)
+
+        // 末位清 draft。
+        assertTrue(bridge.dismissTopmost())
+        assertNull(bridge.draft.value)
+        assertFalse("草稿清完后不应再计入浮层", bridge.hasOverlay())
+    }
+
+    // ------------------------------------------------------------------
+    // 4c. 根页桥接浮层：canGoBack 经 OverlayBridge 钩子判定
+    // ------------------------------------------------------------------
+
+    /**
+     * 根页（tab 页栈空）打开 bridge 浮层时，`canGoBack()` 必须先被浮层拦截，
+     * 收掉浮层后才放行系统退出；锁定 core 经 `overlayBridge` 钩子读到 shell 浮层态。
+     */
+    @Test
+    fun rootPage_bridgeOverlayOpen_canGoBackTrueAfterDismissFalse() {
+        val st = state()
+        val bridge = UiBridge()
+        st.overlayBridge = bridge
+
+        // 根页栈空、无计时面板 / 活动弹层：未开浮层时放行系统退出。
+        assertFalse("根页无浮层应放行系统返回", st.canGoBack())
+
+        // 排序气泡打开：根页返回先收浮层，不直通退出。
+        bridge.showSort.value = true
+        assertTrue("根页 bridge 浮层打开后应计入可返回", st.canGoBack())
+
+        // 经统一链收起后：浮层全关，回退放行系统退出。
+        assertTrue(bridge.dismissTopmost())
+        assertFalse("浮层收完后应放行系统返回", st.canGoBack())
     }
 
     // ------------------------------------------------------------------
