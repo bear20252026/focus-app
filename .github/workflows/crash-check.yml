@@ -50,13 +50,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           set -e
-          SHA="${{ github.sha }}"
           mkdir -p app/build/outputs/apk/debug
-          RUN_ID="$(gh api "repos/$REPO/actions/runs?per_page=30" \
-            --jq '[.workflow_runs[] | select(.head_sha=="'\"$SHA\"'" and .status=="success" and .conclusion=="success") | .id] | first' || true)"
-          if [ -n "$RUN_ID" ] && [ "$RUN_ID" != "null" ]; then
+          # 解析同 commit 上最近一次成功的 Build APK run（workflow_id 452003429）；
+          # 用 python3 解析 JSON，避免 jq 字符串引号在 shell 里被转义吞掉。
+          RUN_ID="$(gh api "repos/$REPO/actions/runs?per_page=30" --jq '.workflow_runs' | python3 -c '
+          import json, sys, os
+          sha = os.environ["SHA"]
+          for r in json.load(sys.stdin):
+              if (r["head_sha"] == sha and r["workflow_id"] == 452003429
+                      and r["status"] == "completed" and r["conclusion"] == "success"):
+                  print(r["id"]); break
+          ' || true)"
+          if [ -n "$RUN_ID" ]; then
             echo "从 build run $RUN_ID 下载 APK 产物"
             gh run download "$RUN_ID" -n focus-app-debug -D app/build/outputs/apk/debug/ || true
           fi
