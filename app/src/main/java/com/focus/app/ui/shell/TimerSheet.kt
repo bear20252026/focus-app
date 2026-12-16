@@ -57,6 +57,7 @@ import com.focus.app.core.Tok
 import com.focus.app.ui.common.enterDp
 import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.CircleBtn
+import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
@@ -131,9 +132,11 @@ internal fun TimerSheet(st: AppState) {
                     onDragStopped = { velocityPx ->
                         // onDragStopped 的 velocity 单位 px/s；除以 density（px/dp）得 dp/s，再比阈值。
                         val velocityDp = velocityPx / density.density
-                        val farEnough = offsetY.value > panelHeightPx * UiMotion.sheetCloseHeightFraction
-                        val fastEnough = velocityDp > UiMotion.sheetCloseVelocityDp
-                        if (farEnough || fastEnough) st.closeTimer()
+                        val commit = ExitDecision.commitSheet(
+                            offsetY.value, panelHeightPx, UiMotion.sheetCloseHeightFraction,
+                            velocityDp, UiMotion.sheetCloseVelocityDp,
+                        )
+                        if (commit) st.closeTimer()
                         else scope.launch { offsetY.animateTo(0f, reboundSpec) }
                     },
                 ),
