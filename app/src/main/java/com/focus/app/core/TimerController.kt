@@ -233,7 +233,8 @@ class TimerController(
 
     /** 结束当前相位并按实际已过秒数落库：focus / short / long 均写记录；sec<1 不写。 */
     private fun recordCurrentPhase() {
-        val elapsedSec = (elapsedMs() / 1000).toInt()
+        // R19-P1：杀进程 / 跨夜长间隔恢复时，落库秒数封顶到相位总时长，避免超长记录污染统计。
+        val elapsedSec = (elapsedMs() / 1000).toInt().coerceAtMost(_totalSec)
         if (elapsedSec < 1) return
         val phase = phases()[_phaseIndex]
         val kind = when (phase.kind) {
@@ -259,11 +260,13 @@ class TimerController(
 
     // ---------- 计时快照持久化（v3 JSON；旧 `|` 文本迁移） ----------
     private fun persistTimer() {
+        // R19-P1：running 与 runningSinceMs 互斥——未运行时不写运行锚点，避免恢复后假活。
+        val since = if (_running) _runningSinceMs else null
         val obj: JsonObj = mapOf(
             "phaseIndex" to _phaseIndex,
             "totalSec" to _totalSec,
             "elapsedBeforePauseMs" to _elapsedBeforePauseMs,
-            "runningSinceMs" to _runningSinceMs,
+            "runningSinceMs" to since,
             "running" to _running,
             "taskId" to _taskId,
         )
@@ -285,9 +288,30 @@ class TimerController(
         } ?: return
         _phaseIndex = snap.phaseIndex.coerceIn(0, phases().size - 1)
         _totalSec = snap.totalSec.coerceAtLeast(1)
-        _elapsedBeforePauseMs = snap.elapsedBeforePauseMs.coerceAtLeast(0L)
-        _runningSinceMs = snap.runningSinceMs
-        _running = snap.running
+        // R19-P1：快照一致性归一 + 与墙钟对账。
+        var running = snap.running
+        var since = snap.runningSinceMs
+        // 累计暂停时长先封顶到相位总时长，异常值（损坏快照 / 旧版本越界）不落入记录。
+        var elapsed = snap.elapsedBeforePauseMs.coerceIn(0L, _totalSec * 1000L)
+        if (running && since == null) {
+            // running=true 但锚点缺失：无法按时间戳模型继续跑，降级为暂停，保留已累计值。
+            running = false
+        }
+        if (running) {
+            val anchor = since
+            if (anchor != null) {
+                val extra = (clock.nowMs() - anchor).coerceAtLeast(0L)
+                if (elapsed + extra >= _totalSec * 1000L) {
+                    // 恢复时已跑满相位：超出部分不计入记录；记满总时长后挂起，避免假活 / 超长落库。
+                    elapsed = _totalSec * 1000L
+                    running = false
+                    since = null
+                }
+            }
+        }
+        _elapsedBeforePauseMs = elapsed
+        _runningSinceMs = since
+        _running = running
         _taskId = snap.taskId
         lastReportedSec = currentLeftSec()
     }

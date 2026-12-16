@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.focus.app.core.FileStore
+import com.focus.app.core.PanicFlags
 import com.focus.app.core.Motion
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -242,9 +242,6 @@ object GlassConfig {
     var panicDisabled: Boolean = false
         private set
 
-    private const val PANIC_KEY = "glass_panic_disabled"
-    private const val PANIC_VERSION = "glass_panic_version"
-
     /**
      * 启动早期调用（早于 setContent）。
      *
@@ -252,7 +249,8 @@ object GlassConfig {
      * 命中则**当前版本**熔断并把崩溃文件清掉，防止「一开就崩 → 弹窗 → 再崩」的死循环；
      * 升级到别的 versionCode 后自动解除，给修复后的代码一次机会。
      *
-     * 持久化走 core 的 [FileStore]（文件存储，core 所有），ui 层不直接碰平台偏好设置。
+     * 持久化走 core 的 [PanicFlags]（文件存储，core 所有），ui 层不直接构造第二份 FileStore、
+     * 也不直接碰平台偏好设置。键名保持 `glass_panic_disabled` / `glass_panic_version` 不变。
      * 版本号取已安装 APK 的 `longVersionCode`（清单 versionCode，来自 build.gradle.kts 的 versionCode；
      * 本工程未开启 BuildConfig 生成，packageManager 是当前可用的版本号来源）。
      */
@@ -260,11 +258,9 @@ object GlassConfig {
         val version = runCatching {
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
         }.getOrDefault(0L)
-        val store = FileStore(ctx)
+        val flags = PanicFlags.fromContext(ctx)
 
-        val disabled = store.getBoolean(PANIC_KEY, false)
-        val disabledVersion = store.getInt(PANIC_VERSION, -1).toLong()
-        if (disabled && disabledVersion == version) {
+        if (flags.isActive(version)) {
             panicDisabled = true
             android.util.Log.w(
                 "Glass",
@@ -273,9 +269,8 @@ object GlassConfig {
             return
         }
         // 新版本：解除上一次的熔断，给修复后的代码一次机会。
-        if (disabled && disabledVersion != version) {
-            store.putBoolean(PANIC_KEY, false)
-            store.putInt(PANIC_VERSION, -1)
+        if (flags.disabledForOtherVersion(version)) {
+            flags.clear()
         }
 
         val crashText = runCatching { com.focus.app.core.CrashLog.file(ctx).readText() }.getOrNull()
@@ -287,8 +282,7 @@ object GlassConfig {
         if (!glassCrash) return
 
         panicDisabled = true
-        store.putBoolean(PANIC_KEY, true)
-        store.putInt(PANIC_VERSION, version.toInt())
+        flags.engage(version)
         android.util.Log.w(
             "Glass",
             "glass panic engaged: last crash matched glass signature; " +
