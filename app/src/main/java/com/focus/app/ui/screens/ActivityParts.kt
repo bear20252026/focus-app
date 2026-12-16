@@ -83,7 +83,7 @@ internal fun WeekStrip(st: AppState) {
     val haptics = rememberHaptics()
     val base = st.nowDate
     var selectedMs by remember { mutableStateOf(base.ms) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(7) { w ->
             val offset = w - base.weekdayIndex // w=0 周日；offset 0 = 今天，负 = 本周过去，正 = 未来
             val dayMs = base.ms + offset * DAY_MS
@@ -97,7 +97,7 @@ internal fun WeekStrip(st: AppState) {
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(vertical = 10.dp)
+                    .padding(vertical = 4.dp)
                     .clickable {
                         selectedMs = dayMs
                         haptics.tick()
@@ -106,7 +106,7 @@ internal fun WeekStrip(st: AppState) {
             ) {
                 Text(stringResource(WeekdayRes[w]), fontSize = 11.sp,
                     color = if (isSelected) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.padding(top = 7.dp).size(38.dp).clip(CircleShape)
+                Box(Modifier.padding(top = 4.dp).size(34.dp).clip(CircleShape)
                     .background(if (isSelected) palette.accent else Color.Transparent), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.act_day_fmt, dayNum), style = tnumStyle, fontSize = 13.sp,
                         fontWeight = Tok.w600, color = dayColor)
@@ -193,6 +193,18 @@ internal fun actMove(order: List<String>, index: Int, dir: Int): List<String> {
     val item = m.removeAt(from)
     m.add(to, item)
     return m
+}
+
+/**
+ * R25 柱图纵轴刻度（纯函数，供 JVM 单测锁定）：按真实最大值取 1/2/5/10/15/20/30/60… 步长，
+ * 使纵轴最多 4 格且顶格 ≥ 最大值；0 / 空数据给 [1, 0]。返回由顶到低的刻度值。
+ */
+internal fun chartAxisTicks(maxValue: Int): List<Int> {
+    if (maxValue <= 0) return listOf(1, 0)
+    val steps = intArrayOf(1, 2, 5, 10, 15, 20, 30, 60, 120, 240, 480, 720, 1440)
+    val step = steps.firstOrNull { (maxValue + it - 1) / it <= 4 } ?: ((maxValue + 3) / 4)
+    val top = ((maxValue + step - 1) / step) * step
+    return (top downTo 0 step step).toList()
 }
 
 /** 柱宽自适应决策（纯函数，供 JVM 单测锁定）：7 天 24dp；10 天 16dp；本月（28–31 根）弹性细柱 ≤8dp。 */

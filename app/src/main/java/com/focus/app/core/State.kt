@@ -203,6 +203,9 @@ class AppState(
     fun summaryOf(day: DayInfo): Summary = vm.activities.summaryOf(day)
     fun rangeStats(range: DateRange): Stats = vm.activities.rangeStats(range)
     fun dailyBuckets(range: DateRange): List<DayBucket> = vm.activities.dailyBuckets(range)
+    fun alignedWeekMinuteBars(): List<DayBucket> = vm.activities.alignedWeekMinuteBars()
+    fun dailyMinuteBuckets(range: DateRange): List<DayBucket> = vm.activities.dailyMinuteBuckets(range)
+    fun alignedWeekStats(): Stats = vm.activities.alignedWeekStats()
     fun rangeStartIso(range: DateRange): String = vm.activities.rangeStartIso(range)
 
     // ---------- 计时转发 ----------

@@ -226,6 +226,18 @@ class ActivityRepository(
     /** 指定区间统计（仅 focus，兼容旧入口）。 */
     fun rangeStats(range: DateRange): Stats = Repo.rangeStats(_records, range, today, clock.zone())
 
+    /** R25 柱图分钟桶：按周起始偏好对齐的本周 7 天专注分钟（与 alignedWeekStats 同窗口）。 */
+    fun alignedWeekMinuteBars(): List<DayBucket> =
+        Repo.alignedWeekMinutes(_records, today, clock.zone(), store.getInt("weekStart", 0))
+
+    /** R25 柱图分钟桶：WEEK 滚动 7 天 / LAST_10 10 天 / MONTH 当月每天专注分钟。 */
+    fun dailyMinuteBuckets(range: DateRange): List<DayBucket> =
+        Repo.dailyBucketMinutes(_records, range, today, clock.zone())
+
+    /** R25 本周统计（与 alignedWeekMinuteBars 同窗口同口径；本周段汇总文案用）。 */
+    fun alignedWeekStats(): Stats =
+        Repo.alignedWeekStats(_records, today, clock.zone(), store.getInt("weekStart", 0))
+
     /** 区间按日聚合桶（WEEK 7 / LAST_10 10 / MONTH 当月天数），供柱图读取。 */
     fun dailyBuckets(range: DateRange): List<DayBucket> =
         Repo.dailyBuckets(_records, range, today, clock.zone())

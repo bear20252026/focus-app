@@ -1451,6 +1451,11 @@ main() {
   sleep "$SETTLE_OVERLAY"
   # 注意：不用「今天/Today」做二级 needle——子页副标题「今天到期或已逾期」会造成子串误命中。
   shot "activity-top" "每日目标" "Daily goal"
+  # R25：「Dashboard 顶部收紧」对照帧（用户口径 Dashboard = 底部活动 tab 的「今天」主屏）——
+  # 与 activity-top 同态（头像/标题/日期条/首张卡依次上移），STATIC_OK 豁免 md5 去重。
+  STATIC_OK=1
+  shot "dashboard-top" "每日目标" "Daily goal"
+  STATIC_OK=0
 
   shot_zoom "act-topbar" "每日目标" 228 56 140 46 3.0 \
     "活动页顶栏胶囊放大（$GLASS_TIER 档）"
@@ -1471,6 +1476,30 @@ main() {
   dump_xml
   if ! _py_clock_present; then
     fatal_record "mismatch" "activity-merged" "合并态计时胶囊时钟（HH:MM）未出现"
+  fi
+
+  # R25：dashboard-recent-bars（近期活动柱图帧）+ dashboard-bottom-collapsed（收起态底栏帧）。
+  # 回到顶后小步下滚，把「近期活动」卡滚到顶栏下方可读区（y1 27%–55%H）；此时页面已滚动超过
+  # 合并阈值，底栏处于收起态（小圆钮 42 / 胶囊 56 高 / 搜索 42），同帧取两张对照。
+  scroll_to_top
+  _bars_ok=0
+  for _i in 1 2 3 4 5 6 7; do
+    dump_xml
+    _bb="$(_py_find_bounds "近期活动" || true)"
+    if [ -n "$_bb" ]; then
+      read -r _bx1 _by1 _bx2 _by2 <<< "$_bb"
+      if [ "$_by1" -gt "$((PHYS_H*27/100))" ] && [ "$_by1" -lt "$((PHYS_H*55/100))" ]; then _bars_ok=1; break; fi
+    fi
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*2/3))" 220
+    sleep 0.5
+  done
+  if [ "$_bars_ok" = "1" ]; then
+    shot "dashboard-recent-bars" "近期活动" "Recent"
+    STATIC_OK=1
+    shot "dashboard-bottom-collapsed" "近期活动" "Recent"
+    STATIC_OK=0
+  else
+    fatal_record "not-on-page" "dashboard-recent-bars" "未能把「近期活动」卡滚到顶栏下方可读区"
   fi
 
   # ===== 五、分享 sheet（四页 pager） =====

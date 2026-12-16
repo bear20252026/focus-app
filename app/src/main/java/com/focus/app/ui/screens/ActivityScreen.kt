@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -211,16 +213,19 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
                 .background(Tok.bg)
                 .onGloballyPositioned { onHeight(with(density) { it.size.height.toDp() }) },
         ) {
+            // R25 顶部收紧（按设计稿 1170×2532 比例实测）：顶栏上留白 46→14dp、标题上下 8→4/2dp、
+            // 日期条垂直留白 10→4dp / 圆 38→34dp / 字-圆间距 7→4dp、底部羽化 24→12dp；
+            // 整带高度较改版前缩短 ≈80dp，首屏按设计稿露出「每日目标 / 活动概要」卡片主体。
             Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
-                .padding(top = Tok.screenPadTop)) {
+                .padding(top = 14.dp)) {
                 ActivityTopBar(st, bridge)
                 Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
                     color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
-                    modifier = Modifier.padding(vertical = 8.dp))
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
                 WeekStrip(st)
             }
             // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
-            Box(Modifier.fillMaxWidth().height(24.dp)
+            Box(Modifier.fillMaxWidth().height(12.dp)
                 .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
         }
     }
@@ -337,37 +342,70 @@ private fun RecentCard(st: AppState) {
         SectionHead(icon = { Ico.Bars(tint = palette.accent) }, title = stringResource(R.string.act_recent),
             trailing = { AllTrailing(st) })
         SegRow(st, range) { range = it }
-        val stats = st.rangeStats(range)
-        // 「本周」段按周起始偏好对齐（alignedWeekBars，下标 0 = 本周锚点日）；
-        // 「过去 10 天 / 本月」仍走滚动 7/10 天或自然月口径（dailyBuckets）。
+        // R25：柱图按「专注分钟」画（与汇总同一口径）：本周段走周起始对齐窗口（alignedWeekStats +
+        // alignedWeekMinuteBars，含周起始偏好），过去 10 天 / 本月走滚动 / 自然月窗口。
+        val palette = LocalPalette.current
+        val stats = if (range == DateRange.WEEK) st.alignedWeekStats() else st.rangeStats(range)
         val buckets = when (range) {
-            DateRange.WEEK -> st.alignedWeekBars()
-            else -> st.dailyBuckets(range)
+            DateRange.WEEK -> st.alignedWeekMinuteBars()
+            else -> st.dailyMinuteBuckets(range)
         }
         val base = st.nowDate
-        val startMs = isoToMs(st.rangeStartIso(range), st.clock.zone())
+        val zone = st.clock.zone()
+        val startMs = isoToMs(st.rangeStartIso(range), zone)
+        val endIso = if (range == DateRange.WEEK) {
+            minOf(buckets.lastOrNull()?.iso ?: st.today, st.today)
+        } else st.today
+        val endMs = isoToMs(endIso, zone)
+        // 汇总分钟 = 柱桶分钟之和（同一份数据，绝不出现「0 分钟却满格柱」）。
+        val minutes = buckets.sumOf { it.count }
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
             Text(stringResource(rangeTitleRes(range)), fontSize = 13.sp, color = Tok.sub)
-            Text(sessionMinLine(ctx, stats.sessions, stats.focusMinutes), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700,
+            Text(sessionMinLine(ctx, stats.sessions, minutes), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700,
                 color = Tok.ink, modifier = Modifier.padding(vertical = 2.dp))
             Text(stringResource(R.string.act_range_label,
-                LocaleHelper.monthDay(ctx, startMs), LocaleHelper.monthDay(ctx, base.ms)),
+                LocaleHelper.monthDay(ctx, startMs), LocaleHelper.monthDay(ctx, endMs)),
                 fontSize = 12.sp, color = Tok.sub)
         }
-        Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.Bottom) {
-            val maxW = maxOf(1, buckets.maxOfOrNull { it.count } ?: 1)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                buckets.forEachIndexed { i, b ->
-                    BarCol(
-                        Modifier.weight(1f),
-                        barLabel(range, base, b.iso, i),
-                        b.count, maxW, i,
-                        bucketCount = buckets.size,
-                    )
+        // 柱图：7 等分柱列（weight）对齐同一基线；柱高 = 分钟 / 纵轴顶；0 值画 3dp 底线条；
+        // 标签单列居中在柱下；纵轴刻度按真实最大值取 nice 步长、与绘图区等高均布（0 在最底）。
+        val ticks = chartAxisTicks(buckets.maxOfOrNull { it.count } ?: 0)
+        val axisTop = ticks.first().coerceAtLeast(1)
+        val plotH = 96.dp
+        val labelH = 20.dp
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth().height(plotH), verticalAlignment = Alignment.Bottom) {
+                    buckets.forEach { b ->
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                            val frac = b.count.toFloat() / axisTop
+                            val h = if (b.count <= 0) 3.dp else maxOf(4.dp, (plotH - 2.dp) * frac)
+                            val wMod = when (barWidthMode(buckets.size)) {
+                                0 -> Modifier.width(16.dp)
+                                1 -> Modifier.width(10.dp)
+                                else -> Modifier.fillMaxWidth(0.5f).widthIn(max = 5.dp)
+                            }
+                            Box(wMod.height(h)
+                                .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                                .background(palette.accent.copy(alpha = if (b.count <= 0) 0.28f else 1f)))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(labelH), verticalAlignment = Alignment.Top) {
+                    buckets.forEachIndexed { i, b ->
+                        Box(Modifier.weight(1f).padding(top = 6.dp), contentAlignment = Alignment.TopCenter) {
+                            Text(if (barLabelVisible(buckets.size, i)) barLabel(range, base, b.iso, i) else "",
+                                fontSize = 10.5.sp, color = Tok.sub, maxLines = 1, softWrap = false)
+                        }
+                    }
                 }
             }
-            AxisCol(st.goal)
+            Column(Modifier.padding(start = 4.dp).width(16.dp).height(plotH),
+                verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+                ticks.forEach { t ->
+                    Text(t.toString(), style = tnumStyle, fontSize = 10.5.sp, color = Tok.muted)
+                }
+            }
         }
     }
 }
