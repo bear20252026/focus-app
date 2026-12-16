@@ -50,7 +50,7 @@ class R21ServiceTest {
         val spec = NotifyBuilder.status(
             phaseLabel = "专注",
             nextLabel = "短暂休息",
-            nextTextTemplate = "下一时段：%1$s",
+            nextTextTemplate = "下一时段：%1\$s",
             leftSec = 65,
         )
         assertEquals(NotifyBuilder.CHANNEL_STATUS, spec.channel)
@@ -67,11 +67,11 @@ class R21ServiceTest {
     fun statusNotification_clockHandlesZeroAndNegativeLeft() {
         assertEquals(
             "00:00",
-            NotifyBuilder.status("专注", "休息", "下一时段：%1$s", 0).contentInfo,
+            NotifyBuilder.status("专注", "休息", "下一时段：%1\$s", 0).contentInfo,
         )
         assertEquals(
             "00:00",
-            NotifyBuilder.status("专注", "休息", "下一时段：%1$s", -12).contentInfo,
+            NotifyBuilder.status("专注", "休息", "下一时段：%1\$s", -12).contentInfo,
         )
     }
 
@@ -82,8 +82,8 @@ class R21ServiceTest {
         val spec = NotifyBuilder.finish(
             phaseLabel = "专注",
             nextLabel = "短暂休息",
-            titleTemplate = "%1$s 完成",
-            bodyTemplate = "下一段：%1$s",
+            titleTemplate = "%1\$s 完成",
+            bodyTemplate = "下一段：%1\$s",
         )
         assertEquals(NotifyBuilder.CHANNEL_FINISH, spec.channel)
         assertEquals("专注 完成", spec.title)
