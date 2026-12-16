@@ -10,7 +10,6 @@
     <string name="onb_title_icon">选择你的应用图标</string>
     <string name="onb_icon_more">更多选项可在设置中找到。</string>
     <string name="onb_icon_opt_desc">应用图标选项</string>
-    <string name="onb_app_icon_label">FOCUS</string>
 
     <!-- 引导页：完成态 -->
     <string name="onb_done_title">设置完成</string>

@@ -38,7 +38,7 @@ class AddActivityTest {
         val start = epoch("2026-12-14T11:56:00")
 
         st.addManualRecord(Record.KIND_SHORT, start, start + 5 * 60_000L)
-        st.addManualRecord(Record.KIND_LONG, start, start + 20 * 60_000L)
+        st.addManualRecord(Record.KIND_LONG, start + 5 * 60_000L, start + 25 * 60_000L)
 
         assertEquals(2, st.records.size)
         val short = st.records.first { it.kind == Record.KIND_SHORT }

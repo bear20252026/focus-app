@@ -108,35 +108,11 @@ internal fun SearchScreen(
         }
 
         // 底部搜索栏（.searchbar）：左 18、右 74、底 20、高 56、圆 999。
-        Row(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 18.dp, end = 74.dp, bottom = 20.dp)
-                .height(56.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .background(Tok.card)
-                .border(1.dp, Tok.line, RoundedCornerShape(50))
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Ico.Search(size = 20.dp, tint = Tok.faint)
-            androidx.compose.foundation.text.BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                textStyle = TextStyle(fontSize = 16.sp, color = Tok.ink),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    Box {
-                        if (query.isEmpty()) {
-                            Text(stringResource(R.string.search_placeholder), fontSize = 16.sp, color = Tok.faint)
-                        }
-                        inner()
-                    }
-                },
-            )
-        }
+        SearchInputBar(
+            query = query,
+            onQueryChange = { query = it },
+            mod = Modifier.align(Alignment.BottomStart),
+        )
 
         // 关闭钮（.searchclose）：右 16、底 22、52 圆白底描边。
         Box(
@@ -195,5 +171,42 @@ private fun SearchRow(
             color = Tok.ink,
         )
         Chevron()
+    }
+}
+
+/** 底部搜索输入栏：左 18、右 74、底 20、高 56、圆 999。 */
+@Composable
+private fun SearchInputBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    mod: Modifier = Modifier,
+) {
+    Row(
+        mod
+            .padding(start = 18.dp, end = 74.dp, bottom = 20.dp)
+            .height(56.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(Tok.card)
+            .border(1.dp, Tok.line, RoundedCornerShape(50))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Ico.Search(size = 20.dp, tint = Tok.faint)
+        androidx.compose.foundation.text.BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            textStyle = TextStyle(fontSize = 16.sp, color = Tok.ink),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text(stringResource(R.string.search_placeholder), fontSize = 16.sp, color = Tok.faint)
+                    }
+                    inner()
+                }
+            },
+        )
     }
 }

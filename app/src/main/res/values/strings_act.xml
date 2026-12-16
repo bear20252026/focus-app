@@ -83,14 +83,9 @@
     <string name="act_add_duration">时长（分钟）</string>
     <string name="act_add_save">保存</string>
     <string name="act_share_title">分享活动</string>
-    <string name="act_share_copy">复制文本</string>
     <string name="act_share_share">共享</string>
-    <string name="act_share_copied">已复制到剪贴板</string>
-    <string name="act_share_tagline">专注每一天，记录每一刻</string>
     <string name="act_share_summary">今日 %1$d 个 Focus 时段 · %2$s；%3$d 个读书活动 · %4$s</string>
     <string name="act_year_title">%1$d 年</string>
-    <string name="act_year_total">全年总计</string>
-    <string name="act_year_months">月度活动</string>
     <string name="act_active_days">活跃 %1$d 天</string>
     <string name="act_year_empty">本年度还没有专注记录</string>
     <string name="act_share_quote">全新的开始——准备好做出自己最好的成果。</string>

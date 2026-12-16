@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,13 +28,12 @@ import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
+import com.focus.app.core.Palette
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
-import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.a11y
 import com.focus.app.ui.shell.UiBridge
 
 /**
@@ -104,39 +102,7 @@ internal fun TaskDetail(
             ),
     ) {
         // 顶栏：返回 / 详情 / 工具条 / 保存钮（.dhead）
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // R18：返回圆钮已提升到 AppShell 浮层，这里留等宽占位保持标题对齐。
-            Spacer(Modifier.size(Tok.btnSize))
-            Text(
-                stringResource(R.string.detail_title),
-                fontSize = 20.sp,
-                fontWeight = Tok.w700,
-                color = Tok.ink,
-                letterSpacing = Type.letterSpacing(st.lang),
-            )
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (canSave) palette.accent else Tok.hair)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        enabled = canSave,
-                    ) { save() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Ico.Check(
-                    size = 20.dp,
-                    tint = if (canSave) palette.onAccent else Tok.faintStrong,
-                )
-            }
-        }
+        DetailHeader(canSave = canSave, palette = palette, lang = st.lang, onSave = { save() })
 
         DraftField(
             label = stringResource(R.string.detail_label_title),
@@ -154,34 +120,7 @@ internal fun TaskDetail(
         )
 
         // 参数芯片：到期日 / 分配时段 / 持续时间
-        Row(
-            Modifier.fillMaxWidth().padding(top = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val dueLabel = draft.due?.let { iso -> dueDayLabel(iso, st.lang) } ?: stringResource(R.string.detail_chip_due)
-            DraftChip(
-                label = dueLabel,
-                active = draft.due != null,
-                icon = { Ico.Calendar(size = 18.dp, tint = palette.accent) },
-                onClick = { bridge.detailSub.value = "due" },
-            )
-            DraftChip(
-                label = if (draft.segments > 0) {
-                    stringResource(R.string.detail_stat_seg_val, draft.segments)
-                } else {
-                    stringResource(R.string.detail_chip_alloc)
-                },
-                active = draft.segments > 0,
-                icon = { Ico.Pie(size = 18.dp, tint = palette.accent) },
-                onClick = { bridge.detailSub.value = "alloc" },
-            )
-            DraftChip(
-                label = stringResource(R.string.detail_chip_dur),
-                active = true,
-                icon = { Ico.Clock(size = 18.dp, tint = palette.accent) },
-                onClick = { bridge.detailSub.value = "dur" },
-            )
-        }
+        DetailChips(draft = draft, palette = palette, lang = st.lang, bridge = bridge)
 
         Text(
             stringResource(R.string.detail_activity),
@@ -190,6 +129,87 @@ internal fun TaskDetail(
             modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp),
         )
         DraftActivityCard(st, existing?.id)
+    }
+}
+
+/** 详情顶栏：占位返回钮 + 标题 + 保存钮（.dhead）。 */
+@Composable
+private fun DetailHeader(
+    canSave: Boolean,
+    palette: Palette,
+    lang: Lang,
+    onSave: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // R18：返回圆钮已提升到 AppShell 浮层，这里留等宽占位保持标题对齐。
+        Spacer(Modifier.size(Tok.btnSize))
+        Text(
+            stringResource(R.string.detail_title),
+            fontSize = 20.sp,
+            fontWeight = Tok.w700,
+            color = Tok.ink,
+            letterSpacing = Type.letterSpacing(lang),
+        )
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(if (canSave) palette.accent else Tok.hair)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = canSave,
+                ) { onSave() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Ico.Check(
+                size = 20.dp,
+                tint = if (canSave) palette.onAccent else Tok.faintStrong,
+            )
+        }
+    }
+}
+
+/** 详情参数芯片行：到期日 / 分配时段 / 持续时间。 */
+@Composable
+private fun DetailChips(
+    draft: TaskDraft,
+    palette: Palette,
+    lang: Lang,
+    bridge: UiBridge,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val dueLabel = draft.due?.let { iso -> dueDayLabel(iso, lang) } ?: stringResource(R.string.detail_chip_due)
+        DraftChip(
+            label = dueLabel,
+            active = draft.due != null,
+            icon = { Ico.Calendar(size = 18.dp, tint = palette.accent) },
+            onClick = { bridge.detailSub.value = "due" },
+        )
+        DraftChip(
+            label = if (draft.segments > 0) {
+                stringResource(R.string.detail_stat_seg_val, draft.segments)
+            } else {
+                stringResource(R.string.detail_chip_alloc)
+            },
+            active = draft.segments > 0,
+            icon = { Ico.Pie(size = 18.dp, tint = palette.accent) },
+            onClick = { bridge.detailSub.value = "alloc" },
+        )
+        DraftChip(
+            label = stringResource(R.string.detail_chip_dur),
+            active = true,
+            icon = { Ico.Clock(size = 18.dp, tint = palette.accent) },
+            onClick = { bridge.detailSub.value = "dur" },
+        )
     }
 }
 

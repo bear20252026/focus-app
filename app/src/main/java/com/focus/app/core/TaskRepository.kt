@@ -21,9 +21,12 @@ class TaskRepository(
     private val _tasks = mutableStateListOf<Task>()
     private val _deleted = mutableStateListOf<DeletedTask>()
 
-    /** 对外只读视图：引用同一状态列表（保留 Compose 订阅），静态类型为 [List]，外部不可经此句柄 add/remove。 */
-    val tasks: List<Task> get() = _tasks
-    val deleted: List<DeletedTask> get() = _deleted
+    /** 对外只读视图：稳定包装对象，读操作转发到源状态列表（保留 Compose 订阅）；运行期不可经此句柄 add/remove，强转 MutableList 被拒。 */
+    private val tasksView: List<Task> by lazy { readOnlyView(_tasks) }
+    private val deletedView: List<DeletedTask> by lazy { readOnlyView(_deleted) }
+
+    val tasks: List<Task> get() = tasksView
+    val deleted: List<DeletedTask> get() = deletedView
 
     init {
         if (initial != null) {

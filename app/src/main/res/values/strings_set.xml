@@ -2,35 +2,13 @@
 <resources>
     <!-- 顶部标题与推广卡 -->
     <string name="set_title">设置</string>
-    <string name="set_new_app_group">我们的新 App</string>
-    <string name="set_promo_title">探索 Moment</string>
-    <string name="set_promo_desc">减少屏幕时间，提升专注力，享受健康的数字生活。</string>
-    <string name="set_promo_action">在 App Store 中查看</string>
-
-    <!-- 账户 / 同步 / 学习 -->
-    <string name="set_account">账户</string>
-    <string name="set_subscription">订阅</string>
-    <string name="set_sync_group">同步</string>
-    <string name="set_icloud">iCloud</string>
-    <string name="set_learn">学习</string>
-    <string name="set_learn_sub">了解 Focus 如何为你发挥最佳效果。</string>
 
     <!-- 通用 -->
     <string name="set_general_group">通用</string>
     <string name="set_session">时段</string>
     <string name="set_notifications">通知和闹钟</string>
-    <string name="set_sound">声音</string>
     <string name="set_activity">活动</string>
     <string name="set_appearance">外观</string>
-    <string name="set_live_activity">实时活动</string>
-    <string name="set_smart_reminder">智能提醒</string>
-
-    <!-- 隐私 / 关于 / 评价 -->
-    <string name="set_privacy">隐私</string>
-    <string name="set_accessibility">无障碍</string>
-    <string name="set_about">关于</string>
-    <string name="set_rate">喜欢 Focus 吗？留下评价</string>
-    <string name="set_focus_label">FOCUS</string>
 
     <!-- 语言三选一（§9.4） -->
     <string name="set_language">语言</string>

@@ -152,6 +152,9 @@ class AppState(
     fun toggleDashHidden(key: String) = vm.settings.toggleDashHidden(key)
 
     // ---------- 任务列表 / 回收站转发 ----------
+    // R23 #10：别名在构造时绑定仓库侧的只读包装对象（[ReadOnlyList]），读元素经包装转发到源
+    // SnapshotStateList——仓库写入后外部经此句柄仍读到最新元素；包装不实现 MutableList，
+    // 外部强转或变改均被拒。
     val tasks = vm.tasks.tasks
     val records = vm.activities.records
     val deleted = vm.tasks.deleted
@@ -192,6 +195,8 @@ class AppState(
     fun minutes(range: DateRange): Int = vm.activities.minutes(range)
     fun weekBars(): List<Int> = vm.activities.weekBars()
     val week: List<Int> get() = vm.activities.week
+    /** 按周起始日对齐的本周 7 根柱转发（周起始偏好取自设置仓库）。 */
+    fun alignedWeekBars(): List<DayBucket> = vm.activities.alignedWeekBars()
     fun timelineToday(): List<TimelineSegment> = vm.activities.timelineToday()
     fun yearMonths(year: Int): List<Int> = vm.activities.yearMonths(year)
     fun rangeSummary(range: DateRange): Summary = vm.activities.rangeSummary(range)

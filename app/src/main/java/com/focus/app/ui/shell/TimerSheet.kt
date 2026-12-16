@@ -229,8 +229,10 @@ internal fun TimerSheet(st: AppState) {
                 ) {
                     SheetPlayIcon(st, palette.onAccent)
                 }
+                // 右侧跳过钮 = 提前结束当前段：按实际已过秒数落库后复位同段并暂停（finishEarly）；
+                // 相位自然走完仍会自动进下一段。next() 保留在 core/State 供程序化调用，面板不再直连。
                 ControlBtn(
-                    onClick = { st.next() },
+                    onClick = { st.finishEarly() },
                     size = 46.dp,
                     bg = palette.accent,
                 ) { Ico.SkipNext(size = 20.dp, tint = palette.onAccent) }

@@ -56,12 +56,6 @@
     <string name="tasks_sort_desc">Sort</string>
     <string name="tasks_trash_desc">Delete</string>
 
-    <!-- Task count (plurals) -->
-    <plurals name="tasks_task_count">
-        <item quantity="one">1 task</item>
-        <item quantity="other">%1$d tasks</item>
-    </plurals>
-
     <!-- Detail screen (existing task / new draft share this form) -->
     <string name="detail_title">Details</string>
     <string name="detail_label_title">Title</string>
@@ -85,7 +79,6 @@
     <string name="search_recent">Recent</string>
     <string name="search_placeholder">Search tasks</string>
     <string name="search_empty">No matching tasks</string>
-    <string name="search_mic_desc">Voice input</string>
     <string name="search_close_desc">Close search</string>
 
     <!-- Task sheets: due date / allocation / custom duration -->

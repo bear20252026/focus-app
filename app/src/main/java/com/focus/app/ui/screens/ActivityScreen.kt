@@ -17,12 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
@@ -54,86 +55,80 @@ import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
+import com.focus.app.core.isoWeekdayIndex
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.LocalBackdrop
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
-import com.focus.app.ui.common.rememberSafeBackdrop
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.a11y
-import com.kyant.backdrop.backdrops.layerBackdrop
 
 /**
- * 活动页组装：固定前景 Header（顶栏行 + 大标题 + 正序日期条）+ 独立滚动内容区。
- * Header 不随内容滚动；卡片上滑时从日期条下沿的渐变羽化处穿过。所有时间与数字均由 [st] 派生。
+ * 活动页内容区：独立滚动卡片列。固定前景 Header（顶栏行 + 大标题 + 正序日期条 + 渐变羽化）
+ * 已在 R23 #5 提升到外壳 [AppShell] 的 GlassOverlayLayer 浮层（见 [ActivityHeaderBand]），
+ * 本屏不再自建屏内录制层；浮层兄弟子树直接读外壳 LocalBackdrop，不构成自引用环。
  *
- * 备注：Header 顶部状态栏 inset 由 AppShell（线 A）统一注入，本屏不自行加 statusBarsPadding；
- * 顶部 46dp 占位沿用 [Tok.screenPadTop]，待线 A insets 化后收口。
+ * 备注：Header 顶部状态栏 inset 由外壳浮层统一注入；内容列顶部占位由浮层测量回传的
+ * [headerHeight] 给出，首屏卡片不被固定 Header 遮挡。
  */
 @Composable
 internal fun ActivityScreen(
     st: AppState,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: ScrollState = ScrollState(0),
+    headerHeight: Dp = 0.dp,
 ) {
-    val density = LocalDensity.current
-    // Header 实测高度：内容列顶部占位同高，首屏卡片不被固定 Header 遮挡。
-    var headerHeight by remember { mutableStateOf(0.dp) }
-
-    // 本屏自建采样源：录制滚动内容，供固定头兄弟节点真采样。
-    // 被录制子树内不挂任何回读本源的消费者；采样源只下发给固定头兄弟，
-    // 避免录制层 ↔ 消费层互为父子（上轮栈溢出成环点）。
-    // 双条件判定与创建逻辑收口到 ui/common/SafeBackdrop.kt。
-    // R21-C：本屏固定 band 含非玻璃结构件（大标题 / 星期条 / 渐变羽化），整 band 提升到外壳
-    // 浮层需在外壳复刻测量高度与留白，无设备回归验证前保留这 1 层屏内录制（预算 1）。
-    val screenBackdrop = rememberSafeBackdrop()
-
     Box(mod.fillMaxSize()) {
-        // 被录制子树：独立垂直滚动，卡片从 Header 下方穿过。
-        Box(if (screenBackdrop != null) Modifier.layerBackdrop(screenBackdrop) else Modifier) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(scroll)
-                    .padding(PaddingValues(
-                        top = headerHeight, start = Tok.screenPadH,
-                        end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-                    )),
-            ) {
-                GoalCard(st)
-                SummaryCard(st)
-                RecentCard(st)
-                TaskActivityCard(st)
-                ActivityTimelineCard(st)
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
-                BottomPills(st)
-            }
+        // 独立垂直滚动，卡片从 Header 下方穿过。
+        Column(
+            modifier = Modifier
+                .verticalScroll(scroll)
+                .padding(PaddingValues(
+                    top = headerHeight, start = Tok.screenPadH,
+                    end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                )),
+        ) {
+            GoalCard(st)
+            SummaryCard(st)
+            RecentCard(st)
+            TaskActivityCard(st)
+            ActivityTimelineCard(st)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
+            BottomPills(st)
         }
+    }
+}
 
-        // 固定前景 Header：顶栏行 / 大标题 / 日期条；滚动时位置完全不动。
-        CompositionLocalProvider(LocalBackdrop provides screenBackdrop) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Tok.bg)
-                    .onGloballyPositioned { headerHeight = with(density) { it.size.height.toDp() } },
-            ) {
-                Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
-                    .padding(top = Tok.screenPadTop)) {
-                    ActivityTopBar(st)
-                    Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
-                        color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
-                        modifier = Modifier.padding(vertical = 8.dp))
-                    WeekStrip(st)
-                }
-                // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
-                Box(Modifier.fillMaxWidth().height(24.dp)
-                    .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
+/**
+ * 活动页固定前景 Header 浮层（R23 #5 提升到外壳 GlassOverlayLayer）：顶栏行 / 大标题 / 日期条；
+ * 滚动时位置完全不动，卡片从日期条下沿的渐变羽化处穿过。外壳兄弟子树采样外壳录制层，
+ * 屏内不再自建录制层。测量出的整带高度经 [onHeight] 回传内容列做顶部占位。
+ */
+@Composable
+internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxWidth().statusBarsPadding()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Tok.bg)
+                .onGloballyPositioned { onHeight(with(density) { it.size.height.toDp() }) },
+        ) {
+            Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
+                .padding(top = Tok.screenPadTop)) {
+                ActivityTopBar(st)
+                Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
+                    color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
+                    modifier = Modifier.padding(vertical = 8.dp))
+                WeekStrip(st)
             }
+            // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
+            Box(Modifier.fillMaxWidth().height(24.dp)
+                .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
         }
     }
 }
@@ -191,7 +186,12 @@ private fun RecentCard(st: AppState) {
             trailing = { AllTrailing(st) })
         SegRow(st, range) { range = it }
         val stats = st.rangeStats(range)
-        val buckets = st.dailyBuckets(range)
+        // 「本周」段按周起始偏好对齐（alignedWeekBars，下标 0 = 本周锚点日）；
+        // 「过去 10 天 / 本月」仍走滚动 7/10 天或自然月口径（dailyBuckets）。
+        val buckets = when (range) {
+            DateRange.WEEK -> st.alignedWeekBars()
+            else -> st.dailyBuckets(range)
+        }
         val base = st.nowDate
         val startMs = isoToMs(st.rangeStartIso(range), st.clock.zone())
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
@@ -228,10 +228,11 @@ private fun rangeTitleRes(range: DateRange): Int = when (range) {
     else -> R.string.act_range_week
 }
 
-/** 柱底标签：周 / 10 天段用星期短称（下标 0 = 今天）；本月段用日号。 */
+/** 柱底标签：本周段按柱位 ISO 日期取星期（对齐口径）；过去 10 天按下标相对今天取星期；本月段用日号。 */
 @Composable
 private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int): String = when (range) {
     DateRange.MONTH -> stringResource(R.string.act_day_fmt, iso.substring(8, 10).toIntOrNull() ?: 1)
+    DateRange.WEEK -> stringResource(ActivityWeekdayRes[isoWeekdayIndex(iso)])
     else -> stringResource(ActivityWeekdayRes[weekdayAt(base, index)])
 }
 

@@ -10,7 +10,6 @@
     <string name="onb_title_icon">Choose your app icon</string>
     <string name="onb_icon_more">More options are available in Settings.</string>
     <string name="onb_icon_opt_desc">App icon option</string>
-    <string name="onb_app_icon_label">FOCUS</string>
 
     <!-- Onboarding: completion -->
     <string name="onb_done_title">All set</string>
