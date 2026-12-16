@@ -1,6 +1,6 @@
 # R25 验收：用户 v1.4 真机实测整改（滑动/触摸 P0 + 一轮 UI 回归）
 
-- 基线：`origin/main` `493e234`（R24）→ 整合分支 `integrate/r25`，最终 commit **`c024497`**
+- 基线：`origin/main` `493e234`（R24）→ 整合分支 `integrate/r25`，最终 commit **`74a0b2a`**
 - 版本：versionCode **6** / versionName **1.5**（`app/build.gradle.kts`）
 - 硬约束：本机全程仅静态闸门（`spec_lint/path_lint/color_gate/check_launcher_assets/icon_gate/bash -n`）+ PIL 纯脚本；**未执行 gradle/编译/单测**，编译/单测/出图全部由 GitHub Actions CI 完成。
 - 口径变更（用户明确，逐条记录）：① 原「玻璃洁净度 / veil 微调」用户收回 —— **撤销、不做、不合 C 线**（`r25/c-glass` f9f1c01 废弃未合并）；② 任务总览页**取消整页上下滚动**；③ Dashboard 顶部那条「白色圆角片」用户澄清是下一张业务卡露边，**正常不用查**；④ 底栏透字/底部三组叠压用户明确**不用管、不要改**；⑤ 本轮只聚焦 P0 卡顿滑不动，其余 UI 项排后但仍随本轮带上。
@@ -11,19 +11,19 @@
 
 | 项 | 结果 |
 | --- | --- |
-| 最终 build（integrate/r25 `c024497`） | run **`49844549605`** success |
+| 最终 build（integrate/r25 `74a0b2a`） | run **`49846151232`** success（上一 c024497 = 49844549605 亦 success；74a0b2a 仅把 dbgstate 探针改挂 debuggable） |
 | 单测 | **`UNIT_TEST_SUMMARY files=44 tests=259 failures=0 errors=0 skipped=0`**（R24 基线 245/41 → 259/44，新增 14：WheelCycle 7 / ActivityChartMinutes 4 / ShellInvariantFuzz 3） |
 | 中途失败记录 | 53830fc 插件解析瞬时失败（非代码）；908d55e `GlassSurface(modifier=…)` 参数名错（已改 `mod=`，db849b6）；93f3ac4 ShellInvariantFuzz 2 例失败——**fuzz 自身抓到模型缺陷**（见 §三.5）→ 修 `TRANSITION_SETTLE` 清手势锁 + 不变量改按切页前后帧判定，c024497 全绿 |
-| 最终 emulator-shots（`c024497`） | run **`49845729717`**（dispatch 后运行中，结果见 §六；落笔时状态如实标注） |
+| 最终 emulator-shots（`74a0b2a`） | run **`49846825072`**（dispatch 后运行中，结果见 §四；落笔时状态如实标注） |
 | 最终 APK | `/home/user/Doubao/chats/38460199372331266/FocusApp-debug-r25.apk` |
 
-### 最终 APK 校验（artifact `focus-app-debug` id 17022495746 ← run 49844549605）
+### 最终 APK 校验（artifact `focus-app-debug` id 17023016649 ← run 49846151232 / 74a0b2a）
 
 | 项 | 值 |
 | --- | --- |
 | 字节数 | **39,650,836** |
-| md5 | `d20cae471f3ba1a43a42c0a8dae4a38d` |
-| sha256 | `00cc903bbd4304990a17ad8d2c582f455ba3d193cbbc6b97c4641a00b082b2ad` |
+| md5 | `f22f3c85a015fbc4aa76669e4829888c` |
+| sha256 | `5f70e95a458ba67d144fc95ddfdd3a04af837736bfa47e6799b1302710a33148` |
 | badging | `package: name='com.focus.app' versionCode='6' versionName='1.5'` |
 | 签名证书 SHA-256 | `9c189394a4daf37f10ab8e3a809947740c7c0338f63a347cb68aa7cd488b01da`（CN=Focus Debug, O=Focus, C=CN） |
 
@@ -93,9 +93,9 @@
 
 ---
 
-## 四、CI 出图与脚本断言（run `49845729717`）
+## 四、CI 出图与脚本断言（run `49846825072`）
 - 新增/改动帧：`dashboard-top`、`dashboard-recent-bars`、`dashboard-bottom-collapsed`、`add-activity-dirty`（原 add-discard）、`add-wheel-cycle`、`timer-sheet-extend`、`settings-top/mid/bottom` + `settings-walk.txt`、`ops-storm.txt`、`stress-bisect.txt`、`golden-repro.txt`、`golden-settings.txt`、`monkey-fuzz.txt`、`scroll-smoke.txt`。
-- 结果：**见本轮 CI run 49845729717 产物**（落笔时仍在运行；如实记录，不预写 DONE）。
+- 结果：**见本轮 CI run 49846825072 产物**（落笔时仍在运行；如实记录，不预写 DONE）。
 
 ---
 
