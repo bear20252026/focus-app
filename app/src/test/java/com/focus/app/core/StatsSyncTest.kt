@@ -57,7 +57,7 @@ class StatsSyncTest {
     @Test
     fun statsAreDerivedFromRealRecords() {
         val st = state()
-        st.records.add(Record("t1", 600, 625, 1500, st.today)) // 25 分钟
+        st.addRecord(Record("t1", 600, 625, 1500, st.today)) // 25 分钟
         assertEquals(1, st.stats.sessions)
         assertEquals(25, st.stats.focusMinutes)
         assertEquals(1500, st.stats.focusSec)

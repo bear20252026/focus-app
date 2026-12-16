@@ -17,13 +17,18 @@ class TaskRepository(
     private val clock: Clock = SystemClock,
     initial: Persisted? = null,
 ) {
-    val tasks = mutableStateListOf<Task>()
-    val deleted = mutableStateListOf<DeletedTask>()
+    /** 内部可变列表；对外只读快照见 [tasks] / [deleted]，写操作一律走本仓库方法。 */
+    private val _tasks = mutableStateListOf<Task>()
+    private val _deleted = mutableStateListOf<DeletedTask>()
+
+    /** 对外只读视图：引用同一状态列表（保留 Compose 订阅），静态类型为 [List]，外部不可经此句柄 add/remove。 */
+    val tasks: List<Task> get() = _tasks
+    val deleted: List<DeletedTask> get() = _deleted
 
     init {
         if (initial != null) {
-            tasks.addAll(initial.tasks)
-            deleted.addAll(initial.deleted)
+            _tasks.addAll(initial.tasks)
+            _deleted.addAll(initial.deleted)
         } else {
             restoreTasks()
             restoreDeleted()
@@ -64,7 +69,7 @@ class TaskRepository(
     }
 
     private fun persistTasks() {
-        store.putString("tasks", codec.encodeArray(tasks.map(::taskToObj)))
+        store.putString("tasks", codec.encodeArray(_tasks.map(::taskToObj)))
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
 
@@ -72,11 +77,11 @@ class TaskRepository(
         val raw = store.getString("tasks") ?: return
         val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
         if (v3 != null) {
-            v3.forEach { obj -> objToTask(obj)?.let { tasks.add(it) } }
+            v3.forEach { obj -> objToTask(obj)?.let { _tasks.add(it) } }
             return
         }
         // 旧 v1/v2：`|` 分隔逐行迁移；坏行跳过并记日志，好行保留，整包不清空。
-        tasks.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyTask(line) })
+        _tasks.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyTask(line) })
         persistTasks()
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
@@ -101,17 +106,17 @@ class TaskRepository(
     }
 
     private fun persistDeleted() {
-        store.putString("deleted", codec.encodeArray(deleted.map(::deletedToObj)))
+        store.putString("deleted", codec.encodeArray(_deleted.map(::deletedToObj)))
     }
 
     private fun restoreDeleted() {
         val raw = store.getString("deleted") ?: return
         val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
         if (v3 != null) {
-            v3.forEach { obj -> objToDeleted(obj)?.let { deleted.add(it) } }
+            v3.forEach { obj -> objToDeleted(obj)?.let { _deleted.add(it) } }
             return
         }
-        deleted.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyDeleted(line) })
+        _deleted.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyDeleted(line) })
         persistDeleted()
     }
 
@@ -141,11 +146,14 @@ class TaskRepository(
     }
 
     // ---------- 查询 ----------
-    fun taskById(id: String): Task? = tasks.firstOrNull { it.id == id }
+    fun taskById(id: String): Task? = _tasks.firstOrNull { it.id == id }
 
-    fun count(kind: TaskKind): Int = Repo.count(tasks, kind, deleted.size, today)
+    fun count(kind: TaskKind): Int = Repo.count(_tasks, kind, _deleted.size, today)
 
-    fun filter(kind: TaskKind): List<Task> = Repo.filter(tasks, kind, today)
+    fun filter(kind: TaskKind): List<Task> = Repo.filter(_tasks, kind, today)
+
+    /** 按分类过滤后再按排序模式出结果；排序规则留在 core，屏幕只读取结果。 */
+    fun sortedFor(kind: TaskKind, mode: SortMode): List<Task> = Repo.sort(filter(kind), mode)
 
     private val today: String get() {
         val cal = calendarOf(clock.nowMs(), clock.zone())
@@ -154,7 +162,7 @@ class TaskRepository(
 
     // ---------- 变更 ----------
     fun addTask(t: Task) {
-        tasks.add(0, t)
+        _tasks.add(0, t)
         persistTasks()
     }
 
@@ -173,8 +181,8 @@ class TaskRepository(
     }
 
     fun toggleTaskDone(id: String) {
-        val i = tasks.indexOfFirst { it.id == id }
-        if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done)
+        val i = _tasks.indexOfFirst { it.id == id }
+        if (i >= 0) _tasks[i] = _tasks[i].copy(done = !_tasks[i].done)
         persistTasks()
     }
 
@@ -188,17 +196,17 @@ class TaskRepository(
     fun uncomplete(id: String) = setDone(id, false)
 
     private fun setDone(id: String, done: Boolean) {
-        val i = tasks.indexOfFirst { it.id == id }
+        val i = _tasks.indexOfFirst { it.id == id }
         if (i < 0) return
-        tasks[i] = tasks[i].copy(done = done)
+        _tasks[i] = _tasks[i].copy(done = done)
         persistTasks()
     }
 
     fun softDeleteTask(id: String) {
         val t = taskById(id) ?: return
         val today = today
-        tasks.removeAll { it.id == id }
-        deleted.add(DeletedTask(t.id, t.title, today, t.copy(deleted = true)))
+        _tasks.removeAll { it.id == id }
+        _deleted.add(DeletedTask(t.id, t.title, today, t.copy(deleted = true)))
         persistTasks(); persistDeleted()
     }
 
@@ -206,11 +214,11 @@ class TaskRepository(
 
     /** 从回收站恢复；优先保留被删前快照。 */
     fun restoreTask(id: String) {
-        val d = deleted.firstOrNull { it.id == id } ?: return
-        deleted.removeAll { it.id == id }
+        val d = _deleted.firstOrNull { it.id == id } ?: return
+        _deleted.removeAll { it.id == id }
         val restored = d.snapshot?.copy(done = false, deleted = false)
             ?: Task(id = d.id, title = d.title)
-        if (tasks.none { it.id == id }) tasks.add(0, restored)
+        if (_tasks.none { it.id == id }) _tasks.add(0, restored)
         persistTasks(); persistDeleted()
     }
 
@@ -219,7 +227,7 @@ class TaskRepository(
 
     /** 彻底清除回收站条目。 */
     fun purgeTask(id: String) {
-        deleted.removeAll { it.id == id }
+        _deleted.removeAll { it.id == id }
         persistDeleted()
     }
 
@@ -227,40 +235,40 @@ class TaskRepository(
     fun purge(id: String) = purgeTask(id)
 
     fun clearDeleted() {
-        deleted.clear()
+        _deleted.clear()
         persistDeleted()
     }
 
     /** 全量更新任务（详情表单保存）。 */
     fun updateTask(id: String, patch: Task) {
-        val i = tasks.indexOfFirst { it.id == id }
-        if (i >= 0) tasks[i] = patch
+        val i = _tasks.indexOfFirst { it.id == id }
+        if (i >= 0) _tasks[i] = patch
         persistTasks()
     }
 
     /** 改标题；落库后列表与计数即时刷新。 */
     fun updateTitle(id: String, title: String) {
-        val i = tasks.indexOfFirst { it.id == id }
+        val i = _tasks.indexOfFirst { it.id == id }
         if (i < 0) return
-        tasks[i] = tasks[i].copy(title = title.trim())
+        _tasks[i] = _tasks[i].copy(title = title.trim())
         persistTasks()
     }
 
     /** 手动排序：把任务移到目标下标；落库后列表与计数即时刷新。 */
     fun move(id: String, targetIndex: Int) {
-        val i = tasks.indexOfFirst { it.id == id }
+        val i = _tasks.indexOfFirst { it.id == id }
         if (i < 0) return
-        val t = tasks.removeAt(i)
-        val to = targetIndex.coerceIn(0, tasks.size)
-        tasks.add(to, t)
+        val t = _tasks.removeAt(i)
+        val to = targetIndex.coerceIn(0, _tasks.size)
+        _tasks.add(to, t)
         persistTasks()
     }
 
     /** 专注相位结束后累加该任务的完成时段数（由计时控制器回调）。 */
     fun bumpSegments(taskId: String) {
-        val i = tasks.indexOfFirst { it.id == taskId }
+        val i = _tasks.indexOfFirst { it.id == taskId }
         if (i < 0) return
-        tasks[i] = tasks[i].copy(segments = tasks[i].segments + 1)
+        _tasks[i] = _tasks[i].copy(segments = _tasks[i].segments + 1)
         persistTasks()
     }
 

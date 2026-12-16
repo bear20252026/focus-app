@@ -28,7 +28,7 @@ class ActivityRangeBarsTest {
     fun last10_exactlyTenBars_todayFirstWindow() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
         val st = AppState(clock)
-        st.records.add(Record("a", 300, 310, 600, "2026-12-16"))
+        st.addRecord(Record("a", 300, 310, 600, "2026-12-16"))
 
         val buckets = st.dailyBuckets(DateRange.LAST_10)
         assertEquals(10, buckets.size)
@@ -42,9 +42,9 @@ class ActivityRangeBarsTest {
     fun month_excludesPreviousAndNextMonth() {
         val clock = FixedClock(epoch("2026-03-31T23:00:00"))
         val st = AppState(clock)
-        st.records.add(Record("a", 300, 310, 600, "2026-03-31"))
-        st.records.add(Record("b", 300, 310, 600, "2026-02-28"))
-        st.records.add(Record("c", 300, 310, 600, "2026-04-01"))
+        st.addRecord(Record("a", 300, 310, 600, "2026-03-31"))
+        st.addRecord(Record("b", 300, 310, 600, "2026-02-28"))
+        st.addRecord(Record("c", 300, 310, 600, "2026-04-01"))
 
         val buckets = st.dailyBuckets(DateRange.MONTH)
         assertEquals(31, buckets.size)
@@ -65,8 +65,8 @@ class ActivityRangeBarsTest {
     fun week_sevenBars_todayFirst() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
         val st = AppState(clock)
-        st.records.add(Record("x", 700, 725, 1500, "2026-12-16"))
-        st.records.add(Record("y", 100, 110, 600, "2026-12-15"))
+        st.addRecord(Record("x", 700, 725, 1500, "2026-12-16"))
+        st.addRecord(Record("y", 100, 110, 600, "2026-12-15"))
 
         val buckets = st.dailyBuckets(DateRange.WEEK)
         assertEquals(7, buckets.size)
@@ -79,8 +79,8 @@ class ActivityRangeBarsTest {
     fun nonFocusRecords_notCountedInBars() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
         val st = AppState(clock)
-        st.records.add(Record("s", 300, 310, 300, "2026-12-16").copy(kind = Record.KIND_SHORT))
-        st.records.add(Record("r", 300, 310, 600, "2026-12-16").copy(kind = Record.KIND_READING))
+        st.addRecord(Record("s", 300, 310, 300, "2026-12-16").copy(kind = Record.KIND_SHORT))
+        st.addRecord(Record("r", 300, 310, 600, "2026-12-16").copy(kind = Record.KIND_READING))
 
         val buckets = st.dailyBuckets(DateRange.LAST_10)
         assertEquals(0, buckets[0].count)

@@ -54,14 +54,14 @@ class TimeTransitionTest {
     fun activityRangesFollowToday() {
         val clock = FixedClock(epoch("2026-12-31T23:59:00"))
         val st = AppState(clock)
-        st.records.add(Record("x", 700, 710, 600, "2026-12-31"))
+        st.addRecord(Record("x", 700, 710, 600, "2026-12-31"))
         assertEquals(1, st.rangeStats(DateRange.MONTH).sessions)
         assertEquals(1, st.rangeStats(DateRange.TODAY).sessions)
 
         clock.ms = epoch("2027-01-01T00:01:00")
         assertEquals(0, st.rangeStats(DateRange.MONTH).sessions)
         assertEquals(0, st.rangeStats(DateRange.TODAY).sessions)
-        st.records.add(Record("y", 300, 310, 300, "2027-01-01"))
+        st.addRecord(Record("y", 300, 310, 300, "2027-01-01"))
         assertEquals(1, st.rangeStats(DateRange.MONTH).sessions)
         assertEquals(1, st.rangeStats(DateRange.TODAY).sessions)
     }
@@ -70,8 +70,8 @@ class TimeTransitionTest {
     fun weekBarsAggregateRealRecordsTodayFirst() {
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
         val st = AppState(clock)
-        st.records.add(Record("x", 700, 725, 1500, "2026-12-13"))
-        st.records.add(Record("y", 100, 110, 600, "2026-12-12"))
+        st.addRecord(Record("x", 700, 725, 1500, "2026-12-13"))
+        st.addRecord(Record("y", 100, 110, 600, "2026-12-12"))
         val week = st.weekBars()
         assertEquals(7, week.size)
         assertEquals(1, week[0]) // 今天
@@ -83,8 +83,8 @@ class TimeTransitionTest {
     fun yearMonthsAggregateRealRecords() {
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
         val st = AppState(clock)
-        st.records.add(Record("x", 700, 725, 1500, "2026-12-31")) // 25 min
-        st.records.add(Record("y", 100, 110, 600, "2026-11-30")) // 10 min
+        st.addRecord(Record("x", 700, 725, 1500, "2026-12-31")) // 25 min
+        st.addRecord(Record("y", 100, 110, 600, "2026-11-30")) // 10 min
         val months2026 = st.yearMonths(2026)
         assertEquals(10, months2026[10])
         assertEquals(25, months2026[11])
