@@ -1631,13 +1631,14 @@ PYEOF
     fatal_record "not-on-page" "add-wheel-end" "未定位到结束时间胶囊"
   fi
 
-  # 放弃更改：在时间线蓝色时长条上横向拖拽足够距离（≥44px 才计入 dirty，取 200px），
-  # 落点压在时长条中段（约屏幕 78% 高）；再点左上关闭钮，弹出「放弃更改」胶囊。
+  # R25 脏态顶栏（设计稿）：拖拽时间线打脏（≥44px 才计入 dirty，取 200px）后，顶部立即互斥
+  # 切换为「放弃更改」白色圆角条（浅灰药丸 + 蓝圆 ✓），不再出现「添加」标题 / × / 第二个 ✓。
   swipe_px 220 "$((PHYS_H*78/100))" 420 "$((PHYS_H*78/100))" 250
   sleep 0.3
-  tap_clickable "关闭" "添加页左上关闭钮" || tap_node2 "关闭" "Close" || true
   if assert_screen "放弃更改" "Discard changes"; then
-    shot "add-discard" "放弃更改" "Discard changes"
+    shot "add-activity-dirty" "放弃更改" "Discard changes"
+    dump_xml
+    echo "[shots] add-activity-dirty 顶栏复核：关闭钮 desc 数=$(_py_count_desc "关闭")，'添加' 文案存在=$(_py_has "添加" "Add" && echo 1 || echo 0)"
     # 放弃胶囊已确证打开：点胶囊右侧主题色 ✓ 确认钮（确认真丢弃并退出添加页）。
     # 注意：系统 BACK 在这里只会被 dismissTopmost 用来收掉胶囊（addDirty 仍为 true），
     # 退出后按返回又会再次弹胶囊；所以必须点 ✓ 才真正 pop 回上一层。

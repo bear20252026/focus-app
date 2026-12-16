@@ -124,7 +124,10 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
             }
         }
         // 添加活动：关闭钮 / 标题 / 保存钮提升到浮层（R21-C），采样外壳录制层，不再需要屏内录制层。
-        Route.ActivityAdd -> Row(
+        // R25：添加/编辑活动页「有未保存更改」态（addDirty）与默认顶栏严格互斥——
+        // 脏态改由 AddActivityPopups 的白色圆角条（灰底红字「放弃更改」药丸 + 蓝圆 ✓）独自承担，
+        // 这里不再渲染标题「添加」/ × / 第二个 ✓，避免两套顶栏叠在一起互相遮盖。
+        Route.ActivityAdd -> if (bridge.addDirty.value || bridge.discardAsked.value) Unit else Row(
             Modifier.fillMaxWidth().statusBarsPadding()
                 .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
             verticalAlignment = Alignment.CenterVertically,

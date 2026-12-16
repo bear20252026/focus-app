@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +65,7 @@ import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
@@ -305,36 +307,43 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
         )
     }
 
-    // ---- 浮层：放弃更改胶囊（从顶部滑下，确认后才丢弃退出） ----
+    // ---- 浮层：放弃更改顶栏（R25 按设计稿）----
+    // 「有未保存更改」态下取代默认顶栏（互斥，见 TopBars）：整条白色圆角横条里放
+    // 浅灰底红字「放弃更改」药丸（左，占满剩余宽）+ 蓝底白 ✓ 圆钮（右），两者点击均确认丢弃退出。
+    val dirtyBar = bridge.addDirty.value || bridge.discardAsked.value
     AnimatedVisibility(
-        visible = bridge.discardAsked.value,
+        visible = dirtyBar,
         enter = slideInVertically(tween(Motion.overlayInMs, easing = Motion.morph)) { -it } + fadeIn(tween(Motion.tabInMs)),
         exit = slideOutVertically(tween(Motion.tabInMs)) { -it } + fadeOut(tween(Motion.overlayOutMs)),
     ) {
+        val barShape = RoundedCornerShape(Tok.cardRadius)
         Row(
-            Modifier.fillMaxWidth().padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
+            Modifier.fillMaxWidth()
+                .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH)
+                .shadow(1.dp, barShape, clip = false, ambientColor = SheetShadow.copy(alpha = 0.10f),
+                    spotColor = SheetShadow.copy(alpha = 0.06f))
+                .clip(barShape)
+                .background(Tok.card)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 放弃更改胶囊底板：轻档玻璃，基底透明（胶囊档）。
-            GlassSurface(
-                Modifier.width(240.dp).height(64.dp).padding(horizontal = 22.dp),
-                shape = RoundedCornerShape(Tok.cardRadius),
-                role = GlassRole.Capsule,
-                base = Color.Transparent,
+            Box(
+                Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(999.dp))
+                    .background(Tok.chipBg)
+                    .clickable(interactionSource = remember { MutableInteractionSource() },
+                        indication = null, onClick = onClose),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(stringResource(R.string.act_add_discard), Modifier.weight(1f),
-                            fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.danger)
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(palette.accent)
-                            .clickable(interactionSource = remember { MutableInteractionSource() },
-                                indication = null, onClick = onClose),
-                            contentAlignment = Alignment.Center) {
-                            Ico.Check(size = 20.dp, tint = palette.onAccent)
-                        }
-                    }
-                }
+                Text(stringResource(R.string.act_add_discard),
+                    fontSize = 17.sp, fontWeight = Tok.w700, color = Tok.danger)
+            }
+            Box(
+                Modifier.padding(start = 12.dp).size(48.dp).clip(CircleShape).background(palette.accent)
+                    .clickable(interactionSource = remember { MutableInteractionSource() },
+                        indication = null, onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Ico.Check(size = 24.dp, tint = palette.onAccent)
             }
         }
     }
