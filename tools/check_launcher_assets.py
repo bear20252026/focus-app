@@ -2,13 +2,14 @@
 """
 桌面图标资源断言门禁（与 LauncherIcon / Manifest 对齐）。
 
-核对三个 activity-alias 引用的 mipmap 资源在工程内真实存在：
+R23 起不再使用 adaptive-icon（mipmap-anydpi-v26 XML）：adaptive 只裁剪中央
+66.7% 安全区，会把前景白边裁光；全部回退到各密度桶内的整图位图 PNG。
+
+核对内容：
   - 位图：5 个密度桶（mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi）下的
     ic_launcher_{1,2,3}.png 与 ic_launcher_{1,2,3}_round.png；
-  - 自适应图标（API 26+）：mipmap-anydpi-v26 下的
-    ic_launcher_{1,2,3}.xml 与 ic_launcher_{1,2,3}_round.xml。
-另解析 AndroidManifest.xml，校验每个 alias 的 android:icon / android:roundIcon
-引用能解析到上述任一已有资源。
+  - Manifest：application 与 MainActivity 显式声明的 icon / roundIcon，
+    以及三个 activity-alias 的 icon / roundIcon 引用都能解析到已有位图。
 
 退出码：0 全部存在；1 有缺失、别名数量不符或引用无法解析。
 """
@@ -43,28 +44,46 @@ for density in BITMAP_DENSITIES:
             stem = f"{name}{variant}"
             check((bucket / f"{stem}.png").exists(), f"位图 {density}/{stem}.png")
 
-# 2) 自适应图标 XML（API 26+）
-adaptive = RES / "mipmap-anydpi-v26"
-for name in ICON_NAMES:
-    for variant in ("", ROUND_SUFFIX):
-        stem = f"{name}{variant}"
-        check((adaptive / f"{stem}.xml").exists(), f"自适应 anydpi-v26/{stem}.xml")
-
-
-# 3) 交叉核对 Manifest 中 alias 的 icon / roundIcon 引用可解析到已有资源
+# 2) 交叉核对 Manifest 中 icon / roundIcon 引用可解析到已有位图
 def resource_exists(ref: str) -> bool:
     m = re.fullmatch(r"@mipmap/([A-Za-z0-9_]+)", ref.strip())
     if not m:
         return False
     stem = m.group(1)
-    has_png = any(
+    return any(
         (RES / f"mipmap-{d}").glob(f"{stem}.png") for d in BITMAP_DENSITIES
     )
-    has_xml = (adaptive / f"{stem}.xml").exists()
-    return has_png or has_xml
 
 
 manifest = MANIFEST.read_text(encoding="utf-8")
+
+# 2a. application 级默认图标（缺失时部分 ROM 回退系统安卓机器人占位）
+app_block = re.search(r"<application\b[^>]*>", manifest)
+check(app_block is not None, "Manifest 存在 <application> 标签")
+if app_block:
+    app_block = app_block.group(0)
+    for attr, label in (("icon", "application android:icon"),
+                        ("roundIcon", "application android:roundIcon")):
+        m = re.search(rf'android:{attr}="@mipmap/([^"]+)"', app_block)
+        check(
+            m is not None and resource_exists(f"@mipmap/{m.group(1)}"),
+            f"{label} 可解析 ({m.group(1) if m else '缺失'})",
+        )
+
+# 2b. MainActivity 显式图标（保稳，不依赖 alias 覆盖）
+activity_block = re.search(r'<activity\s+android:name="\.MainActivity"[^>]*>', manifest)
+check(activity_block is not None, "Manifest 存在 .MainActivity 标签")
+if activity_block:
+    activity_block = activity_block.group(0)
+    for attr, label in (("icon", "MainActivity android:icon"),
+                        ("roundIcon", "MainActivity android:roundIcon")):
+        m = re.search(rf'android:{attr}="@mipmap/([^"]+)"', activity_block)
+        check(
+            m is not None and resource_exists(f"@mipmap/{m.group(1)}"),
+            f"{label} 可解析 ({m.group(1) if m else '缺失'})",
+        )
+
+# 2c. 三个 activity-alias 各自图标覆盖
 alias_blocks = re.findall(r"<activity-alias\b[^>]*>", manifest)
 check(len(alias_blocks) == 3, f"Manifest 中 activity-alias 数量 = 3（实际 {len(alias_blocks)}）")
 

@@ -9,13 +9,17 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher_1"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_1_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.FocusApp">
         <!-- 主入口本身不挂 LAUNCHER；桌面图标由下方三个 activity-alias 提供。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:icon="@mipmap/ic_launcher_1"
+            android:roundIcon="@mipmap/ic_launcher_1_round"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|uiMode" />
 

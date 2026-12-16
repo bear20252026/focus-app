@@ -41,8 +41,10 @@ class OnboardingIconStepTest {
                 assertTrue(File(res, "mipmap-$density/$stem.png").exists())
                 assertTrue(File(res, "mipmap-$density/${stem}_round.png").exists())
             }
-            assertTrue(File(res, "mipmap-anydpi-v26/$stem.xml").exists())
-            assertTrue(File(res, "mipmap-anydpi-v26/${stem}_round.xml").exists())
+        }
+        // 引导页预览位图（drawable-nodpi）必须随包存在，painterResource 只吃位图。
+        for (stem in listOf("ic_onb_1", "ic_onb_2", "ic_onb_3")) {
+            assertTrue(File(res, "drawable-nodpi/$stem.png").exists())
         }
     }
 
