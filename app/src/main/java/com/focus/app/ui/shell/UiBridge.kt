@@ -69,6 +69,25 @@ internal class UiBridge {
     val setSheet: MutableState<SetSheet> = mutableStateOf(SetSheet.None)
 
     /**
+     * 按层级收起当前最外层浮层：丢弃确认胶囊 → 类型菜单 / 时间滚轮 → 详情 / 设置 sheet → 任务气泡。
+     *
+     * 系统返回键 / 边缘拖拽最终都收敛到这条链：先收最上层浮层，浮层全关后才回退路由弹栈。
+     * 策略与手势解耦：这里只改桥接态，不碰路由。
+     *
+     * @return true 表示有浮层被收起；false 表示没有可收的浮层（调用方应回退路由弹栈）。
+     */
+    fun dismissTopmost(): Boolean = when {
+        discardAsked.value -> { discardAsked.value = false; true }
+        addOverlay.value != AddOverlay.NONE -> { addOverlay.value = AddOverlay.NONE; true }
+        detailSub.value != null -> { detailSub.value = null; true }
+        setSheet.value != SetSheet.None -> { setSheet.value = SetSheet.None; true }
+        showSort.value -> { showSort.value = false; true }
+        showDeleteConfirm.value -> { showDeleteConfirm.value = false; true }
+        actionFor.value != null -> { actionFor.value = null; true }
+        else -> false
+    }
+
+    /**
      * 路由切换后清空残留弹层态——本地 `remember` 原本随出屏销毁，
      * 外壳持有后需要在这里等价复位。
      */

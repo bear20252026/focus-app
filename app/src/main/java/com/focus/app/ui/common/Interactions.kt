@@ -123,6 +123,41 @@ internal val tnumStyle: TextStyle = TextStyle(
 )
 
 // -----------------------------------------------------------------------------
+// 退出手势提交判定（纯函数，可 JVM 单测）
+// -----------------------------------------------------------------------------
+
+/**
+ * 退出手势的提交 / 回弹判定。手势本身绑在 composable 里，阈值判定抽成无状态纯函数，
+ * 便于矩阵单测覆盖位移与速度的边界值；UI 层只负责把 px / dp 量纲换算后传入。
+ */
+internal object ExitDecision {
+
+    /**
+     * 水平边缘拖拽提交判定：位移超过屏宽 [closeFraction]，或横向速度超过 [closeVelocityDp]（dp/s）。
+     * 未达任一条件即回弹（由调用方 spring 回 0）。
+     */
+    fun commitHorizontal(
+        dragPx: Float,
+        widthPx: Float,
+        closeFraction: Float,
+        velocityDp: Float,
+        closeVelocityDp: Float,
+    ): Boolean = dragPx > widthPx * closeFraction || velocityDp > closeVelocityDp
+
+    /**
+     * 竖直 sheet 拖拽提交判定：下拉位移超过面板高度 [closeFraction]，或竖向速度超过 [closeVelocityDp]（dp/s）。
+     * 未达任一条件即回弹（由调用方 spring 回 0）。
+     */
+    fun commitSheet(
+        offsetY: Float,
+        panelHeightPx: Float,
+        closeFraction: Float,
+        velocityDp: Float,
+        closeVelocityDp: Float,
+    ): Boolean = offsetY > panelHeightPx * closeFraction || velocityDp > closeVelocityDp
+}
+
+// -----------------------------------------------------------------------------
 // B2 气泡锚点弹性展开（四类菜单复用）
 // -----------------------------------------------------------------------------
 
@@ -265,9 +300,11 @@ internal fun BottomSheetHost(
                     onDragStopped = { velocityPx ->
                         // onDragStopped 的 velocity 单位 px/s；除以 density（px/dp）得 dp/s，再比阈值。
                         val velocityDp = velocityPx / density.density
-                        val farEnough = offsetY.value > panelHeightPx * UiMotion.sheetCloseHeightFraction
-                        val fastEnough = velocityDp > UiMotion.sheetCloseVelocityDp
-                        if (farEnough || fastEnough) {
+                        val commit = ExitDecision.commitSheet(
+                            offsetY.value, panelHeightPx, UiMotion.sheetCloseHeightFraction,
+                            velocityDp, UiMotion.sheetCloseVelocityDp,
+                        )
+                        if (commit) {
                             onClose()
                         } else {
                             scope.launch {
