@@ -15,11 +15,26 @@ android {
         applicationId = "com.focus.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
+    }
+
+    signingConfigs {
+        // 固定 debug 签名：本地与 CI 产出的 debug APK 同签名，覆盖安装无需卸载。
+        // release 不在此配置，维持原状。
+        val debugConfig = findByName("debug") ?: create("debug")
+        debugConfig.apply {
+            storeFile = rootProject.file("keystore/focus-debug.jks")
+            storePassword = "focusdebug2026"
+            keyAlias = "focus-debug"
+            keyPassword = "focusdebug2026"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
