@@ -1006,6 +1006,132 @@ capture_tab_sequence() {
   fi
 }
 
+# ==============================================================================
+# R25 滚动冒烟：验证主列表真的能上下滑动，并确认中部横滑不误触返回 / 漂移。
+# 判定信号（任一为真即记 PASS）：
+#   - 相邻帧 screencap md5 与基线不同（画面真的位移）；
+#   - 探针节点中心 y 相对基线位移 ≥ 4px（记录前后 y 与位移量）。
+# 不能滑的屏记 FAIL 并汇总到 FATAL；横滑后离开原页同样记 FAIL。
+# 冒烟只做纯滚动手势，结束后 scroll_to_top 回顶，不改动任何业务数据。
+# ==============================================================================
+SCROLL_SMOKE="$OUT/scroll-smoke.txt"
+SMOKE_FAIL=0
+
+# 探针节点中心 y：$1=zh $2=en；未命中输出空串。
+_py_probe_y() {
+  python3 - "$STATE_XML" "$1" "$2" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+zh, en = sys.argv[2], sys.argv[3]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    def g(a):
+        mm = re.search(a + r'="([^"]*)"', tag)
+        return mm.group(1) if mm else ""
+    if zh in g('text') or zh in g('content-desc') or en in g('text') or en in g('content-desc'):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            y1, y2 = int(b.group(2)), int(b.group(4))
+            print((y1 + y2) // 2); sys.exit(0)
+PYEOF
+}
+
+# 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en
+_smoke_one_screen() {
+  local name="$1" nav_fn="$2" fzh="$3" fen="$4" pzh="$5" pen="$6"
+  echo "== $name ==" >> "$SCROLL_SMOKE"
+  "$nav_fn"
+  sleep "$SETTLE"
+  dump_xml
+  if ! _py_has "$STATE_XML" "$fzh" "$fen"; then
+    echo "  [FAIL] 指纹未命中（$fzh/$fen），未能落到该屏" >> "$SCROLL_SMOKE"
+    SMOKE_FAIL=1
+    return 1
+  fi
+
+  local md0 md1 md2 md3 y0 y1 delta absdelta
+  md0="$(current_md5)"
+  y0="$(_py_probe_y "$pzh" "$pen")"
+
+  local i
+  for i in 1 2 3; do
+    # 垂直上滑：落点居中，避开左右 24dp 手势条；起终点都避开底部手势区（swipe_px 内部 clamp）。
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+    dump_xml
+    if [ "$i" -eq 1 ]; then md1="$(current_md5)"
+    elif [ "$i" -eq 2 ]; then md2="$(current_md5)"
+    else md3="$(current_md5)"; fi
+  done
+  y1="$(_py_probe_y "$pzh" "$pen")"
+
+  delta=0
+  if [ -n "$y0" ] && [ -n "$y1" ]; then delta=$(( y1 - y0 )); fi
+  absdelta="${delta#-}"
+
+  local moved=0
+  [ "$md1" != "$md0" ] && [ -n "$md1" ] && moved=1
+  [ "$md2" != "$md0" ] && [ -n "$md2" ] && moved=1
+  [ "$md3" != "$md0" ] && [ -n "$md3" ] && moved=1
+  [ "${absdelta:-0}" -ge 4 ] && moved=1
+
+  echo "  基线 md5=$md0" >> "$SCROLL_SMOKE"
+  echo "  上滑后 md5=$md1 / $md2 / $md3" >> "$SCROLL_SMOKE"
+  echo "  探针 y: 前=${y0:-NA} 后=${y1:-NA} 位移=${delta}px" >> "$SCROLL_SMOKE"
+  if [ "$moved" -eq 1 ]; then
+    echo "  [PASS] 内容可滚动" >> "$SCROLL_SMOKE"
+  else
+    echo "  [FAIL] 连续上滑后帧未变、探针未位移，页面疑似无法滑动" >> "$SCROLL_SMOKE"
+    SMOKE_FAIL=1
+  fi
+
+  # 中部横滑：x 居中（距左右边缘 ≥24dp），方向朝右（系统返回手势方向），确认仍停留原页。
+  local cx=$(( PHYS_W/2 )) cy=$(( PHYS_H/2 ))
+  _adb shell input swipe "$cx" "$cy" "$(( cx + 120 ))" "$cy" 250
+  sleep "$SETTLE"
+  dump_xml
+  if _py_has "$STATE_XML" "$fzh" "$fen"; then
+    echo "  [PASS] 中部横滑后仍停留原页（未误触返回 / 未漂移）" >> "$SCROLL_SMOKE"
+  else
+    echo "  [FAIL] 中部横滑后离开原页（疑似误触返回 / 漂移）" >> "$SCROLL_SMOKE"
+    SMOKE_FAIL=1
+  fi
+
+  # 回顶恢复，不改业务状态。
+  scroll_to_top
+}
+
+_smoke_nav_dashboard() { ensure_tab "仪表板" "Dashboard" "仪表板" "Dashboard"; }
+_smoke_nav_activity()   { ensure_tab "活动" "Activity" "每日目标" "Daily goal"; }
+_smoke_nav_tasks()      { ensure_tab "任务" "Tasks" "任务" "Tasks"; }
+_smoke_nav_settings()  {
+  ensure_tab "活动" "Activity" "每日目标" "Daily goal"
+  tap_node2 "设置" "Settings" || true
+  sleep "$SETTLE"
+}
+
+# 滚动冒烟主入口：依次覆盖 Dashboard / Activity / Tasks / Settings。
+run_scroll_smoke() {
+  : > "$SCROLL_SMOKE"
+  echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
+  echo "# 判定：相邻帧 md5 不同 或 探针 y 位移 ≥4px 记 PASS；横滑后离开原页记 FAIL" >> "$SCROLL_SMOKE"
+
+  _smoke_one_screen "Dashboard" "_smoke_nav_dashboard" "仪表板" "Dashboard" "活动概要" "Activity Summary"
+  _smoke_one_screen "Activity"   "_smoke_nav_activity"   "每日目标" "Daily goal" "每日目标" "Daily goal"
+  _smoke_one_screen "Tasks"      "_smoke_nav_tasks"      "任务" "Tasks" "今日" "Today"
+  _smoke_one_screen "Settings"   "_smoke_nav_settings"   "通知和闹钟" "Notifications" "通知和闹钟" "Notifications"
+
+  # 设置页是顶层弹层，冒烟收尾关闭它，避免污染后续采样。
+  tap_node2 "关闭" "Close" || true
+  scroll_to_top
+
+  if [ "$SMOKE_FAIL" -ne 0 ]; then
+    echo "[shots] 滚动冒烟存在 FAIL（见 $SCROLL_SMOKE）" >> "$FATAL"
+    echo "[shots] 滚动冒烟存在 FAIL（明细见 $SCROLL_SMOKE）"
+  else
+    echo "[shots] 滚动冒烟全部通过（明细见 $SCROLL_SMOKE）"
+  fi
+}
+
 # ---- 主流程 ------------------------------------------------------------------
 main() {
   STEP_TOTAL=0; STEP_VALID=0
@@ -1362,6 +1488,9 @@ main() {
   sleep "$SETTLE_OVERLAY"
   shot "year-overview" "专注时间" "Focus time" "活跃" "Active" "本年度还没有专注记录" "No focus records this year"
   guard_back "专注时间" "Focus time" || true
+
+  # ---- R25 滚动冒烟：Dashboard / Activity / Tasks / Settings 垂直滑动 + 中部横滑留证 ----
+  run_scroll_smoke
 
   # ---- 性能采样（gfxinfo） ----
   _adb shell dumpsys gfxinfo "$PACKAGE" > "$OUT/gfxinfo.txt" 2>/dev/null || true

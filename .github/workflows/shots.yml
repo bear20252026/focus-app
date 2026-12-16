@@ -147,6 +147,7 @@ jobs:
       # 图标单入口证据：tools/shots.sh 的 dump_icon_entries() 在 API34 模拟器上
       # 安装 APK 后回捞 Launcher1/2/3 启用态与 LAUNCHER 命中数，写入 shots/icon-dump.txt，
       # 随本步骤一起上传（初始态应仅 Launcher1 生效）。
+      # R25 滚动冒烟证据 shots/scroll-smoke.txt 落在同一目录，随本步骤一并上传。
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

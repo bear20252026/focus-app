@@ -97,7 +97,13 @@ internal fun AppShell(
 
     val route = st.route
     // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
-    LaunchedEffect(route) { bridge.reset() }
+    // 同时清出栈路由残留的滚动状态：避免旧屏 ScrollState 滞留参与下一帧布局，
+    // 造成 maxValue 互相覆盖 / 回退后位置越界。
+    LaunchedEffect(route) {
+        bridge.reset()
+        val alive = st.backStackList + route
+        scrollRegistry.keys.retainAll { it in alive }
+    }
 
     // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层 / 外壳桥接浮层打开时由应用收掉；
     // 不再逐路由枚举，Detail / Search / YearOverview / ActivityAdd / ActivityShare 由栈态统一覆盖。
@@ -163,7 +169,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scroll, captureMode, startScroll, bridge, activityHeaderHeight.value)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value)
                 }
             }
             if (backdrop != null) {
@@ -186,7 +192,7 @@ internal fun AppShell(
 @Composable
 private fun ScreenContentLayer(
     st: AppState,
-    scroll: ScrollState,
+    scrollRegistry: MutableMap<Route, ScrollState>,
     captureMode: Boolean,
     startScroll: Int,
     bridge: UiBridge,
@@ -237,8 +243,11 @@ private fun ScreenContentLayer(
             },
             label = "route-transition",
         ) { current ->
+            // 每个转场槽位绑定本槽位路由自己的 ScrollState：转场期间新旧两屏同时组合时，
+            // 不再共用同一个 ScrollState，避免两端 maxValue 互相覆盖 / 滚动值越界卡住。
+            val slotScroll = scrollRegistry.getOrPut(current) { ScrollState(startScroll) }
             if (startScroll != 0) {
-                LaunchedEffect(startScroll) { scroll.scrollTo(startScroll) }
+                LaunchedEffect(startScroll) { slotScroll.scrollTo(startScroll) }
             }
             // 旧页（出屏层）压暗 0.08；新页（入屏层）不挂遮罩。判定：本槽位状态 != 当前路由（转场目标态）。
             val isOutgoing = current != st.route
@@ -254,7 +263,7 @@ private fun ScreenContentLayer(
                         .statusBarsPadding()
                         .then(
                             if (captureMode) Modifier.onGloballyPositioned {
-                                CaptureProbe.maxScroll = scroll.value
+                                CaptureProbe.maxScroll = slotScroll.value
                             } else Modifier,
                         )
                         .graphicsLayer {
@@ -262,15 +271,15 @@ private fun ScreenContentLayer(
                         },
                 ) {
                     when (current) {
-                        Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
-                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = scroll)
-                        Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
-                        Route.Activity -> ActivityScreen(st, bridge, scroll = scroll, headerHeight = activityHeaderHeight)
-                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
-                        Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
-                        Route.Search -> SearchScreen(st, scroll = scroll)
-                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = scroll)
-                        Route.YearOverview -> YearOverviewScreen(st, scroll = scroll)
+                        Route.Onboarding -> OnboardingScreen(st, scroll = slotScroll)
+                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
+                        Route.Tasks -> TasksOverviewScreen(st, scroll = slotScroll)
+                        Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
+                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = slotScroll)
+                        Route.Settings -> SettingsScreen(st, bridge, scroll = slotScroll)
+                        Route.Search -> SearchScreen(st, scroll = slotScroll)
+                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
+                        Route.YearOverview -> YearOverviewScreen(st, scroll = slotScroll)
                         Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
                         Route.ActivityShare -> ActivityShareSheet(st) { st.pop() }
                     }
