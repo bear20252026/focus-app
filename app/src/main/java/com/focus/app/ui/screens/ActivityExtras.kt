@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.ui.common.GlassRole
