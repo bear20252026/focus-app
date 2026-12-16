@@ -34,8 +34,6 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetHead
 import com.focus.app.ui.common.SheetShadow
@@ -60,15 +58,15 @@ private fun SettingsSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
-            // 设置弹层底板：Capsule 档玻璃 + 浅底，阴影保留在玻璃外层。
-            GlassSurface(
+            // 设置弹层底板：不透明纯白 Tok.card + 轻柔外部投影。
+            Column(
                 Modifier.fillMaxWidth()
-                    .shadow(elevation = 26.dp, shape = RoundedCornerShape(Tok.sheetRadius),
+                    .shadow(elevation = Tok.sheetShadowElevation, shape = RoundedCornerShape(Tok.sheetRadius),
+                        clip = false,
                         ambientColor = SheetShadow.copy(alpha = 0.26f),
-                        spotColor = SheetShadow.copy(alpha = 0.08f)),
-                shape = RoundedCornerShape(Tok.sheetRadius),
-                role = GlassRole.Capsule,
-                base = Tok.bg.copy(alpha = 0.25f),
+                        spotColor = SheetShadow.copy(alpha = 0.08f))
+                    .clip(RoundedCornerShape(Tok.sheetRadius))
+                    .background(Tok.card),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     SheetHead(title = stringResource(title), onClose = onClose, onOk = onClose) {

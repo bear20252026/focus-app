@@ -144,6 +144,8 @@ object Tok {
     val screenPadBottomNoNav = 40.dp
     val cardRadius = 26.dp
     val sheetRadius = 30.dp
+    /** 大面积底部 Sheet / 计时面板纯白底板的轻柔外部投影高度（R24 去玻璃背板）。 */
+    val sheetShadowElevation = 26.dp
     val sqBtnRadius = 16.dp
     val btnSize = 46.dp
     /** 顶栏操作圆钮行距状态栏顶边的内边距（TopActionsOverlay 各屏统一取此值）。 */
