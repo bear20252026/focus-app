@@ -63,6 +63,34 @@ internal fun colorLuminance(c: Color): Float =
 /** 采样不可用时深色基底降级罩的 alpha（低 alpha 白罩，不压暗身后内容）。 */
 internal const val FALLBACK_VEIL_ALPHA: Float = 0.18f
 
+// ---------- R24 白罩（veil）口径：去灰提白，底字不穿透打架 ----------
+
+/** R24 白罩 alpha 下界（含）：底层色块柔和流动，但不被身后黑字打穿。 */
+internal const val VEIL_ALPHA_MIN: Float = 0.65f
+
+/** R24 白罩 alpha 上界（含）：封顶值，按压态补偿后不得超过。 */
+internal const val VEIL_ALPHA_MAX: Float = 0.78f
+
+/** STATIC 档（<31，无模糊 / 透镜）自绘白罩基准 alpha。 */
+internal const val STATIC_VEIL_ALPHA: Float = 0.74f
+
+/** 按压态在基准白罩上的 alpha 补偿（封顶 [VEIL_ALPHA_MAX]）。 */
+internal const val PRESSED_VEIL_BONUS: Float = 0.04f
+
+/**
+ * R24 白罩 alpha 纯函数（不依赖 Compose 运行时，可在 JVM 单测中断言）。
+ *
+ * 口径：
+ * - AGSL / BLUR 档取 [role] 的 `whiteAlpha`（各用途档落在 [VEIL_ALPHA_MIN, VEIL_ALPHA_MAX]）；
+ * - STATIC 档无模糊 / 透镜，抬到 [STATIC_VEIL_ALPHA] 保证底层黑字不透穿；
+ * - 按压态在基准上 +[PRESSED_VEIL_BONUS]，结果钳制在 [VEIL_ALPHA_MIN, VEIL_ALPHA_MAX]。
+ */
+internal fun glassVeilAlpha(tier: GlassTier, state: GlassState, role: GlassRole): Float {
+    val base = if (tier == GlassTier.STATIC) STATIC_VEIL_ALPHA else role.whiteAlpha
+    val pressed = if (state == GlassState.Pressed) base + PRESSED_VEIL_BONUS else base
+    return pressed.coerceIn(VEIL_ALPHA_MIN, VEIL_ALPHA_MAX)
+}
+
 /**
  * 采样源不可用（[LocalBackdrop] 为 null / panic 熔断）时的兜底实心基底。
  *

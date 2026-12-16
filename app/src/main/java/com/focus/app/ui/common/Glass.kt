@@ -24,17 +24,19 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.focus.app.core.Motion
+import com.focus.app.core.Tok
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorFilter
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -53,6 +55,18 @@ import kotlin.math.sin
  * 三档渐进降级（见 [GlassTier]），另加 [GlassConfig.forceTier] 供测试 / 出图强制降级。
  *
  * 拆分说明：配置 / 熔断 / 采样源状态见 [GlassBackdrop.kt]，效果计划与形状 / 颜色纯函数见 [GlassDraw.kt]。
+ *
+ * **R24 参数口径（去灰提白，解决「发灰发脏 + 底字透穿打架」）：**
+ * - 白罩 veilAlpha 统一抬到 **0.65f ~ 0.78f**（各用途档基准见 [GlassRole.whiteAlpha]，
+ *   STATIC 档 [STATIC_VEIL_ALPHA]，按压 +[PRESSED_VEIL_BONUS] 封顶 [VEIL_ALPHA_MAX]；
+ *   取值由纯函数 [glassVeilAlpha] 收口，单测锁定区间）；底层色块柔和流动，底层黑字不再穿透糊在一起。
+ * - **去掉重阴影 / 暗色内阴影**：不再用 `Shadow.Default`（24dp 黑 @10% 外投影）与
+ *   `InnerShadow.Default`（24dp 黑 @15% 暗色内阴影，是边缘发灰发脏的主因）；内阴影直接摘除，
+ *   外投影替换为极轻中性黑（alpha [Tok.glassShadowAlpha]，小半径 + 微偏移），柔和接地、无灰边。
+ * - **细亮白高光描边**：[Highlight] 改为细线宽（随形状圆角的描边），白高 alpha，
+ *   按压 / 选中再抬一档；描边色取 [Tok.glassRimWhite]。
+ * - 模糊半径 / 透镜带宽沿用各用途档原值，只做柔和洁净度收敛，不改性能档位语义；
+ *   主蓝 #55A5F8 与既有主题色一律不动。
  */
 
 // ---------- 档位 / 状态 / 强度 ----------
@@ -87,7 +101,7 @@ enum class GlassState {
  * @param lensWidth 折射透镜带宽 / 折射量（dp，px 交给 lens）
  * @param lensHeight 折射透镜带高度（dp）；渲染时强制 ≤ 形状最小圆角，防止折射破形
  * @param chromaticAberration 边缘色散开关
- * @param whiteAlpha 白罩基准 alpha（AGSL/BLUR 档；STATIC 档另抬到 0.35–0.5 区间）
+ * @param whiteAlpha 白罩基准 alpha（R24 口径 0.65–0.78；STATIC 档另取 [STATIC_VEIL_ALPHA]）
  * @param edgeAlpha 1dp 亮边强度（保留给高光 / 描边档位）
  * @param highlight 对角高光带强度
  */
@@ -100,17 +114,17 @@ internal enum class GlassRole(
     val edgeAlpha: Float,
     val highlight: Float,
 ) {
-    /** ≤56dp 小圆钮（FAB / 搜索 / 头像 / 把手）：blur 6 / lens 10。 */
-    SmallButton(6.dp, 10.dp, 10.dp, false, 0.06f, 0.28f, 0.18f),
+    /** ≤56dp 小圆钮（FAB / 搜索 / 头像 / 把手）：blur 6 / lens 10 / 白罩 0.66。 */
+    SmallButton(6.dp, 10.dp, 10.dp, false, 0.66f, 0.28f, 0.18f),
 
-    /** 顶栏胶囊 / 底栏 pill：blur 8 / lens 24。 */
-    Bar(8.dp, 24.dp, 24.dp, false, 0.10f, 0.38f, 0.26f),
+    /** 顶栏胶囊 / 底栏 pill：blur 8 / lens 24 / 白罩 0.70。 */
+    Bar(8.dp, 24.dp, 24.dp, false, 0.70f, 0.38f, 0.26f),
 
-    /** 胶囊类（计时胶囊 / HintBar / 气泡底板 / Sheet 面板）：blur 6 / lens 16。 */
-    Capsule(6.dp, 16.dp, 16.dp, false, 0.10f, 0.38f, 0.26f),
+    /** 胶囊类（计时胶囊 / HintBar / 气泡底板 / Sheet 面板）：blur 6 / lens 16 / 白罩 0.68。 */
+    Capsule(6.dp, 16.dp, 16.dp, false, 0.68f, 0.38f, 0.26f),
 
-    /** 底栏选中片：lens(10,14) + 边缘色散；无背景模糊。 */
-    TabIndicator(0.dp, 10.dp, 14.dp, true, 0.14f, 0.50f, 0.38f),
+    /** 底栏选中片：lens(10,14) + 边缘色散；无背景模糊；白罩 0.76 压住底栏文字。 */
+    TabIndicator(0.dp, 10.dp, 14.dp, true, 0.76f, 0.50f, 0.38f),
 }
 
 /**
@@ -182,12 +196,8 @@ internal fun GlassSurface(
     // 唯一收口：百分比 / 圆形状在组合期统一换算成绝对圆角；drawBackdrop 与轮廓半径两处都用它。
     val safeShape = shape.toBackdropSafe()
 
-    // STATIC（<31）自绘白罩抬到 0.35–0.5 区间；其余档位用规格白罩。
-    val veilAlpha = when {
-        tier == GlassTier.STATIC -> 0.40f
-        state == GlassState.Pressed -> (spec.whiteAlpha + 0.04f).coerceAtMost(0.20f)
-        else -> spec.whiteAlpha
-    }
+    // R24：白罩口径由纯函数 [glassVeilAlpha] 收口（0.65–0.78；STATIC 抬档，按压补偿封顶）。
+    val veilAlpha = glassVeilAlpha(tier, state, spec)
     val blurPx = with(density) { spec.blurDp.toPx() }
     val lensWidthPx = with(density) { spec.lensWidth.toPx() }
     val lensHeightPx = with(density) { spec.lensHeight.toPx() }
@@ -204,7 +214,7 @@ internal fun GlassSurface(
             // 形状已在组合期过 [toBackdropSafe] 收口为绝对圆角，尺寸为 0 / 无限约束时不会再算 NaN。
             shape = { safeShape },
             effects = {
-                // ① 染色白罩（先染色，低 alpha；仍透出身后采样）
+                // ① 染色白罩（R24 提白到 0.65–0.78；罩住身后采样，底层黑字不再穿透打架）
                 colorFilter(ColorFilter.tint(tint.copy(alpha = veilAlpha), BlendMode.SrcOver))
 
                 // ② 背景模糊（作用于身后采样；半径 px，Clamp 边缘）
@@ -221,12 +231,27 @@ internal fun GlassSurface(
                     lens(h, lensWidthPx, false, spec.chromaticAberration)
                 }
             },
-            highlight = { if (state == GlassState.Pressed || state == GlassState.Selected) Highlight.Plain else Highlight.Default },
-            shadow = { Shadow.Default },
-            innerShadow = { InnerShadow.Default },
+            // R24：细亮白描边（随形状圆角）；按压 / 选中换 Plain 并把 alpha 抬满。
+            highlight = {
+                if (state == GlassState.Pressed || state == GlassState.Selected) {
+                    Highlight(width = 1.dp, blurRadius = 0.5.dp, alpha = 1f, style = HighlightStyle.Plain)
+                } else {
+                    Highlight(width = 1.dp, blurRadius = 0.5.dp, alpha = Tok.glassRimAlpha, style = HighlightStyle.Default)
+                }
+            },
+            // R24：摘除 24dp 黑 @15% 暗色内阴影；外投影只留极轻中性黑，柔和接地、不堆灰边。
+            shadow = {
+                Shadow(
+                    radius = 10.dp,
+                    offset = DpOffset(0.dp, 1.dp),
+                    color = Tok.glassShadow,
+                    alpha = Tok.glassShadowAlpha,
+                )
+            },
+            innerShadow = null,
         )
     } else {
-        // 无采样源（预览 / 单测兜底）：低 alpha 白罩，不模糊、不采样整屏。
+        // 无采样源（预览 / 单测兜底）：按 R24 白罩 alpha 铺纯色罩，不模糊、不采样整屏。
         Modifier.background(tint.copy(alpha = veilAlpha))
     }
 
