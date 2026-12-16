@@ -134,7 +134,8 @@ internal fun GoalCard(st: AppState) {
                     drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
                     if (anim > 0f) drawArc(Tok.goalArc, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
-                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.goalFill),
+                // 内圆纯白空心：不填淡橙饼，仅保留外圈橙弧描边 + 中心橙色数字。
+                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.card),
                     contentAlignment = Alignment.Center) {
                     Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalNum)
                 }

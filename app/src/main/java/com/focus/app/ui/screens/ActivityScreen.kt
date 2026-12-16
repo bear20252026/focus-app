@@ -56,6 +56,7 @@ import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
 import com.focus.app.core.isoWeekdayIndex
+import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
@@ -109,7 +110,7 @@ internal fun ActivityScreen(
  * 屏内不再自建录制层。测量出的整带高度经 [onHeight] 回传内容列做顶部占位。
  */
 @Composable
-internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
+internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -> Unit) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().statusBarsPadding()) {
         Column(
@@ -120,7 +121,7 @@ internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
         ) {
             Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
                 .padding(top = Tok.screenPadTop)) {
-                ActivityTopBar(st)
+                ActivityTopBar(st, bridge)
                 Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
                     color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
                     modifier = Modifier.padding(vertical = 8.dp))
@@ -133,9 +134,9 @@ internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
     }
 }
 
-/** 顶栏：左设置圆钮；右日历回仪表板，分享/添加/更多本轮仅按压。 */
+/** 顶栏：左设置圆钮；右玻璃胶囊内 日历 / 分享 / 添加 / 更多 四枚工具钮。 */
 @Composable
-private fun ActivityTopBar(st: AppState) {
+private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
     Row(Modifier.fillMaxWidth().padding(bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         CircleBtn(onClick = { st.push(Route.Settings) },
@@ -158,6 +159,13 @@ private fun ActivityTopBar(st: AppState) {
                 }
                 ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
                     Ico.Plus(tint = Tok.ink)
+                }
+                val editing = bridge.actEditing.value
+                ToolBtn(
+                    desc = stringResource(if (editing) R.string.act_edit_done else R.string.act_desc_more),
+                    onClick = { bridge.actEditing.value = !editing },
+                ) {
+                    if (editing) Ico.Check(tint = Tok.ink) else Ico.Dots(tint = Tok.ink)
                 }
             }
         }

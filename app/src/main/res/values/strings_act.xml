@@ -6,6 +6,8 @@
     <string name="act_desc_calendar">日历</string>
     <string name="act_desc_share">分享</string>
     <string name="act_desc_add">添加</string>
+    <string name="act_desc_more">更多</string>
+    <string name="act_edit_done">完成</string>
 
     <!-- 每日目标卡 -->
     <string name="act_daily_goal">每日目标</string>

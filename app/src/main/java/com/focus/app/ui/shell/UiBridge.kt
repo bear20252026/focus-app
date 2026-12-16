@@ -75,6 +75,9 @@ internal class UiBridge : OverlayBridge {
     /** 活动弹层：无 / 添加活动 / 分享活动；core 经 [OverlayBridge] 只读这一份，不再自持状态。 */
     val actSheet: MutableState<ActSheet> = mutableStateOf(ActSheet.NONE)
 
+    /** 活动页编辑卡片模式（与仪表板 [dashEditing] 同构：页内临时态，不落库、不持久化）。 */
+    val actEditing: MutableState<Boolean> = mutableStateOf(false)
+
     // ---------- 设置（Settings） ----------
 
     /** 偏好弹层：Session 时段目标 / Theme 主题；None 表示关闭。 */

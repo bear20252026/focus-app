@@ -6,6 +6,8 @@
     <string name="act_desc_calendar">Calendar</string>
     <string name="act_desc_share">Share</string>
     <string name="act_desc_add">Add</string>
+    <string name="act_desc_more">More</string>
+    <string name="act_edit_done">Done</string>
 
     <!-- Daily goal card -->
     <string name="act_daily_goal">Daily goal</string>
