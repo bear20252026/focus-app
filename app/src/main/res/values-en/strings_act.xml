@@ -72,6 +72,11 @@
     <string name="act_add_end_date">End date</string>
     <string name="act_add_discard">Discard changes</string>
     <string name="act_add_work_hint">What are you focusing on (optional)</string>
+    <!-- Test/semantics labels (do not change layout or visible copy) -->
+    <string name="act_add_kind_row_desc">Select activity type</string>
+    <string name="act_add_start_chip_desc">Select start time</string>
+    <string name="act_add_end_chip_desc">Select end time</string>
+    <string name="act_add_wheel_desc">Time wheel</string>
 
     <!-- Add activity / share / year overview -->
     <string name="act_add_title">Add activity</string>

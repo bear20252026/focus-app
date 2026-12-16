@@ -70,6 +70,11 @@
     <string name="act_add_end_date">结束日期</string>
     <string name="act_add_discard">放弃更改</string>
     <string name="act_add_work_hint">补充本次专注的内容（可选）</string>
+    <!-- 出图定位用语义标签（不改变文案与布局） -->
+    <string name="act_add_kind_row_desc">选择活动类型</string>
+    <string name="act_add_start_chip_desc">选择开始时间</string>
+    <string name="act_add_end_chip_desc">选择结束时间</string>
+    <string name="act_add_wheel_desc">时间滚轮</string>
 
     <!-- 添加活动 / 分享活动 / 年度概览 -->
     <string name="act_add_title">添加活动</string>

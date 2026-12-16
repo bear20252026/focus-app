@@ -67,6 +67,7 @@ import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.LocalBackdrop
+import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.rememberSafeBackdrop
 import com.focus.app.ui.common.tnumStyle
@@ -169,7 +170,8 @@ internal fun ActivityAddScreen(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { bridge.addOverlay.value = AddOverlay.KIND_MENU },
+                    ) { bridge.addOverlay.value = AddOverlay.KIND_MENU }
+                    .a11y(R.string.act_add_kind_row_desc),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -193,9 +195,11 @@ internal fun ActivityAddScreen(
 
             Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 DateRow(stringResource(R.string.act_add_start_date), st.lang, startMs,
-                    active = overlay == AddOverlay.WHEEL_START) { bridge.addOverlay.value = AddOverlay.WHEEL_START }
+                    active = overlay == AddOverlay.WHEEL_START,
+                    chipDescRes = R.string.act_add_start_chip_desc) { bridge.addOverlay.value = AddOverlay.WHEEL_START }
                 DateRow(stringResource(R.string.act_add_end_date), st.lang, endMs,
-                    active = overlay == AddOverlay.WHEEL_END) { bridge.addOverlay.value = AddOverlay.WHEEL_END }
+                    active = overlay == AddOverlay.WHEEL_END,
+                    chipDescRes = R.string.act_add_end_chip_desc) { bridge.addOverlay.value = AddOverlay.WHEEL_END }
             }
         }
 

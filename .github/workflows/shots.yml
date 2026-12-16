@@ -98,7 +98,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Pillow
-        run: python -m pip install --upgrade Pillow
+        run: python3 -m pip install --upgrade Pillow
+      # 与 shots.sh 缩放步骤使用的 python3 解释器保持一致，避免 Pillow 装进 python 而 python3 缺 PIL。
 
       - name: Enable KVM
         run: |
