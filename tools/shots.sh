@@ -1191,6 +1191,117 @@ _smoke_nav_settings()  {
 }
 
 # 滚动冒烟主入口：依次覆盖 Dashboard / Activity / Tasks / Settings。
+# ==============================================================================
+# R25 时序压力复现 + 二分（用户方法要求）：刻意制造 Compose 转场 / 惯性滚动 / 手势竞态。
+# 输出 $OUT/stress-bisect.txt；每个阶段末尾在「活动(今天)」页做同一组可滑探针：
+#   scroll_to_top → md0 → 上滑 300ms → 比较 md5 是否变化（变=可滑 PASS，不变=滑不动 FAIL）。
+# 阶段（按用户第 2 步的二分阶梯排列，首个 FAIL 之前的最后通过阶段即引入点）：
+#   S0  A→B→A ×20（活动↔任务）；
+#   S1  A→B→C→B→A ×6（活动→任务→仪表板→任务→活动）；
+#   S2  惯性未停即点：快滑 120ms（松手后仍 fling）+ 立刻 tap_tab 任务，×8；
+#   S3  转场未结束即返回：点设置后 0.05s 立刻 BACK，×8；随后验证「可点」（设置能再打开并关闭）；
+#   S4  连续 4 屏混弹层：活动→设置→关→添加(开滚轮→关)→任务→已删除→返回→仪表板→编辑→完成，×4。
+# ==============================================================================
+STRESS_LOG="$OUT/stress-bisect.txt"
+
+_stress_probe() {
+  local tag="$1"
+  tap_tab "活动" "Activity" >/dev/null 2>&1 || true
+  sleep 0.4
+  scroll_to_top >/dev/null 2>&1 || true
+  sleep 0.3
+  local m0 m1
+  dump_xml
+  m0="$(current_md5)"
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+  sleep 0.4
+  dump_xml
+  m1="$(current_md5)"
+  if [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ]; then
+    echo "  [$tag] 活动页上滑探针：md5 $m0 → $m1 可滑 ✓" >> "$STRESS_LOG"
+  else
+    echo "  [$tag] 活动页上滑探针：md5 未变化（$m0 → $m1），滑不动 ✗" >> "$STRESS_LOG"
+    echo "[shots] 时序压力 $tag 滑不动（见 $STRESS_LOG）" >> "$FATAL"
+  fi
+  scroll_to_top >/dev/null 2>&1 || true
+}
+
+run_stress_bisect() {
+  : > "$STRESS_LOG"
+  echo "# R25 时序压力复现 + 二分（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$STRESS_LOG"
+  local i
+
+  # ---- S0: A→B→A ×20 ----
+  for i in $(seq 1 20); do
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.22
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.22
+  done
+  echo "S0 活动↔任务 20 次往返完成" >> "$STRESS_LOG"
+  _stress_probe "S0"
+
+  # ---- S1: A→B→C→B→A ×6 ----
+  for i in $(seq 1 6); do
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.22
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.22
+    tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; sleep 0.22
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.22
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.22
+  done
+  echo "S1 活动→任务→仪表板→任务→活动 6 轮完成" >> "$STRESS_LOG"
+  _stress_probe "S1"
+
+  # ---- S2: 惯性未停立刻点跳转（快滑 120ms 松手即 fling，不等待立刻切 tab）×8 ----
+  tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+  for i in $(seq 1 8); do
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*4/10))" 120
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true
+    sleep 0.18
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true
+    sleep 0.18
+  done
+  echo "S2 惯性中抢点 tab（滑 120ms 松手→立刻切任务→立刻回活动）×8 完成" >> "$STRESS_LOG"
+  _stress_probe "S2"
+
+  # ---- S3: 转场动画未结束立刻返回（点设置后 0.05s 立刻 BACK）×8；再验证可点 ----
+  for i in $(seq 1 8); do
+    tap_node2 "设置" "Settings" >/dev/null 2>&1 || true
+    sleep 0.05
+    _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.25
+  done
+  echo "S3 点设置后 0.05s 立刻 BACK ×8 完成" >> "$STRESS_LOG"
+  _stress_probe "S3"
+  # 可点验证：再进一次设置并正常关闭。
+  tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
+  sleep 0.6; dump_xml
+  if _py_has "$STATE_XML" "设置" "Settings"; then
+    echo "  [S3] 可点探针：设置页可再次打开 ✓" >> "$STRESS_LOG"
+    tap_node2 "关闭" "Close" >/dev/null 2>&1 || true
+    sleep 0.4
+  else
+    echo "  [S3] 可点探针：设置页打不开（点不动）✗" >> "$STRESS_LOG"
+    echo "[shots] 时序压力 S3 点不动（见 $STRESS_LOG）" >> "$FATAL"
+  fi
+
+  # ---- S4: 连续 4 屏混合弹层 ----
+  for i in $(seq 1 4); do
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.25
+    tap_node2 "设置" "Settings" >/dev/null 2>&1 || true; sleep 0.4
+    tap_node2 "关闭" "Close" >/dev/null 2>&1 || true; sleep 0.35
+    tap_node2 "添加" "Add" >/dev/null 2>&1 || true; sleep 0.45
+    _adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 0.4
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.3
+    tap_node2 "已删除" "Deleted" >/dev/null 2>&1 || true; sleep 0.45
+    _adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 0.4
+    tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; sleep 0.3
+    tap_node2 "编辑仪表板" "Edit dashboard" >/dev/null 2>&1 || true; sleep 0.45
+    tap_node2 "完成" "Done" >/dev/null 2>&1 || true; sleep 0.35
+  done
+  echo "S4 活动→设置→关→添加→返→任务→已删除→返→仪表板→编辑→完成 ×4 完成" >> "$STRESS_LOG"
+  _stress_probe "S4"
+  echo "二分结论：若某阶段首次出现「滑不动/点不动」，该阶段即为引入时序；全绿则四阶段均通过。" >> "$STRESS_LOG"
+}
+
 run_scroll_smoke() {
   : > "$SCROLL_SMOKE"
   echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
@@ -1758,6 +1869,7 @@ PYEOF
 
   # ---- R25 滚动冒烟：Dashboard / Activity / Tasks / Settings 垂直滑动 + 中部横滑留证 ----
   run_ops_storm
+  run_stress_bisect
   run_scroll_smoke
 
   # ---- 性能采样（gfxinfo） ----
