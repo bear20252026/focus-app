@@ -70,6 +70,7 @@ import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.core.tab
 import com.focus.app.ui.common.hair
+import com.focus.app.ui.common.a11y
 
 /** 底栏未选中态灰（§3b 实测 #6B7280；Tok 灰阶未覆盖此明度，待 Tok 补对应令牌后回收）。 */
 private val NavInactiveTint = Color(0xFF6B7280)
@@ -261,6 +262,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 if (!compact) {
                     Box(
                         Modifier.width(34.dp).height(40.dp)
+                            .a11y(R.string.timer_dots_desc)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.openTimer() },
                         contentAlignment = Alignment.Center,
                     ) { Ico.Dots(tint = Tok.ink) }

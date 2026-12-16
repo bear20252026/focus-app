@@ -3,11 +3,17 @@ name: crash-check
 # 唯一目的：在真模拟器上确认「App 能打开」。
 # 静态分析、编译通过、Paparazzi 出图都不算通过 —— 只有这里冷了启、抓到了 logcat
 # 且 screencap 拍到首页画面，才算通过。
+#
+# APK 产物：优先复用 Build APK workflow（build.yml）在同一 commit 上传的 focus-app-debug；
+# 跨 workflow 产物取不到时（如 PR 合并 commit 与构建 sha 不一致、build 尚未成功）兜底本地
+# ./gradlew :app:assembleDebug，避免冷启验收被产物复用链路卡住。本地兜底编译是取舍说明，
+# 正常 push main 路径上应命中 build 产物。
 
 on:
   push:
-    branches: [main]
+    branches: [ main, 'r20/**' ]
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -28,19 +34,45 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      # Gradle 版本由仓库 wrapper（9.9.3）单一来源锁定；setup-gradle 只做缓存/代理。
+      - name: Setup Gradle (wrapper-managed)
         uses: gradle/actions/setup-gradle@v3
-        with:
-          # 必须锁 9.9.3：AGP 9.5.3 不支持 8.x，不指定版本会装默认 8.x 直接构建失败。
-          gradle-version: '9.9.3'
+
+      - name: Make wrapper executable
+        run: chmod +x gradlew
 
       - name: Lint icon paths
         # 非法 path 分隔符（如 l.7.7 / 6.2.9）会让 PathParser 抛异常 → 首帧闪退。
         # 这道闸门必须在打包前跑，失败即红。
         run: python3 tools/path_lint.py
 
-      - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Resolve APK (reuse build artifact, fallback local assemble)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -e
+          mkdir -p app/build/outputs/apk/debug
+          # 解析同 commit 上最近一次成功的 Build APK run（workflow_id 452003429）；
+          # 用 python3 解析 JSON，避免 jq 字符串引号在 shell 里被转义吞掉。
+          RUN_ID="$(gh api "repos/$REPO/actions/runs?per_page=30" --jq '.workflow_runs' | python3 -c '
+          import json, sys, os
+          sha = os.environ["SHA"]
+          for r in json.load(sys.stdin):
+              if (r["head_sha"] == sha and r["workflow_id"] == 452003429
+                      and r["status"] == "completed" and r["conclusion"] == "success"):
+                  print(r["id"]); break
+          ' || true)"
+          if [ -n "$RUN_ID" ]; then
+            echo "从 build run $RUN_ID 下载 APK 产物"
+            gh run download "$RUN_ID" -n focus-app-debug -D app/build/outputs/apk/debug/ || true
+          fi
+          if ! find app/build/outputs/apk/debug -name '*.apk' | grep -q .; then
+            echo "未取到跨 workflow 产物；兜底本地 ./gradlew :app:assembleDebug"
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          fi
+          find app/build/outputs/apk/debug -name '*.apk'
 
       - name: Enable KVM
         run: |

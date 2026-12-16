@@ -12,6 +12,7 @@
     <string name="timer_pause">暂停</string>
     <string name="timer_expand">展开</string>
     <string name="timer_more">更多</string>
+    <string name="timer_dots_desc">计时器更多选项</string>
     <string name="timer_title">计时器</string>
     <string name="timer_sub_next">下一时段：%1$s</string>
     <string name="timer_phase_focus">Focus</string>

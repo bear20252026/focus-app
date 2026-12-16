@@ -12,6 +12,7 @@
     <string name="timer_pause">Pause</string>
     <string name="timer_expand">Expand</string>
     <string name="timer_more">More</string>
+    <string name="timer_dots_desc">Timer more options</string>
     <string name="timer_title">Timer</string>
     <string name="timer_sub_next">Next: %1$s</string>
     <string name="timer_phase_focus">Focus</string>
