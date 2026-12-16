@@ -97,9 +97,10 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     // 滞回阈值锁：进入收起越过 threshold；退回展开需落到 threshold - hysteresis 以下，
     // 阈值带内保持当前态，消除临界点来回抖动。状态跨帧记忆，纯函数决策可单测。
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
+    val thresholdInt = thresholdPx.toInt()
     val hysteresisPx = (thresholdPx / 3f).toInt()
     var compact by remember { mutableStateOf(false) }
-    compact = clusterStateFor(scroll.value, thresholdPx, hysteresisPx, compact)
+    compact = clusterStateFor(scroll.value, thresholdInt, hysteresisPx, compact)
 
     // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
     // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。
