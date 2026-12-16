@@ -64,7 +64,8 @@ class MainActivity : ComponentActivity() {
         AppHolder.publish(st)
         requestNotificationPermissionIfNeeded()
         // 冷启动对账：apply() 内部先启用目标、再立即禁用其余别名并回读确认；
-        // reconcile() 兜底把所有非 selected 别名强制 DISABLED，保证恰有一个桌面入口生效。
+        // reconcile() 先比对生效集合，一致时内部短路 0 次 PackageManager 写，
+        // 仅在不一致（多余启用 / 缺失 / 遗留双启用）时才把非 selected 别名强制 DISABLED。
         runCatching {
             if (LauncherIcon.effectiveSelectedIndex(this) != st.appIcon) {
                 LauncherIcon.apply(this, st.appIcon)
