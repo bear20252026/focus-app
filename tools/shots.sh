@@ -638,6 +638,45 @@ recover_from_drift() {
   go_home
 }
 
+# 点底栏 tab：只在底栏区域（中心 y ≥ 屏高 86%）取最靠下的同名节点，
+# 避免命中列表内容里同名的「活动」等文本（R24 末次 run 曾点到 y=1286 的正文）。
+tap_tab() {
+  local tzh="$1" ten="$2" xy
+  dump_xml
+  xy="$(python3 - "$STATE_XML" "$tzh" "$ten" "$((PHYS_H*86/100))" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+zh, en, ymin = sys.argv[2], sys.argv[3], int(sys.argv[4])
+best = None
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    def g(a):
+        mm = re.search(a + r'="([^"]*)"', tag)
+        return mm.group(1) if mm else ""
+    t, d = g('text'), g('content-desc')
+    if not ((zh and (t == zh or d == zh)) or (en and (t == en or d == en))):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if (y1 + y2) // 2 < ymin:
+        continue
+    cy = (y1 + y2) // 2
+    if best is None or cy > best[2]:
+        best = ((x1 + x2) // 2, cy, cy)
+if best:
+    print(best[0], best[1])
+PYEOF
+)"
+  if [ -n "$xy" ]; then
+    read -r tx ty <<< "$xy"
+    tap_at "$tx" "$ty" "底栏 tab '$tzh'"
+    return 0
+  fi
+  tap_node2 "$tzh" "$ten"
+}
+
 # 确保落在指定底栏 tab，并以页面专属文案指纹复核（不用 tab 名做指纹：底栏标签在所有
 # 页面的 dump 里都存在，用它判页会误判已切换）。
 # $1=tab zh $2=tab en $3=page zh $4=page en。
@@ -647,11 +686,21 @@ ensure_tab() {
   sleep "$SETTLE_OVERLAY"
   dump_xml
   if ! _py_has "$STATE_XML" "$pzh" "$pen"; then
-    tap_node2 "$tzh" "$ten" || true
+    tap_tab "$tzh" "$ten" || true
     sleep "$SETTLE"
     dump_xml
     if ! _py_has "$STATE_XML" "$pzh" "$pen"; then
-      echo "[shots] WARN: 切换到 $tzh 后页面指纹仍不符（期望 $pzh/$pen）"
+      # 回顶重试：列表可能停在底部导致页面指纹滚出可视区、底栏簇处于紧凑态。
+      scroll_to_top >/dev/null 2>&1 || true
+      dump_xml
+      if ! _py_has "$STATE_XML" "$pzh" "$pen"; then
+        tap_tab "$tzh" "$ten" || true
+        sleep "$SETTLE"
+        dump_xml
+        if ! _py_has "$STATE_XML" "$pzh" "$pen"; then
+          echo "[shots] WARN: 切换到 $tzh 后页面指纹仍不符（期望 $pzh/$pen）"
+        fi
+      fi
     fi
   fi
 }
@@ -1036,7 +1085,7 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
 PYEOF
 }
 
-# 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en
+# 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en $7=短页末段文案(可选)
 _smoke_one_screen() {
   local name="$1" nav_fn="$2" fzh="$3" fen="$4" pzh="$5" pen="$6"
   echo "== $name ==" >> "$SCROLL_SMOKE"
@@ -1079,6 +1128,23 @@ _smoke_one_screen() {
   echo "  探针 y: 前=${y0:-NA} 后=${y1:-NA} 位移=${delta}px" >> "$SCROLL_SMOKE"
   if [ "$moved" -eq 1 ]; then
     echo "  [PASS] 内容可滚动" >> "$SCROLL_SMOKE"
+  elif [ -n "$7" ]; then
+    # 短页例外：$7/$8 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
+    # 说明整页内容已一屏可见、无滚动余量，记 N/A 而非 FAIL。
+    local sb sy2
+    sb="$(dump_xml; _py_find_bounds "$7")"
+    if [ -n "$sb" ]; then
+      read -r _ _ _ sy2 <<< "$sb"
+      if [ "$sy2" -lt "$((PHYS_H*80/100))" ]; then
+        echo "  [N/A] 内容不足一屏（末段文案 '$7' bottom=$sy2 < $((PHYS_H*80/100))，整页已可见），无滚动余量" >> "$SCROLL_SMOKE"
+      else
+        echo "  [FAIL] 连续上滑后帧未变、探针未位移，页面疑似无法滑动" >> "$SCROLL_SMOKE"
+        SMOKE_FAIL=1
+      fi
+    else
+      echo "  [FAIL] 连续上滑后帧未变、探针未位移，页面疑似无法滑动" >> "$SCROLL_SMOKE"
+      SMOKE_FAIL=1
+    fi
   else
     echo "  [FAIL] 连续上滑后帧未变、探针未位移，页面疑似无法滑动" >> "$SCROLL_SMOKE"
     SMOKE_FAIL=1
@@ -1100,9 +1166,9 @@ _smoke_one_screen() {
   scroll_to_top
 }
 
-_smoke_nav_dashboard() { ensure_tab "仪表板" "Dashboard" "仪表板" "Dashboard"; }
+_smoke_nav_dashboard() { ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary"; }
 _smoke_nav_activity()   { ensure_tab "活动" "Activity" "每日目标" "Daily goal"; }
-_smoke_nav_tasks()      { ensure_tab "任务" "Tasks" "任务" "Tasks"; }
+_smoke_nav_tasks()      { ensure_tab "任务" "Tasks" "已删除" "Deleted"; }
 _smoke_nav_settings()  {
   ensure_tab "活动" "Activity" "每日目标" "Daily goal"
   tap_node2 "设置" "Settings" || true
@@ -1115,9 +1181,9 @@ run_scroll_smoke() {
   echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
   echo "# 判定：相邻帧 md5 不同 或 探针 y 位移 ≥4px 记 PASS；横滑后离开原页记 FAIL" >> "$SCROLL_SMOKE"
 
-  _smoke_one_screen "Dashboard" "_smoke_nav_dashboard" "仪表板" "Dashboard" "活动概要" "Activity Summary"
+  _smoke_one_screen "Dashboard" "_smoke_nav_dashboard" "活动概要" "Activity Summary" "活动概要" "Activity Summary"
   _smoke_one_screen "Activity"   "_smoke_nav_activity"   "每日目标" "Daily goal" "每日目标" "Daily goal"
-  _smoke_one_screen "Tasks"      "_smoke_nav_tasks"      "任务" "Tasks" "今日" "Today"
+  _smoke_one_screen "Tasks"      "_smoke_nav_tasks"      "已删除" "Deleted" "已删除" "Deleted" "已删除"
   _smoke_one_screen "Settings"   "_smoke_nav_settings"   "通知和闹钟" "Notifications" "通知和闹钟" "Notifications"
 
   # 设置页是顶层弹层，冒烟收尾关闭它，避免污染后续采样。
