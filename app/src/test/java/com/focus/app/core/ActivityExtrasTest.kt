@@ -52,11 +52,11 @@ class ActivityExtrasTest {
         val st = AppState(c)
         val base = c.ms
         // 1 月 20 分钟、6 月 30 分钟、12 月 10 分钟（测试 fixtures 注入，屏幕层不写死数字）
-        st.records.add(Record("y1", Record.KIND_FOCUS, null, null,
+        st.addRecord(Record("y1", Record.KIND_FOCUS, null, null,
             base - 320L * 86_400_000L, base - 320L * 86_400_000L + 20 * 60_000L, 20 * 60))
-        st.records.add(Record("y6", Record.KIND_FOCUS, null, null,
+        st.addRecord(Record("y6", Record.KIND_FOCUS, null, null,
             base - 195L * 86_400_000L, base - 195L * 86_400_000L + 30 * 60_000L, 30 * 60))
-        st.records.add(Record("y12", Record.KIND_FOCUS, null, null,
+        st.addRecord(Record("y12", Record.KIND_FOCUS, null, null,
             base - 3L * 86_400_000L, base - 3L * 86_400_000L + 10 * 60_000L, 10 * 60))
 
         val months = st.yearMonths(st.nowDate.year)
@@ -89,9 +89,9 @@ class ActivityExtrasTest {
         val c = clock()
         val st = AppState(c)
         val base = c.ms
-        st.records.add(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
-        st.records.add(Record("b", Record.KIND_FOCUS, null, null, base, base + 40 * 60_000L, 20 * 60))
-        st.records.add(Record("c", Record.KIND_FOCUS, null, null,
+        st.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
+        st.addRecord(Record("b", Record.KIND_FOCUS, null, null, base, base + 40 * 60_000L, 20 * 60))
+        st.addRecord(Record("c", Record.KIND_FOCUS, null, null,
             base - 320L * 86_400_000L, base - 320L * 86_400_000L + 15 * 60_000L, 15 * 60))
 
         val extras = monthExtras(st, st.nowDate.year)

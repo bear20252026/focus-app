@@ -98,7 +98,7 @@ internal fun TaskListScreen(
             }
         } else {
             // 分组（今天 / 即将到期 / 已完成）一律由 core 按当前时钟重算，屏幕不写 due 比较。
-            val sorted = Repo.sort(st.filter(kind), st.sortFor(kind))
+            val sorted = st.sortedFor(kind)
             sorted.forEach { t ->
                 TaskRow(
                     title = t.title.ifEmpty { stringResource(R.string.tasks_untitled) },

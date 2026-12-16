@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -61,16 +60,13 @@ import com.focus.app.core.Tok
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.LocalBackdrop
+import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.rememberSafeBackdrop
 import com.focus.app.ui.common.tnumStyle
-import com.kyant.backdrop.backdrops.layerBackdrop
 
 /** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮。 */
 internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
@@ -140,27 +136,22 @@ internal fun ActivityAddScreen(
     val startMs = bridge.addStartMs.value
     val endMs = bridge.addEndMs.value
     val overlay = bridge.addOverlay.value
-    val dirty = bridge.addDirty.value
 
-    // 本屏自建采样源：录制滚动表单，供顶栏兄弟节点真采样；表单子树内不回读本源。
-    // 双条件判定与创建逻辑收口到 ui/common/SafeBackdrop.kt。
-    val screenBackdrop = rememberSafeBackdrop()
-
-    Box(Modifier.fillMaxSize()) {
-        // 被录制子树：滚动表单。
-        Box(if (screenBackdrop != null) Modifier.layerBackdrop(screenBackdrop) else Modifier) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scroll)
-                    .padding(
-                        // 让出悬浮顶栏（screenPadTop 上留白 + 46dp 钮高），表单位置与改版前一致。
-                        top = Tok.screenPadTop + Tok.btnSize,
-                        start = Tok.screenPadH,
-                        end = Tok.screenPadH,
-                        bottom = Tok.screenPadBottomNoNav,
-                    ),
-            ) {
+    // R21-C：顶栏（关闭钮 / 标题 / 保存钮）已提升到外壳 GlassOverlayLayer（TopActionsOverlay，
+    // 采样外壳录制层）；表单子树无玻璃消费者，不再自建屏内录制层（预算 0，见 SafeBackdrop.innerBackdropBudget）。
+    Column(
+        Modifier
+            .fillMaxSize()
+            .fillMaxWidth()
+            .verticalScroll(scroll)
+            .padding(
+                // 让出悬浮顶栏（screenPadTop 上留白 + 46dp 钮高），表单位置与改版前一致。
+                top = Tok.screenPadTop + Tok.btnSize,
+                start = Tok.screenPadH,
+                end = Tok.screenPadH,
+                bottom = Tok.screenPadBottomNoNav,
+            ),
+    ) {
                 // ---- 该时段 ----
         SectionLabel(stringResource(R.string.act_add_section_period))
         Card(Modifier.padding(bottom = 14.dp)) {
@@ -169,7 +160,8 @@ internal fun ActivityAddScreen(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { bridge.addOverlay.value = AddOverlay.KIND_MENU },
+                    ) { bridge.addOverlay.value = AddOverlay.KIND_MENU }
+                    .a11y(R.string.act_add_kind_row_desc),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -193,9 +185,11 @@ internal fun ActivityAddScreen(
 
             Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 DateRow(stringResource(R.string.act_add_start_date), st.lang, startMs,
-                    active = overlay == AddOverlay.WHEEL_START) { bridge.addOverlay.value = AddOverlay.WHEEL_START }
+                    active = overlay == AddOverlay.WHEEL_START,
+                    chipDescRes = R.string.act_add_start_chip_desc) { bridge.addOverlay.value = AddOverlay.WHEEL_START }
                 DateRow(stringResource(R.string.act_add_end_date), st.lang, endMs,
-                    active = overlay == AddOverlay.WHEEL_END) { bridge.addOverlay.value = AddOverlay.WHEEL_END }
+                    active = overlay == AddOverlay.WHEEL_END,
+                    chipDescRes = R.string.act_add_end_chip_desc) { bridge.addOverlay.value = AddOverlay.WHEEL_END }
             }
         }
 
@@ -229,31 +223,6 @@ internal fun ActivityAddScreen(
                     contentAlignment = Alignment.Center) {
                     Ico.Plus(size = 22.dp, tint = palette.accent)
                 }
-            }
-        }
-            }
-        }
-
-        // 顶栏兄弟：关闭钮 / 保存钮，仅在这一支消费本屏采样源。
-        CompositionLocalProvider(LocalBackdrop provides screenBackdrop) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircleBtn(onClick = { if (dirty) bridge.discardAsked.value = true else onClose() },
-                    desc = stringResource(R.string.common_close)) {
-                    Ico.X(tint = Tok.ink)
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.act_add_page_title), fontSize = Tok.h2,
-                        fontWeight = Tok.w700, color = Tok.ink)
-                }
-                SaveCheckBtn(onClick = {
-                    st.addManualRecord(kind, startMs, endMs)
-                    onClose()
-                })
             }
         }
     }

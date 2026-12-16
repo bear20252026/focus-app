@@ -84,6 +84,7 @@ import com.focus.app.ui.screens.ActivityAddSheet
 import com.focus.app.ui.screens.ActivityScreen
 import com.focus.app.ui.screens.ActivityShareSheet
 import com.focus.app.ui.screens.OnboardingScreen
+import com.focus.app.ui.screens.SaveCheckBtn
 import com.focus.app.ui.screens.SearchScreen
 import com.focus.app.ui.screens.SettingsPopups
 import com.focus.app.ui.screens.SettingsScreen
@@ -474,6 +475,39 @@ private fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollStat
         }
         Route.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(onClick = { st.pop() }, size = 44.dp) { Ico.X(tint = Tok.ink) }
+        }
+        // 任务总览：设置钮随 R18 模式提升到浮层（吸顶态由 StickyTopBar 接管，二者按同一阈值互斥）。
+        Route.Tasks -> if (!compact) {
+            Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.size(Tok.btnSize))
+                CircleBtn(
+                    onClick = { st.push(Route.Settings) },
+                    mod = Modifier.a11y(R.string.tasks_settings_desc),
+                ) { Ico.User() }
+            }
+        }
+        // 添加活动：关闭钮 / 标题 / 保存钮提升到浮层（R21-C），采样外壳录制层，不再需要屏内录制层。
+        Route.ActivityAdd -> Row(
+            Modifier.fillMaxWidth().statusBarsPadding()
+                .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleBtn(
+                onClick = { if (bridge.addDirty.value) bridge.discardAsked.value = true else st.pop() },
+                desc = stringResource(R.string.common_close),
+            ) { Ico.X(tint = Tok.ink) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(R.string.act_add_page_title),
+                    fontSize = Tok.h2,
+                    fontWeight = Tok.w700,
+                    color = Tok.ink,
+                )
+            }
+            SaveCheckBtn(onClick = {
+                st.addManualRecord(bridge.addKind.value, bridge.addStartMs.value, bridge.addEndMs.value)
+                st.pop()
+            })
         }
         else -> Unit
     }

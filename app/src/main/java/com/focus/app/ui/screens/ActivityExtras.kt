@@ -71,9 +71,9 @@ import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
+import com.focus.app.core.MonthExtra
 import com.focus.app.core.Motion
 import com.focus.app.core.NotoSc
-import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Summary
 import com.focus.app.core.Tok
@@ -334,24 +334,12 @@ private fun cleanupOldShareImages(ctx: Context) {
 
 // ============================== 年度概览 ==============================
 
-/** 月度补充统计：时段数与活跃天数（core 未按月聚合这两项，由 records 现算；分钟数仍取 [AppState.yearMonths]）。 */
-internal data class MonthExtra(val sessions: Int, val activeDays: Int)
-
-internal fun monthExtras(st: AppState, year: Int): List<MonthExtra> {
-    val zone = st.clock.zone()
-    val sessions = IntArray(12)
-    val days = Array(12) { mutableSetOf<String>() }
-    st.records.forEach { r ->
-        if (r.kind != Record.KIND_FOCUS) return@forEach
-        val d = Repo.recordDate(r, zone)
-        if (d.substring(0, 4).toIntOrNull() != year) return@forEach
-        val m = d.substring(5, 7).toIntOrNull() ?: return@forEach
-        if (m !in 1..12) return@forEach
-        sessions[m - 1] += 1
-        days[m - 1].add(d)
-    }
-    return (0..11).map { MonthExtra(sessions[it], days[it].size) }
-}
+/**
+ * 月度补充统计委托：时段数 / 活跃天数聚合已下沉 core（[Repo.monthExtras] / ActivityRepository.monthExtras），
+ * 屏幕只读取结果；本签名保留以兼容既有调用与测试。分钟数仍取 [AppState.yearMonths]。
+ */
+internal fun monthExtras(st: AppState, year: Int): List<MonthExtra> =
+    st.monthExtras(year)
 
 /** 年度概览整页：12 个月行，点击展开当月 Focus 时段 / 专注时间；数据全部来自 core 聚合与 records。 */
 @Composable

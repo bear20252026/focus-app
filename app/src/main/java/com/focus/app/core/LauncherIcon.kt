@@ -17,9 +17,10 @@ import java.io.StringWriter
  * Manifest 中三个 alias：`Launcher1/2/3`，targetActivity 均为 `.MainActivity`；
  * 同一时刻只启用一个，其余两个禁用。下标 0/1/2 与引导页三枚候选一一对应。
  *
- * 切换安全模型（本类的硬不变量，由 [planSwitch] 的单测锁定）：
- *  - 先启用目标，回读确认后，再延迟禁用旧入口；任何时刻处于启用状态的 alias ≥ 1，
- *    绝不出现「零启用」中间窗口（旧实现先禁用旧入口会把当前任务入口抽掉，导致首切闪退）。
+ * 硬不变量（由 [planSwitch] / [effectiveEnabled] 的单测锁定）：
+ *  - 切换完成后**恰好只有 1 个 alias 生效**，不留到下次冷启动对账；
+ *  - 执行过程中任一步前缀的启用数 ≥ 1，绝不出现「零启用」中间窗口；
+ *  - 目标已生效且其余全部禁用时，[apply] 幂等返回，不发任何组件命令。
  */
 object LauncherIcon {
     const val COUNT = 3
@@ -29,6 +30,12 @@ object LauncherIcon {
 
     /** 一次切换计划中的单步：[index] 为 alias 下标，[enabled] 为目标状态。 */
     data class SwitchStep(val index: Int, val enabled: Boolean)
+
+    /**
+     * Manifest `android:enabled` 默认值：只有 Launcher1（下标 0）为 true，
+     * Launcher2/3（下标 1/2）为 false。组件处于 STATE_DEFAULT 时回退到这张表。
+     */
+    private val manifestDefaultEnabled = booleanArrayOf(true, false, false)
 
     /** 下标（含越界归一化）→ alias 简单类名，与 Manifest 的 android:name 对齐。 */
     fun aliasClassName(index: Int): String =
@@ -44,126 +51,170 @@ object LauncherIcon {
         ComponentName(context, aliasFqcn(context, index))
 
     /**
-     * 纯函数（无 Android 依赖，可直接单测）：计算从 [current] 切到 [target] 的步骤序列。
+     * 纯函数（无 Android 依赖，可直接单测）：根据组件设置状态与 Manifest 默认值判定是否生效。
+     *
+     *  - [PackageManager.COMPONENT_ENABLED_STATE_ENABLED] → 生效；
+     *  - [PackageManager.COMPONENT_ENABLED_STATE_DISABLED] /
+     *    [PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER] /
+     *    [PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED] → 不生效；
+     *  - [PackageManager.COMPONENT_ENABLED_STATE_DEFAULT] → 按 Manifest `android:enabled`
+     *    （即 [manifestDefault]）回退；未知状态同样回退默认值。
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun effectiveEnabled(index: Int, settingState: Int, manifestDefault: Boolean): Boolean =
+        when (settingState) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED -> false
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> manifestDefault
+            else -> manifestDefault
+        }
+
+    /** 下标对应的 Manifest 默认 enabled 值（仅测试 / 诊断用）。 */
+    fun manifestDefaultEnabled(index: Int): Boolean =
+        manifestDefaultEnabled[index.coerceIn(0, COUNT - 1)]
+
+    /**
+     * 读取系统当前实际生效的 alias 下标集合。
+     * 单个组件查询异常时按 STATE_DEFAULT 处理，不抛异常向上传。
+     */
+    fun readEffectiveSet(context: Context): Set<Int> {
+        val pm = context.packageManager
+        val out = mutableSetOf<Int>()
+        repeat(COUNT) { i ->
+            val state = runCatching {
+                pm.getComponentEnabledSetting(aliasComponent(context, i))
+            }.getOrNull() ?: PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            if (effectiveEnabled(i, state, manifestDefaultEnabled[i])) out.add(i)
+        }
+        return out
+    }
+
+    /** 若当前恰好只有一个 alias 生效，返回其下标；零个或多个生效时返回 null。 */
+    fun effectiveSelectedIndex(context: Context): Int? {
+        val set = readEffectiveSet(context)
+        return if (set.size == 1) set.first() else null
+    }
+
+    /**
+     * 纯函数（无 Android 依赖，可直接单测）：计算从 [effective]（当前实际生效集合）
+     * 切到 [target] 的步骤序列。
      *
      * 三条必须成立的断言：
      *  ① 非空结果的第一步必定是 [SwitchStep(target, enabled = true)]——先启用目标，绝不先禁用；
      *  ② 任意前缀执行后，处于启用状态的 alias 数量 ≥ 1（任何时刻都不出现零启用）；
-     *  ③ `current == target` 时返回 [emptyList]（幂等，什么都不做）。
+     *  ③ [effective] 已恰好等于 `{target}` 时返回 [emptyList]（幂等，什么都不做）。
+     *
+     * 兼容旧版遗留：[effective] 可能含多个显式 ENABLED 的别名（旧版双启用），
+     * 计划会把多余者在目标启用后逐个禁用，最终集合恰为 `{target}`。
      */
-    fun planSwitch(current: Int, target: Int): List<SwitchStep> {
-        val c = current.coerceIn(0, COUNT - 1)
+    fun planSwitch(effective: Set<Int>, target: Int): List<SwitchStep> {
         val t = target.coerceIn(0, COUNT - 1)
-        if (c == t) return emptyList()
-        val others = (0 until COUNT)
-            .filter { it != t }
-            // 旧入口排到最后禁用：目标启用后的共存期内，旧入口尽量晚下线。
-            .sortedWith(compareBy({ it == c }, { it }))
+        val eff = effective.filter { it in 0 until COUNT }.toSet()
+        if (eff == setOf(t)) return emptyList()
+        val others = (0 until COUNT).filter { it != t }.sorted()
         return listOf(SwitchStep(t, true)) + others.map { SwitchStep(it, false) }
     }
 
-    /** 读取系统当前处于 ENABLED 的 alias 下标；零个启用、查询异常或越界时返回 null。 */
-    fun enabledAliasIndex(context: Context): Int? {
-        val pm = context.packageManager
-        repeat(COUNT) { i ->
-            val state = runCatching {
-                pm.getComponentEnabledSetting(aliasComponent(context, i))
-            }.getOrNull() ?: return null
-            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return i
-        }
-        return null
-    }
-
-    /**
-     * 切换到下标 [index] 对应的 alias（同名公开入口，内部按 [planSwitch] 执行）。
-     *
-     *  - 幂等：先用 [PackageManager.getComponentEnabledSetting] 读当前真实状态，
-     *    已等于目标则直接 return，不发任何命令；
-     *  - 顺序：先 enable(target) → 回读确认已 enabled（未确认不进入禁用阶段）→
-     *    `delay(800)` 双入口共存 → 再逐个 disable 其余；
-     *  - 线程：整个序列跑在 [Dispatchers.IO]；
-     *  - 全程 [runCatching] 兜底，异常写入 [CrashLog] 的 last.txt，不向外抛。
-     */
-    /** 切换过程的持久化：已选下标 + 待下线的旧入口下标。用独立 prefs，避免依赖 Store 生命周期。 */
+    /** 切换过程的持久化：已选下标。用独立 prefs，避免依赖 Store 生命周期。 */
     private const val PREFS = "icon_switch"
     private const val KEY_SELECTED = "selected"
+
+    /** 历史遗留：旧版用于记下待下线的旧入口；现仅作日志兜底，不再作为对账依据。 */
     private const val KEY_STALE = "stale"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** 强制只保留 [target] 生效：先显式 ENABLED 目标，再把其余别名全部显式 DISABLED。
+     *  原本是 DEFAULT 的 Launcher1 也必须显式设 DISABLED，才能盖过 Manifest 默认值。 */
+    private fun forceOnlyTarget(ctx: Context, target: Int) {
+        val pm = ctx.packageManager
+        val flags = PackageManager.DONT_KILL_APP
+        pm.setComponentEnabledSetting(
+            aliasComponent(ctx, target),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            flags,
+        )
+        (0 until COUNT).filter { it != target }.forEach { i ->
+            pm.setComponentEnabledSetting(
+                aliasComponent(ctx, i),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                flags,
+            )
+        }
+    }
+
     /**
      * 切换到下标 [index] 对应的 alias。
      *
-     * **只做「新增」，不做「删除」**：前台运行期间永远不禁用当前 alias。
-     * 原因（真机已复现两次）：禁用承载当前任务的 launcher 组件会被系统直接回收任务，
-     * 表现为「一切换图标就闪退」，`DONT_KILL_APP` 在 OEM（小米）上并不拦得住。
+     * 序列：
+     *  ① 读取当前生效集合；若已恰好只有目标生效 → 幂等返回；
+     *  ② 先 `ENABLED(target, DONT_KILL_APP)`；
+     *  ③ 立即把所有其它 alias 显式 `DISABLED`（含 Manifest DEFAULT 的 Launcher1）；
+     *  ④ 回读确认「target 生效 && 其余都不生效」；不满足则短 delay(300) 后重试一轮，
+     *     仍失败则记录异常——**不等待下次冷启动**；
+     *  ⑤ 持久化 selected 下标。
      *
-     * 因此切换分两步：
-     *  1. 现场：enable(target) + 回读确认，记住 stale=旧入口；两个入口短暂共存；
-     *  2. 下次冷启动：由 [reconcile] 判断当前运行的入口已不是 stale 时，安全禁用 stale。
+     * 全程 [runCatching] 兜底，异常写入 [CrashLog] 的 last.txt，不向外抛。
      */
     fun apply(context: Context, index: Int) {
         val appCtx = context.applicationContext ?: context
         ioScope.launch {
             runCatching {
                 val target = index.coerceIn(0, COUNT - 1)
-                val pm = appCtx.packageManager
-                val current = enabledAliasIndex(appCtx)
                 prefs(appCtx).edit().putInt(KEY_SELECTED, target).apply()
 
-                if (current == target) return@launch
+                val effective = readEffectiveSet(appCtx)
+                if (effective == setOf(target)) return@launch
 
-                val cn = aliasComponent(appCtx, target)
-                pm.setComponentEnabledSetting(
-                    cn,
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
-                // 回读确认；未确认则不改 stale，避免下次误删。
-                var confirmed = false
-                repeat(3) {
-                    val state = runCatching { pm.getComponentEnabledSetting(cn) }.getOrNull()
-                    if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) confirmed = true
-                    if (!confirmed) delay(100)
+                val steps = planSwitch(effective, target)
+                val pm = appCtx.packageManager
+                val flags = PackageManager.DONT_KILL_APP
+                steps.forEach { step ->
+                    val state = if (step.enabled) {
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    } else {
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    }
+                    pm.setComponentEnabledSetting(aliasComponent(appCtx, step.index), state, flags)
                 }
-                if (!confirmed) {
-                    recordFailure(appCtx, IllegalStateException("alias $target enable 未回读确认"))
-                    return@launch
+
+                // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
+                var verified = readEffectiveSet(appCtx) == setOf(target)
+                if (!verified) {
+                    delay(300)
+                    forceOnlyTarget(appCtx, target)
+                    verified = readEffectiveSet(appCtx) == setOf(target)
                 }
-                if (current != null) {
-                    prefs(appCtx).edit().putInt(KEY_STALE, current).apply()
+                if (!verified) {
+                    val after = readEffectiveSet(appCtx)
+                    recordFailure(
+                        appCtx,
+                        IllegalStateException("alias $target 切换后生效集合=$after，期望仅 {$target}"),
+                    )
                 }
             }.onFailure { recordFailure(appCtx, it) }
         }
     }
 
     /**
-     * 冷启动对账：仅当**当前进程不是由旧入口启动**时，才把旧 alias 禁用掉（此时禁用不会回收本任务）。
-     *
-     * 三入口共存只维持到下一次启动；用户从新图标进一次，旧图标就消失。
-     * 若用户仍从旧图标进入（running == stale），本函数什么都不做——绝不自杀。
+     * 冷启动对账：把所有非 selected 的 alias 强制 DISABLED（显式覆盖 Manifest DEFAULT），
+     * 不依赖 KEY_STALE。旧版遗留的双启用 / 多启用入口在本次冷启动即被全部关掉。
      */
     fun reconcile(activity: android.app.Activity) {
         val p = prefs(activity)
-        val stale = p.getInt(KEY_STALE, -1)
-        if (stale < 0) return
-        val running = activity.componentName?.className ?: return
-        if (running == aliasFqcn(activity, stale)) return // 正跑在旧入口上，不能禁用自己
+        val stored = p.getInt(KEY_SELECTED, -1)
+        val effective = readEffectiveSet(activity)
+        val selected = when {
+            stored in 0 until COUNT -> stored
+            effective.size == 1 -> effective.first()
+            else -> 0
+        }.coerceIn(0, COUNT - 1)
 
-        val selected = p.getInt(KEY_SELECTED, enabledAliasIndex(activity) ?: 0).coerceIn(0, COUNT - 1)
-        val pm = activity.packageManager
         runCatching {
-            // 只下线 stale 这一个入口；其余一律不动，绝不碰当前进程所在入口。
-            pm.setComponentEnabledSetting(
-                aliasComponent(activity, selected),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-            pm.setComponentEnabledSetting(
-                aliasComponent(activity, stale),
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP,
-            )
+            forceOnlyTarget(activity, selected)
+            // 历史 stale 键清理；保留常量仅作日志兜底。
             p.edit().remove(KEY_STALE).apply()
         }.onFailure { recordFailure(activity, it) }
     }

@@ -89,6 +89,9 @@ data class Summary(
 /** 单日聚合桶：ISO 日期 + 当日 focus 时段数（柱图按日取数，不写死任何计数）。 */
 data class DayBucket(val iso: String, val count: Int)
 
+/** 月度补充统计：时段数 + 活跃天数（分钟数由 [Repo.yearMonths] 聚合）。 */
+data class MonthExtra(val sessions: Int, val activeDays: Int)
+
 /** 时间轴胶囊：top/height 为原型几何比例，数值由真实记录算出。 */
 data class TimelineSegment(
     val startMin: Int,
@@ -141,6 +144,12 @@ object Repo {
     /** 每日目标默认值（原型固定 3）。这是可配置项，不是统计结果。 */
     const val GOAL_DEFAULT: Int = 3
 
+    /** 单条记录合法时长上界：24h。超出视为损坏 / 越界数据，聚合时剔除，不污染统计。 */
+    const val RECORD_MAX_SEC: Int = 24 * 60 * 60
+
+    /** 记录时长是否可信：sec ∈ [1, 24h]；负时长 / 超长记录不进入任何统计口径。 */
+    fun plausible(r: Record): Boolean = r.sec in 1..RECORD_MAX_SEC
+
     /** 存储 schema 版本号：v3 = JSON 数组对象；读到旧 v1/v2 `|` 文本按字段数校验迁移，不丢数据。 */
     const val SCHEMA_VERSION: String = "3"
 
@@ -154,7 +163,11 @@ object Repo {
     fun weekBarHeight(value: Int, max: Int): Float =
         maxOf(4f, value.toFloat() / max.coerceAtLeast(1) * 88f)
 
-    /** 记录所属 ISO 日期（由 startMs 按时钟时区推导）。 */
+    /**
+     * 记录所属 ISO 日期（由 startMs 按时钟时区推导）。
+     * 已知边界（DEFERRED，未在本机验证）：DST 切换日的墙钟偏移按 [Clock] 时区日历实例折算；
+     * 跨午夜记录归起始当天，时间轴未截断到当日；与既有记录的区间重叠未做检测（需产品口径）。
+     */
     fun recordDate(r: Record, zone: ZoneId): String =
         isoDate(calendarOf(r.startMs, zone))
 
@@ -197,13 +210,15 @@ object Repo {
         }
     }
 
-    /** 区间内的 focus 记录。 */
+    /** 区间内的 focus 记录；不可信时长（负 / 超 24h）在统计口径外剔除。 */
     private fun focusRecords(
         records: List<Record>,
         range: DateRange,
         today: String,
         zone: ZoneId,
-    ): List<Record> = records.filter { it.kind == Record.KIND_FOCUS && inRange(it, range, today, zone) }
+    ): List<Record> = records.filter {
+        it.kind == Record.KIND_FOCUS && plausible(it) && inRange(it, range, today, zone)
+    }
 
     /** 区间内的专注分钟数（仅 focus）。 */
     fun minutes(records: List<Record>, range: DateRange, today: String, zone: ZoneId): Int =
@@ -225,10 +240,10 @@ object Repo {
         return Stats(focus.size, sec / 60, sec)
     }
 
-    /** 按 kind 汇总；[predicate] 为区间 / 当日过滤条件，屏幕侧不得自行 filter 拼数。 */
+    /** 按 kind 汇总；[predicate] 为区间 / 当日过滤条件，屏幕侧不得自行 filter 拼数；不可信时长剔除。 */
     fun summarize(records: List<Record>, predicate: (Record) -> Boolean): Summary {
         val by = HashMap<String, KindStat>()
-        records.filter(predicate).forEach { r ->
+        records.filter { plausible(it) && predicate(it) }.forEach { r ->
             val cur = by[r.kind] ?: KindStat(0, 0)
             by[r.kind] = KindStat(cur.count + 1, cur.sec + r.sec)
         }
@@ -239,12 +254,61 @@ object Repo {
         )
     }
 
-    /** 近 7 天时段数，下标 0 = 今天，1 = 昨天……由真实记录按日聚合。口径与 rangeStats/sessions 对齐：仅统计 focus。 */
+    /**
+     * 本周锚点日期（ISO）：最近一个星期几等于 [weekStart] 的日期。
+     * [weekStart] 语义与设置项一致：0 = 周日 … 6 = 周六；映射到 Calendar 周日=1 … 周六=7。
+     * 未传偏好的滚动区间调用不受影响。
+     */
+    fun weekAnchorIso(today: String, weekStart: Int, zone: ZoneId): String {
+        val cal = calendarOf(isoToMs(today, zone), zone)
+        val todayDow = cal.get(Calendar.DAY_OF_WEEK)
+        val targetDow = (weekStart.coerceIn(0, 6) % 7) + 1
+        val back = ((todayDow - targetDow) % 7 + 7) % 7
+        return shiftDay(today, -back, zone)
+    }
+
+    /** 近 7 天时段数，下标 0 = 今天，1 = 昨天……由真实记录按日聚合。口径与 rangeStats/sessions 对齐：仅统计 focus；滚动窗口，不随周起始日对齐。 */
     fun weekBars(records: List<Record>, today: String, zone: ZoneId): List<Int> =
         (0..6).map { offset ->
             val day = shiftDay(today, -offset, zone)
-            records.count { it.kind == Record.KIND_FOCUS && recordDate(it, zone) == day }
+            records.count { it.kind == Record.KIND_FOCUS && plausible(it) && recordDate(it, zone) == day }
         }
+
+    /**
+     * 按周起始日对齐的本周 7 根柱：下标 0 = 本周锚点日（[weekStart] 指定的星期几），依次到今天所在周末。
+     * 与滚动 [weekBars] 并存；现有活动页柱图仍走滚动口径，本方法供周起始偏好接线使用。
+     */
+    fun alignedWeekBars(
+        records: List<Record>,
+        today: String,
+        zone: ZoneId,
+        weekStart: Int,
+    ): List<DayBucket> {
+        val anchor = weekAnchorIso(today, weekStart, zone)
+        val byDay = records
+            .filter { it.kind == Record.KIND_FOCUS && plausible(it) }
+            .groupingBy { recordDate(it, zone) }
+            .eachCount()
+        return (0..6).map { offset ->
+            val day = shiftDay(anchor, offset, zone)
+            DayBucket(day, if (day > today) 0 else byDay[day] ?: 0)
+        }
+    }
+
+    /** 月度补充统计：每月 focus 时段数 + 活跃天数；分钟数仍由 [yearMonths] 聚合。纯函数，不读时钟。 */
+    fun monthExtras(records: List<Record>, year: Int, zone: ZoneId): List<MonthExtra> {
+        val sessions = IntArray(12)
+        val days = Array(12) { mutableSetOf<String>() }
+        records.filter { it.kind == Record.KIND_FOCUS && plausible(it) }.forEach { r ->
+            val d = recordDate(r, zone)
+            if (d.substring(0, 4).toIntOrNull() != year) return@forEach
+            val m = d.substring(5, 7).toIntOrNull() ?: return@forEach
+            if (m !in 1..12) return@forEach
+            sessions[m - 1] += 1
+            days[m - 1].add(d)
+        }
+        return (0..11).map { MonthExtra(sessions[it], days[it].size) }
+    }
 
     /** 当月天数（按 today 的 yyyy-MM 推导；跨年 / 闰月由日历实例给出，不写死 30/31）。 */
     fun daysInMonth(today: String): Int {

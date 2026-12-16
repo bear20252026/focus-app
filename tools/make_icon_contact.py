@@ -14,7 +14,7 @@ def main():
     if not PROTO.exists():
         raise SystemExit(f"缺少原型图: {PROTO}（先跑 python3 tools/proto_icons.py）")
     if not IMPL.exists():
-        raise SystemExit(f"缺少实现图: {IMPL}（先跑 tools/shot.sh --tests com.focus.app.shot.ShotsFoundation）")
+        raise SystemExit(f"缺少实现图: {IMPL}（先跑 tools/shots.sh 出图并落到 docs/shots/impl/）")
     a, b = Image.open(PROTO).convert("RGB"), Image.open(IMPL).convert("RGB")
     h = max(a.height, b.height)
     if a.height != h:

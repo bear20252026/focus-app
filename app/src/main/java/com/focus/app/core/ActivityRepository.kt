@@ -17,11 +17,15 @@ class ActivityRepository(
     private val clock: Clock = SystemClock,
     initial: Persisted? = null,
 ) {
-    val records = mutableStateListOf<Record>()
+    /** 内部可变列表；对外只读视图见 [records]，写操作一律走本仓库方法。 */
+    private val _records = mutableStateListOf<Record>()
+
+    /** 对外只读视图：引用同一状态列表（保留 Compose 订阅），静态类型为 [List]，外部不可经此句柄 add/remove。 */
+    val records: List<Record> get() = _records
 
     init {
         if (initial != null) {
-            records.addAll(initial.records)
+            _records.addAll(initial.records)
         } else {
             restoreRecords()
         }
@@ -54,7 +58,7 @@ class ActivityRepository(
     }
 
     private fun persistRecords() {
-        store.putString("records", codec.encodeArray(records.map(::recordToObj)))
+        store.putString("records", codec.encodeArray(_records.map(::recordToObj)))
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
 
@@ -62,12 +66,12 @@ class ActivityRepository(
         val raw = store.getString("records") ?: return
         val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
         if (v3 != null) {
-            v3.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { records.add(it) } }
+            v3.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { _records.add(it) } }
             return
         }
         // 旧 v1/v2：逐行 `|` 分隔迁移；坏行跳过并记日志，好行保留，整包不清空。
         val zone = clock.zone()
-        records.addAll(decodeLinesLenient(raw) { line, i -> decodeLegacyRecord(line, zone, i) })
+        _records.addAll(decodeLinesLenient(raw) { line, i -> decodeLegacyRecord(line, zone, i) })
         persistRecords()
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
@@ -103,7 +107,7 @@ class ActivityRepository(
     // ---------- 变更 ----------
     /** 新增专注记录并即时持久化；统计由记录列表现算。 */
     fun addRecord(r: Record) {
-        records.add(r)
+        _records.add(r)
         persistRecords()
     }
 
@@ -149,38 +153,49 @@ class ActivityRepository(
     }
 
     // ---------- 统计查询（全部由 records 现算，无写死计数） ----------
-    val stats: Stats get() = Repo.rangeStats(records, DateRange.ALL, today, clock.zone())
+    val stats: Stats get() = Repo.rangeStats(_records, DateRange.ALL, today, clock.zone())
 
     /** 今日时段数。 */
-    fun segmentsToday(): Int = Repo.sessions(records, DateRange.TODAY, today, clock.zone())
+    fun segmentsToday(): Int = Repo.sessions(_records, DateRange.TODAY, today, clock.zone())
 
     /** 指定区间的专注分钟。 */
-    fun minutes(range: DateRange): Int = Repo.minutes(records, range, today, clock.zone())
+    fun minutes(range: DateRange): Int = Repo.minutes(_records, range, today, clock.zone())
 
-    /** 近 7 天时段数，下标 0 = 今天；供柱图读取。 */
-    fun weekBars(): List<Int> = Repo.weekBars(records, today, clock.zone())
+    /** 近 7 天时段数，下标 0 = 今天；供柱图读取（滚动窗口口径）。 */
+    fun weekBars(): List<Int> = Repo.weekBars(_records, today, clock.zone())
     val week: List<Int> get() = weekBars()
 
+    /**
+     * 按周起始日对齐的本周 7 根柱：周起始日取自设置仓库同一 Store 键 `weekStart`（0=周日 … 6=周六）。
+     * 现有活动页柱图仍走滚动口径 [weekBars]；本入口供周起始偏好接线使用。
+     */
+    fun alignedWeekBars(): List<DayBucket> =
+        Repo.alignedWeekBars(_records, today, clock.zone(), store.getInt("weekStart", 0))
+
     /** 今日时间轴胶囊。 */
-    fun timelineToday(): List<TimelineSegment> = Repo.timelineToday(records, today, clock.zone())
+    fun timelineToday(): List<TimelineSegment> = Repo.timelineToday(_records, today, clock.zone())
 
     /** 指定年度 12 个月的专注分钟合计。 */
-    fun yearMonths(year: Int): List<Int> = Repo.yearMonths(records, year, clock.zone())
+    fun yearMonths(year: Int): List<Int> = Repo.yearMonths(_records, year, clock.zone())
+
+    /** 月度补充统计：每月 focus 时段数 + 活跃天数；分钟数仍由 [yearMonths] 聚合。 */
+    fun monthExtras(year: Int): List<MonthExtra> =
+        Repo.monthExtras(_records, year, clock.zone())
 
     /** 指定区间汇总（focus / short / long / reading 分类）。 */
     fun rangeSummary(range: DateRange): Summary =
-        Repo.summarize(records) { Repo.inRange(it, range, today, clock.zone()) }
+        Repo.summarize(_records) { Repo.inRange(it, range, today, clock.zone()) }
 
     /** 指定单日汇总。 */
     fun summaryOf(day: DayInfo): Summary =
-        Repo.summarize(records) { Repo.recordDate(it, clock.zone()) == day.iso }
+        Repo.summarize(_records) { Repo.recordDate(it, clock.zone()) == day.iso }
 
     /** 指定区间统计（仅 focus，兼容旧入口）。 */
-    fun rangeStats(range: DateRange): Stats = Repo.rangeStats(records, range, today, clock.zone())
+    fun rangeStats(range: DateRange): Stats = Repo.rangeStats(_records, range, today, clock.zone())
 
     /** 区间按日聚合桶（WEEK 7 / LAST_10 10 / MONTH 当月天数），供柱图读取。 */
     fun dailyBuckets(range: DateRange): List<DayBucket> =
-        Repo.dailyBuckets(records, range, today, clock.zone())
+        Repo.dailyBuckets(_records, range, today, clock.zone())
 
     /** 区间起始 ISO 日期（区间文案用）。 */
     fun rangeStartIso(range: DateRange): String =

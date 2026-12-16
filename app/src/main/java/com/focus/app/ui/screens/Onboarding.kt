@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,11 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -289,30 +290,14 @@ private fun RowScope.IconCard(
     ) { content() }
 }
 
-/** 候选图标本体（卡内正圆）：0 渐变文字标 / 1 白底文字标 / 2 渐变 Lamp。 */
+/** 候选图标本体（卡内正圆）：直接渲染对应 launcher mipmap，与桌面实际图标一致。 */
 @Composable
 private fun AppIcon(kind: Int) {
-    val palette = LocalPalette.current
-    val white = kind == 1
-    Box(
-        Modifier.size(76.dp).clip(CircleShape)
-            .then(
-                if (white) Modifier.background(Tok.card)
-                else Modifier.background(Brush.linearGradient(listOf(palette.accent, palette.accentDark))),
-            )
-            .then(if (white) Modifier.border(1.dp, Tok.stroke, CircleShape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (kind == 2) {
-            Ico.Lamp(size = 30.dp, tint = palette.onAccent)
-        } else {
-            Text(
-                stringResource(R.string.onb_app_icon_label),
-                fontSize = 15.sp, fontWeight = Tok.w800,
-                color = if (white) palette.accent else palette.onAccent,
-            )
-        }
-    }
+    Image(
+        painter = painterResource(launcherIconRes(kind)),
+        contentDescription = null,
+        modifier = Modifier.size(76.dp).clip(CircleShape),
+    )
 }
 
 /** 步骤 2：完成态，落 Dashboard（tab 语义）。 */

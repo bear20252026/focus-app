@@ -196,6 +196,53 @@ class RouteExitMatrixTest {
     }
 
     // ------------------------------------------------------------------
+    // 3b. 活动弹层单一来源（R21-C · #11）：bridge 注册后 actSheet 只存 UiBridge 一份
+    // ------------------------------------------------------------------
+
+    /**
+     * bridge 注册后：`st.openActSheet` 写入 bridge 唯一实例，`st.actSheet` 与
+     * `bridge.actSheet.value` 同源；`hasOverlay()` / `canGoBack()` 同时为真，
+     * `dismissTopmost()` 收起后三者一致归假。
+     */
+    @Test
+    fun actSheet_bridgeRegistered_singleSource_hasOverlayAndDismissConsistent() {
+        val st = state()
+        val bridge = UiBridge()
+        st.overlayBridge = bridge
+
+        assertFalse(st.canGoBack())
+        assertFalse(bridge.hasOverlay())
+
+        st.openActSheet(ActSheet.ADD)
+        assertTrue("bridge 注册后活动弹层应计入可返回", st.canGoBack())
+        assertTrue("bridge.hasOverlay 应随 actSheet 为真", bridge.hasOverlay())
+        assertEquals(ActSheet.ADD, st.actSheet)
+        assertEquals(ActSheet.ADD, bridge.actSheet.value)
+
+        // 统一收起链：actSheet 在最外层，dismissTopmost 先收它。
+        assertTrue(bridge.dismissTopmost())
+        assertEquals(ActSheet.NONE, st.actSheet)
+        assertEquals(ActSheet.NONE, bridge.actSheet.value)
+        assertFalse(bridge.hasOverlay())
+        assertFalse("弹层全关后应放行系统返回", st.canGoBack())
+    }
+
+    /** bridge 未注册（纯测试 / 预览）：本地兜底字段不崩，开 / 关与可返回判定一致。 */
+    @Test
+    fun actSheet_bridgeUnregistered_fallbackDoesNotCrash() {
+        val st = state()
+        assertNull(st.overlayBridge)
+
+        st.openActSheet(ActSheet.SHARE)
+        assertTrue("兜底路径打开活动弹层应计入可返回", st.canGoBack())
+        assertEquals(ActSheet.SHARE, st.actSheet)
+
+        st.closeActSheet()
+        assertEquals(ActSheet.NONE, st.actSheet)
+        assertFalse(st.canGoBack())
+    }
+
+    // ------------------------------------------------------------------
     // 4. 外壳桥接浮层：dismissTopmost 按层级收起，顺序锁定
     //    丢弃确认 → 类型菜单 / 滚轮 → 详情 sheet → 设置 sheet → 任务气泡
     // ------------------------------------------------------------------

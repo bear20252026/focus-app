@@ -7,7 +7,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, 'r18/**', 'r20/**' ]
+    branches: [ main, 'r18/**', 'r20/**', 'r21/**', 'r22/**', 'integrate/**' ]
   pull_request:
     branches: [ main ]
 
@@ -55,6 +55,16 @@ jobs:
           if-no-files-found: warn
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Print APK certificate SHA-256
+        run: |
+          APK="$(find app/build/outputs/apk/debug -name '*.apk' | head -1)"
+          echo "APK=$APK"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APKSIGNER="$(ls -d "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+          echo "apksigner=$APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
+          echo "--- SHA-256 digest ---"
+          grep -i "SHA-256" /tmp/certs.txt || true
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@v4

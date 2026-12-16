@@ -47,6 +47,7 @@ class FileStore(context: Context) : Store {
     private fun fileOf(key: String): File = File(dir, key)
     private fun backupOf(key: String): File = File(dir, "$key.bak")
 
+    @Synchronized
     override fun getString(key: String): String? {
         val f = fileOf(key)
         if (f.exists()) {
@@ -60,6 +61,7 @@ class FileStore(context: Context) : Store {
         return prefs.getString(key, null)
     }
 
+    @Synchronized
     override fun putString(key: String, value: String) {
         val target = fileOf(key)
         val tmp = File(dir, "$key.tmp")

@@ -45,11 +45,20 @@ class AppViewModel(
  * 返回拦截链经这一个接口读浮层态，避免在 core 内再写一份 shell 枚举。
  */
 interface OverlayBridge {
-    /** 是否存在任一已展开的浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿）。 */
+    /** 是否存在任一已展开的浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿 / 活动弹层）。 */
     fun hasOverlay(): Boolean
 
     /** 按层级收起当前最外层浮层；true 表示有浮层被收起，false 表示无可收浮层。 */
     fun dismissTopmost(): Boolean
+
+    /** 活动弹层（添加 / 分享）；[ActSheet.NONE] 表示关闭。 */
+    fun actSheet(): ActSheet
+
+    /** 打开活动弹层。 */
+    fun openActSheet(sheet: ActSheet)
+
+    /** 关闭活动弹层。 */
+    fun closeActSheet()
 }
 
 /**
@@ -167,9 +176,13 @@ class AppState(
     fun taskById(id: String): Task? = vm.tasks.taskById(id)
     fun count(kind: TaskKind): Int = vm.tasks.count(kind)
     fun filter(kind: TaskKind): List<Task> = vm.tasks.filter(kind)
+    /** #9：按类型过滤 + 排序整链下沉仓库，UI 只读结果。 */
+    fun sortedFor(kind: TaskKind): List<Task> = vm.tasks.sortedFor(kind, sortFor(kind))
 
     // ---------- 活动记录 / 统计转发 ----------
     fun addRecord(r: Record) = vm.activities.addRecord(r)
+    /** #9：月度时段数/活跃天数归并下沉仓库。 */
+    fun monthExtras(year: Int): List<MonthExtra> = vm.activities.monthExtras(year)
     fun addReadingActivity(label: String, minutes: Int) = vm.activities.addReadingActivity(label, minutes)
     fun addManualRecord(kind: String, startMs: Long, endMs: Long, taskId: String? = null) =
         vm.activities.addManualRecord(kind, startMs, endMs, taskId)
@@ -290,10 +303,16 @@ class AppState(
     fun markOnboarded() { store.putBoolean("onboarded", true) }
 
     // ---------- 活动页弹层（添加活动 / 分享活动） ----------
-    private val _actSheet = mutableStateOf(ActSheet.NONE)
-    val actSheet: ActSheet get() = _actSheet.value
-    fun openActSheet(s: ActSheet) { _actSheet.value = s }
-    fun closeActSheet() { _actSheet.value = ActSheet.NONE }
+    // 单一来源：bridge 注册后状态落在外壳 [OverlayBridge]（UiBridge）；core 不持重复 MutableState。
+    // bridge 未注册（纯业务 / 测试 / 预览场景）时退回本字段兜底，判定不被空指针打断。
+    private val _actSheetFallback = mutableStateOf(ActSheet.NONE)
+    val actSheet: ActSheet get() = overlayBridge?.actSheet() ?: _actSheetFallback.value
+    fun openActSheet(s: ActSheet) {
+        overlayBridge?.openActSheet(s) ?: run { _actSheetFallback.value = s }
+    }
+    fun closeActSheet() {
+        overlayBridge?.closeActSheet() ?: run { _actSheetFallback.value = ActSheet.NONE }
+    }
 
     // ---------- 业务态提示 ----------
     /**

@@ -153,6 +153,11 @@ class TimerController(
     private fun applyPhase(i: Int) {
         val p = phases()[i]
         _totalSec = p.min * 60
+        resetRuntime()
+    }
+
+    /** 相位运行态归零：累计暂停时长 / 运行锚点 / 运行标志复位并落库、刷新脉冲；不动 _totalSec。 */
+    private fun resetRuntime() {
         _elapsedBeforePauseMs = 0
         _runningSinceMs = null
         _running = false
@@ -185,7 +190,10 @@ class TimerController(
         persistTimer()
     }
 
-    /** 旧入口：focus <-> break 切换。 */
+    /**
+     * 旧入口：focus <-> break 切换。
+     * 运行态复位统一走 [resetRuntime]，与 [applyPhase] / [movePhase] 保持同一套字段语义，不再手工拼装。
+     */
     fun toggleMode() {
         if (timerMode == "focus") {
             movePhase(0)
@@ -193,11 +201,7 @@ class TimerController(
             val mins = tasks.taskById(_taskId)?.minutes ?: phases()[1].min
             _phaseIndex = 1
             _totalSec = mins * 60
-            _elapsedBeforePauseMs = 0
-            _runningSinceMs = null
-            _running = false
-            persistTimer()
-            syncReported()
+            resetRuntime()
         }
     }
 

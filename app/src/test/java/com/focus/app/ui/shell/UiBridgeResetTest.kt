@@ -1,5 +1,6 @@
 package com.focus.app.ui.shell
 
+import com.focus.app.core.ActSheet
 import com.focus.app.core.DeletedTask
 import com.focus.app.core.Record
 import com.focus.app.ui.screens.AddOverlay
@@ -32,6 +33,7 @@ class UiBridgeResetTest {
         bridge.addDirty.value = true
         bridge.addStartMs.value = 1_700_000_000_000L
         bridge.addEndMs.value = 1_700_000_900_000L
+        bridge.actSheet.value = ActSheet.ADD
         bridge.setSheet.value = SetSheet.Session
     }
 
@@ -57,6 +59,8 @@ class UiBridgeResetTest {
         assertFalse("脏标记必须复位", bridge.addDirty.value)
         assertEquals(0L, bridge.addStartMs.value)
         assertEquals(0L, bridge.addEndMs.value)
+        // 活动弹层（Activity / Share）
+        assertEquals(ActSheet.NONE, bridge.actSheet.value)
         // 设置（Settings）
         assertEquals(SetSheet.None, bridge.setSheet.value)
     }
@@ -90,6 +94,8 @@ class UiBridgeResetTest {
         assertFalse(bridge.addDirty.value)
         assertEquals(0L, bridge.addStartMs.value)
         assertEquals(0L, bridge.addEndMs.value)
+        // 活动弹层一态
+        assertEquals(ActSheet.NONE, bridge.actSheet.value)
         // 设置一态
         assertEquals(SetSheet.None, bridge.setSheet.value)
     }

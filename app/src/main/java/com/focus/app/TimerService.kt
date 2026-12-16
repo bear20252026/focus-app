@@ -13,9 +13,11 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.focus.app.core.AppState
-import com.focus.app.core.Repo
+import com.focus.app.core.NotifyBuilder
+import com.focus.app.core.NotificationSpec
 import com.focus.app.core.ServiceDecision
 import com.focus.app.core.ServiceDecisionKind
+import com.focus.app.core.ServicePolicy
 import com.focus.app.core.WarnLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +32,9 @@ import kotlinx.coroutines.launch
  * - 常驻通知显示当前相位 + 剩余时间；每 5 秒刷新一次（不做每秒自减，剩余仍由时间戳模型重算）；
  * - 相位到点发高优先级通知，渠道开启震动 + 默认提示音；
  * - 进程被系统回收后由 `START_STICKY` 重建，MainActivity 启动时按持久化状态恢复并重启服务。
+ *
+ * 节奏约束（双驱动口径）：UI 侧 `TimerDriver` 每 200ms 打一次时间戳脉冲只刷新前台面板；
+ * 本服务的 5 秒循环只负责常驻通知刷新与相位完成通知，两者不互相依赖、不叠加计时自减。
  */
 class TimerService : Service() {
 
@@ -43,7 +48,8 @@ class TimerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        val action = intent?.action
+        if (action == ACTION_STOP) {
             refreshJob?.cancel()
             stopSelf()
             return START_NOT_STICKY
@@ -56,9 +62,11 @@ class TimerService : Service() {
         // 顺序硬要求：被 startForegroundService 拉起后，必须在 5 秒内完成前台化，
         // 否则 API 31+ 抛 ForegroundServiceDidNotStartInTimeException；
         // 因此即便状态为空，也先用最小可用通知 startForeground，之后才判断是否停止。
-        startForegroundCompat(
-            if (st != null) buildStatusNotification(st) else buildPlaceholderNotification(),
-        )
+        if (ServicePolicy.shouldStartForeground(action)) {
+            startForegroundCompat(
+                buildNotification(if (st != null) statusSpec(st) else placeholderSpec()),
+            )
+        }
 
         if (decision.kind == ServiceDecisionKind.TICK && st != null) {
             lastPhase = st.timerPhase
@@ -84,23 +92,22 @@ class TimerService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIF_ID, notification, type)
+        // 部分 OEM / 后台限制下 startForeground 可能抛异常；兜底吞掉只记日志，不崩进程。
+        runCatching { ServiceCompat.startForeground(this, NOTIF_ID, notification, type) }
+            .onFailure { WarnLog.w(TAG, "startForeground failed: ${it.javaClass.simpleName}") }
     }
 
     /** 状态尚未就绪时的最小占位通知：保证前台化时通知内容可显示，不依赖 AppState。 */
-    private fun buildPlaceholderNotification(): Notification =
-        NotificationCompat.Builder(this, CHANNEL_STATUS)
-            .setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.timer_title))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .build()
+    private fun placeholderSpec(): NotificationSpec =
+        NotifyBuilder.placeholder(
+            title = getString(R.string.app_name),
+            text = getString(R.string.timer_title),
+        )
 
     private fun refresh() {
         val st = AppHolder.state ?: run { stopSelf(); return }
         st.pulse()
-        if (st.timerPhase != lastPhase) {
+        if (ServicePolicy.shouldPostFinish(lastPhase, st.timerPhase)) {
             postFinishNotification(st)
             lastPhase = st.timerPhase
         }
@@ -108,44 +115,58 @@ class TimerService : Service() {
             stopSelf()
             return
         }
-        notifyManager().notify(NOTIF_ID, buildStatusNotification(st))
+        notifyManager().notify(NOTIF_ID, buildNotification(statusSpec(st)))
     }
 
     // ---------- 通知构造 ----------
 
-    private fun buildStatusNotification(st: AppState): Notification {
+    private fun statusSpec(st: AppState): NotificationSpec {
         val kind = st.phaseKind(st.timerPhase)
-        val nextLabel = getString(phaseRes(st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)))
-        return NotificationCompat.Builder(this, CHANNEL_STATUS)
+        val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
+        return NotifyBuilder.status(
+            phaseLabel = getString(phaseRes(kind)),
+            nextLabel = getString(phaseRes(nextKind)),
+            nextTextTemplate = getString(R.string.timer_sub_next),
+            leftSec = st.timerLeftSec,
+        )
+    }
+
+    private fun finishSpec(st: AppState): NotificationSpec {
+        val kind = st.phaseKind(st.timerPhase)
+        val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
+        return NotifyBuilder.finish(
+            phaseLabel = getString(phaseRes(kind)),
+            nextLabel = getString(phaseRes(nextKind)),
+            titleTemplate = getString(R.string.timer_finish_title),
+            bodyTemplate = getString(R.string.timer_finish_body),
+        )
+    }
+
+    /** 把纯通知描述映射到系统通知构造器；文案模板已在 spec 内完成插值。 */
+    private fun buildNotification(spec: NotificationSpec): Notification {
+        val builder = NotificationCompat.Builder(this, spec.channel)
             .setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(getString(phaseRes(kind)))
-            .setContentText(getString(R.string.timer_sub_next, nextLabel))
-            .setContentInfo(Repo.formatClock(st.timerLeftSec))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(openAppPendingIntent())
-            .build()
+            .setContentTitle(spec.title)
+            .setContentText(spec.text)
+            .setOngoing(spec.ongoing)
+            .setOnlyAlertOnce(spec.onlyAlertOnce)
+            .setAutoCancel(spec.autoCancel)
+        spec.contentInfo?.let { builder.setContentInfo(it) }
+        spec.priority?.let { builder.setPriority(it) }
+        spec.category?.let { builder.setCategory(it) }
+        if (spec.opensApp) builder.setContentIntent(openAppPendingIntent())
+        return builder.build()
     }
 
     private fun postFinishNotification(st: AppState) {
-        val kind = st.phaseKind(st.timerPhase)
-        val nextLabel = getString(phaseRes(st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)))
-        val n = NotificationCompat.Builder(this, CHANNEL_FINISH)
-            .setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(getString(R.string.timer_finish_title, getString(phaseRes(kind))))
-            .setContentText(getString(R.string.timer_finish_body, nextLabel))
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setContentIntent(openAppPendingIntent())
-            .build()
-        notifyManager().notify(FINISH_NOTIF_ID, n)
+        notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(st)))
     }
 
     private fun openAppPendingIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        // API 31+ 必须显式指定可变性；IMMUTABLE 防止外部应用改写 extras。
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         return PendingIntent.getActivity(this, 0, intent, flags)
     }
@@ -162,7 +183,7 @@ class TimerService : Service() {
 
     private fun createChannels() {
         val status = NotificationChannel(
-            CHANNEL_STATUS, getString(R.string.notif_channel_status),
+            NotifyBuilder.CHANNEL_STATUS, getString(R.string.notif_channel_status),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             description = getString(R.string.notif_channel_status_desc)
@@ -171,7 +192,7 @@ class TimerService : Service() {
             setSound(null, null)
         }
         val finish = NotificationChannel(
-            CHANNEL_FINISH, getString(R.string.notif_channel_finish),
+            NotifyBuilder.CHANNEL_FINISH, getString(R.string.notif_channel_finish),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = getString(R.string.notif_channel_finish_desc)
@@ -192,9 +213,7 @@ class TimerService : Service() {
     override fun onBind(intent: Intent?) = null
 
     companion object {
-        const val ACTION_STOP = "com.focus.app.action.STOP"
-        private const val CHANNEL_STATUS = "focus_status"
-        private const val CHANNEL_FINISH = "focus_finish"
+        const val ACTION_STOP = ServicePolicy.ACTION_STOP
         private const val NOTIF_ID = 1001
         private const val FINISH_NOTIF_ID = 1002
         private const val PHASE_COUNT = 4

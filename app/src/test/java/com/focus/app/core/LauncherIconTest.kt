@@ -1,12 +1,14 @@
 package com.focus.app.core
 
+import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 下标 → activity-alias 组件名映射（纯 JVM，不触 Android Context）。
- * Manifest 中三个 alias 的 android:name 必须与这里的 Launcher1/2/3 对齐。
+ * 下标 → activity-alias 组件名映射、生效状态判定与切换计划（纯 JVM，不触 Android Context）。
+ * Manifest 中三个 alias 的 android:name / android:enabled 必须与这里对齐。
  */
 class LauncherIconTest {
 
@@ -30,18 +32,104 @@ class LauncherIconTest {
         assertEquals(3, LauncherIcon.COUNT)
     }
 
-    // ---------- planSwitch 纯函数：三条根因断言 ----------
+    /** Manifest 默认值：只有 Launcher1 为 true，Launcher2/3 为 false。 */
+    @Test
+    fun manifestDefaultsMatchLauncher1EnabledOnly() {
+        assertTrue(LauncherIcon.manifestDefaultEnabled(0))
+        assertFalse(LauncherIcon.manifestDefaultEnabled(1))
+        assertFalse(LauncherIcon.manifestDefaultEnabled(2))
+    }
+
+    // ---------- effectiveEnabled 纯函数：四态 + Manifest 默认回退 ----------
+
+    @Test
+    fun enabledStateAlwaysEffective() {
+        assertTrue(
+            LauncherIcon.effectiveEnabled(0, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, false),
+        )
+        assertTrue(
+            LauncherIcon.effectiveEnabled(1, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, true),
+        )
+    }
+
+    @Test
+    fun disabledFamilyNeverEffective() {
+        val disabledStates = listOf(
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED,
+        )
+        for (state in disabledStates) {
+            assertTrue("state=$state 应按禁用处理", !LauncherIcon.effectiveEnabled(0, state, true))
+            assertFalse(LauncherIcon.effectiveEnabled(1, state, false))
+        }
+    }
+
+    @Test
+    fun defaultStateFallsBackToManifest() {
+        assertTrue(
+            LauncherIcon.effectiveEnabled(0, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, true),
+        )
+        assertFalse(
+            LauncherIcon.effectiveEnabled(1, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, false),
+        )
+    }
+
+    // ---------- planSwitch 纯函数：根因断言 ----------
+
+    /** 模拟执行计划：从 [effective] 出发，逐步应用 SwitchStep，返回最终启用集合。 */
+    private fun simulate(effective: Set<Int>, steps: List<LauncherIcon.SwitchStep>): MutableSet<Int> {
+        val sim = effective.toMutableSet()
+        steps.forEach { step ->
+            if (step.enabled) sim.add(step.index) else sim.remove(step.index)
+        }
+        return sim
+    }
+
+    /** 用例①：新装包 DEFAULT（仅 0 生效）切到 2 → 最终仅 2 生效。 */
+    @Test
+    fun defaultOnlyZeroSwitchesToTwo() {
+        val steps = LauncherIcon.planSwitch(setOf(0), 2)
+        assertEquals(LauncherIcon.SwitchStep(2, true), steps.first())
+        assertEquals(setOf(2), simulate(setOf(0), steps))
+    }
+
+    /** 用例②：旧版遗留 {0,1} 双启用，切到 2 → 最终仅 2 生效，多余入口被关掉。 */
+    @Test
+    fun legacyDoubleEnabledSwitchesToTwo() {
+        val steps = LauncherIcon.planSwitch(setOf(0, 1), 2)
+        assertEquals(LauncherIcon.SwitchStep(2, true), steps.first())
+        assertEquals(setOf(2), simulate(setOf(0, 1), steps))
+    }
+
+    /** 用例③：从 2 切回 0 → 最终仅 0 生效。 */
+    @Test
+    fun switchBackFromTwoToZero() {
+        val steps = LauncherIcon.planSwitch(setOf(2), 0)
+        assertEquals(LauncherIcon.SwitchStep(0, true), steps.first())
+        assertEquals(setOf(0), simulate(setOf(2), steps))
+    }
+
+    /** 用例④：目标已恰为唯一生效项时幂等返回空列表。 */
+    @Test
+    fun planSwitchIsIdempotentWhenAlreadyTarget() {
+        for (i in 0 until LauncherIcon.COUNT) {
+            assertTrue(
+                "effective={$i} target=$i 应返回 emptyList",
+                LauncherIcon.planSwitch(setOf(i), i).isEmpty(),
+            )
+        }
+    }
 
     /** 断言①：非空结果的第一步必定先启用目标，绝不先禁用旧入口。 */
     @Test
     fun firstStepAlwaysEnablesTarget() {
-        for (current in 0 until LauncherIcon.COUNT) {
+        for (effective in allEffectiveSets()) {
             for (target in 0 until LauncherIcon.COUNT) {
-                if (current == target) continue
-                val steps = LauncherIcon.planSwitch(current, target)
-                assertTrue("current=$current target=$target 切换计划不能为空", steps.isNotEmpty())
+                val steps = LauncherIcon.planSwitch(effective, target)
+                if (steps.isEmpty()) continue
                 assertEquals(
-                    "current=$current target=$target 首步必须是启用目标",
+                    "effective=$effective target=$target 首步必须是启用目标",
                     LauncherIcon.SwitchStep(target, true),
                     steps.first(),
                 )
@@ -49,20 +137,19 @@ class LauncherIconTest {
         }
     }
 
-    /** 断言②：任意前缀执行后，启用集合 ≥ 1，任何时刻都不出现零启用窗口。 */
+    /** 断言②：任意前缀执行后启用集合 ≥ 1，任何时刻都不出现零启用窗口。 */
     @Test
     fun everyPrefixKeepsAtLeastOneEnabled() {
-        for (current in 0 until LauncherIcon.COUNT) {
+        for (effective in allEffectiveSets()) {
             for (target in 0 until LauncherIcon.COUNT) {
-                if (current == target) continue
-                val steps = LauncherIcon.planSwitch(current, target)
+                val steps = LauncherIcon.planSwitch(effective, target)
                 for (k in 1..steps.size) {
-                    val simulated = mutableSetOf(current)
+                    val simulated = effective.toMutableSet()
                     steps.take(k).forEach { step ->
                         if (step.enabled) simulated.add(step.index) else simulated.remove(step.index)
                     }
                     assertTrue(
-                        "current=$current target=$target prefix=$k 启用集合=$simulated 为空（零启用窗口）",
+                        "effective=$effective target=$target prefix=$k 启用集合=$simulated 为空",
                         simulated.isNotEmpty(),
                     )
                 }
@@ -70,23 +157,40 @@ class LauncherIconTest {
         }
     }
 
-    /** 断言③：current == target 时幂等返回空列表，不发任何组件命令。 */
+    /** 断言③：任意输入执行完计划后，最终启用数恒为 1。 */
     @Test
-    fun planSwitchIsIdempotentWhenCurrentEqualsTarget() {
-        for (i in 0 until LauncherIcon.COUNT) {
-            assertTrue(
-                "current=target=$i 应返回 emptyList",
-                LauncherIcon.planSwitch(i, i).isEmpty(),
-            )
+    fun finalEnabledSetAlwaysSingleton() {
+        for (effective in allEffectiveSets()) {
+            for (target in 0 until LauncherIcon.COUNT) {
+                val steps = LauncherIcon.planSwitch(effective, target)
+                val final = simulate(effective, steps)
+                assertEquals(
+                    "effective=$effective target=$target 最终启用集合=$final 大小应为 1",
+                    1,
+                    final.size,
+                )
+                assertEquals(target.coerceIn(0, LauncherIcon.COUNT - 1), final.first())
+            }
         }
     }
 
-    /** 越界入参归一化：current/target 被夹到端点，不抛异常；相等时仍幂等为空。 */
+    /** 越界入参归一化：target 被夹到端点，不抛异常；已恰为目标时仍幂等为空。 */
     @Test
     fun planSwitchClampsOutOfRange() {
-        assertTrue(LauncherIcon.planSwitch(-7, 2).isNotEmpty())
-        assertTrue(LauncherIcon.planSwitch(99, 0).isNotEmpty())
-        assertTrue(LauncherIcon.planSwitch(-1, -1).isEmpty())
-        assertTrue(LauncherIcon.planSwitch(3, 3).isEmpty())
+        assertTrue(LauncherIcon.planSwitch(setOf(0), 99).isNotEmpty())
+        assertTrue(LauncherIcon.planSwitch(setOf(2), -7).isNotEmpty())
+        assertTrue(LauncherIcon.planSwitch(emptySet(), -1).isNotEmpty())
+        assertTrue(LauncherIcon.planSwitch(setOf(0, 1), 3).isNotEmpty())
+    }
+
+    /** 枚举三个下标全部 2^3 生效子集（含空集、双启用、三启用等异常遗留形态）。 */
+    private fun allEffectiveSets(): List<Set<Int>> = buildList {
+        for (mask in 0 until (1 shl LauncherIcon.COUNT)) {
+            add(buildSet {
+                for (i in 0 until LauncherIcon.COUNT) {
+                    if (mask and (1 shl i) != 0) add(i)
+                }
+            })
+        }
     }
 }

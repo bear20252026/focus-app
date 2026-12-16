@@ -98,7 +98,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Pillow
-        run: python -m pip install --upgrade Pillow
+        run: |
+          python -m pip install --upgrade Pillow || true
+          python3 -m pip install --upgrade Pillow
+          which python python3
+          python --version; python3 --version
+          python3 -c "import PIL; print('PIL', PIL.__version__)"
+      # shots.sh 缩放步骤会自行探测可导入 PIL 的解释器；这里双解释器都装一份，规避
+      # setup-python 的 python 与系统 python3 指向不同解释器导致 PIL 不可见。
 
       - name: Enable KVM
         run: |
