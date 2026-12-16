@@ -65,12 +65,9 @@ class ActivityRepository(
             v3.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { records.add(it) } }
             return
         }
-        // 旧 v1/v2：逐行 `|` 分隔迁移；坏行跳过并记日志。
+        // 旧 v1/v2：逐行 `|` 分隔迁移；坏行跳过并记日志，好行保留，整包不清空。
         val zone = clock.zone()
-        raw.split("\n").filter { it.isNotEmpty() }.forEachIndexed { i, line ->
-            decodeLegacyRecord(line, zone, i)?.let { records.add(it) }
-                ?: WarnLog.w(TAG, "跳过损坏记录: $line")
-        }
+        records.addAll(decodeLinesLenient(raw) { line, i -> decodeLegacyRecord(line, zone, i) })
         persistRecords()
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
@@ -192,8 +189,4 @@ class ActivityRepository(
     private val today: String get() = isoDate(calendarOf(clock.nowMs(), clock.zone()))
 
     private fun newRecordId(): String = UUID.randomUUID().toString()
-
-    companion object {
-        private const val TAG = "FocusApp.ActivityRepo"
-    }
 }

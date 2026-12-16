@@ -75,10 +75,8 @@ class TaskRepository(
             v3.forEach { obj -> objToTask(obj)?.let { tasks.add(it) } }
             return
         }
-        // 旧 v1/v2：`|` 分隔逐行迁移；坏行跳过并记日志。
-        raw.split("\n").filter { it.isNotEmpty() }.forEach { line ->
-            decodeLegacyTask(line)?.let { tasks.add(it) } ?: WarnLog.w(TAG, "跳过损坏任务: $line")
-        }
+        // 旧 v1/v2：`|` 分隔逐行迁移；坏行跳过并记日志，好行保留，整包不清空。
+        tasks.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyTask(line) })
         persistTasks()
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
@@ -113,9 +111,7 @@ class TaskRepository(
             v3.forEach { obj -> objToDeleted(obj)?.let { deleted.add(it) } }
             return
         }
-        raw.split("\n").filter { it.isNotEmpty() }.forEach { line ->
-            decodeLegacyDeleted(line)?.let { deleted.add(it) } ?: WarnLog.w(TAG, "跳过回收站损坏条目: $line")
-        }
+        deleted.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyDeleted(line) })
         persistDeleted()
     }
 
@@ -269,8 +265,4 @@ class TaskRepository(
     }
 
     private fun newTaskId(): String = UUID.randomUUID().toString()
-
-    companion object {
-        private const val TAG = "FocusApp.TaskRepo"
-    }
 }

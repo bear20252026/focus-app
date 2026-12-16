@@ -239,11 +239,11 @@ object Repo {
         )
     }
 
-    /** 近 7 天时段数，下标 0 = 今天，1 = 昨天……由真实记录按日聚合。 */
+    /** 近 7 天时段数，下标 0 = 今天，1 = 昨天……由真实记录按日聚合。口径与 rangeStats/sessions 对齐：仅统计 focus。 */
     fun weekBars(records: List<Record>, today: String, zone: ZoneId): List<Int> =
         (0..6).map { offset ->
             val day = shiftDay(today, -offset, zone)
-            records.count { recordDate(it, zone) == day }
+            records.count { it.kind == Record.KIND_FOCUS && recordDate(it, zone) == day }
         }
 
     /** 当月天数（按 today 的 yyyy-MM 推导；跨年 / 闰月由日历实例给出，不写死 30/31）。 */

@@ -138,6 +138,8 @@ object Tok {
     val sheetRadius = 30.dp
     val sqBtnRadius = 16.dp
     val btnSize = 46.dp
+    /** 顶栏操作圆钮行距状态栏顶边的内边距（TopActionsOverlay 各屏统一取此值）。 */
+    val topActionInset = 12.dp
 
     // ---- 计时胶囊（展开 / 收起，VISUAL_SPEC §3b 实测） ----
     val capExpandedStart = 22.3.dp
