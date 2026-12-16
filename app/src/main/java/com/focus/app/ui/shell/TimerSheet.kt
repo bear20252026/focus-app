@@ -245,8 +245,8 @@ internal fun TimerSheet(st: AppState) {
  * 抽出纯函数供 JVM 单测锁定（对照 BottomCluster 的 clusterNavPillVisible）。
  */
 internal fun sheetRingProgress(totalSec: Int, leftSec: Int): Float {
-    val total = totalSec.coerceAtLeast(1)
-    return minOf(1f, (total - leftSec).toFloat() / total)
+    if (totalSec <= 0) return 0f
+    return ((totalSec - leftSec).toFloat() / totalSec).coerceIn(0f, 1f)
 }
 
 /** 计时面板圆环（最小叶子）：只在此读取 timerTotalSec / timerLeftSec。 */
