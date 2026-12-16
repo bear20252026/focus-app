@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -75,6 +77,8 @@ internal fun TimerSheet(st: AppState) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     var extOpen by remember { mutableStateOf(false) }
+    var customOpen by remember { mutableStateOf(false) }
+    var customMin by remember { mutableStateOf(10) }
 
     val scrimAlpha = enterFloat(0f, 1f, durationMs = Motion.sheetInMs, easing = Motion.sheetIn)
     val sheetY = enterDp(320.dp, 0.dp, durationMs = Motion.sheetInMs, easing = Motion.sheetIn)
@@ -170,29 +174,12 @@ internal fun TimerSheet(st: AppState) {
                     color = Tok.ink,
                     maxLines = 1,
                 )
-                CircleBtn(onClick = { extOpen = !extOpen }, size = 44.dp) {
-                    Ico.HourglassPlus(tint = Tok.ink)
-                }
-            }
-
-            if (extOpen) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                CircleBtn(
+                    onClick = { extOpen = !extOpen },
+                    size = 44.dp,
+                    desc = stringResource(R.string.timer_extend_desc),
                 ) {
-                    listOf(5, 10, 15, 20).forEach { mins ->
-                        PressableRow(
-                            onClick = { st.addMinutes(mins); extOpen = false },
-                            mod = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.timer_extend, mins),
-                                fontSize = Tok.body,
-                                color = palette.accent,
-                                maxLines = 2,
-                            )
-                        }
-                    }
+                    Ico.HourglassPlus(tint = Tok.ink)
                 }
             }
 
@@ -219,15 +206,16 @@ internal fun TimerSheet(st: AppState) {
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 34.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(34.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 左右跳段钮 46dp 主蓝实心 + 白图标；中央播放 / 暂停钮 80dp 主蓝实心 + 白图标。
+                // R25：按用户基准图恢复三键比例 —— 左右跳段钮 56dp、中央播放 / 暂停钮 80dp，
+                // 主蓝实心 + 白图标；三者中心同高、居中排布，与手势条保留底部留白。
                 ControlBtn(
                     onClick = { st.prev() },
-                    size = 46.dp,
+                    size = 56.dp,
                     bg = palette.accent,
-                ) { Ico.SkipPrev(size = 20.dp, tint = palette.onAccent) }
+                ) { Ico.SkipPrev(size = 24.dp, tint = palette.onAccent) }
                 ControlBtn(
                     onClick = { haptics.click(); st.toggleTimer() },
                     size = 80.dp,
@@ -239,10 +227,181 @@ internal fun TimerSheet(st: AppState) {
                 // 相位自然走完仍会自动进下一段。next() 保留在 core/State 供程序化调用，面板不再直连。
                 ControlBtn(
                     onClick = { st.finishEarly() },
-                    size = 46.dp,
+                    size = 56.dp,
                     bg = palette.accent,
-                ) { Ico.SkipNext(size = 20.dp, tint = palette.onAccent) }
+                ) { Ico.SkipNext(size = 24.dp, tint = palette.onAccent) }
             }
+            }
+        }
+
+        // ---- 延长浮层卡片（R25）：叠在面板右上、沙漏钮正下方，不挤占页面布局 ----
+        // 条件组合：extOpen=false 即整体卸载（无残留遮罩/触点层）；点外部或选中后关闭。
+        if (extOpen) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .pointerInput(Unit) { detectTapGestures { extOpen = false } },
+            )
+            ExtendCard(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 52.dp, end = 18.dp),
+                onPick = { mins -> st.addMinutes(mins); extOpen = false },
+                onCustom = { extOpen = false; customMin = 10; customOpen = true },
+            )
+        }
+        // 自定义延长时间：底部小卡（±1 分钟步进，1..180 分钟），确定后 addMinutes。
+        if (customOpen) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.24f))
+                    .pointerInput(Unit) { detectTapGestures { customOpen = false } },
+            )
+            CustomExtendCard(
+                minutes = customMin,
+                onMinus = { customMin = (customMin - 1).coerceAtLeast(1) },
+                onPlus = { customMin = (customMin + 1).coerceAtMost(180) },
+                onCancel = { customOpen = false },
+                onConfirm = { st.addMinutes(customMin); customOpen = false },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 24.dp),
+            )
+        }
+    }
+}
+
+/** 延长时长浮层小卡（R25）：白底圆角 + 轻投影；4 档快选 + 分隔线 + 自定义入口。 */
+@Composable
+private fun ExtendCard(
+    modifier: Modifier = Modifier,
+    onPick: (Int) -> Unit,
+    onCustom: () -> Unit,
+) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier
+            .width(262.dp)
+            .shadow(
+                elevation = 18.dp, shape = shape, clip = false,
+                ambientColor = SheetShadow.copy(alpha = 0.22f),
+                spotColor = SheetShadow.copy(alpha = 0.10f),
+            )
+            .clip(shape)
+            .background(Tok.card)
+            .padding(vertical = 8.dp),
+    ) {
+        listOf(5, 10, 15, 20).forEach { mins ->
+            PressableRow(
+                onClick = { onPick(mins) },
+                mod = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.timer_extend, mins),
+                    modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 12.dp),
+                    fontSize = Tok.body,
+                    fontWeight = Tok.w500,
+                    color = Tok.ink,
+                    maxLines = 1,
+                )
+            }
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 22.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Tok.line),
+        )
+        PressableRow(onClick = onCustom, mod = Modifier.fillMaxWidth()) {
+            Text(
+                text = "±",
+                modifier = Modifier.padding(start = 22.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                fontSize = 19.sp,
+                fontWeight = Tok.w600,
+                color = Tok.ink,
+            )
+            Text(
+                text = stringResource(R.string.timer_extend_custom),
+                fontSize = Tok.body,
+                fontWeight = Tok.w500,
+                color = Tok.ink,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 自定义延长时间小卡：− / + 1 分钟步进 + 取消 / 确定。 */
+@Composable
+private fun CustomExtendCard(
+    minutes: Int,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(26.dp)
+    val palette = LocalPalette.current
+    Column(
+        modifier
+            .width(300.dp)
+            .shadow(
+                elevation = 18.dp, shape = shape, clip = false,
+                ambientColor = SheetShadow.copy(alpha = 0.22f),
+                spotColor = SheetShadow.copy(alpha = 0.10f),
+            )
+            .clip(shape)
+            .background(Tok.card)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.timer_extend_custom),
+            fontSize = 15.sp,
+            fontWeight = Tok.w600,
+            color = Tok.sub,
+        )
+        Row(
+            Modifier.padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            CircleBtn(onClick = onMinus, size = 44.dp, desc = stringResource(R.string.timer_extend_less)) {
+                Text("−", fontSize = 22.sp, fontWeight = Tok.w600, color = Tok.ink)
+            }
+            Text(
+                text = stringResource(R.string.common_minutes, minutes),
+                fontSize = 22.sp,
+                fontWeight = Tok.w800,
+                color = Tok.ink,
+            )
+            CircleBtn(onClick = onPlus, size = 44.dp, desc = stringResource(R.string.timer_extend_more)) {
+                Text("+", fontSize = 22.sp, fontWeight = Tok.w600, color = Tok.ink)
+            }
+        }
+        Row(
+            Modifier.padding(top = 14.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PressableRow(onClick = onCancel, mod = Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.common_cancel), fontSize = Tok.body, color = Tok.sub)
+                }
+            }
+            PressableRow(onClick = onConfirm, mod = Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.common_ok),
+                        fontSize = Tok.body,
+                        fontWeight = Tok.w700,
+                        color = palette.accent,
+                    )
+                }
             }
         }
     }

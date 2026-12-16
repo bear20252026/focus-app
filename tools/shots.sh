@@ -1578,6 +1578,15 @@ main() {
     sleep "$SETTLE"
     if ensure_page "下一时段" "Next:"; then
       shot "timer-sheet" "计时器" "Timer"
+      # R25：延长浮层卡片态（右上白卡叠在圆环上，不挤占布局）；点外部关闭后再 BACK 收面板。
+      if tap_node2 "延长计时" "Extend timer"; then
+        sleep "$SETTLE_OVERLAY"
+        shot "timer-sheet-extend" "延长 5 分钟" "Add 5 min"
+        tap_xy "$((PHYS_W*15/100))" "$((PHYS_H*82/100))" "关闭延长浮层（点卡片外部）"
+        sleep "$SETTLE_OVERLAY"
+      else
+        fatal_record "not-on-page" "timer-sheet-extend" "未定位到计时器右上沙漏延长按钮"
+      fi
     else
       fatal_record "not-on-page" "timer-sheet" "圆点点击后未进入计时器面板（指纹不符）"
       shot "timer-sheet" "计时器" "Timer"
