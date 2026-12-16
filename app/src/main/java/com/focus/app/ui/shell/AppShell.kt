@@ -188,10 +188,9 @@ internal fun AppShell(
             // 编辑态与弹层可见态」写进 content-desc，uiautomator dump 可逐轮读取，定位谁被锁死。
             if (captureMode) {
                 val cur = scrollRegistry[st.route]
+                val dbg = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
                 Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
-                    .semantics {
-                        contentDescription = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
-                    })
+                    .semantics { contentDescription = dbg })
             }
         }
     }
