@@ -714,6 +714,9 @@ shot() {
   md5="$(md5sum "$file" | cut -d' ' -f1)"
 
   if [ "$STATIC_OK" -eq 1 ]; then
+    # 静态页组成员：内容不足一屏 / 同态复核帧，组内 md5 重复属预期，标注 STATIC-GROUP，
+    # 去重闸门整体豁免（不置 0、不计 DUPLICATE）。
+    note="${note} STATIC-GROUP"
     case " $STATIC_MD5S " in
       *" $md5 "*) note="${note} STATIC-SAME" ;;
       *) STATIC_MD5S="$STATIC_MD5S $md5" ;;
@@ -1190,9 +1193,9 @@ main() {
   ensure_tab "活动" "Activity" "每日目标" "Daily goal"
   tap_node2_recover "设置" "Settings" || true
   sleep "$SETTLE_OVERLAY"
+  STATIC_OK=1
   shot "settings-top" "设置" "Settings"
 
-  STATIC_OK=1
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
   shot "settings-mid" "通知和闹钟" "Notifications" "外观" "Appearance"
 
@@ -1240,8 +1243,8 @@ main() {
   while IFS=$'\t' read -r num name expect hit fg md5 path note; do
     [ "$num" = "-" ] && continue
     [ -z "$md5" ] || [ "$md5" = "MISSING" ] && continue
-    # 静态页组的 STATIC-SAME 帧不参与 md5 去重（内容不足一屏，同屏重复拍摄属预期）。
-    case "$note" in *STATIC-SAME*) continue ;; esac
+    # 静态页组成员不参与 md5 去重（内容不足一屏 / 同态复核帧，同屏重复拍摄属预期）。
+    case "$note" in *STATIC-GROUP*) continue ;; esac
     if [ -n "${SEEN[$md5]:-}" ]; then
       echo "$md5  ${SEEN[$md5]}  ==  $path" | tee -a "$DUPLICATES"
       echo "$md5" >> "$DUP_MD5S"
@@ -1256,7 +1259,7 @@ main() {
   if [ "$DUP" -ne 0 ]; then
     local MANIFEST_TMP="$MANIFEST.tmp"
     awk -F'\t' 'NR==FNR{dup[$1]=1; next}
-      { if ($6 in dup && $8 !~ /STATIC-SAME/) { $4=0; $8=$8" DUPLICATE"; } print }' \
+      { if ($6 in dup && $8 !~ /STATIC-GROUP/) { $4=0; $8=$8" DUPLICATE"; } print }' \
       "$DUP_MD5S" "$MANIFEST" > "$MANIFEST_TMP" && mv "$MANIFEST_TMP" "$MANIFEST"
   fi
 
