@@ -89,6 +89,8 @@ internal fun ActivityScreen(
     // 被录制子树内不挂任何回读本源的消费者；采样源只下发给固定头兄弟，
     // 避免录制层 ↔ 消费层互为父子（上轮栈溢出成环点）。
     // 双条件判定与创建逻辑收口到 ui/common/SafeBackdrop.kt。
+    // R21-C：本屏固定 band 含非玻璃结构件（大标题 / 星期条 / 渐变羽化），整 band 提升到外壳
+    // 浮层需在外壳复刻测量高度与留白，无设备回归验证前保留这 1 层屏内录制（预算 1）。
     val screenBackdrop = rememberSafeBackdrop()
 
     Box(mod.fillMaxSize()) {

@@ -2,6 +2,7 @@ package com.focus.app.ui.shell
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import com.focus.app.core.ActSheet
 import com.focus.app.core.DeletedTask
 import com.focus.app.core.OverlayBridge
 import com.focus.app.core.Record
@@ -69,6 +70,11 @@ internal class UiBridge : OverlayBridge {
     /** 结束时间戳（起止滚轮共用）。 */
     val addEndMs: MutableState<Long> = mutableStateOf(0L)
 
+    // ---------- 活动页弹层（Activity / Share） ----------
+
+    /** 活动弹层：无 / 添加活动 / 分享活动；core 经 [OverlayBridge] 只读这一份，不再自持状态。 */
+    val actSheet: MutableState<ActSheet> = mutableStateOf(ActSheet.NONE)
+
     // ---------- 设置（Settings） ----------
 
     /** 偏好弹层：Session 时段目标 / Theme 主题；None 表示关闭。 */
@@ -80,6 +86,7 @@ internal class UiBridge : OverlayBridge {
      * `addKind / addDirty / addStartMs / addEndMs` 是添加活动表单的草稿态，不计作浮层。
      */
     override fun hasOverlay(): Boolean = when {
+        actSheet.value != ActSheet.NONE -> true
         discardAsked.value -> true
         addOverlay.value != AddOverlay.NONE -> true
         detailSub.value != null -> true
@@ -101,6 +108,7 @@ internal class UiBridge : OverlayBridge {
      * @return true 表示有浮层被收起；false 表示没有可收的浮层（调用方应回退路由弹栈）。
      */
     override fun dismissTopmost(): Boolean = when {
+        actSheet.value != ActSheet.NONE -> { actSheet.value = ActSheet.NONE; true }
         discardAsked.value -> { discardAsked.value = false; true }
         addOverlay.value != AddOverlay.NONE -> { addOverlay.value = AddOverlay.NONE; true }
         detailSub.value != null -> { detailSub.value = null; true }
@@ -111,6 +119,12 @@ internal class UiBridge : OverlayBridge {
         draft.value != null -> { draft.value = null; true }
         else -> false
     }
+
+    override fun actSheet(): ActSheet = actSheet.value
+
+    override fun openActSheet(sheet: ActSheet) { actSheet.value = sheet }
+
+    override fun closeActSheet() { actSheet.value = ActSheet.NONE }
 
     /**
      * 路由切换后清空残留弹层态——本地 `remember` 原本随出屏销毁，
@@ -128,6 +142,7 @@ internal class UiBridge : OverlayBridge {
         addDirty.value = false
         addStartMs.value = 0L
         addEndMs.value = 0L
+        actSheet.value = ActSheet.NONE
         setSheet.value = SetSheet.None
     }
 }
