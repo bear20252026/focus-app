@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -99,8 +100,13 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
     val thresholdInt = thresholdPx.toInt()
     val hysteresisPx = (thresholdPx / 3f).toInt()
-    var compact by remember { mutableStateOf(false) }
-    compact = clusterStateFor(scroll.value, thresholdInt, hysteresisPx, compact)
+    // R25：只在「展开 ↔ 收起」翻转时通知重组（原先在组合期每帧写 compact 并在滚动时
+    // 整簇重组 → 滑动发涩/掉帧）；remember 绑定当前 ScrollState 实例：换屏（含切 tab 新开）
+    // 时滞回从展开态重算，不继承上一屏的 compact 残留。
+    val compact: Boolean by remember(scroll) {
+        var last = false
+        derivedStateOf { clusterStateFor(scroll.value, thresholdInt, hysteresisPx, last).also { last = it } }
+    }
 
     // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
     // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。

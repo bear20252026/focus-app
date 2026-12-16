@@ -3,6 +3,7 @@ package com.focus.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.focus.app.core.AppState
+import com.focus.app.core.FileStore
 
 /**
  * [AppState] 的生命周期所有者，由 MainActivity 的 ViewModelStore 托管。
@@ -27,7 +28,8 @@ class AppStateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        // AppState 当前为纯内存模型 + 文件存储，无显式关闭句柄；这里不保留任何悬挂引用。
+        // R25：排空异步落盘队列（写盘已在单线程 IO 队列），再释放引用。
+        FileStore.flush()
         super.onCleared()
     }
 }

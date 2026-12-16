@@ -1085,7 +1085,7 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
 PYEOF
 }
 
-# 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en $7=短页末段文案(可选)
+# 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en $7=短页末段文案(可选) $8=fixed(该页要求不可滚)
 _smoke_one_screen() {
   local name="$1" nav_fn="$2" fzh="$3" fen="$4" pzh="$5" pen="$6"
   echo "== $name ==" >> "$SCROLL_SMOKE"
@@ -1126,10 +1126,25 @@ _smoke_one_screen() {
   echo "  基线 md5=$md0" >> "$SCROLL_SMOKE"
   echo "  上滑后 md5=$md1 / $md2 / $md3" >> "$SCROLL_SMOKE"
   echo "  探针 y: 前=${y0:-NA} 后=${y1:-NA} 位移=${delta}px" >> "$SCROLL_SMOKE"
-  if [ "$moved" -eq 1 ]; then
+  if [ "$8" = "fixed" ]; then
+    # R25 用户点名：任务总览页取消整页滚动 —— 必须「滑不动」且整页完整可见。
+    local sb sy2
+    sb="$(dump_xml; _py_find_bounds "$7")"
+    sy2=""
+    [ -n "$sb" ] && read -r _ _ _ sy2 <<< "$sb"
+    if [ "$moved" -eq 1 ]; then
+      echo "  [FAIL] 任务总览应固定不滚动（R25 取消整页上下滑动），但上滑后画面/探针发生变化" >> "$SCROLL_SMOKE"
+      SMOKE_FAIL=1
+    elif [ -n "$sy2" ] && [ "$sy2" -lt "$((PHYS_H*80/100))" ]; then
+      echo "  [PASS] 固定不滚动（R25 用户要求取消任务总览整页上下滑动）；末段文案 '$7' bottom=$sy2 < $((PHYS_H*80/100))，整页一屏完整可见" >> "$SCROLL_SMOKE"
+    else
+      echo "  [FAIL] 任务总览虽不滚动，但末段文案 '$7' 未完整可见（bottom=${sy2:-NA}）" >> "$SCROLL_SMOKE"
+      SMOKE_FAIL=1
+    fi
+  elif [ "$moved" -eq 1 ]; then
     echo "  [PASS] 内容可滚动" >> "$SCROLL_SMOKE"
   elif [ -n "$7" ]; then
-    # 短页例外：$7/$8 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
+    # 短页例外：$7 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
     # 说明整页内容已一屏可见、无滚动余量，记 N/A 而非 FAIL。
     local sb sy2
     sb="$(dump_xml; _py_find_bounds "$7")"
@@ -1183,7 +1198,7 @@ run_scroll_smoke() {
 
   _smoke_one_screen "Dashboard" "_smoke_nav_dashboard" "活动概要" "Activity Summary" "活动概要" "Activity Summary"
   _smoke_one_screen "Activity"   "_smoke_nav_activity"   "每日目标" "Daily goal" "每日目标" "Daily goal"
-  _smoke_one_screen "Tasks"      "_smoke_nav_tasks"      "已删除" "Deleted" "已删除" "Deleted" "已删除"
+  _smoke_one_screen "Tasks"      "_smoke_nav_tasks"      "已删除" "Deleted" "已删除" "Deleted" "已删除" "fixed"
   _smoke_one_screen "Settings"   "_smoke_nav_settings"   "通知和闹钟" "Notifications" "通知和闹钟" "Notifications"
 
   # 设置页是顶层弹层，冒烟收尾关闭它，避免污染后续采样。
@@ -1196,6 +1211,52 @@ run_scroll_smoke() {
   else
     echo "[shots] 滚动冒烟全部通过（明细见 $SCROLL_SMOKE）"
   fi
+}
+
+# ==============================================================================
+# R25 操作风暴：模拟「到处点、反复切页/开合浮层」的累积操作，为滚动冒烟与出图制造压力。
+# 覆盖：三 tab 往返 ×10 轮；任务子页（已删除）push/pop ×10 次；设置页开合 ×4 次；
+#       仪表板编辑态开合 ×4 次。每步失败不中断（best-effort），结果只记入 ops-storm.txt，
+#       真正判 FAIL 的是紧随其后的 run_scroll_smoke（风暴后仍能上滑、横滑不误触）。
+# ==============================================================================
+STORM_LOG="$OUT/ops-storm.txt"
+
+run_ops_storm() {
+  : > "$STORM_LOG"
+  echo "# R25 操作风暴（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$STORM_LOG"
+  local i
+  for i in $(seq 1 10); do
+    tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; sleep 0.6
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.6
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.6
+  done
+  echo "tab 往返 仪表板→活动→任务 ×10 轮 完成" >> "$STORM_LOG"
+
+  for i in $(seq 1 10); do
+    tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.5
+    tap_node2 "已删除" "Deleted" >/dev/null 2>&1 || true; sleep 0.8
+    tap_node2 "返回" "Back" >/dev/null 2>&1 || true; sleep 0.8
+  done
+  echo "任务子页 已删除 push/pop ×10 次 完成" >> "$STORM_LOG"
+
+  for i in $(seq 1 4); do
+    tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.6
+    tap_node2 "设置" "Settings" >/dev/null 2>&1 || true; sleep 0.9
+    tap_node2 "关闭" "Close" >/dev/null 2>&1 || true; sleep 0.8
+  done
+  echo "活动→设置→关闭 开合 ×4 次 完成" >> "$STORM_LOG"
+
+  for i in $(seq 1 4); do
+    tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; sleep 0.6
+    tap_node2 "编辑仪表板" "Edit dashboard" >/dev/null 2>&1 || true; sleep 0.8
+    tap_node2 "完成" "Done" >/dev/null 2>&1 || true; sleep 0.8
+  done
+  echo "仪表板 编辑态开合 ×4 次 完成" >> "$STORM_LOG"
+
+  # 风暴末尾回到仪表板，交由滚动冒烟按 Dashboard→Activity→Tasks→Settings 顺序复核。
+  tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true
+  sleep "$SETTLE"
+  echo "风暴结束，当前页切换/滑动判定见 scroll-smoke.txt" >> "$STORM_LOG"
 }
 
 # ---- 主流程 ------------------------------------------------------------------
@@ -1556,6 +1617,7 @@ main() {
   guard_back "专注时间" "Focus time" || true
 
   # ---- R25 滚动冒烟：Dashboard / Activity / Tasks / Settings 垂直滑动 + 中部横滑留证 ----
+  run_ops_storm
   run_scroll_smoke
 
   # ---- 性能采样（gfxinfo） ----

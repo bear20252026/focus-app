@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,7 +57,10 @@ import com.focus.app.ui.screens.stickyBarConfig
 internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollState) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
-    val compact = scroll.value > thresholdPx
+    // R25：滚过阈值只在布尔翻转那一刻重组（原先每帧滚动都整块重组 → 掉帧发涩）。
+    val compact: Boolean by remember(scroll) {
+        derivedStateOf { scroll.value > thresholdPx }
+    }
     val route = st.route
     val rowMod = Modifier.fillMaxWidth().statusBarsPadding()
         .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = Tok.topActionInset)
@@ -167,7 +172,10 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
 
     val density = LocalDensity.current
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
-    val compact = scroll.value > thresholdPx
+    // R25：滚过阈值只在布尔翻转那一刻重组（原先每帧滚动都整块重组 → 掉帧发涩）。
+    val compact: Boolean by remember(scroll) {
+        derivedStateOf { scroll.value > thresholdPx }
+    }
 
     // 过渡：spring（已吸收的动效建议），透明度 + 上移 12dp 滑入，对齐原型 translateY(-12px)。
     val alpha by animateFloatAsState(

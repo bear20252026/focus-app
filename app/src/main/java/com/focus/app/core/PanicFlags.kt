@@ -37,6 +37,8 @@ class PanicFlags(private val store: Store) {
         const val KEY_VERSION = "glass_panic_version"
 
         /** Android 入口：包一份 core 内的 [FileStore]，ui/common 不直接持有文件存储。 */
-        fun fromContext(ctx: Context): PanicFlags = PanicFlags(FileStore(ctx))
+        fun fromContext(ctx: Context): PanicFlags =
+            // 熔断标记是崩溃关键路径：保持同步刷盘（R25 起 FileStore 默认为异步 IO 队列）。
+            PanicFlags(FileStore(ctx, asyncWrites = false))
     }
 }

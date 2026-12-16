@@ -2,7 +2,6 @@ package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -50,13 +49,14 @@ private const val StatCardPress = 0.972f
 internal fun TasksOverviewScreen(
     st: AppState,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
     // R21-C：顶栏设置钮已提升到外壳 GlassOverlayLayer（TopActionsOverlay，采样外壳录制层）；
     // 屏内录制子树无玻璃消费者，不再自建屏内录制层（预算 0，见 SafeBackdrop.innerBackdropBudget）。
+    // R25：按用户要求取消整页上下滚动——本页只有 2×2 统计卡 + 已删除入口，整页一屏可完整容纳，
+    // 可滚余量≈0 的拖动只会带来无意义回弹/overscroll。内容固定、不响应垂直滑动；
+    // 子页 TaskList 列表仍各自可滚。外壳传入的 scroll 不再下发到本屏（compact 恒为未滚动）。
     Column(
         mod.fillMaxSize()
-            .verticalScroll(scroll)
             .fillMaxWidth()
             .padding(
                 // 让出悬浮顶栏（12dp 上留白 + 46dp 钮高），标题位置与改版前一致。
