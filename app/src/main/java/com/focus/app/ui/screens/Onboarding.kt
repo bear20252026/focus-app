@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -106,11 +107,15 @@ internal fun onbNextEnabled(chosen: Int?): Boolean = chosen != null
 internal fun launcherIconStem(index: Int): String =
     "ic_launcher_${index.coerceIn(0, LauncherIcon.COUNT - 1) + 1}"
 
-/** 下标 → 对应 launcher 图标 mipmap 资源 id。 */
-private fun launcherIconRes(index: Int): Int = when (launcherIconStem(index)) {
-    "ic_launcher_1" -> R.mipmap.ic_launcher_1
-    "ic_launcher_2" -> R.mipmap.ic_launcher_2
-    else -> R.mipmap.ic_launcher_3
+/**
+ * 下标 → 引导页预览用纯位图 drawable。
+ * Compose painterResource 不支持 adaptive-icon XML（API26+ 下 mipmap-anydpi-v26
+ * 会覆盖同名 PNG，解析即抛 IllegalArgumentException），预览一律走 drawable-nodpi 位图。
+ */
+internal fun onboardingPreviewRes(index: Int): Int = when (index.coerceIn(0, 2)) {
+    0 -> R.drawable.ic_onb_1
+    1 -> R.drawable.ic_onb_2
+    else -> R.drawable.ic_onb_3
 }
 
 /**
@@ -128,7 +133,7 @@ private fun showSwitchToast(context: Context, index: Int) {
         val padV = (12 * density).toInt()
         setPadding(padH, padV, padH, padV)
         addView(ImageView(context).apply {
-            setImageResource(launcherIconRes(index))
+            setImageResource(onboardingPreviewRes(index))
             scaleType = ImageView.ScaleType.FIT_CENTER
             layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
         })
@@ -290,13 +295,14 @@ private fun RowScope.IconCard(
     ) { content() }
 }
 
-/** 候选图标本体（卡内正圆）：直接渲染对应 launcher mipmap，与桌面实际图标一致。 */
+/** 候选图标本体（卡内完整方图）：渲染引导预览位图，等比 Fit，不裁圆角、不裁白边。 */
 @Composable
 private fun AppIcon(kind: Int) {
     Image(
-        painter = painterResource(launcherIconRes(kind)),
+        painter = painterResource(onboardingPreviewRes(kind)),
         contentDescription = null,
-        modifier = Modifier.size(76.dp).clip(CircleShape),
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.size(76.dp),
     )
 }
 

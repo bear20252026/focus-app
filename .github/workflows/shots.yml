@@ -139,7 +139,10 @@ jobs:
           emulator-options: >-
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back none -camera-front none -skin 1080x1920
-          script: bash tools/shots.sh
+          script: |
+            bash tools/shots.sh
+            # R23 热修证据：导出 launcher 图标引用到 shots/icon-dump.txt（随 shots 产物上传）。
+            adb shell dumpsys package com.focus.app | grep -iE "icon|enabled|Launcher" > shots/icon-dump.txt 2>&1 || true
 
       - name: Upload screenshots
         if: always()

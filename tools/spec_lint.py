@@ -698,6 +698,25 @@ def rule_symbol_imports():
 
 
 # ---------------------------------------------------------------------------
+# 规则 22：painterResource 禁用 mipmap（R23 热修：adaptive-icon XML 崩溃根因）
+# ---------------------------------------------------------------------------
+
+PAINTER_RESOURCE_RE = re.compile(r"painterResource\s*\(")
+
+
+def rule_painter_mipmap():
+    rule = "22 painterResource 禁用 mipmap"
+    for path in all_kt_files():
+        rel = str(path.relative_to(SRC_BASE))
+        for lineno, raw in code_lines(path):
+            if PAINTER_RESOURCE_RE.search(raw) and "R.mipmap." in raw:
+                add(rule, "FAIL", rel, lineno,
+                    "painterResource 直接引用 R.mipmap.*：API26+ 会解析到 adaptive-icon XML，"
+                    "Compose 仅支持 VectorDrawable / 位图，抛 IllegalArgumentException 闪退。",
+                    "预览位图放 res/drawable-nodpi，改引 R.drawable.ic_onb_*；mipmap 只留给 Manifest alias。")
+
+
+# ---------------------------------------------------------------------------
 # 规则 15：中文泄漏（§9.1 / §9.6）—— 非注释行不得出现 CJK
 # ---------------------------------------------------------------------------
 
@@ -1089,6 +1108,7 @@ def run_checks():
     rule_hardcoded_date_unit()
     rule_letter_spacing()
     rule_language_chain()
+    rule_painter_mipmap()
 
 
 def severity_counts():
