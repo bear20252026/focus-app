@@ -144,6 +144,9 @@ jobs:
             # R23 热修证据：导出 launcher 图标引用到 shots/icon-dump.txt（随 shots 产物上传）。
             adb shell dumpsys package com.focus.app | grep -iE "icon|enabled|Launcher" > shots/icon-dump.txt 2>&1 || true
 
+      # 图标单入口证据：tools/shots.sh 的 dump_icon_entries() 在 API34 模拟器上
+      # 安装 APK 后回捞 Launcher1/2/3 启用态与 LAUNCHER 命中数，写入 shots/icon-dump.txt，
+      # 随本步骤一起上传（初始态应仅 Launcher1 生效）。
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
