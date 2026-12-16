@@ -20,7 +20,7 @@
   - docs/shots/diff/launcher-icons.png   三形态接触表（48dp / 192px 两列）
 
 颜色口径与 core/Tokens.kt 的 Palette.of 一致：
-  accent 取主题表首色 #5AA9F0；accentDark = 向黑混 0.18；onAccent 为白。
+  accent 取主题表首色 #55A5F8；accentDark = 向黑混 0.18；onAccent 为白。
 灯形 path 只读引用 Glyphs.kt（本脚本不改动该文件）。
 
 用法：
@@ -41,7 +41,7 @@ FONT_DIR = RES / "font"
 DIFF = ROOT / "docs" / "shots" / "diff"
 
 # ---- 颜色（与 Palette.of 同一套推导，首色主题） ----
-ACCENT = (0x5A, 0xA9, 0xF0)
+ACCENT = (0x55, 0xA5, 0xF8)
 
 
 def mix_black(hex_rgb: tuple[int, int, int], t: float) -> tuple[int, int, int]:
@@ -81,11 +81,12 @@ def _rrect(x: float, y: float, w: float, h: float, rx: float) -> str:
     )
 
 
+# 设计稿 R17：台灯整体纯白实心（手臂/支杆不再降透明度）。
 LAMP_PARTS: list[tuple[str, float]] = [
     ("M13.7 3.9a3 3 0 0 1 4.2 0l2.2 2.2a3 3 0 0 1 0 4.2l-2.3 2.3-6.4-6.4z", 1.0),
-    ("M10.6 7.6 6.2 12a1 1 0 0 0 0 1.4l.7.7-1.4 1.4 1.4 1.4 1.4-1.4.7.7a1 1 0 0 0 1.4 0l4.4-4.4z", 0.75),
+    ("M10.6 7.6 6.2 12a1 1 0 0 0 0 1.4l.7.7-1.4 1.4 1.4 1.4 1.4-1.4.7.7a1 1 0 0 0 1.4 0l4.4-4.4z", 1.0),
     (_rrect(8.0, 20.0, 8.0, 2.0, 1.0), 1.0),
-    (_rrect(10.6, 17.0, 2.8, 3.2, 0.6), 0.6),
+    (_rrect(10.6, 17.0, 2.8, 3.2, 0.6), 1.0),
 ]
 
 # 三套定义：背景类型 / 前景类型 / 前景色
