@@ -8,6 +8,13 @@
     <string name="act_desc_add">Add</string>
     <string name="act_desc_more">More</string>
     <string name="act_edit_done">Done</string>
+    <string name="act_edit_menu">Edit activity</string>
+    <string name="act_edit_title">Edit cards</string>
+    <string name="act_edit_card_goal">Daily goal</string>
+    <string name="act_edit_card_summary">Summary</string>
+    <string name="act_edit_card_recent">Recent activity</string>
+    <string name="act_edit_card_task">Task activity</string>
+    <string name="act_edit_card_timeline">Timeline</string>
 
     <!-- Daily goal card -->
     <string name="act_daily_goal">Daily goal</string>

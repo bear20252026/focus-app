@@ -19,6 +19,7 @@ import com.focus.app.ui.common.FocusFab
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.screens.AddActivityPopups
 import com.focus.app.ui.screens.ActivityAddSheet
+import com.focus.app.ui.screens.ActivityMoreMenu
 import com.focus.app.ui.screens.ActivityShareSheet
 import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.screens.SettingsPopups
@@ -90,6 +91,7 @@ internal fun GlassOverlayLayer(
         when (val route = st.route) {
             is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
             is Route.Detail -> DetailPopups(st, bridge)
+            Route.Activity -> ActivityMoreMenu(bridge)
             Route.ActivityAdd -> AddActivityPopups(st, { st.pop() }, bridge)
             Route.Settings -> SettingsPopups(st, bridge)
             else -> Unit

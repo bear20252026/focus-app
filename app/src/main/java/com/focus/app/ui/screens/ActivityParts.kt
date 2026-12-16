@@ -179,6 +179,21 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
     }
 }
 
+/**
+ * 卡片顺序移动（纯函数，供 JVM 单测锁定）：把下标 [index] 的卡片沿 [dir]（-1 上移 / +1 下移）
+ * 交换到合法位置；越界钳制，顺序不变时返回原表。
+ */
+internal fun actMove(order: List<String>, index: Int, dir: Int): List<String> {
+    if (order.isEmpty()) return order
+    val from = index.coerceIn(0, order.lastIndex)
+    val to = (from + dir).coerceIn(0, order.lastIndex)
+    if (from == to) return order
+    val m = order.toMutableList()
+    val item = m.removeAt(from)
+    m.add(to, item)
+    return m
+}
+
 /** 柱宽自适应决策（纯函数，供 JVM 单测锁定）：7 天 24dp；10 天 16dp；本月（28–31 根）弹性细柱 ≤8dp。 */
 internal fun barWidthMode(bucketCount: Int): Int = when {
     bucketCount <= 7 -> 0

@@ -262,7 +262,7 @@ private fun ScreenContentLayer(
                         Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
                         Route.Dashboard -> DashboardScreen(st, bridge, scroll = scroll)
                         Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
-                        Route.Activity -> ActivityScreen(st, scroll = scroll, headerHeight = activityHeaderHeight)
+                        Route.Activity -> ActivityScreen(st, bridge, scroll = scroll, headerHeight = activityHeaderHeight)
                         is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
                         Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
                         Route.Search -> SearchScreen(st, scroll = scroll)
