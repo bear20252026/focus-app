@@ -86,6 +86,7 @@ internal fun AllocSheet(
                             values = (0..8).map { "$it${stringResource(R.string.sheet_alloc_hour_unit)}" },
                             current = hrs,
                             onSelect = { hrs = it },
+                            cyclic = true,
                         )
                     }
                     Box(Modifier.weight(1f)) {
@@ -93,6 +94,7 @@ internal fun AllocSheet(
                             values = (0..59).map { "$it${stringResource(R.string.sheet_alloc_min_unit)}" },
                             current = mins,
                             onSelect = { mins = it },
+                            cyclic = true,
                         )
                     }
                 }

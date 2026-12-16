@@ -1564,6 +1564,44 @@ main() {
     if ! _wheel_present; then
       fatal_record "mismatch" "add-wheel-start" "开始滚轮未展开（滚轮 desc / 两位数节点均未命中）"
     else
+      # R25 闭环验证：点小时列里可见的「23」项使其居中，下一项应接「00」（同屏同时出现 23 与 00）。
+      b23="$(python3 - "$STATE_XML" "23" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+needle = sys.argv[2]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    t = re.search(r'text="([^"]*)"', tag)
+    if not t or t.group(1) != needle:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b:
+        print(*b.groups()); sys.exit(0)
+PYEOF
+)"
+      if [ -n "$b23" ]; then
+        read -r x1 y1 x2 y2 <<< "$b23"
+        tap_xy "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "小时列点选 23（应居中且下一项为 00）"
+        sleep "$SETTLE_OVERLAY"
+        shot "add-wheel-cycle" "23" "00"
+        dump_xml
+        if python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+texts = set()
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    t = re.search(r'text="([^"]*)"', m.group(0))
+    if t: texts.add(t.group(1))
+sys.exit(0 if ("23" in texts and "00" in texts) else 1)
+PYEOF
+        then
+          echo "[shots] 滚轮闭环 ✓（小时列同屏 23 与 00）"
+        else
+          fatal_record "mismatch" "add-wheel-cycle" "滚轮闭环未生效：小时列未同屏出现 23 与 00"
+        fi
+      else
+        echo "[shots] 滚轮可见项里未找到 23，跳过 add-wheel-cycle"
+      fi
       tap_xy 60 200 "关闭时间滚轮遮罩（BubbleOverlay matchParentSize onDismiss）"
     fi
   else
