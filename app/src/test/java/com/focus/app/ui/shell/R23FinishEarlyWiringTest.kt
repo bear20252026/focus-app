@@ -14,7 +14,7 @@ class R23FinishEarlyWiringTest {
 
     @Test
     fun timerSheetSkipEntryWiresFinishEarly() {
-        val src = locateTimerSheet().readText(encoding = "utf-8")
+        val src = locateTimerSheet().readText(Charsets.UTF_8)
         assertTrue("面板跳过入口应调用 st.finishEarly()", src.contains("st.finishEarly()"))
     }
 
