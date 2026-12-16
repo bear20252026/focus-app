@@ -7,11 +7,6 @@
 
     <!-- 计时胶囊 / 全屏计时面板 -->
     <string name="timer_focus">专注</string>
-    <string name="timer_break">休息</string>
-    <string name="timer_play">播放</string>
-    <string name="timer_pause">暂停</string>
-    <string name="timer_expand">展开</string>
-    <string name="timer_more">更多</string>
     <string name="timer_dots_desc">计时器更多选项</string>
     <string name="timer_title">计时器</string>
     <string name="timer_sub_next">下一时段：%1$s</string>
@@ -19,33 +14,12 @@
     <string name="timer_phase_break">休息</string>
     <string name="timer_phase_short">短暂休息</string>
     <string name="timer_phase_long">长时间休息</string>
-    <string name="timer_prev">上一时段</string>
-    <string name="timer_next">下一时段</string>
     <string name="timer_extend">延长 %1$d 分钟</string>
-    <string name="timer_custom">自定义</string>
-    <string name="timer_close">关闭</string>
 
     <!-- 跨屏通用词 -->
     <string name="common_minutes">%1$d 分钟</string>
-    <string name="common_segment">时段</string>
-    <string name="common_back">返回</string>
     <string name="common_close">关闭</string>
-    <string name="common_sort">排序</string>
     <string name="common_all">全部</string>
-    <string name="common_today">今日</string>
-    <string name="common_due_soon">即将到期</string>
-    <string name="common_done">已完成</string>
-    <string name="common_deleted">已删除</string>
-    <string name="common_duration">时长</string>
-    <string name="common_settings">设置</string>
-    <string name="common_task">任务</string>
-    <string name="common_activity">活动</string>
-    <string name="common_dashboard">仪表板</string>
-    <string name="common_search">搜索</string>
-    <string name="common_share">分享</string>
-    <string name="common_add">添加</string>
-    <string name="common_delete">删除</string>
-    <string name="common_empty">无任务</string>
 
     <!-- 桌面图标切换反馈 -->
     <string name="app_icon_switched">已切换应用图标</string>

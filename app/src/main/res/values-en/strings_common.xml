@@ -7,11 +7,6 @@
 
     <!-- Timer capsule / full-screen timer -->
     <string name="timer_focus">Focus</string>
-    <string name="timer_break">Break</string>
-    <string name="timer_play">Play</string>
-    <string name="timer_pause">Pause</string>
-    <string name="timer_expand">Expand</string>
-    <string name="timer_more">More</string>
     <string name="timer_dots_desc">Timer more options</string>
     <string name="timer_title">Timer</string>
     <string name="timer_sub_next">Next: %1$s</string>
@@ -19,33 +14,12 @@
     <string name="timer_phase_break">Break</string>
     <string name="timer_phase_short">Short Break</string>
     <string name="timer_phase_long">Long Break</string>
-    <string name="timer_prev">Previous</string>
-    <string name="timer_next">Next</string>
     <string name="timer_extend">Add %1$d min</string>
-    <string name="timer_custom">Custom</string>
-    <string name="timer_close">Close</string>
 
     <!-- Shared terms -->
     <string name="common_minutes">%1$d min</string>
-    <string name="common_segment">Segment</string>
-    <string name="common_back">Back</string>
     <string name="common_close">Close</string>
-    <string name="common_sort">Sort</string>
     <string name="common_all">All</string>
-    <string name="common_today">Today</string>
-    <string name="common_due_soon">Due soon</string>
-    <string name="common_done">Done</string>
-    <string name="common_deleted">Deleted</string>
-    <string name="common_duration">Duration</string>
-    <string name="common_settings">Settings</string>
-    <string name="common_task">Task</string>
-    <string name="common_activity">Activity</string>
-    <string name="common_dashboard">Dashboard</string>
-    <string name="common_search">Search</string>
-    <string name="common_share">Share</string>
-    <string name="common_add">Add</string>
-    <string name="common_delete">Delete</string>
-    <string name="common_empty">No tasks</string>
 
     <!-- Launcher icon switch feedback -->
     <string name="app_icon_switched">App icon changed</string>

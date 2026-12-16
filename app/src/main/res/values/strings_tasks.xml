@@ -56,12 +56,6 @@
     <string name="tasks_sort_desc">排序</string>
     <string name="tasks_trash_desc">删除</string>
 
-    <!-- 任务数量（复数） -->
-    <plurals name="tasks_task_count">
-        <item quantity="one">%1$d 个任务</item>
-        <item quantity="other">%1$d 个任务</item>
-    </plurals>
-
     <!-- 详情页（详情态 / 新建草稿态共用） -->
     <string name="detail_title">详情</string>
     <string name="detail_label_title">标题</string>
@@ -85,7 +79,6 @@
     <string name="search_recent">最近编辑</string>
     <string name="search_placeholder">搜索任务</string>
     <string name="search_empty">没有匹配的任务</string>
-    <string name="search_mic_desc">语音输入</string>
     <string name="search_close_desc">关闭搜索</string>
 
     <!-- 任务弹层：到期日 / 时段分配 / 自定义时长 -->
