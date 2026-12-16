@@ -490,6 +490,86 @@ tap_xy() {
   tap_at "$x" "$y" "$reason"
 }
 
+# 取包住目标节点中心的最内层 clickable=true 容器 bounds；无可点击容器时退回目标自身 bounds。
+# Compose 的 clickable 常挂在父节点，承载 desc 的子文本节点自身 clickable=false，
+# 直接点子节点中心在个别页面落不到手势层；这里统一回到可点击容器上落点。
+_py_clickable_bounds() {
+  python3 - "$STATE_XML" "$1" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+needle = sys.argv[2]
+nodes = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    def g(a):
+        mm = re.search(a + r'="([^"]*)"', tag)
+        return mm.group(1) if mm else ''
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b: continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    nodes.append(dict(text=g('text'), desc=g('content-desc'),
+                      click=g('clickable') == 'true',
+                      x1=x1, y1=y1, x2=x2, y2=y2))
+target = None
+for n in nodes:
+    if needle in n['text'] or needle in n['desc']:
+        target = n; break
+if not target: sys.exit(1)
+cx = (target['x1'] + target['x2']) // 2
+cy = (target['y1'] + target['y2']) // 2
+best = None; best_area = None
+for n in nodes:
+    if n['click'] and n['x1'] <= cx <= n['x2'] and n['y1'] <= cy <= n['y2']:
+        area = (n['x2'] - n['x1']) * (n['y2'] - n['y1'])
+        if best is None or area < best_area:
+            best = n; best_area = area
+p = best or target
+print(p['x1'], p['y1'], p['x2'], p['y2'])
+PYEOF
+}
+
+# 点击可点击容器中心：$1=needle $2=reason。落点取最内层 clickable 容器中心，
+# 避免手势落在只承载文案 / desc、自身无手势的子节点上。
+tap_clickable() {
+  local needle="$1" reason="$2"
+  dump_xml
+  local bounds x1 y1 x2 y2 x y
+  bounds="$(_py_clickable_bounds "$needle")" || return 1
+  read -r x1 y1 x2 y2 <<< "$bounds"
+  x=$(( (x1 + x2) / 2 )); y=$(( (y1 + y2) / 2 ))
+  local max=$((PHYS_H-80)); [ "$y" -gt "$max" ] && y=$(( y1 + 20 ))
+  tap_at "$x" "$y" "$reason"
+}
+
+# 打开浮层并以指纹复核：第 1 次普通 tap，第 2 次仍 tap（重 dump 取最新容器 bounds），
+# 第 3 次长按（swipe 同点 300ms）模拟按下-抬起；指纹任一命中即返回 0。
+# $1=needle $2=reason；$3...=verify tokens（text / content-desc 任一包含即命中）。
+open_overlay() {
+  local needle="$1" reason="$2"; shift 2
+  local i bounds x1 y1 x2 y2 x y max
+  for i in 1 2 3; do
+    dump_xml
+    bounds="$(_py_clickable_bounds "$needle")" || { sleep 0.4; continue; }
+    read -r x1 y1 x2 y2 <<< "$bounds"
+    x=$(( (x1 + x2) / 2 )); y=$(( (y1 + y2) / 2 ))
+    max=$((PHYS_H-80)); [ "$y" -gt "$max" ] && y=$(( y1 + 20 ))
+    echo "[shots] open_overlay($needle) 第 $i 次 — $reason @ ($x,$y)"
+    if [ "$i" -eq 3 ]; then
+      _adb shell input swipe "$x" "$y" "$x" "$y" 300
+      sleep "$SETTLE_OVERLAY"
+    else
+      _adb shell input tap "$x" "$y"
+      sleep 0.5
+    fi
+    dump_xml
+    if _py_has "$STATE_XML" "$@"; then
+      echo "[shots] open_overlay 指纹命中（第 $i 次）"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # 双语定位：先按中文 needle，未命中再按英文 needle。$1=zh $2=en $3=重试(可选)。
 # locale 未生效时 App 可能整体渲染英文；两条 needle 任一命中即可继续导航。
 tap_node2() {
@@ -638,6 +718,28 @@ guard_back() {
   fi
   echo "[shots] 弹层未打开（'$zh' 不可见），跳过 BACK"
   return 1
+}
+
+# ---- 图标单入口 dump：安装后初始态应仅 Launcher1 生效（Launcher2/3 默认 disabled） ----
+dump_icon_entries() {
+  local out="$OUT/icon-dump.txt"
+  {
+    echo "== cmd package get-component-enabled-setting（API 34） =="
+    local c
+    for c in Launcher1 Launcher2 Launcher3; do
+      echo -n "com.focus.app/.$c: "
+      _adb shell cmd package get-component-enabled-setting "com.focus.app/.$c" 2>/dev/null | tr -d '\r'
+      echo
+    done
+    echo
+    echo "== query-activities LAUNCHER 命中 com.focus.app 条数 =="
+    _adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null \
+      | grep -c "$PACKAGE" || true
+    echo
+    echo "== dumpsys package Launcher 条目 =="
+    _adb shell dumpsys package "$PACKAGE" 2>/dev/null | grep -A3 "Launcher" | tr -d '\r'
+  } > "$out" 2>/dev/null || true
+  echo "[shots] 图标单入口 dump → $out"
 }
 
 # screencap 带重试：GPU/ColorBuffer 偶发失败时 sleep 1 重试最多 3 次。
@@ -1061,24 +1163,16 @@ main() {
   sleep "$SETTLE_OVERLAY"
   shot "add-default" "添加" "Add"
 
-  # 类型菜单：优先按语义 desc 定位类型行（中文/英文），回退文本 Focus 的可点击容器；
-  # 菜单首轮未展开时回点类型行一次，避免 Compose 首点落点被滚动层吃掉。
-  if tap_node2 "选择活动类型" "Select activity type" || \
-     tap_container "Focus" "类型行可点击容器回退（展开类型菜单）"; then
-    sleep "$SETTLE"
-    dump_xml
-    if ! _py_has "$STATE_XML" "Focus 时段" "Focus session"; then
-      echo "[shots] 类型菜单首轮未展开，回点类型行一次"
-      tap_container "Focus" "类型行重试" || tap_node2 "选择活动类型" "Select activity type" || true
-      sleep "$SETTLE"
-    fi
+  # 类型菜单：按语义 desc 定位类型行，落点取最内层 clickable 容器中心；
+  # 未展开时 open_overlay 自动二轮 tap / 三轮长按重试，指纹=菜单选项文案。
+  if open_overlay "选择活动类型" "类型行展开菜单" "Focus 时段" "Focus session" "短暂休息" "Short break"; then
     shot "add-kind-menu" "Focus 时段" "Focus session"
     # 选「短暂休息」→ 菜单关闭，类型行变为「休息 / Break」。
-    if tap_node2 "短暂休息" "Short break"; then
+    if tap_clickable "短暂休息" "菜单选项：短暂休息" || tap_clickable "Short break" "Menu option: short break"; then
       shot "add-short" "休息" "Break"
       # 再次展开菜单，选「长时间休息」。
-      tap_node2 "休息" "Break" || true
-      if tap_node2 "长时间休息" "Long break"; then
+      if open_overlay "选择活动类型" "类型行重试展开长休" "长时间休息" "Long break"; then
+        tap_clickable "长时间休息" "菜单选项：长时间休息" || tap_clickable "Long break" "Menu option: long break" || true
         shot "add-long" "长时间休息" "Long break"
       else
         fatal_record "not-on-page" "add-long" "类型菜单中「长时间休息/Long break」未定位到"
@@ -1098,17 +1192,18 @@ main() {
     _py_nth_regex '^\d{1,2}:\d{2}$' "$nth"
   }
 
-  # 开始时间滚轮：开始时间胶囊；点开后校验滚轮，未展开则回点一次。
+  # 开始时间滚轮：开始时间胶囊；open_overlay 指纹=滚轮 desc，未展开时长按重试。
   local box
   dump_xml
   box="$(_find_chip "选择开始时间" "Select start time" 1)"
   if [ -n "$box" ]; then
-    local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<< "$box"
-    tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "开始日期时间胶囊"
-    sleep "$SETTLE"
+    open_overlay "选择开始时间" "开始时间胶囊展开滚轮" "时间滚轮" "Time wheel" || true
+    dump_xml
     if ! _wheel_present; then
-      echo "[shots] 开始滚轮未展开，回点时间胶囊一次"
-      tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "开始时间胶囊重试"
+      echo "[shots] 开始滚轮未展开，长按时间胶囊重试一次"
+      local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<< "$box"
+      _adb shell input swipe "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" \
+        "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" 300
       sleep "$SETTLE"
     fi
     shot "add-wheel-start" "添加" "Add"
@@ -1125,12 +1220,13 @@ main() {
   dump_xml
   box="$(_find_chip "选择结束时间" "Select end time" 2)"
   if [ -n "$box" ]; then
-    read -r x1 y1 x2 y2 <<< "$box"
-    tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "结束日期时间胶囊"
-    sleep "$SETTLE"
+    open_overlay "选择结束时间" "结束时间胶囊展开滚轮" "时间滚轮" "Time wheel" || true
+    dump_xml
     if ! _wheel_present; then
-      echo "[shots] 结束滚轮未展开，回点时间胶囊一次"
-      tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "结束时间胶囊重试"
+      echo "[shots] 结束滚轮未展开，长按时间胶囊重试一次"
+      read -r x1 y1 x2 y2 <<< "$box"
+      _adb shell input swipe "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" \
+        "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" 300
       sleep "$SETTLE"
     fi
     shot "add-wheel-end" "添加" "Add"
@@ -1147,7 +1243,7 @@ main() {
   # 落点压在时长条中段（约屏幕 78% 高）；再点左上关闭钮，弹出「放弃更改」胶囊。
   swipe_px 220 "$((PHYS_H*78/100))" 420 "$((PHYS_H*78/100))" 250
   sleep 0.3
-  tap_node2 "关闭" "Close" || true
+  tap_clickable "关闭" "添加页左上关闭钮" || tap_node2 "关闭" "Close" || true
   if assert_screen "放弃更改" "Discard changes"; then
     shot "add-discard" "放弃更改" "Discard changes"
     # 放弃胶囊已确证打开：发一次 BACK 退出添加页（BackHandler 收栈），发完校验回上一层。
@@ -1223,6 +1319,9 @@ main() {
   if [ "$GLASS_TIER" = "static" ]; then
     echo "[shots] static 档复核清单：1dp 描边可见 / InnerShadow 内描边可见 / 高光带可见 / 非纯灰块；详见 zoom-*.png"
   fi
+
+  # ---- 图标单入口证据：初始态应仅 Launcher1 生效，随 shots/ artifact 上传 ----
+  dump_icon_entries
 
   # ---- 崩溃缓冲核验 ----
   _adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
