@@ -1,0 +1,88 @@
+package com.focus.app.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneId
+
+/**
+ * 近期活动三段区间按日聚合（R17 P0-2）锁定：纯 JVM 单测，数据全部来自 [AppState.records]
+ * 与 [Repo.dailyBuckets] 纯函数，不写死计数、不读时钟外的时间源。
+ *
+ * 覆盖：空数据全 0；过去 10 天正好 10 根柱；本月只算当月（跨月边界剔除）；
+ * 周段 7 根；非 focus（休息 / 读书）不计入时段柱。
+ */
+class ActivityRangeBarsTest {
+
+    private val zone: ZoneId = ZoneId.systemDefault()
+
+    @Test
+    fun last10_emptyRecords_allBarsZero() {
+        val buckets = Repo.dailyBuckets(emptyList(), DateRange.LAST_10, "2026-12-16", zone)
+        assertEquals(10, buckets.size)
+        assertTrue(buckets.all { it.count == 0 })
+    }
+
+    @Test
+    fun last10_exactlyTenBars_todayFirstWindow() {
+        val clock = FixedClock(epoch("2026-12-16T10:00:00"))
+        val st = AppState(clock)
+        st.records.add(Record("a", 300, 310, 600, "2026-12-16"))
+
+        val buckets = st.dailyBuckets(DateRange.LAST_10)
+        assertEquals(10, buckets.size)
+        assertEquals(1, buckets[0].count)
+        assertEquals("2026-12-16", buckets[0].iso)
+        assertEquals("2026-12-07", buckets[9].iso)
+        assertEquals(0, buckets[1].count)
+    }
+
+    @Test
+    fun month_excludesPreviousAndNextMonth() {
+        val clock = FixedClock(epoch("2026-03-31T23:00:00"))
+        val st = AppState(clock)
+        st.records.add(Record("a", 300, 310, 600, "2026-03-31"))
+        st.records.add(Record("b", 300, 310, 600, "2026-02-28"))
+        st.records.add(Record("c", 300, 310, 600, "2026-04-01"))
+
+        val buckets = st.dailyBuckets(DateRange.MONTH)
+        assertEquals(31, buckets.size)
+        assertEquals(1, buckets.sumOf { it.count })
+        assertEquals(1, st.rangeStats(DateRange.MONTH).sessions)
+        assertEquals("2026-03-01", st.rangeStartIso(DateRange.MONTH))
+    }
+
+    @Test
+    fun month_nonLeapFebruary_hasTwentyEightBars() {
+        val buckets = Repo.dailyBuckets(emptyList(), DateRange.MONTH, "2026-02-10", zone)
+        assertEquals(28, buckets.size)
+        assertEquals("2026-02-01", buckets.first().iso)
+        assertEquals("2026-02-28", buckets.last().iso)
+    }
+
+    @Test
+    fun week_sevenBars_todayFirst() {
+        val clock = FixedClock(epoch("2026-12-16T10:00:00"))
+        val st = AppState(clock)
+        st.records.add(Record("x", 700, 725, 1500, "2026-12-16"))
+        st.records.add(Record("y", 100, 110, 600, "2026-12-15"))
+
+        val buckets = st.dailyBuckets(DateRange.WEEK)
+        assertEquals(7, buckets.size)
+        assertEquals(1, buckets[0].count)
+        assertEquals(1, buckets[1].count)
+        assertEquals("2026-12-10", buckets[6].iso)
+    }
+
+    @Test
+    fun nonFocusRecords_notCountedInBars() {
+        val clock = FixedClock(epoch("2026-12-16T10:00:00"))
+        val st = AppState(clock)
+        st.records.add(Record("s", 300, 310, 300, "2026-12-16").copy(kind = Record.KIND_SHORT))
+        st.records.add(Record("r", 300, 310, 600, "2026-12-16").copy(kind = Record.KIND_READING))
+
+        val buckets = st.dailyBuckets(DateRange.LAST_10)
+        assertEquals(0, buckets[0].count)
+        assertEquals(0, st.rangeStats(DateRange.LAST_10).sessions)
+    }
+}

@@ -1,6 +1,7 @@
 package com.focus.app.core
 
 import java.time.ZoneId
+import java.util.Calendar
 
 /**
  * 数据层：模型、纯派生计算与持久化快照。
@@ -84,6 +85,9 @@ data class Summary(
     val longMinutes: Int get() = long.sec / 60
     val readingMinutes: Int get() = reading.sec / 60
 }
+
+/** 单日聚合桶：ISO 日期 + 当日 focus 时段数（柱图按日取数，不写死任何计数）。 */
+data class DayBucket(val iso: String, val count: Int)
 
 /** 时间轴胶囊：top/height 为原型几何比例，数值由真实记录算出。 */
 data class TimelineSegment(
@@ -241,6 +245,55 @@ object Repo {
             val day = shiftDay(today, -offset, zone)
             records.count { recordDate(it, zone) == day }
         }
+
+    /** 当月天数（按 today 的 yyyy-MM 推导；跨年 / 闰月由日历实例给出，不写死 30/31）。 */
+    fun daysInMonth(today: String): Int {
+        val cal = Calendar.getInstance()
+        val y = today.substring(0, 4).toIntOrNull() ?: cal.get(Calendar.YEAR)
+        val m = today.substring(5, 7).toIntOrNull() ?: (cal.get(Calendar.MONTH) + 1)
+        return cal.apply { set(y, m - 1, 1) }.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    /**
+     * 区间按日聚合（仅 focus 记录）：
+     * - [DateRange.WEEK]：7 桶，下标 0 = 今天，1 = 昨天……；
+     * - [DateRange.LAST_10]：10 桶，同序，正好 10 根柱；
+     * - [DateRange.MONTH]：当前自然月 1 日 → 月末正序，非本月记录不入桶；
+     * - 其余区间返回空列表（柱图只接这三段）。
+     * 空数据每个桶 count = 0；纯函数，不读时钟、不写死数字。
+     */
+    fun dailyBuckets(
+        records: List<Record>,
+        range: DateRange,
+        today: String,
+        zone: ZoneId,
+    ): List<DayBucket> {
+        val byDay = records
+            .filter { it.kind == Record.KIND_FOCUS }
+            .groupingBy { recordDate(it, zone) }
+            .eachCount()
+        fun bucket(iso: String) = DayBucket(iso, byDay[iso] ?: 0)
+        return when (range) {
+            DateRange.WEEK -> (0..6).map { bucket(shiftDay(today, -it, zone)) }
+            DateRange.LAST_10 -> (0..9).map { bucket(shiftDay(today, -it, zone)) }
+            DateRange.MONTH -> {
+                val prefix = today.substring(0, 7)
+                (1..daysInMonth(today)).map { d ->
+                    bucket("%s-%02d".format(prefix, d))
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    /** 区间起始 ISO 日期（区间文案用；MONTH 回到当月 1 日）。 */
+    fun rangeStartIso(range: DateRange, today: String, zone: ZoneId): String = when (range) {
+        DateRange.WEEK -> shiftDay(today, -6, zone)
+        DateRange.LAST_10 -> shiftDay(today, -9, zone)
+        DateRange.MONTH -> today.substring(0, 7) + "-01"
+        DateRange.TODAY -> today
+        DateRange.ALL -> today
+    }
 
     /** 今日时间轴胶囊（休息 / 读书同样入轴）。 */
     fun timelineToday(records: List<Record>, today: String, zone: ZoneId): List<TimelineSegment> =

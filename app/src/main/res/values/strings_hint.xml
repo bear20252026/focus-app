@@ -1,25 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 暂未接入入口提示（key 与 AppState.showHint 一一对应；中英成对） -->
-    <string name="hint_account">账户功能暂未接入</string>
-    <string name="hint_subscription">订阅购买暂未接入</string>
-    <string name="hint_icloud">iCloud 同步暂未接入</string>
-    <string name="hint_learn">学习统计暂未接入</string>
-    <string name="hint_sound">声音设置暂未接入</string>
-    <string name="hint_live_activity">实时活动暂未接入</string>
-    <string name="hint_smart_reminder">智能提醒暂未接入</string>
-    <string name="hint_privacy">隐私页面暂未接入</string>
-    <string name="hint_accessibility">无障碍设置暂未接入</string>
-    <string name="hint_about">关于详情暂未接入</string>
-    <string name="hint_rate">应用评价暂未接入</string>
-    <string name="hint_promo">推广跳转暂未接入</string>
-    <string name="hint_task_share">任务分享暂未接入</string>
-    <string name="hint_detail_add">新建子任务暂未接入</string>
-    <string name="hint_detail_more">更多操作暂未接入</string>
-    <string name="hint_activity_more">更多操作暂未接入</string>
-    <string name="hint_voice_search">语音搜索暂未接入</string>
-    <string name="hint_range_10d">过去 10 天统计暂未接入</string>
-    <string name="hint_range_month">本月统计暂未接入</string>
-    <string name="hint_edit_activity">编辑活动暂未接入</string>
+    <!-- 业务态提示（key 与 AppState.showHint 一一对应；中英成对）。
+         R17：20 个「功能未接入」占位入口已全部删除，对应 hint_* 文案一并移除；
+         仅保留真实业务态：关联任务已不存在、分享失败。 -->
     <string name="hint_task_missing">关联任务已不存在</string>
+    <string name="hint_share_failed">分享失败，请稍后再试</string>
 </resources>

@@ -169,6 +169,8 @@ class AppState(
     fun rangeSummary(range: DateRange): Summary = vm.activities.rangeSummary(range)
     fun summaryOf(day: DayInfo): Summary = vm.activities.summaryOf(day)
     fun rangeStats(range: DateRange): Stats = vm.activities.rangeStats(range)
+    fun dailyBuckets(range: DateRange): List<DayBucket> = vm.activities.dailyBuckets(range)
+    fun rangeStartIso(range: DateRange): String = vm.activities.rangeStartIso(range)
 
     // ---------- 计时转发 ----------
     val timerPhase: Int get() = vm.timer.timerPhase
@@ -267,15 +269,15 @@ class AppState(
     fun openActSheet(s: ActSheet) { _actSheet.value = s }
     fun closeActSheet() { _actSheet.value = ActSheet.NONE }
 
-    // ---------- 未接入入口提示 ----------
+    // ---------- 业务态提示 ----------
     /**
-     * 暂未接入功能的提示键（稳定 id，不直接存文案；UI 层把键映射到 string 资源，中英成对）。
-     * 原型里没有落地的入口（订阅 / iCloud / 评价等）一律走这里给出明确反馈，禁止静默无反应。
+     * 业务态提示键（稳定 id，不直接存文案；UI 层把键映射到 string 资源，中英成对）。
+     * R17 起通道只承载真实业务态（关联任务缺失 / 分享失败）；「功能未接入」占位入口已全部删除。
      */
     private val _hint = mutableStateOf<String?>(null)
     val hint: String? get() = _hint.value
 
-    /** 触发一条暂未接入提示；重复点击同一键也会刷新展示。 */
+    /** 触发一条业务态提示；重复点击同一键也会刷新展示。 */
     fun showHint(feature: String) { _hint.value = feature }
 
     /** 提示行自动消失 / 手动关闭。 */

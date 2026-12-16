@@ -1,10 +1,7 @@
 package com.focus.app.ui.shell
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
@@ -14,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -40,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -78,6 +73,17 @@ import com.focus.app.ui.common.hair
 
 /** 底栏未选中态灰（§3b 实测 #6B7280；Tok 灰阶未覆盖此明度，待 Tok 补对应令牌后回收）。 */
 private val NavInactiveTint = Color(0xFF6B7280)
+
+/**
+ * 底栏两态互斥决策（纯函数，不依赖 Compose 运行时，供 JVM 单测锁定）：
+ * - [compact] = 滚动超过 [Motion.mergeThreshold] 的合并态；
+ * - 合并态：单圆钮（当前 tab）+ 计时胶囊 + 搜索钮；
+ * - 展开态：导航 pill（三 tab + 选中片）+ 计时胶囊 + 搜索钮。
+ * 任一帧导航 pill 与合并圆钮只允许出现一个，不允许两套几何同时绘制。
+ */
+internal fun clusterNavPillVisible(compact: Boolean): Boolean = !compact
+
+internal fun clusterCompactButtonVisible(compact: Boolean): Boolean = compact
 
 /**
  * 底部导航 + 计时胶囊合并簇（唯一实现处）。
@@ -119,7 +125,6 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
         dampingRatio = UiMotion.tabDampingRatio,
         stiffness = UiMotion.tabStiffness,
     )
-    val widthSpec = TweenSpec<Dp>(durationMillis = Motion.navWidthMs, easing = Motion.navWidth)
 
     // ---- 胶囊几何（展开 / 合并） ----
     val capStart by animateDpAsState(if (compact) 86.dp else 22.dp, compactSpring)
@@ -142,6 +147,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
 
     Box(Modifier.fillMaxSize()) {
         // ---- 导航条：bottom 21、左右 22、gap 8、高 62 ----
+        // 两态互斥：合并态只画单圆钮，展开态只画导航 pill，不在同一帧叠加两套几何。
         Row(
             Modifier
                 .align(Alignment.BottomStart)
@@ -155,20 +161,38 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .then(if (compact) Modifier.size(62.dp) else Modifier.weight(1f))
-                    .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
-                    .clip(RoundedCornerShape(50)),
-            ) {
-                // 导航 pill 外壳：Bar 档（blur 8 / lens 24），白底保留。
-                GlassSurface(
-                    Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(999.dp),
-                    role = GlassRole.Bar,
-                    base = Color.Transparent,
-                ) {}
-                if (!compact) {
+            if (compact) {
+                // 合并态：当前 tab 单圆钮 + 弹性空隙把搜索钮推到右缘。
+                Box(
+                    Modifier
+                        .size(62.dp)
+                        .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
+                        .clip(RoundedCornerShape(50)),
+                ) {
+                    GlassSurface(
+                        Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(999.dp),
+                        role = GlassRole.Bar,
+                        base = Color.Transparent,
+                    ) {}
+                    CompactNavButton(st, selectedIdx)
+                }
+                Spacer(Modifier.weight(1f))
+            } else {
+                // 展开态：导航 pill 外壳 + 液态选中片 + 三个 tab。
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
+                        .clip(RoundedCornerShape(50)),
+                ) {
+                    // 导航 pill 外壳：Bar 档（blur 8 / lens 24），白底保留。
+                    GlassSurface(
+                        Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(999.dp),
+                        role = GlassRole.Bar,
+                        base = Color.Transparent,
+                    ) {}
                     GlassTabIndicator(
                         count = 3,
                         selected = selectedIdx,
@@ -176,19 +200,17 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         from = prevIdx,
                         mod = Modifier.fillMaxSize(),
                     )
-                }
-                Row(
-                    Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NavItem(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, compact, widthSpec)
-                    NavItem(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks, compact, widthSpec)
-                    NavItem(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity, compact, widthSpec)
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NavItem(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard)
+                        NavItem(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks)
+                        NavItem(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity)
+                    }
                 }
             }
-            // 合并态：左圆钮固定 62dp，弹性空隙把搜索圆钮推到右缘，与胶囊、左钮三元素并排。
-            if (compact) Spacer(Modifier.weight(1f))
             // 搜索圆钮：62×62，同阴影。
             NavCircleBtn(onClick = { st.push(Route.Search) }, size = 62.dp, shadow = clusterShadow, border = clusterBorder) {
                 Ico.Search(tint = Tok.ink)
@@ -353,15 +375,28 @@ private fun NavCircleBtn(
     }
 }
 
-/** 单个底部 tab；收起态其余 tab 宽度与 alpha 归零，仅当前 tab 保留图标。 */
+/** 合并态单圆钮：只画当前 tab 图标，不画标签、不画其余 tab。 */
+@Composable
+private fun CompactNavButton(st: AppState, selectedIdx: Int) {
+    val activeTab = Tab.values().getOrElse(selectedIdx) { Tab.DASHBOARD }
+    val palette = LocalPalette.current
+    val iconTint = palette.accent
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when (activeTab) {
+            Tab.DASHBOARD -> Ico.Home(tint = iconTint)
+            Tab.TASKS -> Ico.Tasks(tint = iconTint)
+            Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+        }
+    }
+}
+
+/** 展开态单个底部 tab：图标 + 标签；选中图标取 accent，未选中 #6B7280；选中底由 GlassTabIndicator 统一绘制。 */
 @Composable
 private fun NavItem(
     st: AppState,
     tab: Tab,
     target: Route,
     labelRes: Int,
-    compact: Boolean,
-    widthSpec: TweenSpec<Dp>,
 ) {
     val palette = LocalPalette.current
     val active = st.route.tab() == tab
@@ -374,23 +409,12 @@ private fun NavItem(
         scale.animateTo(if (pressed) 0.94f else 1f, tween(Motion.pressMs))
     }
 
-    val itemWidth by animateDpAsState(
-        targetValue = when { compact && active -> 52.dp; compact -> 0.dp; else -> 92.dp },
-        animationSpec = widthSpec,
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (compact && !active) 0f else 1f,
-        animationSpec = tween(Motion.morphMs, easing = Motion.morph),
-    )
     // 选中图标取 accent；未选中 #6B7280；选中底由 GlassTabIndicator 统一绘制。
     val iconTint = if (active) palette.accent else NavInactiveTint
     val gap = if (st.lang == Lang.EN) Tok.navItemGapEn else Tok.navItemGap
 
     Box(
         Modifier
-            .width(itemWidth)
-            .alpha(alpha)
-            .scale(scale.value)
             .clip(RoundedCornerShape(50))
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 navHaptics.tick()
@@ -410,15 +434,13 @@ private fun NavItem(
                     Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
                 }
             }
-            if (!compact) {
-                Text(
-                    text = stringResource(labelRes),
-                    fontSize = Tok.navItemLabel,
-                    color = if (active) Tok.ink else NavInactiveTint,
-                    fontWeight = if (active) Tok.w600 else Tok.w400,
-                    maxLines = 1,
-                )
-            }
+            Text(
+                text = stringResource(labelRes),
+                fontSize = Tok.navItemLabel,
+                color = if (active) Tok.ink else NavInactiveTint,
+                fontWeight = if (active) Tok.w600 else Tok.w400,
+                maxLines = 1,
+            )
         }
     }
 }

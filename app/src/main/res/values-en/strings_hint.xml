@@ -1,25 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Not-yet-wired entry hints (keys map to AppState.showHint; zh/en paired) -->
-    <string name="hint_account">Account is not available yet</string>
-    <string name="hint_subscription">Subscription purchase is not available yet</string>
-    <string name="hint_icloud">iCloud sync is not available yet</string>
-    <string name="hint_learn">Insights are not available yet</string>
-    <string name="hint_sound">Sound settings are not available yet</string>
-    <string name="hint_live_activity">Live Activity is not available yet</string>
-    <string name="hint_smart_reminder">Smart reminder is not available yet</string>
-    <string name="hint_privacy">Privacy page is not available yet</string>
-    <string name="hint_accessibility">Accessibility settings are not available yet</string>
-    <string name="hint_about">About details are not available yet</string>
-    <string name="hint_rate">App rating is not available yet</string>
-    <string name="hint_promo">Promotion link is not available yet</string>
-    <string name="hint_task_share">Task sharing is not available yet</string>
-    <string name="hint_detail_add">Subtasks are not available yet</string>
-    <string name="hint_detail_more">More actions are not available yet</string>
-    <string name="hint_activity_more">More actions are not available yet</string>
-    <string name="hint_voice_search">Voice search is not available yet</string>
-    <string name="hint_range_10d">Last 10 days stats are not available yet</string>
-    <string name="hint_range_month">Monthly stats are not available yet</string>
-    <string name="hint_edit_activity">Editing activities is not available yet</string>
+    <!-- Business-state hints (keys map to AppState.showHint; zh/en paired).
+         R17: all 20 not-yet-wired placeholder entries were removed along with their hint strings;
+         only real business states remain: missing linked task, share failure. -->
     <string name="hint_task_missing">The linked task no longer exists</string>
+    <string name="hint_share_failed">Sharing failed, please try again later</string>
 </resources>

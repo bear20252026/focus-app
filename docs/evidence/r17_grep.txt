@@ -1,0 +1,8 @@
+=== showHint call sites after fix ===
+app/src/main/java/com/focus/app/core/State.kt:281:    fun showHint(feature: String) { _hint.value = feature }
+app/src/main/java/com/focus/app/ui/screens/ActivityScreen.kt:292:                    else st.showHint("task_missing")
+app/src/main/java/com/focus/app/ui/screens/ActivityExtras.kt:202:                        st.showHint("share_failed")
+
+=== hint string refs in code ===
+app/src/main/java/com/focus/app/ui/common/Hint.kt:33:    "task_missing" -> stringResource(R.string.hint_task_missing)
+app/src/main/java/com/focus/app/ui/common/Hint.kt:34:    "share_failed" -> stringResource(R.string.hint_share_failed)

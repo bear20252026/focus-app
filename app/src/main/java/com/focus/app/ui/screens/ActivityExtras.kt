@@ -193,10 +193,14 @@ internal fun ActivityShareSheet(st: AppState, onClose: () -> Unit) {
                 .clip(RoundedCornerShape(50))
                 .background(Tok.fabBlue)
                 .clickable(interactionSource = shareInteraction, indication = null, onClick = {
-                    runCatching {
+                    val ok = runCatching {
                         val uri = persistShareImage(ctx, renderShareImage(ctx, st), st.now)
                         launchShare(ctx, buildShareSpec(summary, uri))
-                    }.onFailure { Log.w("ActivityShare", "share failed", it) }
+                    }.getOrDefault(false)
+                    if (!ok) {
+                        Log.w("ActivityShare", "share failed")
+                        st.showHint("share_failed")
+                    }
                 }),
             contentAlignment = Alignment.Center,
         ) {
@@ -234,8 +238,8 @@ internal data class ShareSpec(
 internal fun buildShareSpec(text: String, imageUri: String?): ShareSpec =
     ShareSpec(Intent.ACTION_SEND, "image/png", imageUri, text)
 
-/** 组装并拉起系统分享；图片 URI 走 EXTRA_STREAM，文案走 EXTRA_TEXT。 */
-private fun launchShare(ctx: Context, spec: ShareSpec) {
+/** 组装并拉起系统分享；图片 URI 走 EXTRA_STREAM，文案走 EXTRA_TEXT。返回是否有接收方并成功拉起。 */
+private fun launchShare(ctx: Context, spec: ShareSpec): Boolean {
     val intent = Intent(spec.action).apply {
         type = spec.mimeType
         spec.stream?.let { putExtra(Intent.EXTRA_STREAM, Uri.parse(it)) }
@@ -245,9 +249,10 @@ private fun launchShare(ctx: Context, spec: ShareSpec) {
     val resolved = runCatching { intent.resolveActivity(ctx.packageManager) }.getOrNull()
     if (resolved != null) {
         ctx.startActivity(Intent.createChooser(intent, ctx.getString(R.string.act_share_title)))
-    } else {
-        Log.w("ActivityShare", "no activity resolved for share intent")
+        return true
     }
+    Log.w("ActivityShare", "no activity resolved for share intent")
+    return false
 }
 
 /**

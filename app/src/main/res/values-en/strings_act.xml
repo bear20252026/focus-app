@@ -6,7 +6,6 @@
     <string name="act_desc_calendar">Calendar</string>
     <string name="act_desc_share">Share</string>
     <string name="act_desc_add">Add</string>
-    <string name="act_desc_more">More</string>
 
     <!-- Daily goal card -->
     <string name="act_daily_goal">Daily goal</string>
@@ -48,7 +47,6 @@
 
     <!-- Bottom pill buttons -->
     <string name="act_share">Share</string>
-    <string name="act_edit">Edit activity</string>
 
     <!-- Session count / seconds (plurals) -->
     <plurals name="act_focus_sessions">
