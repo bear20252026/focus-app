@@ -1,7 +1,9 @@
 package com.focus.app.ui.shell
 
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import com.focus.app.core.ActSheet
 import com.focus.app.core.DeletedTask
 import com.focus.app.core.OverlayBridge
@@ -13,6 +15,9 @@ import com.focus.app.ui.screens.TaskDraft
  * 设置屏底部弹层（与 SettingsScreen 内部状态对齐，外壳持有）。
  */
 internal enum class SetSheet { None, Session, Theme }
+
+/** 活动页可编排卡片键（顺序即默认展示顺序；与 ActivityScreen 卡片一一对应）。 */
+internal val ACT_CARD_KEYS: Array<String> = arrayOf("goal", "summary", "recent", "task", "timeline")
 
 /**
  * 外壳临时 UI 态桥接（只允许落在 `ui/shell/` 内）。
@@ -75,6 +80,25 @@ internal class UiBridge : OverlayBridge {
     /** 活动弹层：无 / 添加活动 / 分享活动；core 经 [OverlayBridge] 只读这一份，不再自持状态。 */
     val actSheet: MutableState<ActSheet> = mutableStateOf(ActSheet.NONE)
 
+    /** 活动页编辑卡片模式（与仪表板 [dashEditing] 同构：页内临时态，不落库、不持久化）。 */
+    val actEditing: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 顶栏「更多」气泡菜单是否展开（先于编辑态被返回键收掉）。 */
+    val actMenuOpen: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 活动卡片页内顺序（in-memory，不落库）；键见 [ACT_CARD_KEYS]。 */
+    val actOrder = mutableStateListOf(*ACT_CARD_KEYS)
+
+    /** 被隐藏的活动卡片键（in-memory；隐藏卡不渲染）。 */
+    val actHidden = mutableStateSetOf<String>()
+
+    /** 复位活动卡片布局：顺序还原默认、全部取消隐藏（退出编辑态时调用）。 */
+    fun resetActLayout() {
+        actOrder.clear()
+        actOrder.addAll(ACT_CARD_KEYS)
+        actHidden.clear()
+    }
+
     // ---------- 设置（Settings） ----------
 
     /** 偏好弹层：Session 时段目标 / Theme 主题；None 表示关闭。 */
@@ -86,6 +110,8 @@ internal class UiBridge : OverlayBridge {
      * `addKind / addDirty / addStartMs / addEndMs` 是添加活动表单的草稿态，不计作浮层。
      */
     override fun hasOverlay(): Boolean = when {
+        actMenuOpen.value -> true
+        actEditing.value -> true
         actSheet.value != ActSheet.NONE -> true
         discardAsked.value -> true
         addOverlay.value != AddOverlay.NONE -> true
@@ -108,6 +134,8 @@ internal class UiBridge : OverlayBridge {
      * @return true 表示有浮层被收起；false 表示没有可收的浮层（调用方应回退路由弹栈）。
      */
     override fun dismissTopmost(): Boolean = when {
+        actMenuOpen.value -> { actMenuOpen.value = false; true }
+        actEditing.value -> { actEditing.value = false; resetActLayout(); true }
         actSheet.value != ActSheet.NONE -> { actSheet.value = ActSheet.NONE; true }
         discardAsked.value -> { discardAsked.value = false; true }
         addOverlay.value != AddOverlay.NONE -> { addOverlay.value = AddOverlay.NONE; true }
@@ -144,5 +172,8 @@ internal class UiBridge : OverlayBridge {
         addEndMs.value = 0L
         actSheet.value = ActSheet.NONE
         setSheet.value = SetSheet.None
+        actMenuOpen.value = false
+        actEditing.value = false
+        resetActLayout()
     }
 }

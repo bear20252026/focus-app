@@ -6,6 +6,15 @@
     <string name="act_desc_calendar">日历</string>
     <string name="act_desc_share">分享</string>
     <string name="act_desc_add">添加</string>
+    <string name="act_desc_more">更多</string>
+    <string name="act_edit_done">完成</string>
+    <string name="act_edit_menu">编辑活动</string>
+    <string name="act_edit_title">编辑卡片</string>
+    <string name="act_edit_card_goal">每日目标</string>
+    <string name="act_edit_card_summary">概要</string>
+    <string name="act_edit_card_recent">近期活动</string>
+    <string name="act_edit_card_task">任务活动</string>
+    <string name="act_edit_card_timeline">时间线</string>
 
     <!-- 每日目标卡 -->
     <string name="act_daily_goal">每日目标</string>
