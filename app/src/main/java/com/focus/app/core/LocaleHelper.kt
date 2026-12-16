@@ -55,25 +55,31 @@ object LocaleHelper {
 
     private fun isZh(ctx: Context): Boolean = localeOf(ctx).language == "zh"
 
+    /** Context 区域 → 内部语言；非中文按英文（与现有 isZh 分支口径一致）。 */
+    private fun langOf(ctx: Context): Lang = if (isZh(ctx)) Lang.ZH else Lang.EN
+
+    /** 星期全名，如 星期日 / Sunday；按语言纯格式化（不依赖 Context，便于纯 JVM 单测）。 */
+    fun dayName(lang: Lang, ms: Long): String =
+        SimpleDateFormat("EEEE", toLocale(lang)).format(Date(ms))
+
     /** 星期全名，如 星期日 / Sunday。 */
-    fun dayName(ctx: Context, ms: Long): String =
-        SimpleDateFormat("EEEE", localeOf(ctx)).format(Date(ms))
+    fun dayName(ctx: Context, ms: Long): String = dayName(langOf(ctx), ms)
 
     fun dayName(ctx: Context, date: Date): String = dayName(ctx, date.time)
 
-    /** 月日，如 12月13日 / Dec 13。 */
-    fun monthDay(ctx: Context, ms: Long): String {
-        val pattern = if (isZh(ctx)) "M月d日" else "MMM d"
-        return SimpleDateFormat(pattern, localeOf(ctx)).format(Date(ms))
+    /** 月日，如 12月13日 / Dec 13；按语言纯格式化（不依赖 Context，便于纯 JVM 单测）。 */
+    fun monthDay(lang: Lang, ms: Long): String {
+        val pattern = if (lang == Lang.ZH) "M月d日" else "MMM d"
+        return SimpleDateFormat(pattern, toLocale(lang)).format(Date(ms))
     }
+
+    /** 月日，如 12月13日 / Dec 13。 */
+    fun monthDay(ctx: Context, ms: Long): String = monthDay(langOf(ctx), ms)
 
     fun monthDay(ctx: Context, date: Date): String = monthDay(ctx, date.time)
 
     /** 年月日（如 `yyyy年M月d日` / `MMM d, yyyy`），数字由时钟传入。 */
-    fun yearMonthDay(ctx: Context, ms: Long): String {
-        val pattern = if (isZh(ctx)) "yyyy年M月d日" else "MMM d, yyyy"
-        return SimpleDateFormat(pattern, localeOf(ctx)).format(Date(ms))
-    }
+    fun yearMonthDay(ctx: Context, ms: Long): String = yearMonthDay(langOf(ctx), ms)
 
     fun yearMonthDay(ctx: Context, date: Date): String = yearMonthDay(ctx, date.time)
 
