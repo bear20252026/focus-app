@@ -1,9 +1,15 @@
 name: Build APK
 
+# 唯一「单测 + 打 APK + 上传 artifact」入口。
+# crash-check / emulator-shots 优先复用本 workflow 产出的 focus-app-debug 产物；
+# 产物不可用时再在各自 workflow 内兜底本地编译（见各 yml 的 Resolve APK 步骤）。
+
 on:
   workflow_dispatch:
   push:
-    branches: [ main, 'r18/**' ]
+    branches: [ main, 'r18/**', 'r20/**' ]
+  pull_request:
+    branches: [ main ]
 
 jobs:
   build:
@@ -14,11 +20,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '9.9.3'
+      # Gradle 版本由仓库 wrapper（gradle/wrapper/gradle-wrapper.properties = 9.9.3）
+      # 单一来源锁定；setup-gradle 只负责缓存 / 代理，不再手工指 gradle-version。
+      - name: Setup Gradle (wrapper-managed)
+        uses: gradle/actions/setup-gradle@v3
+      - name: Make wrapper executable
+        run: chmod +x gradlew
       - name: Unit tests (:app:testDebugUnitTest)
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Unit test summary
         if: always()
         run: |
@@ -45,7 +54,7 @@ jobs:
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@v4

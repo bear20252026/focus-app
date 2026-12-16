@@ -297,8 +297,9 @@ sys.exit(1)
 PYEOF
 }
 
-# 计时胶囊「更多」圆点：无语义标签的 clickable Box。结构定位：时钟文本 HH:MM 节点
-# 右侧、同一行带 clickable 的第一个节点（dots Box）；不按屏幕边缘偏移猜坐标。
+# 计时胶囊「更多」圆点定位（双保险）：
+#   1. 优先按 contentDescription（BottomCluster 给圆点补的 timer_dots_desc，中英双语）；
+#   2. 回退结构定位：时钟文本 HH:MM 节点右侧、同一行带 clickable 的第一个节点。
 # 输出 "x1 y1 x2 y2"；找不到退出 1。
 _py_dots_after_clock() {
   python3 - "$STATE_XML" <<'PYEOF'
@@ -316,6 +317,22 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
     nodes.append(dict(text=g('text'), desc=g('content-desc'),
                       click=g('clickable') == 'true',
                       x1=x1, y1=y1, x2=x2, y2=y2))
+
+# (1) desc 优先：timer_dots_desc 全量文案 → 兜底子串（排除全屏计时器面板自身标题节点）
+DESC_ZH = "计时器更多选项"
+DESC_EN = "Timer more options"
+for n in nodes:
+    d = n['desc'] or ''
+    if not d:
+        continue
+    if DESC_ZH in d or DESC_EN in d:
+        print(n['x1'], n['y1'], n['x2'], n['y2']); sys.exit(0)
+for n in nodes:
+    d = n['desc'] or ''
+    if ("计时器" in d or "Timer" in d) and n['click']:
+        print(n['x1'], n['y1'], n['x2'], n['y2']); sys.exit(0)
+
+# (2) 结构回退：时钟 HH:MM 右侧、同一条带（±40px）内首个 clickable 节点
 clock = None
 for n in nodes:
     if re.fullmatch(r'\d{1,2}:\d{2}', n['text'] or ''):
@@ -442,6 +459,51 @@ go_home() {
   sleep "$SETTLE"
   dismiss_permission_dialog
   dump_xml
+}
+
+# 错页漂移恢复：先按确证特征逐个 BACK 关闭可能残留的 sheet/弹层，再 am start 回前台。
+# 每一步 BACK 前 guard_back 内部都会 dump 校验特征是否存在，不会对主页面乱发返回。
+recover_from_drift() {
+  guard_back "分享活动" "Share activity" || true
+  guard_back "放弃更改" "Discard changes" || true
+  guard_back "计时器" "Timer" || true
+  guard_back "添加" "Add" || true
+  go_home
+}
+
+# 确保落在指定底栏 tab：先回主入口，指纹不符再点底栏。$1=zh $2=en。
+ensure_tab() {
+  local zh="$1" en="$2"
+  go_home
+  sleep "$SETTLE_OVERLAY"
+  dump_xml
+  if ! _py_has "$STATE_XML" "$zh" "$en"; then
+    tap_node2 "$zh" "$en" || true
+    sleep "$SETTLE"
+    dump_xml
+  fi
+}
+
+# 定位点击（双语）：首轮落空则回主入口重试一次，避免在错页继续点出级联漂移。
+# $1=zh $2=en。
+tap_node2_recover() {
+  local zh="$1" en="$2"
+  if tap_node2 "$zh" "$en"; then return 0; fi
+  echo "[shots] '$zh/$en' 首轮未命中，回主入口重试一次"
+  recover_from_drift
+  tap_node2 "$zh" "$en"
+}
+
+# 页面指纹校验：当前层级不含任一期望 token 时，先回主入口再重试一次；$@=tokens。
+# 返回 0=指纹命中，1=恢复后仍不符。
+ensure_page() {
+  local zh="$1" en="$2"
+  dump_xml
+  if _py_has "$STATE_XML" "$zh" "$en"; then return 0; fi
+  echo "[shots] 页面指纹不符（期望 $zh/$en），回主入口重进"
+  recover_from_drift
+  dump_xml
+  _py_has "$STATE_XML" "$zh" "$en"
 }
 
 # 回顶：把当前列表滚回顶部，尝试恢复底部 pill 展开态（紧凑态会隐藏未选中 tab 的标签，
@@ -794,8 +856,7 @@ main() {
   capture_tab_sequence
 
   # ===== 三、任务总览（四色卡 + 已删除行 + FAB）+ 五子页 =====
-  scroll_to_top
-  tap_node2 "任务" "Tasks" || true
+  ensure_tab "任务" "Tasks"
   sleep "$SETTLE_OVERLAY"
   # 总览一张图里要同时体现：今日/即将到期/全部/已完成四色卡 + 已删除入口行。
   shot "tasks" "今日" "Today" "即将到期" "Due soon" "全部" "All" "已完成" "Done" "Completed" "已删除" "Deleted"
@@ -845,8 +906,7 @@ main() {
   nav_task_subpage "已删除" "Deleted" "tasks-deleted" "已删除" "Deleted"
 
   # ===== 四、活动页：初始 / 滚 300dp（顶栏单实例断言）/ 滚到底（合并态） =====
-  scroll_to_top
-  tap_node2 "活动" "Activity" || true
+  ensure_tab "活动" "Activity"
   sleep "$SETTLE_OVERLAY"
   # 注意：不用「今天/Today」做二级 needle——子页副标题「今天到期或已逾期」会造成子串误命中。
   shot "activity-top" "每日目标" "Daily goal"
@@ -870,7 +930,8 @@ main() {
   fi
 
   # ===== 五、分享 sheet（四页 pager） =====
-  tap_node2 "分享" "Share" || true
+  ensure_tab "活动" "Activity"
+  tap_node2_recover "分享" "Share" || true
   if assert_screen "分享活动" "Share activity"; then
     shot "share-quote" "全新的开始" "A fresh start"
 
@@ -900,7 +961,8 @@ main() {
   fi
 
   # ===== 六、添加活动全屏页 7 态 =====
-  tap_node2 "添加" "Add" || true
+  ensure_tab "活动" "Activity"
+  tap_node2_recover "添加" "Add" || true
   sleep "$SETTLE_OVERLAY"
   shot "add-default" "添加" "Add"
 
@@ -966,23 +1028,39 @@ main() {
   fi
 
   # ===== 七、计时器面板全屏 =====
-  # 先回到活动 tab：添加页隐藏底部簇，胶囊圆点不可见；回 tab 后再定位「更多」圆点。
-  scroll_to_top
-  tap_node2 "活动" "Activity" || true
-  sleep "$SETTLE_OVERLAY"
+  # 先回到活动 tab：添加页隐藏底部簇，胶囊圆点不可见；回 tab 后回顶恢复展开态
+  # （compact 合并态下 Dots 整节点不渲染），再按 contentDescription 定位圆点。
+  recover_from_drift >/dev/null 2>&1 || true
+  ensure_tab "活动" "Activity" >/dev/null 2>&1 || true
+  scroll_to_top >/dev/null 2>&1 || true
   dump_xml
   box="$(_py_dots_after_clock)"
+  if [ -z "$box" ]; then
+    echo "[shots] 圆点首轮未定位，恢复重进活动 tab 再找一次"
+    recover_from_drift >/dev/null 2>&1 || true
+    ensure_tab "活动" "Activity" >/dev/null 2>&1 || true
+    scroll_to_top >/dev/null 2>&1 || true
+    dump_xml
+    box="$(_py_dots_after_clock)"
+  fi
   if [ -n "$box" ]; then
     read -r x1 y1 x2 y2 <<< "$box"
-    tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "计时胶囊更多圆点（结构定位：时钟右侧首个 clickable）"
-    shot "timer-sheet" "计时器" "Timer"
+    tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "计时胶囊更多圆点（desc 优先 / 结构回退）"
+    sleep "$SETTLE"
+    if ensure_page "计时器" "Timer"; then
+      shot "timer-sheet" "计时器" "Timer"
+    else
+      fatal_record "not-on-page" "timer-sheet" "圆点点击后未进入计时器面板（指纹不符）"
+      shot "timer-sheet" "计时器" "Timer"
+    fi
     guard_back "计时器" "Timer" || true
   else
-    fatal_record "not-on-page" "timer-sheet" "未定位到计时胶囊更多圆点（时钟右侧无 clickable 节点）"
+    fatal_record "not-on-page" "timer-sheet" "未定位到计时胶囊更多圆点（desc 与结构定位均落空）"
   fi
 
   # ===== 八、设置页：上 / 中 / 下三帧 =====
-  tap_node2 "设置" "Settings" || true
+  ensure_tab "活动" "Activity"
+  tap_node2_recover "设置" "Settings" || true
   sleep "$SETTLE_OVERLAY"
   shot "settings-top" "设置" "Settings"
 
@@ -994,12 +1072,11 @@ main() {
   tap_node2 "关闭" "Close" || true
 
   # ===== 九、年度概览 =====
+  ensure_tab "活动" "Activity"
   scroll_to_top
-  tap_node2 "活动" "Activity" || true
-  sleep "$SETTLE_OVERLAY"
   # 时间线卡「全部 / All」尾钮进年度概览；先上滑确保尾钮在视口内。
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 280
-  tap_node2 "全部" "All" || true
+  tap_node2_recover "全部" "All" || true
   sleep "$SETTLE_OVERLAY"
   shot "year-overview" "专注时间" "Focus time" "活跃" "Active" "本年度还没有专注记录" "No focus records this year"
   guard_back "专注时间" "Focus time" || true

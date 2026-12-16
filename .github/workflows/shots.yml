@@ -6,11 +6,16 @@ name: emulator-shots
 #
 # 产物：shots/ 目录（逐屏 PNG + ui/ 层级转储 + manifest.tsv + device.txt），
 # 作为 artifact 上传。
+#
+# APK 产物：优先复用 Build APK workflow（build.yml）在同一 commit 上传的 focus-app-debug；
+# 跨 workflow 产物取不到时兜底本地 ./gradlew :app:assembleDebug（取舍：手动 dispatch 时
+# 若 build 尚未在同 commit 成功，走本地编译，保证出图链路不被产物复用卡住）。
 
 on:
   push:
-    branches: [main, emulator-shots]
+    branches: [main, emulator-shots, 'r20/**']
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
     inputs:
       glass_extra:
@@ -46,19 +51,37 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 必须锁 Gradle 9.9.3：AGP 9.5.3 不支持 8.x，setup-gradle 不指定版本时
-      # 会装默认的 8.x 导致构建直接失败。仓库没有 wrapper 脚本，禁止调 ./gradlew。
-      - name: Setup Gradle
+      # Gradle 版本由仓库 wrapper（gradle/wrapper/gradle-wrapper.properties = 9.9.3）
+      # 单一来源锁定；setup-gradle 只负责缓存 / 代理，不再手工指 gradle-version。
+      - name: Setup Gradle (wrapper-managed)
         uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '9.9.3'
+
+      - name: Make wrapper executable
+        run: chmod +x gradlew
 
       - name: Lint icon paths
         # 非法 path 分隔符会让 PathParser 抛异常 → 首帧闪退。
         run: python3 tools/path_lint.py
 
-      - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Resolve APK (reuse build artifact, fallback local assemble)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          SHA="${{ github.sha }}"
+          mkdir -p app/build/outputs/apk/debug
+          RUN_ID="$(gh api "repos/$REPO/actions/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.head_sha=="'\"$SHA\"'" and .status=="success" and .conclusion=="success") | .id] | first' || true)"
+          if [ -n "$RUN_ID" ] && [ "$RUN_ID" != "null" ]; then
+            echo "从 build run $RUN_ID 下载 APK 产物"
+            gh run download "$RUN_ID" -n focus-app-debug -D app/build/outputs/apk/debug/ || true
+          fi
+          if ! find app/build/outputs/apk/debug -name '*.apk' | grep -q .; then
+            echo "未取到跨 workflow 产物；兜底本地 ./gradlew :app:assembleDebug"
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          fi
+          find app/build/outputs/apk/debug -name '*.apk'
 
       # shot_zoom() 用 Pillow 裁剪 + 3× 放大；runner 默认不带 Pillow，缺库会导致
       # zoom-*.png 不生成、md5sum 报 No such file。先显式安装。
