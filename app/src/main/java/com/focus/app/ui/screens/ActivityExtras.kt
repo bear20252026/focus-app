@@ -339,7 +339,7 @@ private fun cleanupOldShareImages(ctx: Context) {
  * 屏幕只读取结果；本签名保留以兼容既有调用与测试。分钟数仍取 [AppState.yearMonths]。
  */
 internal fun monthExtras(st: AppState, year: Int): List<MonthExtra> =
-    Repo.monthExtras(st.records, year, st.clock.zone())
+    st.monthExtras(year)
 
 /** 年度概览整页：12 个月行，点击展开当月 Focus 时段 / 专注时间；数据全部来自 core 聚合与 records。 */
 @Composable

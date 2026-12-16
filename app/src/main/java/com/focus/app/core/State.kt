@@ -176,9 +176,13 @@ class AppState(
     fun taskById(id: String): Task? = vm.tasks.taskById(id)
     fun count(kind: TaskKind): Int = vm.tasks.count(kind)
     fun filter(kind: TaskKind): List<Task> = vm.tasks.filter(kind)
+    /** #9：按类型过滤 + 排序整链下沉仓库，UI 只读结果。 */
+    fun sortedFor(kind: TaskKind): List<Task> = vm.tasks.sortedFor(kind, sortFor(kind))
 
     // ---------- 活动记录 / 统计转发 ----------
     fun addRecord(r: Record) = vm.activities.addRecord(r)
+    /** #9：月度时段数/活跃天数归并下沉仓库。 */
+    fun monthExtras(year: Int): List<MonthExtra> = vm.activities.monthExtras(year)
     fun addReadingActivity(label: String, minutes: Int) = vm.activities.addReadingActivity(label, minutes)
     fun addManualRecord(kind: String, startMs: Long, endMs: Long, taskId: String? = null) =
         vm.activities.addManualRecord(kind, startMs, endMs, taskId)
