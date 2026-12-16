@@ -209,7 +209,7 @@ sealed interface Route {
 
 ## 8. 本轮范围冻结（Scope Freeze，由 organizer 维护，subagent 不得自行扩大）
 
-### 8.1 当前实现范围（主源码 48 个 Kotlin 文件 + 8 对字符串资源）
+### 8.1 当前实现范围（主源码 52 个 Kotlin 文件 + 8 对字符串资源）
 
 > 本表按现状登记；owner 仅为交接参考，具体所有权以各轮次任务划分说明为准。
 
@@ -234,11 +234,16 @@ sealed interface Route {
 | 启动图标切换 | `core/LauncherIcon.kt` | Foundation |
 | 崩溃堆栈落盘 + 兜底对话框 | `core/CrashLog.kt` | Foundation |
 | 服务决策（FGS 拒绝回退） | `core/ServiceDecision.kt` | Foundation |
+| 玻璃熔断标志持久化仓库（降级开关读写，键名兼容旧版） | `core/PanicFlags.kt` | Foundation |
+| 前台服务生命周期纯判定（FGS 兜底 / 相位通知策略，JVM 可测） | `core/ServicePolicy.kt` | Foundation |
+| 通知构造纯模型（结构 / 标志位 / 剩余时间格式化，服务侧映射 NotificationCompat） | `core/NotifyBuilder.kt` | Foundation |
+| `AppState` 生命周期所有者（ViewModelStore 托管，配置变更保活） | `AppStateViewModel.kt` | Foundation |
 | 自绘图标 | `ui/common/Icons.kt`（必要时 + `ui/common/Glyphs.kt`） | Foundation |
 | 原子组件 | `ui/common/Atoms.kt` | Foundation |
 | 玻璃材质 / 兜底渲染 | `ui/common/Glass.kt` | Foundation |
 | 提示条（业务态 hint） | `ui/common/Hint.kt` | Foundation |
 | 按压 / 交互封装 | `ui/common/Interactions.kt` | Foundation |
+| 内容层录制层预算收口（`rememberSafeBackdrop` / `innerBackdropBudget`） | `ui/common/SafeBackdrop.kt` | Foundation |
 | 屏幕容器 + 转场 + 返回键 | `ui/shell/AppShell.kt` | Shell |
 | 底部导航 + 计时胶囊 + 合并动效 | `ui/shell/BottomCluster.kt` | Shell |
 | 全屏计时面板 | `ui/shell/TimerSheet.kt` | Shell |
@@ -252,6 +257,7 @@ sealed interface Route {
 | 搜索页 | `ui/screens/SearchScreen.kt` | C |
 | 新建任务草稿 | `ui/screens/NewTask.kt` | C |
 | 活动 | `ui/screens/ActivityScreen.kt` + `ui/screens/ActivityParts.kt` | D |
+| 添加活动全屏页（类型菜单 / 起止滚轮 / 放弃更改浮层） | `ui/screens/AddActivity.kt` | D |
 | 添加活动 / 分享活动 / 年度概览 | `ui/screens/ActivityExtras.kt` + `ui/screens/parts/ActivityExtrasParts.kt` | D |
 | 添加活动表单拆分 | `ui/screens/parts/AddActivityParts.kt` | D |
 | 设置（含语言三选一） | `ui/screens/SettingsScreen.kt` + `ui/screens/parts/SettingsParts.kt` | E |

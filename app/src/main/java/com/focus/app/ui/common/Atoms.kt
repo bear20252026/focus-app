@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -35,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -248,67 +245,6 @@ internal fun PressableRow(
 }
 
 // ---------- 外壳新增共享组件（签名只许新增，不改动既有组件） ----------
-
-/** 工具条（.toolbar）：白底、1dp #EDEFF2 边框、圆 999、padding 4、gap 2；内按钮 44×38。 */
-@Composable
-internal fun Toolbar(
-    mod: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        mod.clip(RoundedCornerShape(50)).background(Tok.card)
-            .border(1.dp, Tok.stroke, RoundedCornerShape(50))
-            .padding(4.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-/** 工具条内按钮（.toolbar button）：44×38、圆 999，按下底 #F1F3F6。 */
-@Composable
-internal fun ToolbarBtn(
-    onClick: () -> Unit,
-    mod: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        mod.width(44.dp).height(38.dp).clip(RoundedCornerShape(50))
-            .background(if (pressed) Tok.chipBg else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-/** 筛选胶囊（.chip）：高 42、圆 999、白底、边框 #EDEFF2、accent 文字、14.5sp。 */
-@Composable
-internal fun Chip(
-    label: String,
-    selected: Boolean,
-    mod: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val scale = pressScale(interaction, Motion.pressScale)
-    Box(
-        mod.scale(scale).height(42.dp).clip(RoundedCornerShape(50))
-            .background(if (selected) palette.accentLight else Tok.card)
-            .border(1.dp, Tok.stroke, RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            fontSize = 14.5.sp,
-            fontWeight = Tok.w500,
-            color = if (selected) palette.accent else Tok.sub,
-        )
-    }
-}
 
 /** 主按钮（.pillbtn）：高 62、圆 999、18sp w600；实心底色保留，玻璃轻档叠高光；`ghost` 为浅底变体；`enabled=false` 置灰。 */
 @Composable

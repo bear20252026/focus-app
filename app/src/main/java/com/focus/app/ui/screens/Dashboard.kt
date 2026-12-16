@@ -20,16 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,17 +39,13 @@ import com.focus.app.core.DateRange
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LsRole
 import com.focus.app.core.QuoteFamily
-import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.TimelineSegment
-import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SectionHead
-import com.focus.app.ui.common.SquareBtn
 import com.focus.app.ui.common.tnumStyle
 
 // 时间线几何：08:00–20:00 共 13 格，每格 56dp，左侧 56dp 刻度栏。
@@ -61,10 +53,6 @@ private const val START_HOUR = 8
 private const val END_HOUR = 20
 private val ROW_H = 56.dp
 private val GUTTER = 56.dp
-
-// 原型 CSS 专用色（Tok 中性灰阶未覆盖的取色点，屏幕内集中定义，禁止散落自造）。
-private val QuoteMarkColor = Color(0xFF9AA0A6)
-private val QuoteTextColor = Color(0xFF54585E)
 
 /** 星期资源下标：0 = 周日 … 6 = 周六，与 [AppState.weekdayIndex] 对齐。 */
 private val WeekdayRes = listOf(
@@ -153,14 +141,14 @@ private fun QuoteBlock() {
         Text(
             stringResource(R.string.dash_quote_mark),
             fontFamily = QuoteFamily, fontSize = 74.sp, lineHeight = 44.4.sp,
-            letterSpacing = Type.spacing(LsRole.QuoteMark), color = QuoteMarkColor.copy(alpha = 0.55f),
+            letterSpacing = Type.spacing(LsRole.QuoteMark), color = Tok.quoteMark.copy(alpha = 0.55f),
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Text(
             stringResource(R.string.dash_quote_text),
             fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
             fontSize = Tok.quote, lineHeight = 30.sp, letterSpacing = Type.spacing(LsRole.QuoteBody),
-            color = QuoteTextColor, textAlign = TextAlign.Center,
+            color = Tok.quoteText, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
         Text(

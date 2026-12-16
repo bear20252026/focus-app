@@ -25,10 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.ActSheet
 import com.focus.app.core.AppState
-import com.focus.app.core.DateRange
 import com.focus.app.core.Route
 import com.focus.app.core.DayInfo
 import com.focus.app.core.Record
@@ -66,20 +63,10 @@ import com.focus.app.ui.common.tnumStyle
 
 private const val DAY_MS = 86_400_000L
 
-// 待并入 Tokens（本文件内临时局部常量；收口后由 Tok 统一提供，禁止在其它屏幕散落自造）：
-//   goalArc  #E8823C  每日目标弧（采样自真机录屏 docs/shots/video/t22.png）
-//   goalFill #FBEADB  环内浅橙填充（同帧环心取色）
-//   goalNum  #E8823C  中心数字（与弧同色）
-private val GoalArcColor = Color(0xFFE8823C)
-private val GoalFillColor = Color(0xFFFBEADB)
-private val GoalNumColor = Color(0xFFE8823C)
-
 private val WeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
     R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
 
 internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - index) % 7 + 7) % 7
-
-internal fun dayMsAt(base: DayInfo, index: Int): Long = base.ms - index * DAY_MS
 
 /**
  * 本周日期条：正序 周日 → 周六（下标 0 = 周日 … 6 = 周六），今天落在其真实星期位。
@@ -143,11 +130,11 @@ internal fun GoalCard(st: AppState) {
                     val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                     val style = Stroke(stroke, cap = StrokeCap.Round)
                     drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (anim > 0f) drawArc(GoalArcColor, -90f, anim * 360f, false, topLeft, arcSize, style = style)
+                    if (anim > 0f) drawArc(Tok.goalArc, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
-                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(GoalFillColor),
+                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.goalFill),
                     contentAlignment = Alignment.Center) {
-                    Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = GoalNumColor)
+                    Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalNum)
                 }
             }
         }
