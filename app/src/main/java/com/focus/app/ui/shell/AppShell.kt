@@ -18,8 +18,10 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -262,7 +265,7 @@ private fun ScreenContentLayer(
                         Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
                         Route.Dashboard -> DashboardScreen(st, bridge, scroll = scroll)
                         Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
-                        Route.Activity -> ActivityScreen(st, scroll = scroll, headerHeight = activityHeaderHeight)
+                        Route.Activity -> ActivityScreen(st, bridge, scroll = scroll, headerHeight = activityHeaderHeight)
                         is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
                         Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
                         Route.Search -> SearchScreen(st, scroll = scroll)
@@ -281,7 +284,8 @@ private fun ScreenContentLayer(
             }
         }
 
-        // 左缘跟手返回：仅左缘 24dp 起手区内起手，水平位移 1:1 跟手；
+        // 左缘跟手返回：手势罩收窄为左缘 24dp 窄条（UiMotion.edgeZone），仅窄条内起手；
+        // 窄条之外的区域不再被水平手势拦截。水平位移 1:1 跟手；
         // 松手判定：位移 > 屏宽 30% 或速度 > 800dp/s 关闭，未达阈值 spring 回弹。
         // 速度取自 draggable 的 onDragStopped(velocity: Float)，单位 px/s；
         // velocityDp = velocityPx / density.density（px/dp）换算成 dp/s，与 closeVelocityDp 比较。
@@ -297,7 +301,9 @@ private fun ScreenContentLayer(
             }
             Box(
                 Modifier
-                    .matchParentSize()
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .width(UiMotion.edgeZone)
                     .draggable(
                         state = edgeDragState,
                         orientation = Orientation.Horizontal,

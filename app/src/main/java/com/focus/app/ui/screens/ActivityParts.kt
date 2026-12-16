@@ -134,7 +134,8 @@ internal fun GoalCard(st: AppState) {
                     drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
                     if (anim > 0f) drawArc(Tok.goalArc, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
-                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.goalFill),
+                // 内圆纯白空心：不填淡橙饼，仅保留外圈橙弧描边 + 中心橙色数字。
+                Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.card),
                     contentAlignment = Alignment.Center) {
                     Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalNum)
                 }
@@ -176,6 +177,21 @@ private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, sh
                 modifier = Modifier.padding(start = 4.dp))
         }
     }
+}
+
+/**
+ * 卡片顺序移动（纯函数，供 JVM 单测锁定）：把下标 [index] 的卡片沿 [dir]（-1 上移 / +1 下移）
+ * 交换到合法位置；越界钳制，顺序不变时返回原表。
+ */
+internal fun actMove(order: List<String>, index: Int, dir: Int): List<String> {
+    if (order.isEmpty()) return order
+    val from = index.coerceIn(0, order.lastIndex)
+    val to = (from + dir).coerceIn(0, order.lastIndex)
+    if (from == to) return order
+    val m = order.toMutableList()
+    val item = m.removeAt(from)
+    m.add(to, item)
+    return m
 }
 
 /** 柱宽自适应决策（纯函数，供 JVM 单测锁定）：7 天 24dp；10 天 16dp；本月（28–31 根）弹性细柱 ≤8dp。 */

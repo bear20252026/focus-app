@@ -103,6 +103,16 @@ object Tok {
     val trashFill = Color(0xFFEE7B7B)
     val chev = Color(0xFFC3C7CD)
 
+    // ---- 液态玻璃 R24（去灰提白：细亮白描边 + 极轻中性外投影；不改主蓝 #55A5F8） ----
+    /** 玻璃描边高光用白（高 alpha 细线，随形状圆角）。 */
+    val glassRimWhite = Color.White
+    /** 极轻外投影用中性黑；边缘不堆灰边。 */
+    val glassShadow = Color.Black
+    /** 外投影 alpha：R24 口径 0.05，柔和接地，不压暗玻璃面。 */
+    val glassShadowAlpha = 0.05f
+    /** 常态描边高光 alpha；按压 / 选中由玻璃组件再抬一档。 */
+    val glassRimAlpha = 0.9f
+
     // ---- 每日目标环：原型固定琥珀色，不跟随主题 ----
     val goalRing = Color(0xFFF5A83C)
     val goalTrack = Color(0xFFFBE7CE)
@@ -144,6 +154,8 @@ object Tok {
     val screenPadBottomNoNav = 40.dp
     val cardRadius = 26.dp
     val sheetRadius = 30.dp
+    /** 大面积底部 Sheet / 计时面板纯白底板的轻柔外部投影高度（R24 去玻璃背板）。 */
+    val sheetShadowElevation = 26.dp
     val sqBtnRadius = 16.dp
     val btnSize = 46.dp
     /** 顶栏操作圆钮行距状态栏顶边的内边距（TopActionsOverlay 各屏统一取此值）。 */

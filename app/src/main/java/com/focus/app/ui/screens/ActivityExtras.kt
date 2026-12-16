@@ -1,5 +1,6 @@
 package com.focus.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,13 +15,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetIconBtn
+import com.focus.app.ui.common.SheetShadow
 
 /**
  * 活动扩展两块（独立文件，不改 ActivityScreen.kt / ActivityParts.kt；按功能拆分，行为等价）：
@@ -45,22 +47,27 @@ internal fun SheetScaffold(onClose: () -> Unit, content: @Composable ColumnScope
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
-            // 面板本体：中档玻璃 + 浅底，圆角裁在面板形状内。
-            GlassSurface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Tok.sheetRadius),
-                role = GlassRole.Capsule,
-                base = Tok.bg.copy(alpha = 0.25f),
+            // 面板本体：不透明纯白 Tok.card + 轻柔外部投影，圆角裁在面板形状内。
+            Column(
+                Modifier.fillMaxWidth()
+                    .shadow(
+                        elevation = Tok.sheetShadowElevation,
+                        shape = RoundedCornerShape(Tok.sheetRadius),
+                        clip = false,
+                        ambientColor = SheetShadow.copy(alpha = 0.26f),
+                        spotColor = SheetShadow.copy(alpha = 0.08f),
+                    )
+                    .clip(RoundedCornerShape(Tok.sheetRadius))
+                    .background(Tok.card),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        // 顶部把手：SmallButton 档玻璃小圆角条。
-                        GlassSurface(
-                            Modifier.width(36.dp).height(5.dp),
-                            shape = RoundedCornerShape(999.dp),
-                            role = GlassRole.SmallButton,
-                            base = Tok.muted,
-                        ) {}
+                        // 顶部把手：浅色圆角条。
+                        Box(
+                            Modifier.width(36.dp).height(5.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Tok.line),
+                        )
                     }
                     content()
                 }

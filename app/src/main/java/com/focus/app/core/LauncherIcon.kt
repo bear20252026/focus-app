@@ -199,8 +199,44 @@ object LauncherIcon {
     }
 
     /**
-     * 冷启动对账：把所有非 selected 的 alias 强制 DISABLED（显式覆盖 Manifest DEFAULT），
-     * 不依赖 KEY_STALE。旧版遗留的双启用 / 多启用入口在本次冷启动即被全部关掉。
+     * 纯函数（无 Android 依赖，可直接单测）：冷启动对账是否需要写系统。
+     *
+     * 当 [effective] 已恰好等于 `{selected}`（含首次安装 Manifest 默认仅 {0} 生效、
+     * selected=0 的情形）时返回 false——对账路径 0 次 `PackageManager` 写操作；
+     * 多余启用 / 缺失 / 遗留双启用等不一致形态才返回 true。
+     */
+    fun needsReconcile(selected: Int, effective: Set<Int>): Boolean {
+        val t = selected.coerceIn(0, COUNT - 1)
+        return effective != setOf(t)
+    }
+
+    /**
+     * 纯函数（无 Android 依赖，可直接单测）：冷启动对账计划。
+     * 决策复用 [planSwitch]：已一致时返回 [emptyList]，不一致时先启用目标、再逐个禁用其余。
+     */
+    fun reconcilePlan(selected: Int, effective: Set<Int>): List<SwitchStep> =
+        planSwitch(effective, selected)
+
+    /**
+     * 可测重载：[reader] 回读当前生效集合，[writer] 消费对账计划。
+     * 一致路径 [writer] 绝不被调用（测试可注入计数器 fake 断言 0 次写）；
+     * Android 入口只负责读 prefs / 生效集合并薄调用本重载。
+     */
+    internal fun reconcile(
+        reader: () -> Set<Int>,
+        writer: (List<SwitchStep>) -> Unit,
+        selected: Int,
+    ) {
+        val effective = reader()
+        val plan = reconcilePlan(selected, effective)
+        if (plan.isNotEmpty()) writer(plan)
+    }
+
+    /**
+     * 冷启动对账：先比对当前生效集合与 selected——**一致时直接短路返回，不发任何
+     * `PackageManager.setComponentEnabledSetting` 写命令**，避免国产 ROM 冷启动
+     * 被反复组件写操作随机杀掉任务栈；不一致（多余启用 / 缺失 / 遗留双启用）才
+     * 把非 selected 的 alias 强制 DISABLED（显式覆盖 Manifest DEFAULT），不依赖 KEY_STALE。
      */
     fun reconcile(activity: android.app.Activity) {
         val p = prefs(activity)
@@ -213,7 +249,11 @@ object LauncherIcon {
         }.coerceIn(0, COUNT - 1)
 
         runCatching {
-            forceOnlyTarget(activity, selected)
+            reconcile(
+                reader = { effective },
+                writer = { forceOnlyTarget(activity, selected) },
+                selected = selected,
+            )
             // 历史 stale 键清理；保留常量仅作日志兜底。
             p.edit().remove(KEY_STALE).apply()
         }.onFailure { recordFailure(activity, it) }

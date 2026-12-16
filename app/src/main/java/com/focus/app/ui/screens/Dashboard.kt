@@ -1,5 +1,6 @@
 package com.focus.app.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -18,6 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -244,12 +250,26 @@ private fun OverviewCard(st: AppState) {
             color = Tok.ink,
             modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
         )
+        // 暖橙色空心进度圆环：外圈目标轨 + 暖橙弧描边，内圆纯白不填橙饼，中心橙色时段数。
+        val goalTotal = st.goal.coerceAtLeast(1)
+        val goalPct = minOf(1f, st.segmentsToday().toFloat() / goalTotal)
         Box(
             Modifier.size(150.dp).padding(top = 8.dp, bottom = 22.dp)
-                .align(Alignment.CenterHorizontally).background(Tok.panelDeep, CircleShape),
+                .align(Alignment.CenterHorizontally),
             contentAlignment = Alignment.Center,
         ) {
-            Text(st.segmentsToday().toString(), style = tnumStyle, fontSize = Tok.zeroNum, fontWeight = Tok.w700, color = Tok.sub)
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 14.dp.toPx()
+                val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
+                val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
+                val style = Stroke(stroke, cap = StrokeCap.Round)
+                drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
+                if (goalPct > 0f) drawArc(Tok.goalArc, -90f, goalPct * 360f, false, topLeft, arcSize, style = style)
+            }
+            Box(Modifier.matchParentSize().padding(9.dp).clip(CircleShape).background(Tok.card),
+                contentAlignment = Alignment.Center) {
+                Text(st.segmentsToday().toString(), style = tnumStyle, fontSize = Tok.zeroNum, fontWeight = Tok.w700, color = Tok.goalNum)
+            }
         }
         Row(
             Modifier.fillMaxWidth(),

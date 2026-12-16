@@ -74,12 +74,33 @@ internal fun clusterNavPillVisible(compact: Boolean): Boolean = !compact
 
 internal fun clusterCompactButtonVisible(compact: Boolean): Boolean = compact
 
+/**
+ * 收起 / 展开滞回决策（纯函数，不依赖 Compose 运行时，供 JVM 单测锁定）。
+ *
+ * - 展开态 → 收起：滚动越过 [threshold] 才翻转；
+ * - 收起态 → 展开：滚动必须落到 [threshold] - [hysteresis] 以下才翻转；
+ *   阈值带内保持当前态，临界点不再来回抖动。两态仍严格互斥。
+ *
+ * @param scroll 当前滚动偏移（px）
+ * @param threshold 进入收起的阈值（px）
+ * @param hysteresis 滞回带宽（px）；退回展开阈值为 threshold - hysteresis
+ * @param wasCompact 当前帧之前是否处于收起态
+ */
+internal fun clusterStateFor(scroll: Int, threshold: Int, hysteresis: Int, wasCompact: Boolean): Boolean =
+    if (wasCompact) scroll > threshold - hysteresis else scroll > threshold
+
 @Composable
 internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val palette = LocalPalette.current
     val density = LocalDensity.current
     val haptics = rememberHaptics()
-    val compact = scroll.value > with(density) { Motion.mergeThreshold.toPx() }
+    // 滞回阈值锁：进入收起越过 threshold；退回展开需落到 threshold - hysteresis 以下，
+    // 阈值带内保持当前态，消除临界点来回抖动。状态跨帧记忆，纯函数决策可单测。
+    val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
+    val thresholdInt = thresholdPx.toInt()
+    val hysteresisPx = (thresholdPx / 3f).toInt()
+    var compact by remember { mutableStateOf(false) }
+    compact = clusterStateFor(scroll.value, thresholdInt, hysteresisPx, compact)
 
     // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
     // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。

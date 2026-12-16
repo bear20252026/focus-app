@@ -183,6 +183,75 @@ class LauncherIconTest {
         assertTrue(LauncherIcon.planSwitch(setOf(0, 1), 3).isNotEmpty())
     }
 
+    // ---------- reconcile 幂等短路：冷启动一致时 0 次 PackageManager 写 ----------
+
+    /** 用例①：状态已正确（effective == {selected}）→ 无需修，plan 为空（0 写操作）。 */
+    @Test
+    fun reconcileNoWriteWhenAlreadyTarget() {
+        for (i in 0 until LauncherIcon.COUNT) {
+            assertFalse(
+                "effective={$i} selected=$i 不应需要对账",
+                LauncherIcon.needsReconcile(i, setOf(i)),
+            )
+            assertTrue(
+                "effective={$i} selected=$i 计划应为空",
+                LauncherIcon.reconcilePlan(i, setOf(i)).isEmpty(),
+            )
+        }
+    }
+
+    /** 用例②：遗留双启用 {0,1}、selected=1 → 需要修，计划执行后仅 {1} 生效。 */
+    @Test
+    fun reconcileFixesLegacyDoubleEnabledToSelected() {
+        val effective = setOf(0, 1)
+        assertTrue(LauncherIcon.needsReconcile(1, effective))
+        val plan = LauncherIcon.reconcilePlan(1, effective)
+        assertEquals(LauncherIcon.SwitchStep(1, true), plan.first())
+        assertEquals(setOf(1), simulate(effective, plan))
+    }
+
+    /** 用例③：selected 缺失（空集 / {0} 对 selected=2）→ 需要修，plan 非空。 */
+    @Test
+    fun reconcileNeedsFixWhenSelectedMissing() {
+        assertTrue(LauncherIcon.needsReconcile(2, emptySet()))
+        assertTrue(LauncherIcon.needsReconcile(2, setOf(0)))
+        assertTrue(LauncherIcon.reconcilePlan(2, emptySet()).isNotEmpty())
+        assertTrue(LauncherIcon.reconcilePlan(2, setOf(0)).isNotEmpty())
+    }
+
+    /** 用例④：首次安装 Manifest 默认仅 {0} 生效、selected=0 → 一致，无需写。 */
+    @Test
+    fun reconcileNoWriteOnFreshInstallDefaultZero() {
+        assertFalse(LauncherIcon.needsReconcile(0, setOf(0)))
+        assertTrue(LauncherIcon.reconcilePlan(0, setOf(0)).isEmpty())
+    }
+
+    /** 计数器 fake：注入式 reconcile 重载一致路径 writer 0 次调用（0 次写）。 */
+    @Test
+    fun reconcileInjectableWriterNotCalledWhenConsistent() {
+        var writes = 0
+        LauncherIcon.reconcile(
+            reader = { setOf(1) },
+            writer = { writes += 1 },
+            selected = 1,
+        )
+        assertEquals(0, writes)
+    }
+
+    /** 计数器 fake：不一致路径 writer 调用 1 次，计划执行后最终仅 selected 生效。 */
+    @Test
+    fun reconcileInjectableWriterCalledOnceWhenInconsistent() {
+        var writes = 0
+        var finalPlan: List<LauncherIcon.SwitchStep> = emptyList()
+        LauncherIcon.reconcile(
+            reader = { setOf(0, 1) },
+            writer = { writes += 1; finalPlan = it },
+            selected = 1,
+        )
+        assertEquals(1, writes)
+        assertEquals(setOf(1), simulate(setOf(0, 1), finalPlan))
+    }
+
     /** 枚举三个下标全部 2^3 生效子集（含空集、双启用、三启用等异常遗留形态）。 */
     private fun allEffectiveSets(): List<Set<Int>> = buildList {
         for (mask in 0 until (1 shl LauncherIcon.COUNT)) {

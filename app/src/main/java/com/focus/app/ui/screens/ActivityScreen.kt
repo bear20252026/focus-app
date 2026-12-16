@@ -56,6 +56,8 @@ import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
 import com.focus.app.core.isoWeekdayIndex
+import com.focus.app.ui.shell.UiBridge
+import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
@@ -78,10 +80,12 @@ import com.focus.app.ui.common.a11y
 @Composable
 internal fun ActivityScreen(
     st: AppState,
+    bridge: UiBridge,
     mod: Modifier = Modifier,
     scroll: ScrollState = ScrollState(0),
     headerHeight: Dp = 0.dp,
 ) {
+    val editing = bridge.actEditing.value
     Box(mod.fillMaxSize()) {
         // 独立垂直滚动，卡片从 Header 下方穿过。
         Column(
@@ -92,15 +96,104 @@ internal fun ActivityScreen(
                     end = Tok.screenPadH, bottom = Tok.screenPadBottom,
                 )),
         ) {
-            GoalCard(st)
-            SummaryCard(st)
-            RecentCard(st)
-            TaskActivityCard(st)
-            ActivityTimelineCard(st)
+            // 编辑态：顶部编排面板（上移 / 下移 / 隐藏 / 显示），顺序与隐藏态来自 bridge。
+            if (editing) ActivityEditPanel(bridge)
+            bridge.actOrder.forEach { key ->
+                if (key !in bridge.actHidden) ActCardByKey(key, st)
+            }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
             BottomPills(st)
         }
     }
+}
+
+/** 活动卡片键 → 内容卡（与 [UiBridge] 的 ACT_CARD_KEYS 一一对应）。 */
+@Composable
+private fun ActCardByKey(key: String, st: AppState) {
+    when (key) {
+        "goal" -> GoalCard(st)
+        "summary" -> SummaryCard(st)
+        "recent" -> RecentCard(st)
+        "task" -> TaskActivityCard(st)
+        else -> ActivityTimelineCard(st)
+    }
+}
+
+/** 活动卡片编辑面板：逐卡上移 / 下移 / 隐藏(红 -) / 显示；隐藏卡真实不渲染。 */
+@Composable
+private fun ActivityEditPanel(bridge: UiBridge) {
+    Card(Modifier.padding(bottom = 14.dp)) {
+        Text(
+            stringResource(R.string.act_edit_title),
+            fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.ink,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        bridge.actOrder.forEachIndexed { index, key ->
+            val hidden = key in bridge.actHidden
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    actCardLabel(key), Modifier.weight(1f),
+                    fontSize = Tok.body, color = Tok.ink,
+                )
+                if (hidden) {
+                    PanelStep(
+                        desc = stringResource(R.string.dash_edit_show),
+                        enabled = true,
+                        onClick = { bridge.actHidden.remove(key) },
+                    ) { Ico.CheckCircle(tint = Tok.ink) }
+                } else {
+                    PanelStep(
+                        desc = stringResource(R.string.dash_edit_up),
+                        enabled = index > 0,
+                        onClick = { moveActCard(bridge, index, -1) },
+                    ) { Ico.Prev(tint = Tok.ink) }
+                    PanelStep(
+                        desc = stringResource(R.string.dash_edit_down),
+                        enabled = index < bridge.actOrder.lastIndex,
+                        onClick = { moveActCard(bridge, index, 1) },
+                    ) { Ico.Next(tint = Tok.ink) }
+                    PanelStep(
+                        desc = stringResource(R.string.dash_edit_hide),
+                        enabled = true,
+                        onClick = { bridge.actHidden.add(key) },
+                    ) { Ico.XCircle(tint = Tok.danger) }
+                }
+            }
+        }
+    }
+}
+
+/** 卡片顺序移动：纯函数 [actMove] 结果回写 bridge 顺序表。 */
+private fun moveActCard(bridge: UiBridge, index: Int, dir: Int) {
+    val next = actMove(bridge.actOrder.toList(), index, dir)
+    bridge.actOrder.clear()
+    bridge.actOrder.addAll(next)
+}
+
+/** 卡片键 → 面板标签文案。 */
+@Composable
+private fun actCardLabel(key: String): String = stringResource(
+    when (key) {
+        "goal" -> R.string.act_edit_card_goal
+        "summary" -> R.string.act_edit_card_summary
+        "recent" -> R.string.act_edit_card_recent
+        "task" -> R.string.act_edit_card_task
+        else -> R.string.act_edit_card_timeline
+    },
+)
+
+/** 编辑面板内 36dp 紧凑操作钮：禁用态不响应点击；无障碍标签挂在语义层。 */
+@Composable
+private fun PanelStep(desc: String, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape)
+            .semantics { contentDescription = desc }
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /**
@@ -109,7 +202,7 @@ internal fun ActivityScreen(
  * 屏内不再自建录制层。测量出的整带高度经 [onHeight] 回传内容列做顶部占位。
  */
 @Composable
-internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
+internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -> Unit) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().statusBarsPadding()) {
         Column(
@@ -120,7 +213,7 @@ internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
         ) {
             Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
                 .padding(top = Tok.screenPadTop)) {
-                ActivityTopBar(st)
+                ActivityTopBar(st, bridge)
                 Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
                     color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
                     modifier = Modifier.padding(vertical = 8.dp))
@@ -133,34 +226,93 @@ internal fun ActivityHeaderBand(st: AppState, onHeight: (Dp) -> Unit) {
     }
 }
 
-/** 顶栏：左设置圆钮；右日历回仪表板，分享/添加/更多本轮仅按压。 */
+/** 顶栏：左设置圆钮；右玻璃胶囊内 日历 / 分享 / 添加 / 更多 四枚工具钮。 */
 @Composable
-private fun ActivityTopBar(st: AppState) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        CircleBtn(onClick = { st.push(Route.Settings) },
-            mod = Modifier.a11y(R.string.act_desc_settings)) {
-            Ico.User(tint = Tok.ink)
-        }
-        // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
-        GlassSurface(
-            mod = Modifier.padding(4.dp),
-            shape = RoundedCornerShape(999.dp),
-            role = GlassRole.Bar,
-            base = Color.Transparent,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                ToolBtn(stringResource(R.string.act_desc_calendar), { st.setTab(Route.Dashboard) }) {
-                    Ico.Calendar(tint = Tok.ink)
-                }
-                ToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {
-                    Ico.Share(tint = Tok.ink)
-                }
-                ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
-                    Ico.Plus(tint = Tok.ink)
+private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            CircleBtn(onClick = { st.push(Route.Settings) },
+                mod = Modifier.a11y(R.string.act_desc_settings)) {
+                Ico.User(tint = Tok.ink)
+            }
+            // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
+            GlassSurface(
+                mod = Modifier.padding(4.dp),
+                shape = RoundedCornerShape(999.dp),
+                role = GlassRole.Bar,
+                base = Color.Transparent,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ToolBtn(stringResource(R.string.act_desc_calendar), { st.setTab(Route.Dashboard) }) {
+                        Ico.Calendar(tint = Tok.ink)
+                    }
+                    ToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {
+                        Ico.Share(tint = Tok.ink)
+                    }
+                    ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
+                        Ico.Plus(tint = Tok.ink)
+                    }
+                    val editing = bridge.actEditing.value
+                    ToolBtn(
+                        desc = stringResource(if (editing) R.string.act_edit_done else R.string.act_desc_more),
+                        onClick = {
+                            if (editing) {
+                                bridge.actEditing.value = false
+                                bridge.resetActLayout()
+                            } else {
+                                bridge.actMenuOpen.value = true
+                            }
+                        },
+                    ) {
+                        if (editing) Ico.Check(tint = Tok.ink) else Ico.Dots(tint = Tok.ink)
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * 活动页「更多」气泡菜单（挂在浮层全尺寸子树内，遮罩覆盖整屏）：点遮罩 / 返回键先收菜单；
+ * 选「编辑活动」关闭菜单并进入卡片编辑态。
+ */
+@Composable
+internal fun ActivityMoreMenu(bridge: UiBridge) {
+    BubbleOverlay(
+        visible = bridge.actMenuOpen.value,
+        onDismiss = { bridge.actMenuOpen.value = false },
+        anchor = Alignment.TopEnd,
+    ) {
+        GlassSurface(
+            Modifier.padding(top = 92.dp, end = 14.dp).width(200.dp),
+            shape = RoundedCornerShape(Tok.cardRadius),
+            role = GlassRole.Capsule,
+            base = Color.Transparent,
+        ) {
+            Column(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(4.dp)) {
+                MenuRow(stringResource(R.string.act_edit_menu)) {
+                    bridge.actMenuOpen.value = false
+                    bridge.actEditing.value = true
+                }
+            }
+        }
+    }
+}
+
+/** 气泡菜单单行：按压底 chipBg，整行可点。 */
+@Composable
+private fun MenuRow(label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (pressed) Tok.chipBg else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
     }
 }
 

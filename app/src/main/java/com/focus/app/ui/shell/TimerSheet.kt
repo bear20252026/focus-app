@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -56,10 +57,9 @@ import com.focus.app.ui.common.enterDp
 import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
+import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
@@ -110,6 +110,13 @@ internal fun TimerSheet(st: AppState) {
             Modifier
                 .matchParentSize()
                 .statusBarsPadding()
+                .shadow(
+                    elevation = Tok.sheetShadowElevation,
+                    shape = RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius),
+                    clip = false,
+                    ambientColor = SheetShadow.copy(alpha = 0.26f),
+                    spotColor = SheetShadow.copy(alpha = 0.08f),
+                )
                 .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
                 .onGloballyPositioned { panelHeightPx = it.size.height.toFloat().coerceAtLeast(1f) }
                 .graphicsLayer { translationY = sheetY.toPx() + offsetY.value }
@@ -128,29 +135,28 @@ internal fun TimerSheet(st: AppState) {
                     },
                 ),
         ) {
-            // 面板本体：中档玻璃 + 卡片白底，圆角裁在面板形状内。
-            GlassSurface(
-                Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius),
-                role = GlassRole.Capsule,
-                base = Tok.bg.copy(alpha = 0.25f),
-            ) {}
+            // 面板本体：不透明纯白 Tok.card，圆角裁在面板形状内；轻柔外部投影挂在外壳。
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
+                    .background(Tok.card),
+            )
 
             Column(
                 Modifier
                     .fillMaxSize()
                     .padding(top = 12.dp),
             ) {
-            // 顶部把手：SmallButton 档玻璃小圆角条。
-            GlassSurface(
+            // 顶部把手：浅色圆角条。
+            Box(
                 Modifier
                     .padding(top = 9.dp)
                     .align(Alignment.CenterHorizontally)
-                    .size(width = 40.dp, height = 5.dp),
-                shape = RoundedCornerShape(999.dp),
-                role = GlassRole.SmallButton,
-                base = Tok.line,
-            ) {}
+                    .size(width = 40.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Tok.line),
+            )
 
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
