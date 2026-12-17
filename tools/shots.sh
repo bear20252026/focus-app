@@ -684,13 +684,18 @@ if best:
     print(best[0], best[1])
 PYEOF
 )"
+  if [ -z "$xy" ] && [ -n "$ck" ]; then
+    eval "xy=\$$ck"
+  fi
   if [ -n "$xy" ]; then
     read -r tx ty <<< "$xy"
     [ -n "$ck" ] && eval "$ck=\"$tx $ty\""
     tap_at "$tx" "$ty" "底栏 tab '$tzh'"
     return 0
   fi
-  tap_node2 "$tzh" "$ten"
+  # 禁止退回模糊 tap_node2：它会把底栏「搜索任务」误匹配成「任务」打开搜索页。
+  echo "[shots] WARN: 底栏 tab '$tzh' 未定位（跳过，不回退模糊匹配）"
+  return 1
 }
 
 # 确保落在指定底栏 tab，并以页面专属文案指纹复核（不用 tab 名做指纹：底栏标签在所有
@@ -3268,6 +3273,15 @@ main() {
   assert_fg || true
   shot "dashboard" "仪表板" "Dashboard"
 
+  # GOLDEN_ONLY=1：只复现两条滑动黄金（R25 P0 回归），不做后续全量出图。
+  if [ "${GOLDEN_ONLY:-0}" = "1" ]; then
+    run_golden_repro
+    run_golden_settings
+    if [ -s "$FATAL" ]; then echo "[shots] GOLDEN_ONLY FATAL:"; cat "$FATAL"; return 1; fi
+    echo "[shots] GOLDEN_ONLY 两条滑动黄金复现通过"
+    return 0
+  fi
+
   # R26 定点模式：只拍计时器面板 / 延长浮层 / 时段弹层并做几何断言。
   if [ "${R27_ONLY:-0}" = "1" ]; then
     run_r27_only || return 1
@@ -3287,15 +3301,6 @@ main() {
   shot "dashboard-scrolled" "仪表板" "Dashboard"
 
   capture_tab_sequence
-
-  # GOLDEN_ONLY=1：只复现两条滑动黄金（R25 P0 回归），不做后续全量出图。
-  if [ "${GOLDEN_ONLY:-0}" = "1" ]; then
-    run_golden_repro
-    run_golden_settings
-    if [ -s "$FATAL" ]; then echo "[shots] GOLDEN_ONLY FATAL:"; cat "$FATAL"; return 1; fi
-    echo "[shots] GOLDEN_ONLY 两条滑动黄金复现通过"
-    return 0
-  fi
 
   # ---- R25 P0 证据前置：时序压力二分 / 两条黄金复现 / 猴子压测 / 滚动冒烟 ----
   # 放在主流程最前段（仪表板↔任务 tab 序列之后、其余 UI 出图之前）：模拟器后段若发生 infra 抖动，
