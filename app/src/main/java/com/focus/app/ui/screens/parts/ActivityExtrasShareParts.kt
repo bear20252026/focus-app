@@ -1,10 +1,13 @@
 package com.focus.app.ui.screens
 
 import android.content.ContentUris
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
@@ -34,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,9 @@ import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Tok
 import com.focus.app.core.LocalPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
 
 /**
@@ -67,6 +74,7 @@ import kotlin.math.absoluteValue
 internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val hostView = LocalView.current
+    val shareScope = rememberCoroutineScope()
     val palette = LocalPalette.current
     val themeMode = st.themeMode
     val sysDark = isSystemInDarkTheme()
@@ -171,28 +179,54 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         val activity = ctx.findActivity()
                             ?: hostView.context.findActivity()
                             ?: com.focus.app.AppHolder.currentActivity()
-                        Log.e("ActivityShare", "click ctx=${ctx.javaClass.name} viewCtx=${hostView.context.javaClass.name} act=${activity?.javaClass?.name}")
+                        Log.d("ActivityShare", "click ctx=${ctx.javaClass.name} viewCtx=${hostView.context.javaClass.name} act=${activity?.javaClass?.name}")
                         if (activity == null) {
-                            Log.e("ActivityShare", "no activity for export")
+                            Log.w("ActivityShare", "no activity for export")
                             st.showHint("share_failed"); return@clickable
                         }
                         val page = pagerState.currentPage
                         val spec = specFor(page)
                         exporting = true
                         // 离屏渲染与屏幕同一个 ShareCardPage(spec)，按当前页真实数据/版式出 PNG。
-                        Log.e("ActivityShare", "export start page=${spec.page + 1}")
+                        Log.d("ActivityShare", "export start page=${spec.page + 1}")
                         exportShareCardBitmap(activity, spec, palette, themeMode, sysDark) { bmp ->
-                            val uri = runCatching { persistShareImage(activity, bmp, st.now, spec.page) }
-                                .onFailure { Log.e("ActivityShare", "persist failed", it) }.getOrNull()
-                            Log.e("ActivityShare", "persist page=${spec.page + 1} uri=$uri bmp=${bmp != null}")
-                            val ok = uri != null && runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }
-                                .onFailure { Log.e("ActivityShare", "launch failed", it) }.getOrDefault(false)
-                            Log.e("ActivityShare", "launch page=${spec.page + 1} ok=$ok")
-                            if (!ok) {
-                                Log.w("ActivityShare", "share failed")
+                            if (bmp == null) {
+                                Log.w("ActivityShare", "capture null page=${spec.page + 1}")
                                 st.showHint("share_failed")
+                                exporting = false
+                                return@exportShareCardBitmap
                             }
-                            exporting = false
+                            shareScope.launch {
+                                try {
+                                    // 主线程抓到 Bitmap 后立刻切 IO：清理旧图 + PNG 压缩落库，避免阻塞主线程。
+                                    val uri = withContext(Dispatchers.IO) {
+                                        runCatching { persistShareImage(activity, bmp, st.now, spec.page) }
+                                            .onFailure { Log.e("ActivityShare", "persist failed", it) }.getOrNull()
+                                    }
+                                    Log.d("ActivityShare", "persist page=${spec.page + 1} uri=$uri bmp=${bmp.width}x${bmp.height}")
+                                    // 切回 Main 拉起系统分享，并在用完后回收 Bitmap。
+                                    val ok = withContext(Dispatchers.Main) {
+                                        val launched = if (activity.isFinishing || activity.isDestroyed) {
+                                            Log.d("ActivityShare", "skip launch: activity finishing/destroyed")
+                                            false
+                                        } else {
+                                            uri != null && runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }
+                                                .onFailure { Log.e("ActivityShare", "launch failed", it) }.getOrDefault(false)
+                                        }
+                                        Log.d("ActivityShare", "launch page=${spec.page + 1} ok=$launched")
+                                        runCatching { bmp.recycle() }
+                                        launched
+                                    }
+                                    if (!ok) {
+                                        Log.w("ActivityShare", "share failed")
+                                        st.showHint("share_failed")
+                                    }
+                                } finally {
+                                    // 取消/异常路径兜底回收，避免大位图泄漏。
+                                    if (!bmp.isRecycled) runCatching { bmp.recycle() }
+                                    exporting = false
+                                }
+                            }
                         }
                     }),
                 contentAlignment = Alignment.Center,
@@ -234,10 +268,15 @@ internal fun buildShareSpec(text: String, imageUri: String?): ShareSpec =
 
 /** 组装并拉起系统分享；图片 URI 走 EXTRA_STREAM，文案走 EXTRA_TEXT。返回是否有接收方并成功拉起。 */
 private fun launchShare(ctx: Context, spec: ShareSpec): Boolean {
+    val streamUri = spec.stream?.let { Uri.parse(it) }
     val intent = Intent(spec.action).apply {
         type = spec.mimeType
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        spec.stream?.let { putExtra(Intent.EXTRA_STREAM, Uri.parse(it)) }
+        if (streamUri != null) {
+            putExtra(Intent.EXTRA_STREAM, streamUri)
+            // R28：Android 10+ 剪贴板/预览读取 Uri 依赖 clipData；不设置部分接收方拿不到缩略图/会崩。
+            clipData = ClipData.newRawUri("", streamUri)
+        }
         putExtra(Intent.EXTRA_TEXT, spec.text)
     }
     val resolved = runCatching { intent.resolveActivity(ctx.packageManager) }.getOrNull()
@@ -249,55 +288,98 @@ private fun launchShare(ctx: Context, spec: ShareSpec): Boolean {
     return false
 }
 
+/** 纯逻辑常量/函数（R28）：便于单测覆盖命名、LIKE selection、保留策略与 API 29 门控。 */
+internal const val MAX_SHARE_IMAGES = 12
+internal const val SHARE_IMAGE_PREFIX = "focus-share-"
+// MediaStore.MediaColumns.DISPLAY_NAME 的列名常量（避免单测触碰 android.jar 静态字段）。
+internal const val SHARE_DISPLAY_NAME_COLUMN = "_display_name"
+internal const val SHARE_SELECTION = "$SHARE_DISPLAY_NAME_COLUMN LIKE ?"
+internal const val SHARE_SELECTION_ARG = "$SHARE_IMAGE_PREFIX%"
+// Environment.DIRECTORY_PICTURES + "/FocusApp"
+internal const val SHARE_RELATIVE_PATH = "Pictures/FocusApp"
+
+/** 分享图文件名：带页号便于 CI 取证，带时间戳避免同一毫秒内覆盖。 */
+internal fun shareImageDisplayName(page: Int, nowMs: Long): String =
+    "${SHARE_IMAGE_PREFIX}p${page + 1}-$nowMs.png"
+
+internal fun isShareImageName(name: String?): Boolean =
+    name != null && name.startsWith(SHARE_IMAGE_PREFIX)
+
+/**
+ * 按 DATE_ADDED DESC 的候选顺序，保留最新 [max] 张 `focus-share-*`，返回应删除的下标。
+ * 非分享图（其他应用图片）不计数也不删除。
+ */
+internal fun shareImageDeleteIndices(orderedNames: List<String?>, max: Int = MAX_SHARE_IMAGES): List<Int> {
+    val out = ArrayList<Int>()
+    var kept = 0
+    orderedNames.forEachIndexed { index, name ->
+        if (!isShareImageName(name)) return@forEachIndexed
+        if (kept < max) kept++ else out += index
+    }
+    return out
+}
+
+/** API 29 (Q) 起才有 RELATIVE_PATH / IS_PENDING 列；低版本写这两列会抛 IllegalArgumentException。 */
+internal fun usesScopedMediaStore(sdkInt: Int): Boolean = sdkInt >= 29
+
 /** 把 PNG 写入 MediaStore 并返回 content URI；文件名带页号便于 CI 取证；失败返回 null。 */
-private fun persistShareImage(ctx: Context, bmp: android.graphics.Bitmap?, nowMs: Long, page: Int): String? {
+private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int): String? {
     bmp ?: return null
     cleanupOldShareImages(ctx)
     val resolver = ctx.contentResolver
+    val scoped = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, "focus-share-p${page + 1}-$nowMs.png")
+        put(MediaStore.Images.Media.DISPLAY_NAME, shareImageDisplayName(page, nowMs))
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FocusApp")
-        put(MediaStore.Images.Media.IS_PENDING, 1)
+        // R28：RELATIVE_PATH / IS_PENDING 仅 API 29+ 存在，minSdk 24 低版本不能写入。
+        if (scoped) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, SHARE_RELATIVE_PATH)
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
     }
     val uri = runCatching { resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) }
         .onFailure { Log.e("ActivityShare", "media insert failed", it) }.getOrNull()
     if (uri == null) { Log.e("ActivityShare", "media insert returned null"); return null }
     val wrote = runCatching {
         resolver.openOutputStream(uri)?.use { out ->
-            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
         } ?: false
     }.getOrDefault(false)
     if (!wrote) {
         runCatching { resolver.delete(uri, null, null) }
         return null
     }
-    val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-    runCatching { resolver.update(uri, done, null, null) }
+    if (scoped) {
+        val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        runCatching { resolver.update(uri, done, null, null) }
+    }
     return uri.toString()
 }
 
 /**
  * 清理 Pictures/FocusApp 下历史 `focus-share-*.png`：按添加时间倒序保留最新 [MAX_SHARE_IMAGES] 张，
  * 删除更早的文件。不能每次导出都清空目录，否则用户连续分享 4 页时前面已导出的页会消失。
+ * R28：查询加 DISPLAY_NAME LIKE 'focus-share-%' selection，避免全表扫描。
  */
-private const val MAX_SHARE_IMAGES = 12
-
 private fun cleanupOldShareImages(ctx: Context) {
     runCatching {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
         val order = "${MediaStore.Images.Media.DATE_ADDED} DESC"
-        var kept = 0
-        ctx.contentResolver.query(collection, proj, null, null, order)?.use { cur ->
+        val ids = ArrayList<Long>()
+        val names = ArrayList<String?>()
+        val cursor = ctx.contentResolver.query(
+            collection, proj, SHARE_SELECTION, arrayOf(SHARE_SELECTION_ARG), order,
+        ) ?: return@runCatching
+        cursor.use { cur ->
             while (cur.moveToNext()) {
-                val id = cur.getLong(0)
-                val name = cur.getString(1).orEmpty()
-                if (!name.startsWith("focus-share-")) continue
-                if (kept < MAX_SHARE_IMAGES) { kept++; continue }
-                val old = ContentUris.withAppendedId(collection, id)
-                runCatching { ctx.contentResolver.delete(old, null, null) }
+                ids += cur.getLong(0)
+                names += cur.getString(1)
             }
+        }
+        shareImageDeleteIndices(names).forEach { index ->
+            val old = ContentUris.withAppendedId(collection, ids[index])
+            runCatching { ctx.contentResolver.delete(old, null, null) }
         }
     }
 }
