@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.Tok
+import com.focus.app.core.LocalPalette
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.BottomSheetHost

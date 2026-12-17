@@ -50,6 +50,7 @@ import com.focus.app.core.Motion
 import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Tok
+import com.focus.app.core.LocalPalette
 import kotlin.math.absoluteValue
 
 /**
