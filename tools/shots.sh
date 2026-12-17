@@ -1779,6 +1779,7 @@ for label, n, need in (("prev", side, 52.0), ("play", center, 74.0), ("next", nx
 if side and center and (center[4]-center[2]) <= (side[4]-side[2]):
     print("timer-control: FAIL 中央钮不大于侧钮"); ok = False
 t5 = by_text({"延长 5 分钟","Add 5 min"}); cu = by_text({"自定义","Custom"}); title = by_text({"计时器","Timer"})
+hourglass = by_desc({"延长计时","Extend timer"})
 if not want_ext:
     pass
 elif t5 and cu:
@@ -1787,9 +1788,15 @@ elif t5 and cu:
     print(f"timer-extend 行距跨度: {'PASS' if good else 'FAIL'} 延长5→自定义 {dy:.1f}dp (目标≈176dp)")
     ok = ok and good
     if title:
-        good2 = title[4] <= t5[2] + 1
-        print(f"timer-extend 不遮标题: {'PASS' if good2 else 'FAIL'} 标题right={title[4]} 卡片left={t5[2]}")
+        # 标题节点为 weight(1f) 合并节点（bounds 铺满行），按字形实际占位判定：左 22dp + 3 字×28dp = 106dp。
+        glyph_right = title[2] + 106.0 * scale
+        good2 = glyph_right <= t5[2] + 1
+        print(f"timer-extend 不遮标题: {'PASS' if good2 else 'FAIL'} 标题字形right≈{glyph_right:.0f}px 卡片left={t5[2]}px")
         ok = ok and good2
+    if hourglass:
+        good3 = hourglass[5] <= t5[1] + 2
+        print(f"timer-extend 在沙漏下方: {'PASS' if good3 else 'FAIL'} 沙漏bottom={hourglass[5]}px 卡片top={t5[1]}px")
+        ok = ok and good3
 else:
     print("timer-extend: FAIL 找不到 延长5分钟/自定义 文案"); ok = False
 sys.exit(0 if ok else 1)

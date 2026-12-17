@@ -91,7 +91,7 @@ internal object TimerMetrics {
     const val EXTEND_FONT_SP = 15f
     const val EXTEND_ICON_COLUMN_DP = 20f
     const val EXTEND_CARD_MAX_HEIGHT_DP = 250f
-    const val EXTEND_TOP_OFFSET_DP = 52f
+    const val EXTEND_TOP_OFFSET_DP = 84f // 沙漏钮底(≈100dp 含状态栏)下方，不盖标题/沙漏
 }
 
 /** 全屏计时器面板：上滑进入、下拉关闭；只读 st.timer*，操作走已冻结方法。 */

@@ -28,6 +28,8 @@ class R26TimerMetricsTest {
         assertEquals(15f, TimerMetrics.EXTEND_FONT_SP, 0.01f)
         val cardHeight = 5 * TimerMetrics.EXTEND_ROW_HEIGHT_DP + 8f + 9f // 5 行 + 上下 padding + 分隔
         assertTrue("cardHeight=$cardHeight", cardHeight <= TimerMetrics.EXTEND_CARD_MAX_HEIGHT_DP)
+        // 顶部偏移必须在沙漏钮（status 24dp + 顶栏 52dp + 44dp）下方，不能盖住沙漏/标题
+        assertTrue(TimerMetrics.EXTEND_TOP_OFFSET_DP >= 84f)
     }
 
     @Test fun icons_keep_proportion() {
