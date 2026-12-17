@@ -209,7 +209,9 @@ internal fun GlassSurface(
     // 采样链是否存活：源非空且未被 panic 熔断。任一不满足走兜底分支，不碰 drawBackdrop。
     val backdropLive = source != null && !GlassConfig.panicDisabled
     // 兜底基底：无采样时深色 base 降级为白罩（见 [glassFallbackBase]），绝不画黑。
-    val effectiveBase = if (backdropLive) base else glassFallbackBase(base, tint)
+    // 深色主题：默认白罩改为深灰罩（调用方显式传非白 tint 时尊重调用方）。
+    val effTint = if (tint == Color.White) Tok.glassTint else tint
+    val effectiveBase = if (backdropLive) base else glassFallbackBase(base, effTint)
 
     val glassMod = if (backdropLive) {
         Modifier.drawBackdrop(
@@ -218,7 +220,7 @@ internal fun GlassSurface(
             shape = { safeShape },
             effects = {
                 // ① 染色白罩（R24 提白到 0.65–0.78；罩住身后采样，底层黑字不再穿透打架）
-                colorFilter(ColorFilter.tint(tint.copy(alpha = veilAlpha), BlendMode.SrcOver))
+                colorFilter(ColorFilter.tint(effTint.copy(alpha = veilAlpha), BlendMode.SrcOver))
 
                 // ② 背景模糊（作用于身后采样；半径 px，Clamp 边缘）
                 if (GlassOp.BLUR in ops && blurPx > 0f) {
@@ -255,7 +257,7 @@ internal fun GlassSurface(
         )
     } else {
         // 无采样源（预览 / 单测兜底）：按 R24 白罩 alpha 铺纯色罩，不模糊、不采样整屏。
-        Modifier.background(tint.copy(alpha = veilAlpha))
+        Modifier.background(effTint.copy(alpha = veilAlpha))
     }
 
     Box(mod.then(glassMod)) {
@@ -300,7 +302,7 @@ internal fun GlassTabIndicator(
     val xFrom = from * slotW + slotW * padFrac
     val baseW = slotW * (1f - padFrac * 2f)
     val shape = RoundedCornerShape(999.dp)
-    val restColor = Color(TabJelly.INDICATOR_REST_ARGB)
+    val restColor = Tok.glassIndicatorRest
 
     Box(mod.onGloballyPositioned { containerW = it.size.width }) {
         if (containerW > 0) {
@@ -320,7 +322,7 @@ internal fun GlassTabIndicator(
                     }
                     .clip(shape)
                     .background(restColor)
-                    .border(1.dp, Color.White.copy(alpha = 0.78f), shape),
+                    .border(1.dp, Tok.glassIndicatorBorder, shape),
             ) {
                 // 水光脉冲：切换瞬间白色 overlay 快速提亮，~360ms 回落；只改 alpha，无重组。
                 Box(
@@ -328,7 +330,7 @@ internal fun GlassTabIndicator(
                         .matchParentSize()
                         .graphicsLayer { alpha = TabJelly.pulseAlpha(pulse()) }
                         .clip(shape)
-                        .background(Color.White),
+                        .background(Tok.glassPulseOverlay),
                 )
             }
         }

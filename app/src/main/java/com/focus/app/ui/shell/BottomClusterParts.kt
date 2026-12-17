@@ -55,7 +55,7 @@ import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 
 /** 底栏未选中态灰（§3b 实测 #6B7280；Tok 灰阶未覆盖此明度，待 Tok 补对应令牌后回收）。 */
-private val NavInactiveTint = Color(0xFF6B7280)
+private val NavInactiveTint = Tok.navInactive
 
 /** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
 @Composable
@@ -180,7 +180,7 @@ internal fun NavCircleBtn(
             GlassSurface(
                 shape = RoundedCornerShape(999.dp),
                 role = GlassRole.SmallButton,
-                base = Color(com.focus.app.ui.common.TabJelly.MILK_BASE_ARGB),
+                base = Tok.glassBase,
                 state = if (pressed) GlassState.Pressed else GlassState.Idle,
             ) { content() }
         }

@@ -223,8 +223,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .size(smallBtn)
                         .shadow(6.dp, CircleShape, ambientColor = clusterShadow, spotColor = clusterShadow)
                         .clip(CircleShape)
-                        .background(Color(TabJelly.MILK_BASE_ARGB))
-                        .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                        .background(Tok.glassBase)
+                        .border(1.dp, if (Tok.isDark) Tok.line else Color.White.copy(alpha = 0.8f), CircleShape),
                 ) {
                     CompactNavButton(st, selectedIdx)
                 }
@@ -244,7 +244,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         Modifier.fillMaxSize(),
                         shape = RoundedCornerShape(999.dp),
                         role = GlassRole.Bar,
-                        base = Color(TabJelly.MILK_BASE_ARGB),
+                        base = Tok.glassBase,
                     ) {}
                     GlassTabIndicator(
                         count = 3,

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -116,6 +117,22 @@ object Tok {
     val glassShadowAlpha = 0.05f
     /** 常态描边高光 alpha；按压 / 选中由玻璃组件再抬一档。 */
     val glassRimAlpha = 0.9f
+
+    // ---- 深色主题派生玻璃令牌（由当前 bg 明度推导，浅色保持原乳白玻璃口径不变） ----
+    /** 当前是否深色主题：bg 亮度 < 0.5。 */
+    val isDark: Boolean get() = bg.luminance() < 0.5f
+    /** 玻璃罩染色：浅色白罩，深色改为深灰罩，避免深色模式下白药丸与白色文字低对比。 */
+    val glassTint: Color get() = if (isDark) Color(0xFF2E3034) else Color.White
+    /** 乳白玻璃底：浅色 0xF2FFFFFF，深色 0xF22A2C30。 */
+    val glassBase: Color get() = if (isDark) Color(0xF22A2C30) else Color(0xF2FFFFFF)
+    /** 底栏选中片常态底色：浅色灰白，深色半透明白。 */
+    val glassIndicatorRest: Color get() = if (isDark) Color(0x33FFFFFF) else Color(0xDCE4E6EA)
+    /** 底栏选中片描边：浅色白高光，深色低透明白。 */
+    val glassIndicatorBorder: Color get() = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f)
+    /** 底栏未选中图标/文字：浅色 #6B7280，深色 #A0A2A8。 */
+    val navInactive: Color get() = if (isDark) Color(0xFFA0A2A8) else Color(0xFF6B7280)
+    /** 底栏切换水光 overlay：浅色纯白，深色低透明避免整片发亮。 */
+    val glassPulseOverlay: Color get() = if (isDark) Color(0x33FFFFFF) else Color.White
 
     // ---- 每日目标环：原型固定琥珀色，不跟随主题 ----
     var goalRing by mutableStateOf(Color(0xFFF5A83C)); private set

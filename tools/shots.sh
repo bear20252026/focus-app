@@ -3090,13 +3090,24 @@ PYEOF
         else
           fatal_record "not-on-page" "r27-accent-open" "外观页未定位到强调色行"
         fi
-        # 还原：浅色 + 默认蓝
+        # 浅色 + 紫强调对照（外观页 / 仪表板），再还原默认浅色蓝
         tap_node2 "设置" "Settings" || true
         sleep 0.8
         tap_node2 "外观" "Appearance" || true
         sleep 0.8
         tap_node2 "浅色" "Light" || true
-        sleep 0.7
+        sleep 0.8
+        shot "appearance-light-purple" "外观与显示" "Appearance & Display"
+        tap_node2 "返回" "Back" || true
+        sleep 0.6
+        tap_node2 "关闭" "Close" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.9
+        shot "dashboard-light-purple" "仪表板" "Dashboard"
+        # 还原：浅色 + 默认蓝
+        tap_node2 "设置" "Settings" || true
+        sleep 0.8
+        tap_node2 "外观" "Appearance" || true
+        sleep 0.8
         tap_node2 "强调色" "Accent color" || true
         sleep 0.8
         tap_node "#55A5F8" || true
