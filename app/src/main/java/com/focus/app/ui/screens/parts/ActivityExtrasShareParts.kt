@@ -59,7 +59,7 @@ import kotlin.math.absoluteValue
 
 /** 分享弹层：四张可横滑卡片（296×274dp、圆角32、相邻页窄条可见）；底部圆点 + 共享按钮。 */
 @Composable
-internal fun ActivityShareSheet(st: AppState, onClose: () -> Unit, selectedMs: Long? = null) {
+internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val zone = st.clock.zone()
     // R27：分享卡跟着活动页当前选中日期；日期统一完整年月日（不走今天/昨天映射）。

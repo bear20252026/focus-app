@@ -46,7 +46,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.focus.app.core.ActSheet
 import com.focus.app.ui.common.HintBar
+import com.focus.app.ui.common.NonModalOverlay
 import com.focus.app.ui.screens.AddActivityPopups
+import com.focus.app.ui.screens.ActivityAddCardSheet
 import com.focus.app.ui.screens.ActivityAddSheet
 import com.focus.app.ui.screens.ActivityShareSheet
 import com.focus.app.ui.screens.DetailPopups
@@ -99,6 +101,14 @@ internal fun GlassOverlayLayer(
         }
 
         if (st.timerOpen && !captureMode) TimerSheet(st)
+
+        // R27 活动页卡片编辑二级 Sheet「添加卡片」：与 actEditing 态联动，下滑 / × / 返回关闭恢复四钮。
+        if (st.route is Route.Activity && bridge.actEditing.value) {
+            ActivityAddCardSheet(st, bridge) {
+                bridge.actEditing.value = false
+                bridge.resetActLayout()
+            }
+        }
 
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。
         when (st.actSheet) {

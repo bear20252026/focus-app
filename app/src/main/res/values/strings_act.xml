@@ -124,4 +124,13 @@
         <item>十一月</item>
         <item>十二月</item>
     </string-array>
+
+    <!-- R27 二级 Sheet：添加卡片 -->
+    <string name="act_add_cards_title">添加卡片</string>
+    <string name="act_preview">预览</string>
+    <string name="act_week_title">本周</string>
+    <string name="act_slots_title">时段</string>
+    <string name="act_today_label">今日</string>
+    <string name="act_compare_metrics">显示比较指标</string>
+    <string name="act_add_cards_manage">页面卡片</string>
 </resources>

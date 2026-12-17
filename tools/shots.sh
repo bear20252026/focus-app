@@ -2675,12 +2675,44 @@ PYEOF
     if tap_node "更多" || tap_node "More"; then
       sleep 0.5
       if tap_node "编辑活动" || tap_node "Edit activity"; then
-        sleep 0.7
+        sleep 0.9
+        # R27：编辑卡片不再内联，改为底部滑出二级 Sheet「添加卡片」
+        shot "activity-add-card-sheet" "添加卡片" "Add cards" "预览" "Preview" "本周" "This week" "时段" "Time slots" "显示比较指标" "Show comparison"
         dump_xml
-        if ! _py_has "$STATE_XML" "完成" "Done"; then
-          fatal_record "mismatch" "r27-edit-enter" "点编辑活动未进入编辑态"
+        if ! _py_has "$STATE_XML" "添加卡片" "Add cards" "预览" "Preview"; then
+          fatal_record "mismatch" "r27-add-card-sheet" "点编辑活动未弹出「添加卡片」二级 Sheet"
         fi
-        if tap_node "完成" || tap_node "Done"; then sleep 0.7; fi
+        if _py_has "$STATE_XML" "编辑卡片" "Edit cards"; then
+          fatal_record "mismatch" "r27-add-card-inline" "活动页内联编辑卡仍残留"
+        fi
+        # 切换「显示比较指标」开关并出图（状态变化由 checked 属性断言）
+        if tap_node "显示比较指标" || tap_node "Show comparison"; then
+          sleep 0.6
+          shot "activity-add-card-toggle" "添加卡片" "Add cards" "显示比较指标" "Show comparison"
+          dump_xml
+          python3 - "$STATE_XML" "$R27_LOG" <<'PYEOF'
+import sys, re, html
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read(); logp=sys.argv[2]
+ck=[]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0); d=re.search(r'content-desc="([^"]*)"', tag)
+    if d and html.unescape(d.group(1)) in ("显示比较指标","Show comparison"):
+        c=re.search(r'checked="([^"]*)"', tag)
+        ck.append(c.group(1) if c else None)
+ok = len(ck) >= 1 and any(v == "false" for v in ck)
+line=f"add-card-compare-toggle: {'PASS' if ok else 'FAIL'} checked={ck}"
+open(logp,'a',encoding='utf-8').write(line+"\n"); print(line); sys.exit(0 if ok else 1)
+PYEOF
+          if [ $? -ne 0 ]; then fatal_record "mismatch" "r27-add-card-toggle" "显示比较指标开关点击后状态未变化"; fi
+        else
+          fatal_record "not-on-page" "r27-add-card-toggle" "未定位到显示比较指标开关"
+        fi
+        # × 关闭二级 Sheet → 回活动页恢复四钮胶囊
+        if tap_node "关闭" || tap_node "Close"; then sleep 0.9; fi
+        dump_xml
+        if ! _py_has "$STATE_XML" "更多" "More" || _py_has "$STATE_XML" "添加卡片" "Add cards"; then
+          fatal_record "mismatch" "r27-add-card-close" "关闭添加卡片 Sheet 后未恢复四钮胶囊"
+        fi
       else
         fatal_record "not-on-page" "r27-edit-enter" "未定位到编辑活动入口"
       fi

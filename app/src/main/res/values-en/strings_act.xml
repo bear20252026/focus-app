@@ -126,4 +126,13 @@
         <item>Nov</item>
         <item>Dec</item>
     </string-array>
+
+    <!-- R27 secondary sheet: add cards -->
+    <string name="act_add_cards_title">Add cards</string>
+    <string name="act_preview">Preview</string>
+    <string name="act_week_title">This week</string>
+    <string name="act_slots_title">Time slots</string>
+    <string name="act_today_label">Today</string>
+    <string name="act_compare_metrics">Show comparison</string>
+    <string name="act_add_cards_manage">Page cards</string>
 </resources>

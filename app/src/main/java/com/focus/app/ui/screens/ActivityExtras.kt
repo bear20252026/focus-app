@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focus.app.R
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface

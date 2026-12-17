@@ -104,8 +104,6 @@ internal fun ActivityScreen(
                     end = Tok.screenPadH, bottom = Tok.screenPadBottom,
                 )),
         ) {
-            // 编辑态：顶部编排面板（上移 / 下移 / 隐藏 / 显示），顺序与隐藏态来自 bridge。
-            if (editing) ActivityEditPanel(bridge)
             bridge.actOrder.forEach { key ->
                 if (key !in bridge.actHidden) ActCardByKey(key, st, selectedDay)
             }
@@ -123,83 +121,6 @@ private fun ActCardByKey(key: String, st: AppState, day: DayInfo = st.nowDate) {
         "task" -> TaskActivityCard(st)
         else -> ActivityTimelineCard(st)
     }
-}
-
-/** 活动卡片编辑面板：逐卡上移 / 下移 / 隐藏(红 -) / 显示；隐藏卡真实不渲染。 */
-@Composable
-private fun ActivityEditPanel(bridge: UiBridge) {
-    Card(Modifier.padding(bottom = 14.dp)) {
-        Text(
-            stringResource(R.string.act_edit_title),
-            fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.ink,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-        bridge.actOrder.forEachIndexed { index, key ->
-            val hidden = key in bridge.actHidden
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    actCardLabel(key), Modifier.weight(1f),
-                    fontSize = Tok.body, color = Tok.ink,
-                )
-                if (hidden) {
-                    PanelStep(
-                        desc = stringResource(R.string.dash_edit_show),
-                        enabled = true,
-                        onClick = { bridge.actHidden.remove(key) },
-                    ) { Ico.CheckCircle(tint = Tok.ink) }
-                } else {
-                    PanelStep(
-                        desc = stringResource(R.string.dash_edit_up),
-                        enabled = index > 0,
-                        onClick = { moveActCard(bridge, index, -1) },
-                    ) { Ico.Prev(tint = Tok.ink) }
-                    PanelStep(
-                        desc = stringResource(R.string.dash_edit_down),
-                        enabled = index < bridge.actOrder.lastIndex,
-                        onClick = { moveActCard(bridge, index, 1) },
-                    ) { Ico.Next(tint = Tok.ink) }
-                    PanelStep(
-                        desc = stringResource(R.string.dash_edit_hide),
-                        enabled = true,
-                        onClick = { bridge.actHidden.add(key) },
-                    ) { Ico.XCircle(tint = Tok.danger) }
-                }
-            }
-        }
-    }
-}
-
-/** 卡片顺序移动：纯函数 [actMove] 结果回写 bridge 顺序表。 */
-private fun moveActCard(bridge: UiBridge, index: Int, dir: Int) {
-    val next = actMove(bridge.actOrder.toList(), index, dir)
-    bridge.actOrder.clear()
-    bridge.actOrder.addAll(next)
-}
-
-/** 卡片键 → 面板标签文案。 */
-@Composable
-private fun actCardLabel(key: String): String = stringResource(
-    when (key) {
-        "goal" -> R.string.act_edit_card_goal
-        "summary" -> R.string.act_edit_card_summary
-        "recent" -> R.string.act_edit_card_recent
-        "task" -> R.string.act_edit_card_task
-        else -> R.string.act_edit_card_timeline
-    },
-)
-
-/** 编辑面板内 36dp 紧凑操作钮：禁用态不响应点击；无障碍标签挂在语义层。 */
-@Composable
-private fun PanelStep(desc: String, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(
-        Modifier.size(36.dp).clip(CircleShape)
-            .semantics { contentDescription = desc }
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }
 
 /**
