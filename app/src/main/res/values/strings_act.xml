@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 顶栏 / 标题 -->
-    <string name="act_title">今天</string>
+        <string name="act_title">今天</string>
+    <string name="act_title_yesterday">昨天</string>
+    <string name="act_title_day_before">前天</string>
     <string name="act_desc_settings">设置</string>
     <string name="act_desc_calendar">日历</string>
     <string name="act_desc_share">分享</string>
@@ -53,6 +55,10 @@
     <string name="act_duration_fmt">%1$d 分钟 %2$d 秒</string>
     <string name="act_time_range">%1$s – %2$s</string>
     <string name="act_trend_up">⌃</string>
+        <string name="act_goal_ring_desc">每日目标进度</string>
+    <string name="act_trend_up_desc">上升</string>
+    <string name="act_trend_down_desc">下降</string>
+    <string name="act_trend_flat_desc">持平</string>
 
     <!-- 底部胶囊按钮 -->
     <string name="act_share">分享</string>
@@ -94,7 +100,7 @@
     <string name="act_share_title">分享活动</string>
     <string name="act_share_share">共享</string>
     <string name="act_share_summary">今日 %1$d 个 Focus 时段 · %2$s；%3$d 个读书活动 · %4$s</string>
-    <string name="act_year_title">%1$d 年</string>
+    <string name="act_year_title">%1$d年</string>
     <string name="act_active_days">活跃 %1$d 天</string>
     <string name="act_year_empty">本年度还没有专注记录</string>
     <string name="act_share_quote">全新的开始——准备好做出自己最好的成果。</string>

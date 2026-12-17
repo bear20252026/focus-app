@@ -93,7 +93,7 @@ object TimelineLayout {
      */
     fun assignLanes(segs: List<TimelineSegment>): Pair<List<Int>, Int> {
         if (segs.isEmpty()) return Pair(emptyList(), 0)
-        val order = segs.indices.sortedWith(compareBy<TimelineSegment> { segs[it].startMin }.thenBy { segs[it].endMin })
+        val order = segs.indices.sortedWith(compareBy<Int> { segs[it].startMin }.thenBy { segs[it].endMin })
         val laneEnds = ArrayList<Int>()
         val lanes = IntArray(segs.size)
         for (i in order) {

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.ActSheet
+import com.focus.app.core.ActivityDateTitle
 import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
 import com.focus.app.core.DayInfo
@@ -88,6 +89,10 @@ internal fun ActivityScreen(
     headerHeight: Dp = 0.dp,
 ) {
     val editing = bridge.actEditing.value
+    // R27：选中日期与标题/目标环/概要卡联动（默认跟随今天；仅会话内 UI 态）。
+    val selectedMs = bridge.actSelectedMs.value ?: st.nowDate.ms
+    val selectedDay = if (LocaleHelper.isoDate(selectedMs) == st.nowDate.iso) st.nowDate
+    else dayInfoAt(selectedMs, st.clock.zone())
     Box(mod.fillMaxSize()) {
         // 独立垂直滚动，卡片从 Header 下方穿过。
         Column(
@@ -101,7 +106,7 @@ internal fun ActivityScreen(
             // 编辑态：顶部编排面板（上移 / 下移 / 隐藏 / 显示），顺序与隐藏态来自 bridge。
             if (editing) ActivityEditPanel(bridge)
             bridge.actOrder.forEach { key ->
-                if (key !in bridge.actHidden) ActCardByKey(key, st)
+                if (key !in bridge.actHidden) ActCardByKey(key, st, selectedDay)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
             BottomPills(st)
@@ -111,10 +116,10 @@ internal fun ActivityScreen(
 
 /** 活动卡片键 → 内容卡（与 [UiBridge] 的 ACT_CARD_KEYS 一一对应）。 */
 @Composable
-private fun ActCardByKey(key: String, st: AppState) {
+private fun ActCardByKey(key: String, st: AppState, day: DayInfo = st.nowDate) {
     when (key) {
-        "goal" -> GoalCard(st)
-        "summary" -> SummaryCard(st)
+        "goal" -> GoalCard(st, day)
+        "summary" -> SummaryCard(st, day)
         "recent" -> RecentCard(st)
         "task" -> TaskActivityCard(st)
         else -> ActivityTimelineCard(st)
@@ -221,10 +226,24 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
             Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
                 .padding(top = 12.dp)) {
                 ActivityTopBar(st, bridge)
-                Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
+                // R27 标题规则：今天 / 昨天 / 前天 / 更早显示完整年月日（随选中日期变化）。
+                val selMs = bridge.actSelectedMs.value ?: st.nowDate.ms
+                val selIso = LocaleHelper.isoDate(selMs)
+                val selDay = if (selIso == st.nowDate.iso) st.nowDate else dayInfoAt(selMs, st.clock.zone())
+                val todayLabel = stringResource(R.string.act_title)
+                val titleText = ActivityDateTitle.label(
+                    lang = st.lang,
+                    offsetDays = ActivityDateTitle.offsetDays(st.nowDate.iso, selIso),
+                    selectedMs = selDay.ms,
+                    todayLabel = todayLabel,
+                    yesterdayLabel = stringResource(R.string.act_title_yesterday),
+                    dayBeforeLabel = stringResource(R.string.act_title_day_before),
+                )
+                Text(titleText, fontSize = Tok.h1, fontWeight = Tok.w800,
                     color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
-                WeekStrip(st)
+                WeekStrip(st, bridge)
             }
             // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
             Box(Modifier.fillMaxWidth().height(12.dp)
@@ -251,7 +270,7 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 base = Color.Transparent,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ToolBtn(stringResource(R.string.act_desc_calendar), { st.setTab(Route.Dashboard) }) {
+                    ToolBtn(stringResource(R.string.act_desc_calendar), { st.push(Route.YearOverview) }) {
                         Ico.Calendar(tint = Tok.ink)
                     }
                     ToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {

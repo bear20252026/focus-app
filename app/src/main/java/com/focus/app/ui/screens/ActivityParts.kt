@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +40,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,54 +69,144 @@ import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.shell.UiBridge
+import java.util.Calendar
 
 private const val DAY_MS = 86_400_000L
+
+/** 过去可选日期列的淡白胶囊底（§3.2b 一次性品牌色）。 */
+private val WeekPillPast = Color(0xD9FFFFFF)
 
 private val WeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
     R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
 
 internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - index) % 7 + 7) % 7
 
+/** R27 活动页比例（对照设计稿 1170×2532：圆环约屏宽 38%、更细环带、更小中心字；日期列 42×76dp 白色胶囊）。 */
+internal object ActivityMetrics {
+    const val RING_DP = 146f
+    const val RING_STROKE_DP = 10f
+    const val RING_INNER_PAD_DP = 12f
+    const val RING_NUM_SP = 32f
+    const val WEEK_COL_W_DP = 42f
+    const val WEEK_COL_H_DP = 76f
+    const val WEEK_GAP_DP = 10f
+    const val WEEK_CIRCLE_DP = 36f
+    const val WEEK_RADIUS_DP = 16f
+    const val PAST_DAYS = 30
+    const val FUTURE_DAYS = 6
+    const val INITIAL_SHOW_PAST = 4
+}
+
+/** 由任意毫秒构造 [DayInfo]（活动页日期条选择历史日期后供 summaryOf 聚合）。 */
+internal fun dayInfoAt(ms: Long, zone: java.time.ZoneId): DayInfo {
+    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone(zone)).apply { timeInMillis = ms }
+    return DayInfo(
+        ms = ms,
+        iso = LocaleHelper.isoDate(ms),
+        year = cal.get(Calendar.YEAR),
+        month = cal.get(Calendar.MONTH) + 1,
+        dayOfMonth = cal.get(Calendar.DAY_OF_MONTH),
+        weekdayIndex = cal.get(Calendar.DAY_OF_WEEK) - 1,
+    )
+}
+
 /**
- * 本周日期条：正序 周日 → 周六（下标 0 = 周日 … 6 = 周六），今天落在其真实星期位。
- * 选中日为主题色实心圆 + 白字；过去日浅灰 [Tok.muted]，未来日更浅 [Tok.faint]，未来日可点不禁用。
- * 七格 weight 等分、两端跟随屏幕安全边距，不横向裁切。
- *
- * 选中日期尚未进 [AppState]：`selectedMs` 为局部内存态，切换只在当前屏生效，跨屏 / 重启不保持。
+ * R27 日期条：横向可滚/fling（今天前 30 天 ~ 今天后 6 天），初始定位今天为左起第 5 列
+ * （与设计稿 13–19 日、17 日选中一致）。
+ * - 今天及以前：亮黑字、可点选；每列白色圆角胶囊底（过去列淡白、选中列纯白 + 蓝色实心圆白字）；
+ * - 未来日期：整列发灰、无胶囊底、禁用点击。
+ * 选中态存 [UiBridge.actSelectedMs]（默认跟随今天），与目标卡/概要卡/标题实时联动。
  */
 @Composable
-internal fun WeekStrip(st: AppState) {
+internal fun WeekStrip(st: AppState, bridge: UiBridge) {
     val palette = LocalPalette.current
     val haptics = rememberHaptics()
     val base = st.nowDate
-    var selectedMs by remember { mutableStateOf(base.ms) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(7) { w ->
-            val offset = w - base.weekdayIndex // w=0 周日；offset 0 = 今天，负 = 本周过去，正 = 未来
+    val todayIndex = ActivityMetrics.PAST_DAYS
+    val total = ActivityMetrics.PAST_DAYS + 1 + ActivityMetrics.FUTURE_DAYS
+    val selectedIso = LocaleHelper.isoDate(bridge.actSelectedMs.value ?: base.ms)
+    val density = LocalDensity.current
+    val initialPx = with(density) {
+        (((ActivityMetrics.WEEK_COL_W_DP + ActivityMetrics.WEEK_GAP_DP) *
+            (ActivityMetrics.PAST_DAYS - ActivityMetrics.INITIAL_SHOW_PAST))).dp.roundToPx()
+    }
+    val scroll = rememberScrollState(initial = initialPx)
+    val shape = RoundedCornerShape(ActivityMetrics.WEEK_RADIUS_DP.dp)
+
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(scroll),
+        horizontalArrangement = Arrangement.spacedBy(ActivityMetrics.WEEK_GAP_DP.dp),
+    ) {
+        for (i in 0 until total) {
+            val offset = i - todayIndex
             val dayMs = base.ms + offset * DAY_MS
-            val dayNum = LocaleHelper.isoDate(dayMs).substring(8, 10).toInt()
-            val isSelected = dayMs == selectedMs
-            val dayColor = when {
-                isSelected -> palette.onAccent
-                offset > 0 -> Tok.muted   // 未来日更浅
-                else -> Tok.faint         // 过去日稍深
+            val iso = LocaleHelper.isoDate(dayMs)
+            val isFuture = iso > base.iso
+            val isSelected = iso == selectedIso
+            val isToday = iso == base.iso
+            val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone(st.clock.zone())).apply { timeInMillis = dayMs }
+            val dayNum = cal.get(Calendar.DAY_OF_MONTH)
+            val wd = cal.get(Calendar.DAY_OF_WEEK) - 1
+            val wdLabel = stringResource(WeekdayRes[wd])
+            val dayLabel = stringResource(R.string.act_day_fmt, dayNum)
+            val interaction = remember(i) { MutableInteractionSource() }
+            val bg = when {
+                isSelected -> Tok.card
+                isFuture -> Color.Transparent
+                else -> WeekPillPast // 过去可选列：淡白胶囊底
             }
             Column(
                 Modifier
-                    .weight(1f)
-                    .padding(vertical = 4.dp)
-                    .clickable {
-                        selectedMs = dayMs
+                    .width(ActivityMetrics.WEEK_COL_W_DP.dp)
+                    .height(ActivityMetrics.WEEK_COL_H_DP.dp)
+                    .then(if (isSelected) Modifier.shadow(2.dp, shape, clip = false) else Modifier)
+                    .clip(shape)
+                    .background(bg)
+                    .semantics {
+                        contentDescription = wdLabel + " " + dayLabel
+                        selected = isSelected
+                        if (isFuture) disabled()
+                    }
+                    .clickable(
+                        enabled = !isFuture,
+                        interactionSource = interaction,
+                        indication = null,
+                    ) {
+                        bridge.actSelectedMs.value = dayMs
                         haptics.tick()
-                    },
+                    }
+                    .padding(top = 10.dp, bottom = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Text(stringResource(WeekdayRes[w]), fontSize = 11.sp,
-                    color = if (isSelected) Tok.sub else Tok.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.padding(top = 4.dp).size(34.dp).clip(CircleShape)
-                    .background(if (isSelected) palette.accent else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.act_day_fmt, dayNum), style = tnumStyle, fontSize = 13.sp,
-                        fontWeight = Tok.w600, color = dayColor)
+                Text(
+                    wdLabel, fontSize = 11.sp,
+                    fontWeight = if (isSelected) Tok.w600 else Tok.w400,
+                    color = when {
+                        isFuture -> Tok.faint
+                        isSelected -> Tok.ink
+                        else -> Tok.sub
+                    },
+                    maxLines = 1,
+                )
+                Box(
+                    Modifier.padding(top = 6.dp).size(ActivityMetrics.WEEK_CIRCLE_DP.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) palette.accent else Color.Transparent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        dayLabel, style = tnumStyle, fontSize = 14.sp,
+                        fontWeight = Tok.w600,
+                        color = when {
+                            isSelected -> palette.onAccent
+                            isFuture -> Tok.faint
+                            isToday -> palette.accent   // 未选中的今天：蓝色文字、不带圆底
+                            else -> Tok.ink
+                        },
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -117,28 +214,43 @@ internal fun WeekStrip(st: AppState) {
 }
 
 @Composable
-internal fun GoalCard(st: AppState) {
-    // 每日目标：进度按「今日」focus 时段数 / 目标值派生；数字来自真实记录，不写死。
-    val todayCount = st.summaryOf(st.nowDate).focus.count
+internal fun GoalCard(st: AppState, day: DayInfo = st.nowDate) {
+    // 每日目标：进度按选中日（默认今天）的 focus 时段数 / 目标值派生；数字来自真实记录，不写死。
+    val palette = LocalPalette.current
+    val dayCount = st.summaryOf(day).focus.count
+    val ringDesc = stringResource(R.string.act_goal_ring_desc)
+    // 今天用目标橙环；选中过去日期时按设计稿改为主题蓝环（轨道淡蓝）。
+    val isToday = day.iso == st.nowDate.iso
+    val arcColor = if (isToday) Tok.goalArc else palette.accent
+    val trackColor = if (isToday) Tok.goalTrack else palette.accent.copy(alpha = 0.28f)
+    val numColor = if (isToday) Tok.goalNum else palette.accent
     Card(Modifier.padding(top = 14.dp, bottom = 14.dp)) {
         SectionHead(icon = { Ico.Star(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_daily_goal))
-        val pct = minOf(1f, todayCount.toFloat() / st.goal.coerceAtLeast(1))
+        val pct = minOf(1f, dayCount.toFloat() / st.goal.coerceAtLeast(1))
         val anim by animateFloatAsState(pct, tween(Motion.tabInMs, easing = Motion.tabIn))
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(190.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(ActivityMetrics.RING_DP.dp)
+                    .semantics { contentDescription = ringDesc },
+            ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 14.dp.toPx()
+                    val stroke = ActivityMetrics.RING_STROKE_DP.dp.toPx()
                     val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                     val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                     val style = Stroke(stroke, cap = StrokeCap.Round)
-                    drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (anim > 0f) drawArc(Tok.goalArc, -90f, anim * 360f, false, topLeft, arcSize, style = style)
+                    drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = style)
+                    if (anim > 0f) drawArc(arcColor, -90f, anim * 360f, false, topLeft, arcSize, style = style)
                 }
-                // 内圆纯白空心：不填淡橙饼，仅保留外圈橙弧描边 + 中心橙色数字。
-                // padding 15dp → 内圆 160dp（半径 80 < 环内沿 81dp：190dp 盒、14dp 描边），露出完整 14dp 环带。
-                Box(Modifier.matchParentSize().padding(15.dp).clip(CircleShape).background(Tok.card),
-                    contentAlignment = Alignment.Center) {
-                    Text(todayCount.toString(), style = tnumStyle, fontSize = 44.sp, fontWeight = Tok.w700, color = Tok.goalNum)
+                Box(
+                    Modifier.matchParentSize().padding(ActivityMetrics.RING_INNER_PAD_DP.dp)
+                        .clip(CircleShape).background(Tok.card),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        dayCount.toString(), style = tnumStyle,
+                        fontSize = ActivityMetrics.RING_NUM_SP.sp,
+                        fontWeight = Tok.w700, color = numColor,
+                    )
                 }
             }
         }
@@ -146,36 +258,45 @@ internal fun GoalCard(st: AppState) {
 }
 
 @Composable
-internal fun SummaryCard(st: AppState) {
+internal fun SummaryCard(st: AppState, day: DayInfo = st.nowDate) {
     val ctx = LocalContext.current
-    // 概要卡按「今天」聚合：Focus 时段 / 专注时间均来自当日真实记录（st.summaryOf）。
-    val summary = st.summaryOf(st.nowDate)
+    // 概要卡按选中日（默认今天）聚合：Focus 时段 / 专注时间均来自当日真实记录（st.summaryOf）。
+    val summary = st.summaryOf(day)
     Card(Modifier.padding(bottom = 14.dp)) {
-        SectionHead(icon = { Ico.Pie(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_summary),
+        // R27：图标由饼图改为设计稿蓝色剪贴板。
+        SectionHead(icon = { Ico.Clipboard(size = 20.dp, tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_summary),
             trailing = { Chevron(color = Tok.faint, size = 14.dp) })
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
+        // 对比前一日真实记录：增→绿双上箭头，降→红双下箭头，持平→灰等号。
+        val prev = st.summaryOf(dayInfoAt(day.ms - DAY_MS, st.clock.zone()))
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
             SummaryStat(Modifier.weight(1f), stringResource(R.string.act_stat_focus_session),
-                summary.focus.count.toString(), summary.focus.count > 0)
+                summary.focus.count.toString(), summary.focus.count.compareTo(prev.focus.count))
             SummaryStat(Modifier.weight(1f), stringResource(R.string.act_stat_focus_time),
-                LocaleHelper.durationMin(ctx, summary.focusMinutes), summary.focusMinutes > 0)
+                LocaleHelper.durationMin(ctx, summary.focusMinutes), summary.focusMinutes.compareTo(prev.focusMinutes))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
             SummaryStat(Modifier.weight(1f), stringResource(R.string.timer_phase_short),
-                summary.short.count.toString(), summary.short.count > 0)
+                summary.short.count.toString(), summary.short.count.compareTo(prev.short.count))
             SummaryStat(Modifier.weight(1f), stringResource(R.string.timer_phase_long),
-                summary.long.count.toString(), summary.long.count > 0)
+                summary.long.count.toString(), summary.long.count.compareTo(prev.long.count))
         }
     }
 }
 
 @Composable
-private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, showUp: Boolean) {
-    Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 12.sp, color = Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, trend: Int) {
+    Column(mod, horizontalAlignment = Alignment.Start) {
+        Text(label, fontSize = 13.sp, color = Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(value, style = tnumStyle, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink)
-            if (showUp) Text(stringResource(R.string.act_trend_up), fontSize = 14.sp, color = Tok.up,
-                modifier = Modifier.padding(start = 4.dp))
+            Text(value, style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700, color = Tok.ink)
+            when {
+                trend > 0 -> Ico.ChevronsUp(size = 16.dp, tint = Tok.up,
+                    desc = stringResource(R.string.act_trend_up_desc))
+                trend < 0 -> Ico.ChevronsDown(size = 16.dp, tint = Tok.danger,
+                    desc = stringResource(R.string.act_trend_down_desc))
+                else -> Ico.TrendFlat(size = 16.dp, tint = Tok.muted,
+                    desc = stringResource(R.string.act_trend_flat_desc))
+            }
         }
     }
 }

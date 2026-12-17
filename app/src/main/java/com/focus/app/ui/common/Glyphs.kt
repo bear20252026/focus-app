@@ -126,6 +126,11 @@ internal object GlyphRes {
         "Mic" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_mic, false))),
         "Timeline" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_timeline, false))),
         "Sofa" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_sofa, false))),
+        "Clipboard" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_clipboard, false))),
+        "ChevronsUp" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_chevrons_up, false))),
+        "ChevronsDown" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_chevrons_down, false))),
+        "TrendFlat" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_trend_flat, false))),
+        "ChevronDown" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_chevron_down, false))),
     )
 }
 
@@ -283,6 +288,22 @@ internal object Glyphs {
             Part.Fill(rrect(9f, 2.5f, 6f, 11f, 3f)),
             Part.Stroke("M5.5 11.5a6.5 6.5 0 0 0 13 0", w = 2f),
             Part.Stroke("M12 18v3.5", w = 2f),
+        ),
+        "Clipboard" to listOf(
+            Part.Fill(rrect(5f, 4.5f, 14f, 17f, 2.5f)),
+            Part.Fill("M9 2.2h6a1.8 1.8 0 0 1 1.8 1.8v1.4a1 1 0 0 1-1 1H8.2a1 1 0 0 1-1-1V4A1.8 1.8 0 0 1 9 2.2z"),
+        ),
+        "ChevronsUp" to listOf(
+            Part.Stroke("M5 13l7-7 7 7M5 19l7-7 7 7", w = 2.4f),
+        ),
+        "ChevronsDown" to listOf(
+            Part.Stroke("M5 5l7 7 7-7M5 11l7 7 7-7", w = 2.4f),
+        ),
+        "TrendFlat" to listOf(
+            Part.Stroke("M5 9h14M5 15h14", w = 2.4f),
+        ),
+        "ChevronDown" to listOf(
+            Part.Stroke("M6 9l6 6 6-6", w = 2.2f),
         ),
     )
 }

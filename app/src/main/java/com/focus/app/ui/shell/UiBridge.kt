@@ -36,6 +36,11 @@ internal class UiBridge : OverlayBridge {
     /** 仪表板编辑态（R18：按钮提升到浮层后由 AppShell 与屏幕共享）。 */
     val dashEditing: MutableState<Boolean> = mutableStateOf(false)
 
+    // ---------- 活动页（Activity） ----------
+
+    /** R27 活动页当前选中日期（ms）；null = 跟随今天。仅会话内 UI 态，不落库。 */
+    val actSelectedMs: MutableState<Long?> = mutableStateOf(null)
+
     // ---------- 任务子页（TaskList） ----------
 
     /** 排序浮层是否展开。 */

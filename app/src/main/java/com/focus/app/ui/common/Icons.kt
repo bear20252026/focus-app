@@ -64,6 +64,16 @@ internal object Ico {
         Glyph(size, tint, GlyphRes.map.getValue("Sort"), desc)
     @Composable fun Pie(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Pie"), desc)
+    @Composable fun Clipboard(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("Clipboard"), desc)
+    @Composable fun ChevronsUp(size: Dp = 16.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("ChevronsUp"), desc)
+    @Composable fun ChevronsDown(size: Dp = 16.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("ChevronsDown"), desc)
+    @Composable fun TrendFlat(size: Dp = 16.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("TrendFlat"), desc)
+    @Composable fun ChevronDown(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("ChevronDown"), desc)
     @Composable fun Clock(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Clock"), desc)
     @Composable fun Book(size: Dp = 32.dp, tint: Color = LocalContentColor.current, desc: String? = null) =

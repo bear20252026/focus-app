@@ -2180,6 +2180,54 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
+# R27 活动页断言：圆环 146dp、标题规则、日期条选中态（selected/enabled）。
+_r27_activity_check() {
+  local phase="$1" expect_title="$2" sel_num="$3" today_num="$4" fut_num="$5"
+  dump_xml
+  python3 - "$STATE_XML" "$PHYS_W" "$PHYS_H" "$DENSITY" "$R27_LOG" "$phase" "$expect_title" "$sel_num" "$today_num" "$fut_num" <<'PYEOF'
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+W, H, dens, logp, phase = int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6]
+title, sel_num, today_num, fut_num = sys.argv[7], sys.argv[8], sys.argv[9], sys.argv[10]
+scale = dens / 160.0
+nodes=[]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0)
+    def g(a):
+        mm=re.search(a+r'="([^"]*)"', tag)
+        return html.unescape(mm.group(1)) if mm else ""
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b: nodes.append({"text":g('text'), "desc":g('content-desc'), "sel":g('selected'), "enabled":g('enabled'), "b":tuple(map(int,b.groups()))})
+out=[]; ok=True
+def chk(name, cond, detail):
+    global ok
+    out.append(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
+    if not cond: ok=False
+ring = next((n for n in nodes if n["desc"] in ("每日目标进度","Daily goal progress")), None)
+if ring:
+    x1,y1,x2,y2=ring["b"]; w=(x2-x1)/scale; h=(y2-y1)/scale
+    chk("goal-ring-146dp", 142 <= w <= 150 and 142 <= h <= 150, f"size={round(w,1)}x{round(h,1)}dp")
+else:
+    chk("goal-ring-146dp", False, "ring node missing")
+hit = next((n for n in nodes if n["text"] == title or (title and title in n["text"])), None)
+chk("title-"+phase, hit is not None, f"expect={title!r} found={hit['text'] if hit else None!r}")
+sel = [n for n in nodes if n["desc"] and ("日" in n["desc"]) and n["sel"] == "true"]
+chk("single-selected-day", len(sel) == 1, f"sel={[(n['desc'],n['sel']) for n in sel]}")
+if sel:
+    chk("selected-day-num", sel_num + "日" in sel[0]["desc"], f"sel={sel[0]['desc']} expect day {sel_num}")
+future = next((n for n in nodes if n["desc"] and (fut_num + "日") in n["desc"] and n["sel"] != "true"), None)
+if future:
+    chk("future-day-disabled", future["enabled"] == "false", f"desc={future['desc']} enabled={future['enabled']}")
+else:
+    chk("future-day-disabled", False, f"future node {fut_num} missing")
+today_node = next((n for n in nodes if n["desc"] and (today_num + "日") in n["desc"]), None)
+chk("today-node-visible", today_node is not None, f"desc={today_node['desc'] if today_node else None}")
+with open(logp,"a",encoding="utf-8") as f: f.write("\n".join(out)+"\n")
+print("\n".join(out))
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
 run_r27_only() {
   : > "$R27_LOG"
   echo "# R27 引言卡断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R27_LOG"
@@ -2352,6 +2400,132 @@ run_r27_only() {
   echo "avatar activity=[$AV_A]" >> "$R27_LOG"
   if [ -n "$AV_REF" ] && [ "$AV_REF" != "$AV_A" ]; then
     fatal_record "mismatch" "r27-avatar-activity" "活动页头像与仪表板不同坐标（见 r27-quote.txt）"
+  fi
+
+  # ---- R27 活动页：圆环缩小 / 日期条横滑与未来禁用 / 日期标题规则（今天→昨天→前天→具体日期） ----
+  local emu_today R27_TODAY R27_YDAY R27_DBEF R27_D3 R27_FUT R27_MON R27_YR R27_FULL_TITLE
+  emu_today="$(_adb shell date +%Y-%m-%d 2>/dev/null | tr -d '\r')"
+  [ -z "$emu_today" ] && emu_today="$(date +%Y-%m-%d)"
+  R27_TODAY=17; R27_YDAY=16; R27_DBEF=15; R27_D3=14; R27_FUT=18
+  R27_MON=12; R27_YR=2026; R27_FULL_TITLE="2026年12月14日"
+  if [ -n "$emu_today" ]; then
+    eval "$(python3 - "$emu_today" <<'PYEOF'
+import sys, datetime
+d = datetime.date.fromisoformat(sys.argv[1].strip())
+y = d - datetime.timedelta(days=1); b = d - datetime.timedelta(days=2); f = d + datetime.timedelta(days=1)
+print(f"R27_TODAY={d.day}; R27_YDAY={y.day}; R27_DBEF={b.day}; R27_D3={y.day}; R27_FUT={f.day}")
+print(f"R27_MON={d.month}; R27_YR={d.year}; R27_FULL_TITLE=\"{d.year}年{d.month}月{y.day}日\"")
+PYEOF
+)"
+  fi
+  sleep 0.5
+  shot "activity-today" "每日目标" "Daily goal" "Focus 时段" "Focus session"
+  if ! _r27_activity_check today "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then
+    fatal_record "mismatch" "r27-activity-today" "活动页今日态断言不符（见 r27-quote.txt）"
+  fi
+  # 点昨天
+  if tap_node2 "${R27_YDAY}日" "$R27_YDAY"; then
+    sleep 0.8
+    shot "activity-yesterday" "昨天" "Yesterday"
+    if ! _r27_activity_check yesterday "昨天" "$R27_YDAY" "$R27_TODAY" "$R27_FUT"; then
+      fatal_record "mismatch" "r27-activity-yesterday" "活动页昨天态断言不符（见 r27-quote.txt）"
+    fi
+  else
+    fatal_record "not-on-page" "r27-activity-yesterday" "日期条未定位到昨天"
+  fi
+  # 点前天
+  if tap_node2 "${R27_DBEF}日" "$R27_DBEF"; then
+    sleep 0.8
+    shot "activity-day-before" "前天" "2 days ago"
+    if ! _r27_activity_check daybefore "前天" "$R27_DBEF" "$R27_TODAY" "$R27_FUT"; then
+      fatal_record "mismatch" "r27-activity-daybefore" "活动页前天态断言不符（见 r27-quote.txt）"
+    fi
+  else
+    fatal_record "not-on-page" "r27-activity-daybefore" "日期条未定位到前天"
+  fi
+  # 点更早日期（前天-1）：完整年月日标题
+  if tap_node2 "${R27_D3}日" "$R27_D3"; then
+    sleep 0.8
+    shot "activity-date-full" "$R27_FULL_TITLE"
+    if ! _r27_activity_check full "$R27_FULL_TITLE" "$R27_D3" "$R27_TODAY" "$R27_FUT"; then
+      fatal_record "mismatch" "r27-activity-full" "活动页更早日期标题/选中断言不符（见 r27-quote.txt）"
+    fi
+  else
+    fatal_record "not-on-page" "r27-activity-full" "日期条未定位到更早日期"
+  fi
+  # 未来日期点击无效（点明天后标题/选中不变，仍停在前天-1）
+  if tap_node2 "${R27_FUT}日" "$R27_FUT"; then
+    sleep 0.6
+    if ! _r27_activity_check full "$R27_FULL_TITLE" "$R27_D3" "$R27_TODAY" "$R27_FUT"; then
+      fatal_record "mismatch" "r27-activity-future-frozen" "点击未来日期不应改变选中/标题"
+    fi
+  fi
+  # 日期条横滑（fling）与历史日期选中态：向左滑出新日期（今天+5/+6），出图 activity-scrolled
+  local dbox r27cy
+  dbox="$(_py_find_bounds "${R27_TODAY}日" || true)"
+  if [ -n "$dbox" ]; then
+    read -r dx1 dy1 dx2 dy2 <<< "$dbox"; r27cy=$(( (dy1+dy2)/2 ))
+    swipe_px "$((PHYS_W*82/100))" "$r27cy" "$((PHYS_W*18/100))" "$r27cy" 260
+    sleep 0.9
+    shot "activity-scrolled" "日" "day"
+    dump_xml
+    if ! python3 - "$STATE_XML" <<'PYEOF'
+import sys, re, html
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
+texts=[]
+for m in re.finditer(r'<node[^>]*>', xml):
+    tag=m.group(0)
+    t=re.search(r'text="([^"]*)"', tag)
+    if t: texts.append(html.unescape(t.group(1)))
+# 初始只露 13..19，横滑后应出现今天+4 之后的日期（如 21日 及以后）——只要出现任一 >=20 的日号即可
+nums=[int(x[:-1]) for x in texts if x.endswith("日") and x[:-1].isdigit()]
+print("visible day nums after swipe:", sorted(set(nums)))
+sys.exit(0 if any(n >= 20 or n <= 3 for n in nums) else 1)
+PYEOF
+    then
+      fatal_record "mismatch" "r27-activity-scroll" "日期条横滑后未出现新的日期列"
+    fi
+    # 滑回并恢复今天
+    swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
+    sleep 0.6
+    swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
+    sleep 0.7
+    if tap_node2 "${R27_TODAY}日" "$R27_TODAY"; then
+      sleep 0.7
+      if ! _r27_activity_check restored "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then
+        fatal_record "mismatch" "r27-activity-restored" "滑回后恢复今天失败"
+      fi
+    fi
+  else
+    fatal_record "not-on-page" "r27-activity-strip" "日期条未定位到今日节点"
+  fi
+
+  # 活动页右上日历钮 → 年度总览/日历整页（不是操作面板）；出图 activity-year-overview，× 关闭回活动
+  if tap_node "日历" || tap_node "Calendar"; then
+    sleep 1.0
+    dump_xml
+    if ! _py_has "$STATE_XML" "活跃" "Active" "本年度还没有专注记录" "No focus records this year"; then
+      fatal_record "mismatch" "r27-year-overview-nav" "点击活动页日历钮未打开年度总览"
+    fi
+    shot "activity-year-overview" "$R27_YR年" "活跃" "Active" "本年度还没有专注记录" "No focus records this year"
+    # 折叠月份卡 → 再展开（仅验证交互不崩）
+    if tap_node2 "十二月" "Dec"; then
+      sleep 0.5
+      tap_node2 "十二月" "Dec"
+      sleep 0.5
+    fi
+    if tap_node "关闭" || tap_node "Close"; then
+      sleep 0.9
+      dump_xml
+      if ! _py_has "$STATE_XML" "每日目标" "Daily goal"; then
+        fatal_record "mismatch" "r27-year-overview-close" "年度总览点 × 未回到活动页"
+      fi
+    else
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 0.8
+    fi
+  else
+    fatal_record "not-on-page" "r27-year-overview-nav" "未定位到活动页日历钮"
   fi
 
   ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true

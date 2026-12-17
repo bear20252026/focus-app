@@ -111,7 +111,11 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
             ) { Ico.X(tint = Tok.ink) }
         }
         Route.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(onClick = { st.pop() }, size = 44.dp) { Ico.X(tint = Tok.ink) }
+            CircleBtn(
+                onClick = { st.pop() },
+                mod = Modifier.a11y(R.string.common_close),
+                size = 44.dp,
+            ) { Ico.X(tint = Tok.ink) }
         }
         // 任务总览：设置钮随 R18 模式提升到浮层（吸顶态由 StickyTopBar 接管，二者按同一阈值互斥）。
         // R27：设置入口（小人头像）在仪表板 / 任务 / 活动三个主 Tab 统一左上角白圆钮、同坐标同尺寸。
