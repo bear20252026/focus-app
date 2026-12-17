@@ -3479,6 +3479,7 @@ PYEOF
   shot "settings-top" "设置" "Settings"
 
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+  shot "settings-scrolled" "设置" "Settings"
   shot "settings-mid" "通知和闹钟" "Notifications" "外观" "Appearance"
 
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300

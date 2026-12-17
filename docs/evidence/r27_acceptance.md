@@ -110,3 +110,8 @@ Repo / AppSelectors / ActivityCardEdit / TasksFab / QuoteRotation / TimelineLayo
 
 ### 诚实未完成（PARTIAL）
 - 本轮最新 CI 构建结果尚未确认；`mode=r27` emulator-shots 未跑，因此所有出图项、两主题对照图、滑动黄金、APK 打包/md5 均未验证，未写 DONE。
+
+## 7. 设置改为底部二级 Sheet（最新追加，PARTIAL）
+- 实现：`SettingsScreen` 外层改为全屏底部 Sheet 视觉（顶部 40dp 圆角 + handle + 左上白色圆 52dp ×），滚动顶部左对齐大标题「设置」，滚动超过 56dp 标题收进顶栏居中并出现细分隔线；顶部原 AppShell 浮层关闭钮对 Settings 隐藏（避免重复）；底色/文字用 Tok 主题令牌，无写死蓝。
+- 已有真实可用项：时段（Focus/短休/长休 + 周起始日 Sheet）、通知提醒开关、活动入口、外观（12 色主题 + 深浅 + 中英）、语言、版本信息；均写 AppState/SettingsRepository 持久化（`R27CrossPageLinkageTest`）。
+- 未完成（如实）：设计稿中的「声音、实时活动、智能提醒、隐私、无障碍、关于详情、喜欢 Focus/评价、账户/订阅/iCloud、Moment 推广卡、我们新 App 分组」等行尚未补齐，也**未添加任何假按钮**；现有设置行仍为原精简集合。`settings-scrolled` 已补入 shots.sh，`settings-top`/`settings-scrolled` 待 CI 出图复核。
