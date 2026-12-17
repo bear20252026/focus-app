@@ -56,7 +56,7 @@ class R27QuoteRotationTest {
 
     @Test fun each_cold_start_advances_once_and_persists() {
         val store = MemoryStore()
-        assertEquals(0, store.getInt(QuoteRotation.KEY, -1)) // 尚无索引（-1）
+        assertEquals(-1, store.getInt(QuoteRotation.KEY, -1)) // 尚无索引（-1）
 
         // 第 1 次启动 → 第 1 条
         assertSame(QuotesEn.items[0], QuoteRotation.current(store))
