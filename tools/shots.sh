@@ -2231,13 +2231,21 @@ _r27_share_export() {
     return 1
   fi
   read -r sx1 sy1 sx2 sy2 <<< "$sb"
-  tap_at "$(( (sx1+sx2)/2 ))" "$(( (sy1+sy2)/2 ))" "R27 共享按钮"
-  sleep 1.6
-  _adb logcat -d -s ActivityShare:E > /tmp/_r27_share_log.txt 2>/dev/null || true
-  echo "--- export p$page logs ---" >> "$R27_LOG"
-  tail -20 /tmp/_r27_share_log.txt >> "$R27_LOG"
-  _adb shell "ls -la /sdcard/Pictures/FocusApp/ 2>/dev/null" >> "$R27_LOG" 2>/dev/null || true
-  sleep 2.0
+  local scx=$(( (sx1+sx2)/2 )) scy=$(( (sy1+sy2)/2 ))
+  echo "--- export p$page tap ($scx,$scy) bounds=[$sb] ---" >> "$R27_LOG"
+  # 直接 input tap：不走 tap_at 的前台 watchdog，避免系统分享选择器刚弹出就被 am start 拉回应用
+  _adb shell input tap "$scx" "$scy" >/dev/null 2>&1 || true
+  sleep 0.3
+  _adb logcat -d 2>/dev/null | grep -E "ActivityShare|START u0.*(Chooser|Resolver|focus)|mResumedActivity" | tail -20 >> "$R27_LOG" || true
+  sleep 1.5
+  _adb exec-out screencap -p > "$OUT/share-after-export-p${page}.png" 2>/dev/null || true
+  dump_xml || true
+  cp -f "$STATE_XML" "$UI_DIR/share-after-export-p${page}.xml" 2>/dev/null || true
+  echo "--- export p$page logcat ---" >> "$R27_LOG"
+  _adb logcat -d 2>/dev/null | grep -E "ActivityShare|ActivityTaskManager.*(START|focus)|ResolverActivity" | tail -30 >> "$R27_LOG" || true
+  echo "--- ls Pictures/FocusApp p$page ---" >> "$R27_LOG"
+  _adb shell "ls -la /sdcard/Pictures/FocusApp/ 2>&1" >> "$R27_LOG" 2>/dev/null || true
+  sleep 0.8
   # 系统分享选择器盖在应用上：返回键关闭后从 MediaStore 目录取导出的 PNG
   _adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 0.9
@@ -2633,15 +2641,22 @@ PYEOF
   if ! _r27_activity_check today "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then
     fatal_record "mismatch" "r27-activity-today" "活动页今日态断言不符（见 r27-quote.txt）"
   fi
-  # 滚到底部核对「共享」「编辑活动」两胶囊（有数据才显示，位于内容末尾）
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*80/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 300
-  sleep 0.6
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*80/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 300
-  sleep 0.7
-  shot "activity-bottom-actions" "共享" "Share" "编辑活动" "Edit activity"
-  dump_xml
-  if ! _py_has "$STATE_XML" "共享" "Share" || ! _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
-    fatal_record "mismatch" "r27-activity-bottom-actions" "有数据时活动页底部未显示共享/编辑活动两胶囊"
+  # 滚到底部核对「共享」「编辑活动」两胶囊（有数据才显示，位于内容末尾；循环上滑直到出现）
+  local _ba_i _ba_found=0
+  for _ba_i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    dump_xml
+    if _py_has "$STATE_XML" "编辑活动" "Edit activity" && _py_has "$STATE_XML" "共享" "Share"; then _ba_found=1; break; fi
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*80/100))" "$((PHYS_W/2))" "$((PHYS_H*28/100))" 280
+    sleep 0.55
+  done
+  if [ "$_ba_found" = "1" ]; then
+    shot "activity-bottom-actions" "共享" "Share" "编辑活动" "Edit activity"
+    dump_xml
+    if ! _py_has "$STATE_XML" "共享" "Share" || ! _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+      fatal_record "mismatch" "r27-activity-bottom-actions" "有数据时活动页底部未显示共享/编辑活动两胶囊"
+    fi
+  else
+    fatal_record "mismatch" "r27-activity-bottom-actions" "滚动到底后仍未显示共享/编辑活动两胶囊"
   fi
   scroll_to_top >/dev/null 2>&1 || true
   sleep 0.6
@@ -2707,16 +2722,15 @@ PYEOF
     then
       fatal_record "mismatch" "r27-activity-scroll" "日期条横滑后未出现新的日期列"
     fi
-    # 滑回并恢复今天
-    swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
-    sleep 0.6
-    swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
-    sleep 0.7
-    local r_ok=0
-    for _try in 1 2 3; do
-      if tap_node2 "${R27_TODAY}日" "$R27_TODAY"; then
-        sleep 0.7
-        if _r27_activity_check restored "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then r_ok=1; break; fi
+    # 恢复今天：优先直接点当前可见的今日日期胶囊；若不在视口则向右滑回再试
+    local r_ok=0 _rtry
+    for _rtry in 1 2 3 4 5 6; do
+      dump_xml
+      if _py_has "$STATE_XML" "${R27_TODAY}日" "$R27_TODAY"; then
+        if tap_node2 "${R27_TODAY}日" "$R27_TODAY"; then
+          sleep 0.8
+          if _r27_activity_check restored "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then r_ok=1; break; fi
+        fi
       fi
       swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
       sleep 0.6
@@ -2960,9 +2974,11 @@ PYEOF
 
   ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
   sleep "$SETTLE_OVERLAY"
-  if ! _r27_quote_check "unforgiving minute" "Rudyard Kipling" "same-launch-after-tab-switch"; then
+  # 分享前 force-stop 已触发第 2 次冷启动：同启动内切 Tab 不应改变当前第 2 条引言（Hope / Emily Dickinson）
+  if ! _r27_quote_check "Hope is the thing with feathers" "Emily Dickinson" "launch#2-same-launch-after-tab-switch"; then
     fatal_record "mismatch" "r27-same-launch" "同一次启动切 Tab 后引言被更换（见 r27-quote.txt）"
   fi
+  shot "r27-quote-2" "Hope is the thing with feathers" "Emily Dickinson"
 
   # 无记录态时间线（自适应 1 小时默认窗，高度≤420dp）出图：滚到仪表板底部
   swipe_px "$((PHYS_W/2))" "$((PHYS_H*78/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 320
@@ -2973,19 +2989,7 @@ PYEOF
   scroll_to_top >/dev/null 2>&1 || true
   sleep 0.4
 
-  # ③ 完全退出（force-stop）后第 2 次冷启动：第 2 条 Hope... / Emily Dickinson
-  _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
-  sleep 1
-  launch_app
-  sleep 4
-  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
-  sleep "$SETTLE_OVERLAY"
-  if ! _r27_quote_check "Hope is the thing with feathers" "Emily Dickinson" "launch#2-after-force-stop"; then
-    fatal_record "mismatch" "r27-launch2" "第 2 次冷启动引言不是第 2 条（见 r27-quote.txt）"
-  fi
-  shot "r27-quote-2" "Hope is the thing with feathers" "Emily Dickinson"
-
-  # ④ 再次 force-stop → 第 3 次冷启动：第 3 条 Invictus / William Ernest Henley
+  # ③ 完全退出（force-stop）后第 3 次冷启动：第 3 条 Invictus / William Ernest Henley
   _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
   sleep 1
   launch_app
@@ -2996,6 +3000,18 @@ PYEOF
     fatal_record "mismatch" "r27-launch3" "第 3 次冷启动引言不是第 3 条（见 r27-quote.txt）"
   fi
   shot "r27-quote-3" "master of my fate" "William Ernest Henley"
+
+  # ④ 再次 force-stop → 第 4 次冷启动：第 4 条 The Road Not Taken / Robert Frost
+  _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  launch_app
+  sleep 4
+  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
+  sleep "$SETTLE_OVERLAY"
+  if ! _r27_quote_check "one less traveled by" "Robert Frost" "launch#4-after-force-stop"; then
+    fatal_record "mismatch" "r27-launch4" "第 4 次冷启动引言不是第 4 条（见 r27-quote.txt）"
+  fi
+  shot "r27-quote-4" "one less traveled by" "Robert Frost"
 
   # ---- R27 搜索页 IME：键盘弹出底部输入栏上移贴键盘上缘，× 同基线；返回收键盘回落 ----
   ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true

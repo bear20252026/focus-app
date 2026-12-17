@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -64,6 +65,9 @@ import kotlin.math.absoluteValue
 @Composable
 internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    val palette = LocalPalette.current
+    val themeMode = st.themeMode
+    val sysDark = isSystemInDarkTheme()
     val zone = st.clock.zone()
     // R27：分享卡跟着活动页当前选中日期；日期统一完整年月日（不走今天/昨天映射）。
     val selMs = selectedMs ?: st.nowDate.ms
@@ -171,7 +175,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         exporting = true
                         // 离屏渲染与屏幕同一个 ShareCardPage(spec)，按当前页真实数据/版式出 PNG。
                         Log.e("ActivityShare", "export start page=${spec.page + 1}")
-                        exportShareCardBitmap(activity, spec) { bmp ->
+                        exportShareCardBitmap(activity, spec, palette, themeMode, sysDark) { bmp ->
                             val uri = runCatching { persistShareImage(activity, bmp, st.now, spec.page) }
                                 .onFailure { Log.e("ActivityShare", "persist failed", it) }.getOrNull()
                             Log.e("ActivityShare", "persist page=${spec.page + 1} uri=$uri bmp=${bmp != null}")

@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.focus.app.core.FocusTheme
+import com.focus.app.core.Palette
+import com.focus.app.core.ThemeMode
 
 internal const val SHARE_BITMAP_W = 1080
 internal const val SHARE_BITMAP_H = 1000
@@ -36,6 +39,9 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 internal fun exportShareCardBitmap(
     activity: Activity,
     spec: ShareCardSpec,
+    palette: Palette,
+    mode: ThemeMode,
+    systemDark: Boolean,
     onDone: (Bitmap?) -> Unit,
 ) {
     val decor = activity.window?.decorView as? ViewGroup
@@ -46,9 +52,13 @@ internal fun exportShareCardBitmap(
         translationX = -(SHARE_BITMAP_W + 200).toFloat()
         alpha = 0f
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(density)) {
-                Box(Modifier.requiredSize(ShareMetrics.CARD_WIDTH_DP.dp, ShareMetrics.CARD_HEIGHT_DP.dp)) {
-                    ShareCardPage(spec, Modifier)
+            // 关键：离屏 ComposeView 必须提供 LocalPalette / 主题令牌，否则 ShareCardPage 读
+            // LocalPalette.current 会抛 "Palette not provided via FocusTheme"，位图与落库全失败。
+            FocusTheme(palette, mode, systemDark) {
+                CompositionLocalProvider(LocalDensity provides Density(density)) {
+                    Box(Modifier.requiredSize(ShareMetrics.CARD_WIDTH_DP.dp, ShareMetrics.CARD_HEIGHT_DP.dp)) {
+                        ShareCardPage(spec, Modifier)
+                    }
                 }
             }
         }
