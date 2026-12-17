@@ -303,7 +303,7 @@ private fun ScreenContentLayer(
                         is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
                         Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
-                        Route.ActivityShare -> ActivityShareSheet(st) { st.pop() }
+                        Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
                     }
                 }
                 // 旧页暗幕：仅压暗本槽位，不挂全局遮罩，不拦截入屏层手势。

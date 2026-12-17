@@ -53,6 +53,7 @@ import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
+import com.focus.app.ui.common.NonModalOverlay
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.shell.UiBridge
@@ -215,16 +216,14 @@ internal fun SortSheet(st: AppState, kind: TaskKind, onPick: () -> Unit = {}) {
  */
 @Composable
 internal fun SortMenuOverlay(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    BubbleOverlay(
-        visible = visible,
-        onDismiss = onDismiss,
-        anchor = Alignment.TopEnd,
-        scrim = Color.Transparent,
-    ) {
+    if (!visible) return
+    // R27 统一非模态浮层：无 scrim、点外部关闭、右上白色圆角卡。
+    NonModalOverlay(onDismiss = onDismiss) {
         val shape = RoundedCornerShape(TaskSortMetrics.RADIUS_DP.dp)
         val sortMenuDescLabel = stringResource(R.string.tasks_sort_menu_desc)
         Column(
             Modifier
+                .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(top = TaskSortMetrics.ANCHOR_TOP_DP.dp, end = Tok.screenPadH)
                 .width(TaskSortMetrics.WIDTH_DP.dp)

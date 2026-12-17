@@ -2228,6 +2228,104 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
+_r27_share_export() {
+  local page="$1"
+  if ! tap_node "共享" && ! tap_node "Share"; then
+    fatal_record "not-on-page" "r27-share-export-p$page" "未定位到共享按钮"
+    return 1
+  fi
+  sleep 2.6
+  # 系统分享选择器盖在应用上：返回键关闭后从 MediaStore 目录取导出的 PNG
+  _adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 0.8
+  local remote q
+  remote="$(_adb shell "ls -t /sdcard/Pictures/FocusApp/focus-share-p${page}-*.png 2>/dev/null | head -1" 2>/dev/null | tr -d '\r')"
+  if [ -z "$remote" ]; then
+    fatal_record "mismatch" "r27-share-export-p$page" "未找到导出文件 focus-share-p${page}-*.png"
+    return 1
+  fi
+  _adb exec-out cat "$remote" > "$OUT/share-export-p${page}.png" 2>/dev/null || true
+  if [ ! -s "$OUT/share-export-p${page}.png" ]; then
+    fatal_record "mismatch" "r27-share-export-p$page" "导出 PNG 拉取失败 $remote"
+    return 1
+  fi
+  echo "[shots] share export p$page <- $remote ($(stat -c%s "$OUT/share-export-p${page}.png") B)" >> "$R27_LOG"
+  return 0
+}
+
+_r27_share_verify() {
+  python3 - "$OUT" "$R27_LOG" <<'PYEOF'
+import sys, os, struct, zlib, hashlib
+out, logp = sys.argv[1], sys.argv[2]
+def load(path):
+    data = open(path, 'rb').read()
+    pos = 8; idat = b''; w = h = bd = ct = 0
+    while pos < len(data):
+        ln = struct.unpack('>I', data[pos:pos+4])[0]
+        typ = data[pos+4:pos+8]; ch = data[pos+8:pos+8+ln]; pos += 12 + ln
+        if typ == b'IHDR': w, h, bd, ct, _, _, il = struct.unpack('>IIBBBBB', ch)
+        elif typ == b'IDAT': idat += ch
+        elif typ == b'IEND': break
+    raw = zlib.decompress(idat)
+    bpp = {2: 3, 6: 4}.get(ct, 4)
+    stride = w * bpp
+    rows = []; prev = bytearray(stride); p = 0
+    for y in range(h):
+        f = raw[p]; p += 1
+        row = bytearray(raw[p:p+stride]); p += stride
+        if f == 1:
+            for i in range(bpp, stride): row[i] = (row[i] + row[i-bpp]) & 255
+        elif f == 2:
+            for i in range(stride): row[i] = (row[i] + prev[i]) & 255
+        elif f == 3:
+            for i in range(stride):
+                a = row[i-bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((a + prev[i]) >> 1)) & 255
+        elif f == 4:
+            for i in range(stride):
+                a = row[i-bpp] if i >= bpp else 0
+                b = prev[i]; c = prev[i-bpp] if i >= bpp else 0
+                pa = abs(b - c); pb = abs(a - c); pc = abs(a + b - 2*c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 255
+        rows.append(row); prev = row
+    return w, h, bpp, rows
+ok = True
+lines = []; md5s = set(); res = []
+for i in range(1, 5):
+    p = os.path.join(out, f"share-export-p{i}.png")
+    if not os.path.exists(p) or os.path.getsize(p) == 0:
+        lines.append(f"share-export-p{i}: FAIL missing"); ok = False; res.append(None); continue
+    md5 = hashlib.md5(open(p, 'rb').read()).hexdigest(); md5s.add(md5)
+    w, h, bpp, rows = load(p)
+    def px(x, y):
+        r = rows[y]; off = x * bpp
+        return r[off], r[off+1], r[off+2]
+    orange = green = 0
+    for y in range(0, h, 6):
+        r = rows[y]
+        for x in range(0, w, 6):
+            o = x * bpp; R, G, B = r[o], r[o+1], r[o+2]
+            if R > 215 and 110 < G < 200 and B < 110: orange += 1
+            if G > 140 and G > R + 35 and G > B + 20: green += 1
+    res.append((w, h, px(30, 30), px(540, 300), orange, green, md5))
+    lines.append(f"share-export-p{i}: {w}x{h} corner={px(30,30)} centerTop={px(540,300)} orange={orange} green={green} md5={md5}")
+    if (w, h) != (1080, 1000): lines.append(f"  FAIL size {w}x{h} != 1080x1000"); ok = False
+if len(md5s) != 4:
+    lines.append(f"FAIL exports not distinct: {len(md5s)} unique md5"); ok = False
+if all(res):
+    r1, r2, r3, r4 = res
+    if not (r1[2][2] > r1[2][0] + 30): lines.append("FAIL p1 not blue gradient"); ok = False
+    if not (r2[2][2] > r2[2][0] + 30 and min(r2[3]) > 215): lines.append("FAIL p2 ring not blue card with white circle"); ok = False
+    if not (min(r3[2]) > 230 and r3[4] > 100): lines.append("FAIL p3 not white card with orange ring"); ok = False
+    if not (min(r4[2]) > 190 and r4[5] > 50): lines.append("FAIL p4 not light card with green arrows"); ok = False
+lines.append("R27 share export verify: " + ("PASS" if ok else "FAIL"))
+with open(logp, 'a', encoding='utf-8') as f: f.write("\n".join(lines) + "\n")
+print("\n".join(lines))
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
 run_r27_only() {
   : > "$R27_LOG"
   echo "# R27 引言卡断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R27_LOG"
@@ -2526,6 +2624,98 @@ PYEOF
     fi
   else
     fatal_record "not-on-page" "r27-year-overview-nav" "未定位到活动页日历钮"
+  fi
+
+  # ---- R27 活动页「…」→ 原地编辑活动胶囊（无灰遮罩、无下拉卡；空白/返回恢复四钮）----
+  if tap_node "更多" || tap_node "More"; then
+    sleep 0.6
+    shot "activity-edit-entry" "编辑活动" "Edit activity"
+    dump_xml
+    if ! _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+      fatal_record "mismatch" "r27-edit-entry" "点…后未出现「编辑活动」胶囊"
+    fi
+    if _py_has "$STATE_XML" "日历" "Calendar"; then
+      fatal_record "mismatch" "r27-edit-entry" "…态未原位替换四钮胶囊（仍能看到日历钮）"
+    fi
+    # 胶囊尺寸约 190×46dp（与四钮胶囊同位置）
+    python3 - "$STATE_XML" "$DENSITY" "$R27_LOG" <<'PYEOF'
+import sys, re, html
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read(); dens=float(sys.argv[2]); logp=sys.argv[3]
+scale=dens/160.0; ok=True
+hit=None
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0)
+    t=re.search(r'text="([^"]*)"', tag); d=re.search(r'content-desc="([^"]*)"', tag)
+    txt=html.unescape(t.group(1)) if t else ""; desc=html.unescape(d.group(1)) if d else ""
+    if txt in ("编辑活动","Edit activity") or desc in ("编辑活动","Edit activity"):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); hit=((x2-x1)/scale,(y2-y1)/scale,x1,x2,y1)
+            break
+if hit:
+    w,h,x1,x2,y1=hit
+    ok = 150 <= w <= 230 and 36 <= h <= 60 and x2 > 0
+    line=f"edit-entry-capsule: {'PASS' if ok else 'FAIL'} w={round(w,1)}dp h={round(h,1)}dp x={x1}..{x2} y={y1}"
+else:
+    line="edit-entry-capsule: FAIL node missing"; ok=False
+open(logp,'a',encoding='utf-8').write(line+"\n"); print(line); sys.exit(0 if ok else 1)
+PYEOF
+    if [ $? -ne 0 ]; then fatal_record "mismatch" "r27-edit-entry-geom" "编辑活动胶囊尺寸/位置不符"; fi
+    # 点空白：不弹菜单、恢复四钮胶囊
+    tap_at 30 "$((PHYS_H*55/100))" "空白关闭编辑入口"
+    sleep 0.6
+    dump_xml
+    if ! _py_has "$STATE_XML" "更多" "More" || _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+      fatal_record "mismatch" "r27-edit-entry-dismiss" "点空白未恢复四钮胶囊"
+    fi
+    # 再点「…」→ 点「编辑活动」进入编辑态（出现 完成 钮）
+    if tap_node "更多" || tap_node "More"; then
+      sleep 0.5
+      if tap_node "编辑活动" || tap_node "Edit activity"; then
+        sleep 0.7
+        dump_xml
+        if ! _py_has "$STATE_XML" "完成" "Done"; then
+          fatal_record "mismatch" "r27-edit-enter" "点编辑活动未进入编辑态"
+        fi
+        if tap_node "完成" || tap_node "Done"; then sleep 0.7; fi
+      else
+        fatal_record "not-on-page" "r27-edit-enter" "未定位到编辑活动入口"
+      fi
+    fi
+  else
+    fatal_record "not-on-page" "r27-edit-entry" "未定位到活动页「…」更多钮"
+  fi
+
+  # ---- R27 分享活动 Sheet：4 页重排 + 逐页导出真实 PNG ----
+  if tap_node "分享" || tap_node "Share"; then
+    sleep 0.9
+    local R27_TODAY_FULL R27_MON_LABEL
+    R27_TODAY_FULL="${R27_YR}年${R27_MON}月${R27_TODAY}日"
+    R27_MON_LABEL="${R27_YR}年${R27_MON}月"
+    shot "share-1" "分享活动" "$R27_TODAY_FULL" "一次一个专注时段"
+    _r27_share_export 1 || true
+    swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
+    sleep 0.9
+    shot "share-2" "分享活动" "$R27_TODAY_FULL"
+    _r27_share_export 2 || true
+    swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
+    sleep 0.9
+    shot "share-3" "分享活动" "$R27_TODAY_FULL" "已完成"
+    _r27_share_export 3 || true
+    swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
+    sleep 0.9
+    shot "share-4" "分享活动" "$R27_MON_LABEL"
+    _r27_share_export 4 || true
+    if ! _r27_share_verify; then
+      fatal_record "mismatch" "r27-share-export" "4 页导出 PNG 校验失败（见 r27-quote.txt）"
+    fi
+    if tap_node "关闭" || tap_node "Close"; then sleep 0.8; else _adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 0.8; fi
+    dump_xml
+    if ! _py_has "$STATE_XML" "每日目标" "Daily goal"; then
+      fatal_record "mismatch" "r27-share-close" "关闭分享 Sheet 未回到活动页"
+    fi
+  else
+    fatal_record "not-on-page" "r27-share-open" "未定位到活动页分享钮"
   fi
 
   ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true

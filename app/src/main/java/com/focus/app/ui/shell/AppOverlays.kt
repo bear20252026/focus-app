@@ -37,6 +37,7 @@ import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
+import com.focus.app.core.DesignDimens
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.FocusFab
 import com.focus.app.ui.common.Ico
@@ -47,7 +48,6 @@ import com.focus.app.core.ActSheet
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.screens.AddActivityPopups
 import com.focus.app.ui.screens.ActivityAddSheet
-import com.focus.app.ui.screens.ActivityMoreMenu
 import com.focus.app.ui.screens.ActivityShareSheet
 import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.screens.SettingsPopups
@@ -70,6 +70,12 @@ internal fun GlassOverlayLayer(
 ) {
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
+
+        // R27：活动页「…」入口态（actMenuOpen）透明触点层——不压暗、不挂灰罩；
+        // 置于 HeaderBand 之前，空白点击只收起点态，Header 内白色「编辑活动」胶囊仍在上方可点。
+        if (st.route is Route.Activity && bridge.actMenuOpen.value) {
+            NonModalOverlay(onDismiss = { bridge.actMenuOpen.value = false })
+        }
 
         // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
         // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
@@ -97,7 +103,7 @@ internal fun GlassOverlayLayer(
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。
         when (st.actSheet) {
             ActSheet.ADD -> ActivityAddSheet(st) { st.closeActSheet() }
-            ActSheet.SHARE -> ActivityShareSheet(st) { st.closeActSheet() }
+            ActSheet.SHARE -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.closeActSheet() }
             ActSheet.NONE -> Unit
         }
 
@@ -106,7 +112,6 @@ internal fun GlassOverlayLayer(
         when (val route = st.route) {
             is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
             is Route.Detail -> DetailPopups(st, bridge)
-            Route.Activity -> ActivityMoreMenu(bridge)
             Route.ActivityAdd -> AddActivityPopups(st, { st.pop() }, bridge)
             Route.Settings -> SettingsPopups(st, bridge)
             else -> Unit
@@ -119,7 +124,7 @@ internal fun GlassOverlayLayer(
 
 /** R27 花朵 FAB 几何/时序常量（相对 62dp FAB 圆心；对照设计稿 1170×2532 展开态）。 */
 internal object TaskFabMetrics {
-    const val FAB_SIZE_DP = 62f
+    const val FAB_SIZE_DP = DesignDimens.FAB_DP
     const val ITEM_SIZE_DP = 54f
     const val ITEM_ICON_DP = 26f
     const val TODAY_DX = -120f

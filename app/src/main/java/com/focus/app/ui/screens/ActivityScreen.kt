@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -262,83 +263,69 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 mod = Modifier.a11y(R.string.act_desc_settings)) {
                 Ico.User(size = 24.dp, tint = Tok.ink)
             }
-            // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
-            GlassSurface(
-                mod = Modifier.padding(4.dp),
-                shape = RoundedCornerShape(999.dp),
-                role = GlassRole.Bar,
-                base = Color.Transparent,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ToolBtn(stringResource(R.string.act_desc_calendar), { st.push(Route.YearOverview) }) {
-                        Ico.Calendar(tint = Tok.ink)
-                    }
-                    ToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {
-                        Ico.Share(tint = Tok.ink)
-                    }
-                    ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
-                        Ico.Plus(tint = Tok.ink)
-                    }
-                    val editing = bridge.actEditing.value
-                    ToolBtn(
-                        desc = stringResource(if (editing) R.string.act_edit_done else R.string.act_desc_more),
-                        onClick = {
-                            if (editing) {
-                                bridge.actEditing.value = false
-                                bridge.resetActLayout()
-                            } else {
-                                bridge.actMenuOpen.value = true
-                            }
-                        },
-                    ) {
-                        if (editing) Ico.Check(tint = Tok.ink) else Ico.Dots(tint = Tok.ink)
+            // R27：「…」点击后原地替换为白色圆角胶囊（蓝色编辑图标 +「编辑活动」），无压暗遮罩/下拉卡；
+            // 再次点空白 / 返回恢复四钮玻璃胶囊。
+            if (bridge.actMenuOpen.value && !bridge.actEditing.value) {
+                val palette = LocalPalette.current
+                val actEditEntryDesc = stringResource(R.string.act_edit_menu)
+                Row(
+                    Modifier
+                        .width(190.dp).height(46.dp)
+                        .shadow(2.dp, RoundedCornerShape(999.dp), clip = false)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Tok.card)
+                        .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
+                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
+                            bridge.actMenuOpen.value = false
+                            bridge.actEditing.value = true
+                        }
+                        .semantics { contentDescription = actEditEntryDesc },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Ico.EditPanel(size = 20.dp, tint = palette.accent)
+                    Text(
+                        stringResource(R.string.act_edit_menu),
+                        fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink,
+                        modifier = Modifier.padding(start = 6.dp), maxLines = 1,
+                    )
+                }
+            } else {
+                // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
+                GlassSurface(
+                    mod = Modifier.padding(4.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    role = GlassRole.Bar,
+                    base = Color.Transparent,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ToolBtn(stringResource(R.string.act_desc_calendar), { st.push(Route.YearOverview) }) {
+                            Ico.Calendar(tint = Tok.ink)
+                        }
+                        ToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {
+                            Ico.Share(tint = Tok.ink)
+                        }
+                        ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
+                            Ico.Plus(tint = Tok.ink)
+                        }
+                        val editing = bridge.actEditing.value
+                        ToolBtn(
+                            desc = stringResource(if (editing) R.string.act_edit_done else R.string.act_desc_more),
+                            onClick = {
+                                if (editing) {
+                                    bridge.actEditing.value = false
+                                    bridge.resetActLayout()
+                                } else {
+                                    bridge.actMenuOpen.value = true
+                                }
+                            },
+                        ) {
+                            if (editing) Ico.Check(tint = Tok.ink) else Ico.Dots(tint = Tok.ink)
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-/**
- * 活动页「更多」气泡菜单（挂在浮层全尺寸子树内，遮罩覆盖整屏）：点遮罩 / 返回键先收菜单；
- * 选「编辑活动」关闭菜单并进入卡片编辑态。
- */
-@Composable
-internal fun ActivityMoreMenu(bridge: UiBridge) {
-    BubbleOverlay(
-        visible = bridge.actMenuOpen.value,
-        onDismiss = { bridge.actMenuOpen.value = false },
-        anchor = Alignment.TopEnd,
-    ) {
-        GlassSurface(
-            Modifier.padding(top = 92.dp, end = 14.dp).width(200.dp),
-            shape = RoundedCornerShape(Tok.cardRadius),
-            role = GlassRole.Capsule,
-            base = Color.Transparent,
-        ) {
-            Column(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(4.dp)) {
-                MenuRow(stringResource(R.string.act_edit_menu)) {
-                    bridge.actMenuOpen.value = false
-                    bridge.actEditing.value = true
-                }
-            }
-        }
-    }
-}
-
-/** 气泡菜单单行：按压底 chipBg，整行可点。 */
-@Composable
-private fun MenuRow(label: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (pressed) Tok.chipBg else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f), fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
     }
 }
 

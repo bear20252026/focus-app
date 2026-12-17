@@ -60,6 +60,7 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Motion
 import com.focus.app.core.TimelineSegment
+import com.focus.app.core.DesignDimens
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
@@ -84,10 +85,10 @@ internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - i
 
 /** R27 活动页比例（对照设计稿 1170×2532：圆环约屏宽 38%、更细环带、更小中心字；日期列 42×76dp 白色胶囊）。 */
 internal object ActivityMetrics {
-    const val RING_DP = 146f
-    const val RING_STROKE_DP = 10f
+    const val RING_DP = DesignDimens.GOAL_RING_DP
+    const val RING_STROKE_DP = DesignDimens.GOAL_RING_STROKE_DP
     const val RING_INNER_PAD_DP = 12f
-    const val RING_NUM_SP = 32f
+    const val RING_NUM_SP = DesignDimens.GOAL_RING_NUM_SP
     const val WEEK_COL_W_DP = 42f
     const val WEEK_COL_H_DP = 76f
     const val WEEK_GAP_DP = 10f

@@ -131,6 +131,7 @@ internal object GlyphRes {
         "ChevronsDown" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_chevrons_down, false))),
         "TrendFlat" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_trend_flat, false))),
         "ChevronDown" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_chevron_down, false))),
+        "EditPanel" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_edit_panel, false))),
     )
 }
 
@@ -304,6 +305,10 @@ internal object Glyphs {
         ),
         "ChevronDown" to listOf(
             Part.Stroke("M6 9l6 6 6-6", w = 2.2f),
+        ),
+        "EditPanel" to listOf(
+            Part.Fill(rrect(3f, 4f, 18f, 7.5f, 2f)),
+            Part.Fill(rrect(3f, 13.5f, 18f, 7.5f, 2f)),
         ),
     )
 }

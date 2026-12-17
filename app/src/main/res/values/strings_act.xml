@@ -103,7 +103,11 @@
     <string name="act_year_title">%1$d年</string>
     <string name="act_active_days">活跃 %1$d 天</string>
     <string name="act_year_empty">本年度还没有专注记录</string>
-    <string name="act_share_quote">全新的开始——准备好做出自己最好的成果。</string>
+    <string name="act_share_quote">一次一个专注时段，动力正在积聚。</string>
+    <string name="act_share_progress">已完成%1$d个，还剩%2$d个！正在积聚动力。</string>
+    <string name="act_share_date_fmt">✦ %1$s</string>
+    <string name="act_share_hour_unit">小时</string>
+    <string name="act_share_min_unit">分钟</string>
     <string name="act_share_hint">准备开始今天的专注之旅！</string>
     <string name="act_month_report_title">%1$d年%2$d月</string>
     <string-array name="act_months">

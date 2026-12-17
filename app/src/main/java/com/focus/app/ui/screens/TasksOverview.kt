@@ -35,6 +35,7 @@ import com.focus.app.core.AppState
 import com.focus.app.core.LsRole
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
+import com.focus.app.core.DesignDimens
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.ui.common.Chevron
@@ -53,9 +54,9 @@ private const val StatCardPress = 0.972f
 object TaskOverviewMetrics {
     const val CARD_HEIGHT_DP = 88f
     const val CARD_GAP_DP = 14f
-    const val CARD_RADIUS_DP = 22f
-    const val CARD_PAD_H_DP = 14f
-    const val CARD_PAD_V_DP = 11f
+    const val CARD_RADIUS_DP = DesignDimens.CARD_RADIUS_DP
+    const val CARD_PAD_H_DP = DesignDimens.CARD_PAD_H_DP
+    const val CARD_PAD_V_DP = DesignDimens.CARD_PAD_V_DP
     const val CARD_ICON_DP = 24f
     const val CARD_NUM_SP = 26f
     const val CARD_LABEL_SP = 15f
@@ -63,9 +64,9 @@ object TaskOverviewMetrics {
     const val DELETED_SIDE_MARGIN_DP = 16f
     const val DELETED_TOP_GAP_DP = 40f
     const val DELETED_ICON_DP = 22f
-    const val FAB_SIZE_DP = 62f
-    const val FAB_ICON_DP = 30f
-    const val FAB_END_DP = 22f
+    const val FAB_SIZE_DP = DesignDimens.FAB_DP
+    const val FAB_ICON_DP = DesignDimens.FAB_ICON_DP
+    const val FAB_END_DP = DesignDimens.FAB_END_DP
 }
 
 /** 任务总览：顶栏人像钮、2×2 统计卡、已删除入口；FAB 由外壳浮层统一挂载。 */

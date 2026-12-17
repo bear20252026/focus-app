@@ -74,6 +74,8 @@ internal object Ico {
         Glyph(size, tint, GlyphRes.map.getValue("TrendFlat"), desc)
     @Composable fun ChevronDown(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("ChevronDown"), desc)
+    @Composable fun EditPanel(size: Dp = 20.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("EditPanel"), desc)
     @Composable fun Clock(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Clock"), desc)
     @Composable fun Book(size: Dp = 32.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
