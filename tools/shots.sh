@@ -2329,6 +2329,19 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
+_r27_edittext_bounds() {
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
+m=re.search(r'<node\b[^>]*class="[^"]*EditText[^"]*"[^>]*>', xml)
+if not m:
+    m=re.search(r'<node\b[^>]*text="[^"]*"[^>]*class="[^"]*EditText[^"]*"[^>]*>', xml)
+if m:
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', m.group(0))
+    if b: print(" ".join(b.groups()))
+PYEOF
+}
+
 run_r27_only() {
   : > "$R27_LOG"
   echo "# R27 引言卡断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R27_LOG"
@@ -2836,6 +2849,57 @@ PYEOF
     fatal_record "mismatch" "r27-launch3" "第 3 次冷启动引言不是第 3 条（见 r27-quote.txt）"
   fi
   shot "r27-quote-3" "master of my fate" "William Ernest Henley"
+
+  # ---- R27 搜索页 IME：键盘弹出底部输入栏上移贴键盘上缘，× 同基线；返回收键盘回落 ----
+  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
+  sleep 0.5
+  if tap_node "搜索任务" || tap_node "Search tasks"; then
+    sleep 0.9
+    dump_xml
+    local sb_before sb_open
+    sb_before="$(_r27_edittext_bounds | tr '\n' ' ' | awk '{print $4}')"
+    if tap_node "搜索任务" || tap_node "Search tasks"; then
+      sleep 1.4
+      dump_xml
+      sb_open="$(_r27_edittext_bounds | tr '\n' ' ' | awk '{print $4}')"
+      local ime_shown
+      ime_shown="$(_adb shell dumpsys input_method 2>/dev/null | grep -c "mInputShown=true" || true)"
+      if [ "${ime_shown:-0}" -lt 1 ]; then
+        fatal_record "mismatch" "r27-search-ime" "聚焦搜索框后 IME 未显示"
+      fi
+      if [ -z "$sb_before" ] || [ -z "$sb_open" ] || [ "$((sb_before - sb_open))" -lt 150 ]; then
+        fatal_record "mismatch" "r27-search-ime-lift" "键盘弹出后搜索栏未上移（beforeY2=$sb_before openY2=$sb_open）"
+      fi
+      _adb shell input text "a" >/dev/null 2>&1 || true
+      sleep 0.6
+      shot "search-keyboard-open" "搜索任务" "Search tasks"
+      dump_xml
+      if ! _py_has "$STATE_XML" "关闭搜索" "Close search"; then
+        fatal_record "mismatch" "r27-search-close-btn" "搜索页关闭圆钮缺失"
+      fi
+      # 返回键只收键盘：页面仍在搜索页、输入栏回落底部
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 1.0
+      dump_xml
+      if ! _py_has "$STATE_XML" "搜索任务" "Search tasks" "未完成" "Open" "已完成" "Done"; then
+        fatal_record "mismatch" "r27-search-back" "返回键收键盘不应离开搜索页"
+      fi
+      local sb_closed
+      sb_closed="$(_r27_edittext_bounds | tr '\n' ' ' | awk '{print $4}')"
+      if [ -n "$sb_closed" ] && [ -n "$sb_before" ] && [ "$((sb_before - sb_closed))" -gt 60 ]; then
+        fatal_record "mismatch" "r27-search-ime-restore" "收起键盘后输入栏未回到底部（beforeY2=$sb_before closedY2=$sb_closed）"
+      fi
+      if tap_node "关闭搜索" || tap_node "Close search"; then sleep 0.8; fi
+      dump_xml
+      if ! _py_has "$STATE_XML" "仪表板" "Dashboard" "活动概要" "Activity Summary"; then
+        fatal_record "mismatch" "r27-search-close" "点搜索页 × 未返回"
+      fi
+    else
+      fatal_record "not-on-page" "r27-search-focus" "未定位到搜索输入框"
+    fi
+  else
+    fatal_record "not-on-page" "r27-search-open" "未定位到搜索入口圆钮"
+  fi
 
   if [ -s "$FATAL" ]; then echo "[shots] R27_ONLY FATAL:"; cat "$FATAL"; return 1; fi
   echo "[shots] R27_ONLY 全部断言通过"

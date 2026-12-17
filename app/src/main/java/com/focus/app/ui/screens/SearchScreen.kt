@@ -38,6 +38,7 @@ import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.imeOrNavBottomPadding
 import com.focus.app.ui.common.a11y
 
 /**
@@ -65,7 +66,8 @@ internal fun SearchScreen(
         matchesQuery && matchesFilter
     }
 
-    Box(mod.fillMaxSize()) {
+    // R27 IME：根容器贴 max(ime, nav) 底边——键盘弹出时底栏/× 平滑上移贴键盘上缘，内容区随之收缩可滚。
+    Box(mod.fillMaxSize().imeOrNavBottomPadding()) {
         Column(
             Modifier
                 .verticalScroll(scroll)

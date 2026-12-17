@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -273,7 +274,8 @@ internal fun BottomSheetHost(
         }
     }
 
-    Box(modifier.fillMaxSize()) {
+    // R27 IME：底部 Sheet 统一抬到键盘上缘（imePadding），输入框/保存钮不被键盘遮挡。
+    Box(modifier.fillMaxSize().imePadding()) {
         // 遮罩：点按关闭。
         Box(
             Modifier

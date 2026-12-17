@@ -38,6 +38,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -263,8 +265,11 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 }
             }
             // 搜索圆钮：62×62，同阴影。
-            NavCircleBtn(onClick = { st.push(Route.Search) }, size = smallBtn, shadow = if (compact) hair(0.06f) else clusterShadow, border = clusterBorder) {
-                Ico.Search(tint = Tok.ink)
+            val searchDesc = stringResource(R.string.search_placeholder)
+            Box(Modifier.semantics { contentDescription = searchDesc }) {
+                NavCircleBtn(onClick = { st.push(Route.Search) }, size = smallBtn, shadow = if (compact) hair(0.06f) else clusterShadow, border = clusterBorder) {
+                    Ico.Search(tint = Tok.ink)
+                }
             }
         }
 
