@@ -1714,6 +1714,16 @@ main() {
 
   capture_tab_sequence
 
+  # ---- R25 P0 证据前置：时序压力二分 / 两条黄金复现 / 猴子压测 / 滚动冒烟 ----
+  # 放在主流程最前段（仪表板↔任务 tab 序列之后、其余 UI 出图之前）：模拟器后段若发生 infra 抖动，
+  # P0 证据也已落盘；每段自带 tap_tab/探针，不依赖后续出图状态。
+  run_ops_storm
+  run_stress_bisect
+  run_golden_repro
+  run_golden_settings
+  run_monkey_fuzz
+  run_scroll_smoke
+
   # ===== 三、任务总览（四色卡 + 已删除行 + FAB）+ 五子页 =====
   ensure_tab "任务" "Tasks" "今日" "Today"
   sleep "$SETTLE_OVERLAY"
@@ -1911,8 +1921,13 @@ main() {
     if ! _wheel_present; then
       fatal_record "mismatch" "add-wheel-start" "开始滚轮未展开（滚轮 desc / 两位数节点均未命中）"
     else
-      # R25 闭环验证：点小时列里可见的「23」项使其居中，下一项应接「00」（同屏同时出现 23 与 00）。
-      b23="$(python3 - "$STATE_XML" "23" <<'PYEOF'
+      # R25 闭环验证：滚轮默认停在当前时间附近，「23」可能不在初始可视窗内 —— 先在小时列
+      # （卡片左半，x≈30%W；卡片 y≈37%H）向上滑动找到「23」，再断言其下一项「00」同屏出现。
+      b23=""
+      _cyc_ok=0
+      for _k in 1 2 3 4 5 6 7 8; do
+        dump_xml
+        b23="$(python3 - "$STATE_XML" "23" <<'PYEOF'
 import sys, re
 xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 needle = sys.argv[2]
@@ -1926,13 +1941,12 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
         print(*b.groups()); sys.exit(0)
 PYEOF
 )"
-      if [ -n "$b23" ]; then
-        read -r x1 y1 x2 y2 <<< "$b23"
-        tap_xy "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "小时列点选 23（应居中且下一项为 00）"
-        sleep "$SETTLE_OVERLAY"
-        shot "add-wheel-cycle" "23" "00"
-        dump_xml
-        if python3 - "$STATE_XML" <<'PYEOF'
+        if [ -n "$b23" ]; then
+          read -r x1 y1 x2 y2 <<< "$b23"
+          tap_xy "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "小时列点选 23（应居中且下一项为 00）"
+          sleep "$SETTLE_OVERLAY"
+          dump_xml
+          if python3 - "$STATE_XML" <<'PYEOF'
 import sys, re
 xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 texts = set()
@@ -1941,13 +1955,20 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
     if t: texts.add(t.group(1))
 sys.exit(0 if ("23" in texts and "00" in texts) else 1)
 PYEOF
-        then
-          echo "[shots] 滚轮闭环 ✓（小时列同屏 23 与 00）"
-        else
-          fatal_record "mismatch" "add-wheel-cycle" "滚轮闭环未生效：小时列未同屏出现 23 与 00"
+          then _cyc_ok=1; fi
+          break
         fi
+        swipe_px "$((PHYS_W*30/100))" "$((PHYS_H*42/100))" "$((PHYS_W*30/100))" "$((PHYS_H*30/100))" 240
+        sleep 0.5
+      done
+      if [ "$_cyc_ok" = "1" ]; then
+        shot "add-wheel-cycle" "23" "00"
+        echo "[shots] 滚轮闭环 ✓（小时列同屏 23 与 00）"
+      elif [ -n "$b23" ]; then
+        shot "add-wheel-cycle" "23" "00"
+        fatal_record "mismatch" "add-wheel-cycle" "滚轮闭环未生效：小时列未同屏出现 23 与 00"
       else
-        echo "[shots] 滚轮可见项里未找到 23，跳过 add-wheel-cycle"
+        echo "[shots] 小时列滑动 8 次后仍未找到 23，跳过 add-wheel-cycle"
       fi
       tap_xy 60 200 "关闭时间滚轮遮罩（BubbleOverlay matchParentSize onDismiss）"
     fi
@@ -1983,6 +2004,7 @@ PYEOF
   swipe_px 220 "$((PHYS_H*78/100))" 420 "$((PHYS_H*78/100))" 250
   sleep 0.3
   if assert_screen "放弃更改" "Discard changes"; then
+    sleep 0.4
     shot "add-activity-dirty" "放弃更改" "Discard changes"
     dump_xml
     echo "[shots] add-activity-dirty 顶栏复核：关闭钮 desc 数=$(_py_count_desc "关闭")，'添加' 文案存在=$(_py_has "添加" "Add" && echo 1 || echo 0)"
@@ -2008,13 +2030,23 @@ PYEOF
   recover_from_drift >/dev/null 2>&1 || true
   ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
   scroll_to_top >/dev/null 2>&1 || true
-  dump_xml
-  box="$(_py_dots_after_clock "$((PHYS_W-60))")"
+  # R25：若页面停在滚动中（底栏合并态不渲染 Dots），scroll_to_top 可能被 header 吃掉 —— 多试几次，
+  # 直到 dump 里出现 desc「计时器更多选项 / Timer more options」再用其 bounds 点按。
+  box=""
+  for _try in 1 2 3 4; do
+    dump_xml
+    if [ "$(_py_count_desc "计时器更多选项" "Timer more options")" -ge 1 ] 2>/dev/null; then
+      box="$(_py_dots_after_clock "$((PHYS_W-60))")"; [ -n "$box" ] && break
+    fi
+    scroll_to_top >/dev/null 2>&1 || true
+    sleep 0.4
+  done
   if [ -z "$box" ]; then
     echo "[shots] 圆点首轮未定位，恢复重进活动 tab 再找一次"
     recover_from_drift >/dev/null 2>&1 || true
     ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
     scroll_to_top >/dev/null 2>&1 || true
+    sleep 0.4
     dump_xml
     box="$(_py_dots_after_clock "$((PHYS_W-60))")"
   fi
@@ -2075,12 +2107,6 @@ PYEOF
   guard_back "专注时间" "Focus time" || true
 
   # ---- R25 滚动冒烟：Dashboard / Activity / Tasks / Settings 垂直滑动 + 中部横滑留证 ----
-  run_ops_storm
-  run_stress_bisect
-  run_golden_repro
-  run_golden_settings
-  run_monkey_fuzz
-  run_scroll_smoke
 
   # ---- 性能采样（gfxinfo） ----
   _adb shell dumpsys gfxinfo "$PACKAGE" > "$OUT/gfxinfo.txt" 2>/dev/null || true
