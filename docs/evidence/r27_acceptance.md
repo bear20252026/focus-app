@@ -67,3 +67,46 @@ Repo / AppSelectors / ActivityCardEdit / TasksFab / QuoteRotation / TimelineLayo
 ## 5. APK
 
 `FocusApp-debug-r27.apk`：待 CI build green → 下载 artifact → 记录大小/md5/versionCode 8/versionName 1.7。
+
+## 6. 逐项核对清单（最终汇总口径；未验证一律 PARTIAL）
+
+| # | 反馈项 | 设计稿依据 | 实现/文件 | 验证 | 结论 |
+|---|---|---|---|---|---|
+|1|仪表板比例|R27 仪表板设计稿1/2|Dashboard.kt + DesignDimens|既有 shots `dashboard-*`|已在代码，本轮未重拍→PARTIAL|
+|2|英文引言100句冷启轮播|引言设计|QuotesEn.kt/QuoteRotation.kt + 单测|既有 shots `r27-quote-1..3`|代码+单测，CI 待跑|
+|3|时间线自适应（空/1小时窗）|时间线设计稿|TimelineLayout.kt + Dashboard|shots `dashboard-timeline-empty`|代码，CI 待跑|
+|4|底栏白玻璃+水光+下移|底栏设计稿|BottomCluster*.kt|shots `r27-tab-*`|既有代码，CI 待跑|
+|5|头像左上统一|三主 Tab 稿|TopBars/ActivityHeaderBand|`_r27_avatar_bounds` 断言|代码，CI 待跑|
+|6|任务总览 2×2 彩卡/已删除|稿1|TasksOverview.kt|shots `tasks-overview` + `_r27_tasks_check`|代码，CI 待跑|
+|7|任务子页空态/排序下拉不压暗|稿2/3|TaskListScreens.kt + NonModalOverlay|shots `task-sort-menu`|代码，CI 待跑|
+|8|花朵 FAB：仅总览点击展开|稿4|TaskFabCluster + TasksFab|单测 `R27TasksFabTest`|已改+单测，CI 待跑|
+|9|子页 FAB 直接新建+默认到期日三态|最新澄清|TasksFab.tap/seedDue、Route.Detail(dueSeed)|单测 + shots `task-new-today/due/all`|已改，CI 待跑|
+|10|新任务全高 Sheet（居中标题/×/✓/输入框/胶囊/真实活动卡）|稿5+更正|TaskDetail 新建态复用 DraftField/DraftActivityCard|shots `task-new-today`|已改，CI 待跑|
+|11|设定到期日 Sheet（红垃圾桶+蓝✓/今日浅蓝/选中黑）|稿6|DueSheet + TaskSheet 统一头|shots `task-due-sheet`|已改，CI 待跑|
+|12|分配 Sheet（分段+滚轮有界）|稿7|AllocSheet|shots `task-alloc-sheet`|代码，CI 待跑|
+|13|自定义持续时间（持久化 Focus/短休/长休）|稿8|DurSheet→任务 minutes + Settings 短/长休息|shots `task-dur-sheet`；单测 `R27CrossPageLinkageTest`|已改，CI 待跑|
+|14|活动圆环缩版/日期条横滑/标题映射/年度总览|活动设计稿|ActivityParts/WeekStrip/ActivityDateTitle/Overview|shots `activity-*`|既有代码，CI 待跑|
+|15|添加卡片二级 Sheet+编辑态抖动/删除/拖拽/比较开关|最终流程稿|ActivityCardEdit/ActivityAddCardSheet/EditableActCard|单测 `R27ActivityCard*` + shots `activity-card-*`|既有代码，CI 待跑|
+|16|底部共享/编辑活动两枚大胶囊（有数据才显示）|最新更正稿|ActivityFooterActions（空数据不渲染）|shots `_r27_activity_check` 断言 bottom-share/edit|已改，CI 待跑|
+|17|...→原位「编辑活动」胶囊不压暗；点它进编辑态+Sheet|最终流程稿|ActivityTopBar+NonModalOverlay|shots `activity-edit-entry`|既有代码，CI 待跑|
+|18|搜索独立页：最近编辑/完成圆/到期胶囊/chevron/底行三段/IME|搜索稿1/2+空态|SearchScreen.kt（共用路由入口）|shots `search-recent`、`search-keyboard-open`|已改，CI 待跑|
+|19|搜索数据实时联动/单一数据源|最新要求|st.tasks 直接派生，无副本|`R27CrossPageLinkageTest`|已改+单测|
+|20|分享 Sheet 四页磨砂+外露边+当前页导出|分享4稿|ActivityShareSheet/ShareCardSpec/exportShareCardBitmap|shots `share-1..4`、`share-export-p1..4`|既有代码，CI 待跑|
+|21|全局颜色跟随主题：强调色统一取自 palette|最新主题要求|Atoms FocusFab/PrimaryButton、Share 按钮、活动 glow、比较框、搜索到期胶囊改用 `LocalPalette.current.accent/onAccent`；新增 `tools/theme_lint.py`|`theme_lint` PASS；两主题同屏图未拍→PARTIAL|已改，CI 待跑|
+|22|单一 AppStore+selector+共享组件|架构硬要求|`AppSelectors.kt`（TaskOverviewCounts/ActivityDigest）、`Repo.count` 复用 filter、`TasksFab.kt`；已有 AppState+4 仓库、NonModalOverlay、TaskSheet、WheelPicker、DraftField、ShareCardSpec|`R27CrossPageLinkageTest` 等|部分完成，详见第1节|
+|23|端到端联动模拟器脚本+截图|最新要求|`tools/shots.sh run_r27_only` 扩展任务/搜索流程|未在 CI 跑通→PARTIAL|未验证|
+|24|APK vc8/vn1.7 与 md5|最终|待 CI build green 后下载|未完成→PARTIAL|未验证|
+
+### 全局颜色审计（`tools/theme_lint.py`）
+- 禁止：UI 层 `Color.Blue`、`Tok.fabBlue`、`0xFF55A5F8`；`Color(0x...)` 仅允许语义/中性 token 白名单（BrandRed、SheetHandleColor、SheetScrim、NewTaskScrim、ActCompareTrack、AddSheetBg、PreviewTagBg/Fg、NavInactiveTint、HairShadow、ScrimDark、BubbleScrim、SheetShadow、NavInactive、ShareSheetTint、WeekPillPast）。
+- 结果：`PASS theme audit: no hardcoded theme accent in UI layer`。
+- 仍存：任务总览四张分类彩卡（黄/紫/橙/灰）与预览橙标签按设计稿属语义分类色，保留在 Tok/文件顶私有 token，不随主题强调色变化（文档明示，不冒充已完成）。
+
+### 组件删除/归一清单
+- 删除旧活动页内联编辑面板、旧底部重复 `BottomPills/PillBtn`（本轮按最新口径以 `ActivityFooterActions` 两胶囊替代，仍唯一实现）。
+- 删除 `ShareImageRenderer.kt` 旧 Canvas 绘制（改为离屏 Compose 导出，与上屏同 `ShareCardSpec`）。
+- 删除 `ActivityExtraCards.kt` 重复 `ActivityFocusTimeCard/TimeColumn` 副本。
+- 统一：`TaskSheet` 头（左取消/居中标题/右红垃圾桶+蓝✓）、`WheelPicker`、`DraftField`、`TaskFabCluster`(经 `TasksFab`)、`NonModalOverlay`、`SearchScreen` 单一入口、`AppSelectors` 统一派生。
+
+### 诚实未完成（PARTIAL）
+- 本轮最新 CI 构建结果尚未确认；`mode=r27` emulator-shots 未跑，因此所有出图项、两主题对照图、滑动黄金、APK 打包/md5 均未验证，未写 DONE。
