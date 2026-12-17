@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppHolder.holdActivity(this)
         CrashLog.install(applicationContext)
         CrashLog.showLastIfAny(this)
         // 熔断判定必须先于任何 Compose 绘制：上次若因玻璃圆角 NaN 崩溃，本次直接跳过采样绘制，

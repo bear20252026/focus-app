@@ -76,7 +76,7 @@ internal fun exportShareCardBitmap(
             Bitmap.createBitmap(SHARE_BITMAP_W, SHARE_BITMAP_H, Bitmap.Config.ARGB_8888).also {
                 view.draw(Canvas(it))
             }
-        }.getOrNull()
+        }.onFailure { android.util.Log.e("ActivityShare", "capture failed", it) }.getOrNull()
         android.util.Log.e("ActivityShare", "captureNow bmp=${bmp != null} ${bmp?.width}x${bmp?.height}")
         runCatching { decor.removeView(view) }
         onDone(bmp)

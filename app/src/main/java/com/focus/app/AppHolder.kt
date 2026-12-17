@@ -19,6 +19,16 @@ object AppHolder {
     @Volatile
     private var mirrored: AppState? = null
 
+    @Volatile
+    private var activityRef: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    /** 记录当前前台 Activity 弱引用，供 Compose 离屏导出等拿不到 LocalContext Activity 时兜底。 */
+    internal fun holdActivity(a: android.app.Activity) {
+        activityRef = java.lang.ref.WeakReference(a)
+    }
+
+    internal fun currentActivity(): android.app.Activity? = activityRef?.get()
+
     /** 当前状态镜像；发布前为 null。外部只读。 */
     val state: AppState? get() = mirrored
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,7 @@ import kotlin.math.absoluteValue
 @Composable
 internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    val hostView = LocalView.current
     val palette = LocalPalette.current
     val themeMode = st.themeMode
     val sysDark = isSystemInDarkTheme()
@@ -167,7 +169,11 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                     .clickable(interactionSource = shareInteraction, indication = null, onClick = {
                         if (exporting) return@clickable
                         val activity = ctx.findActivity()
+                            ?: hostView.context.findActivity()
+                            ?: com.focus.app.AppHolder.currentActivity()
+                        Log.e("ActivityShare", "click ctx=${ctx.javaClass.name} viewCtx=${hostView.context.javaClass.name} act=${activity?.javaClass?.name}")
                         if (activity == null) {
+                            Log.e("ActivityShare", "no activity for export")
                             st.showHint("share_failed"); return@clickable
                         }
                         val page = pagerState.currentPage
@@ -254,7 +260,9 @@ private fun persistShareImage(ctx: Context, bmp: android.graphics.Bitmap?, nowMs
         put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FocusApp")
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+    val uri = runCatching { resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) }
+        .onFailure { Log.e("ActivityShare", "media insert failed", it) }.getOrNull()
+    if (uri == null) { Log.e("ActivityShare", "media insert returned null"); return null }
     val wrote = runCatching {
         resolver.openOutputStream(uri)?.use { out ->
             bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
