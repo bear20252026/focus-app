@@ -1,3 +1,0 @@
-tier=null backdropDisabled=true extras=glass_backdrop=〈off〉--------- beginning of main
-12-15 06:09:58.382  4334  4334 I GlassDiag: tier=null backdropDisabled=true extras=glass_backdrop=〈off〉
-12-15 06:13:36.729  8387  8387 I GlassDiag: tier=null backdropDisabled=true extras=glass_backdrop=〈off〉
