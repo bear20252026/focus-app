@@ -2222,9 +2222,11 @@ else:
     chk("future-day-disabled", False, f"future node {fut_num} missing")
 today_node = next((n for n in nodes if n["desc"] and (today_num + "日") in n["desc"]), None)
 chk("today-node-visible", today_node is not None, f"desc={today_node['desc'] if today_node else None}")
-# R27 补充：活动页滚动区不得再出现底部「分享」大胶囊/按钮（入口只在右上工具胶囊）
-share_text_nodes = [n for n in nodes if n["text"] in ("分享", "Share")]
-chk("no-bottom-share-button", len(share_text_nodes) == 0, f"text-nodes={[n['text'] for n in share_text_nodes]}")
+# R27 更正：有数据时底部应有蓝色「共享」大胶囊 + 浅蓝「编辑活动」大胶囊
+share_text_nodes = [n for n in nodes if n["text"] in ("共享", "Share")]
+edit_text_nodes = [n for n in nodes if n["text"] in ("编辑活动", "Edit activity")]
+chk("bottom-share-button", len(share_text_nodes) >= 1, f"text-nodes={[n['text'] for n in share_text_nodes]}")
+chk("bottom-edit-button", len(edit_text_nodes) >= 1, f"text-nodes={[n['text'] for n in edit_text_nodes]}")
 with open(logp,"a",encoding="utf-8") as f: f.write("\n".join(out)+"\n")
 print("\n".join(out))
 sys.exit(0 if ok else 1)
@@ -2720,7 +2722,7 @@ PYEOF
     tap_at 30 "$((PHYS_H*58/100))" "空白关闭编辑入口"
     sleep 0.5
     dump_xml
-    if ! _py_has "$STATE_XML" "更多" "More" || _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+    if ! _py_has "$STATE_XML" "更多" "More"; then
       fatal_record "mismatch" "r27-edit-entry-dismiss" "点空白未恢复四钮胶囊"
     fi
     # 重新进入入口态，点「编辑活动」→ 编辑态 + 添加卡片 Sheet
@@ -2916,6 +2918,7 @@ PYEOF
   if tap_node "搜索任务" || tap_node "Search tasks"; then
     sleep 0.9
     dump_xml
+    shot "search-recent" "最近编辑" "Recently edited" "搜索任务" "Search tasks"
     local sb_before sb_open
     sb_before="$(_r27_edittext_bounds | tr '\n' ' ' | awk '{print $4}')"
     if tap_node "搜索任务" || tap_node "Search tasks"; then

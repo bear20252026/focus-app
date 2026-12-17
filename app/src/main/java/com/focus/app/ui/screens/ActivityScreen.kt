@@ -129,6 +129,56 @@ internal fun ActivityScreen(
                     ActCardByKey(key, st, selectedDay)
                 }
             }
+            // R27 更正：有真实活动/任务数据时恢复底部两枚大胶囊（共享 / 编辑活动）；空态不显示误导按钮。
+            if (!editing && (st.records.isNotEmpty() || st.tasks.isNotEmpty())) {
+                ActivityFooterActions(st, bridge)
+            }
+        }
+    }
+}
+
+/** 活动页底部大胶囊：蓝实心「共享」+ 浅蓝底蓝字「编辑活动」（上方分隔线，位于卡片之后、底栏之上）。 */
+@Composable
+private fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
+    val palette = LocalPalette.current
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 16.dp).height(1.dp).background(Tok.line))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.accent)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    st.openActSheet(ActSheet.SHARE)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.act_share_share),
+                fontSize = 17.sp,
+                fontWeight = Tok.w700,
+                color = palette.onAccent,
+            )
+        }
+        Box(
+            Modifier
+                .padding(top = 12.dp)
+                .fillMaxWidth()
+                .height(54.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.accent.copy(alpha = 0.14f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    bridge.actMenuOpen.value = true
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.act_edit_menu),
+                fontSize = 17.sp,
+                fontWeight = Tok.w700,
+                color = palette.accent,
+            )
         }
     }
 }

@@ -86,6 +86,7 @@
     <string name="search_recent">最近编辑</string>
     <string name="search_placeholder">搜索任务</string>
     <string name="search_empty">没有匹配的任务</string>
+    <string name="search_view_desc">任务视图</string>
     <string name="search_close_desc">关闭搜索</string>
 
     <!-- 任务弹层：到期日 / 时段分配 / 自定义时长 -->
