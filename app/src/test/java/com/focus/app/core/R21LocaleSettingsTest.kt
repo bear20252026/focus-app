@@ -122,8 +122,8 @@ class R21LocaleSettingsTest {
     fun settings_coerceOutOfRangeValues() {
         val repo = SettingsRepository(MemoryStore())
 
-        repo.setTheme(99) // 12 色主题表，合法上限 11
-        assertEquals(11, repo.themeIndex)
+        repo.setTheme(99) // 19 色强调色表（季节 3 + 默认 9 + 柔和 7），合法上限 18
+        assertEquals(18, repo.themeIndex)
 
         repo.setGoal(0) // 每日目标至少 1
         assertEquals(1, repo.goal)

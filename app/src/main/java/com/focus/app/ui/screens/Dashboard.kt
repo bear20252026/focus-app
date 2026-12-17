@@ -70,17 +70,17 @@ import com.focus.app.ui.common.tnumStyle
  * 顶栏圆钮 46dp 白底细描边。改这些数前先对照 r27/r28 验收图。
  */
 object DashboardMetrics {
-    const val TITLE_SP = 27f
-    const val TITLE_LINE_SP = 30f
-    const val QUOTE_MARK_SP = 72f
-    const val QUOTE_MARK_LINE_SP = 34f
+    const val TITLE_SP = 30f
+    const val TITLE_LINE_SP = 34f
+    const val QUOTE_MARK_SP = 108f
+    const val QUOTE_MARK_LINE_SP = 40f
     const val QUOTE_BODY_SP = 16.5f
     const val QUOTE_BODY_LINE_SP = 27f
     const val QUOTE_BODY_MAX_LINES = 4
     const val QUOTE_SIDE_EXTRA_DP = 16f
     const val QUOTE_BYLINE_SP = 13.5f
     const val QUOTE_BYLINE_LINE_SP = 19f
-    const val WEEKDAY_SP = 22f
+    const val WEEKDAY_SP = 24f
     const val WEEKDAY_LINE_SP = 26f
     const val RING_DP = 88f
     const val RING_STROKE_DP = 10f

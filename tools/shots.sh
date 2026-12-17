@@ -1930,7 +1930,7 @@ def chk(name, cond, detail):
     if not cond: ok = False
 # 标题（取上半屏第一个「仪表板/Dashboard」）
 title = next((n for n in nodes if n[0] in ("仪表板", "Dashboard") and n[2][1] < H*0.3), None)
-chk("title-height<=38dp", title is not None and (title[2][3]-title[2][1]) <= 38*scale,
+chk("title-height<=46dp", title is not None and (title[2][3]-title[2][1]) <= 46*scale,
     f"bounds={title[2] if title else None} hdp={round((title[2][3]-title[2][1])/scale,1) if title else None}")
 quote = next((n for n in nodes if "unforgiving minute" in n[0]), None)
 byline = next((n for n in nodes if "Rudyard Kipling" in n[0]), None)
@@ -1945,7 +1945,7 @@ if byline:
 else:
     chk("byline-right-margin>=30dp", False, "byline node missing")
 wd = next((n for n in nodes if re.match(r'^(星期[一二三四五六日]|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$', n[0])), None)
-chk("weekday-height<=32dp", wd is not None and (wd[2][3]-wd[2][1]) <= 32*scale,
+chk("weekday-height<=37dp", wd is not None and (wd[2][3]-wd[2][1]) <= 37*scale,
     f"text={wd[0] if wd else None} hdp={round((wd[2][3]-wd[2][1])/scale,1) if wd else None}")
 clock = next((n for n in nodes if re.match(r'^\d{1,2}:\d{2}$', n[0])), None)
 units = [n for n in nodes if n[0] in ("分钟", "min") and n[2][1] > H*0.4]

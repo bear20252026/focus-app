@@ -101,7 +101,7 @@ class InteractionLoopTest {
 
         val b = AppState(store, clock())
         assertEquals(3, b.themeIndex)
-        assertEquals(Palette.THEMES[3].accent, b.palette.accent)
+        assertEquals(AccentColors.ALL[3].palette.accent, b.palette.accent)
     }
 
     @Test
