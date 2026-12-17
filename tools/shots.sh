@@ -2475,6 +2475,40 @@ run_r27_only() {
     fi
     # 截图验证返回钮白圆底 + 今日子页 FAB 常态
     screencap_to "$OUT/r27-tasklist-today.png" || true
+    # ---- R27 任务设计稿 5-8：新任务全高 Sheet / 到期日 / 分配 / 自定义时长 ----
+    if [ -n "$FAB_T" ]; then
+      read -r fx1 fy1 fx2 fy2 <<< "$FAB_T"
+      local fcx=$(( (fx1+fx2)/2 )) fcy=$(( (fy1+fy2)/2 ))
+      _adb shell input swipe "$fcx" "$fcy" "$fcx" "$fcy" 900 >/dev/null 2>&1 || true
+      sleep 1.0
+      shot "task-new-sheet" "新任务" "New task" "标题" "附注"
+      if tap_node2 "到期日" "Due date"; then
+        sleep 0.8
+        shot "task-due-sheet" "设定到期日" "Set due date"
+        tap_node2 "取消" "Cancel" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.7
+      else
+        fatal_record "not-on-page" "r27-task-due-open" "新任务 Sheet 未定位到到期日胶囊"
+      fi
+      if tap_node2 "分配" "Assigned"; then
+        sleep 0.8
+        shot "task-alloc-sheet" "分配" "Allocation"
+        tap_node2 "取消" "Cancel" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.7
+      else
+        fatal_record "not-on-page" "r27-task-alloc-open" "新任务 Sheet 未定位到分配胶囊"
+      fi
+      if tap_node2 "持续时间" "Duration"; then
+        sleep 0.8
+        shot "task-dur-sheet" "自定义持续时间" "Custom duration"
+        tap_node2 "取消" "Cancel" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.7
+      else
+        fatal_record "not-on-page" "r27-task-dur-open" "新任务 Sheet 未定位到持续时间胶囊"
+      fi
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 0.8
+    fi
     _adb shell input keyevent 4 >/dev/null 2>&1 || true
     sleep 0.9
   else
