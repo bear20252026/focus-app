@@ -66,8 +66,9 @@ internal fun buildActWeekRows(st: AppState, todayIso: String): List<ActWeekRow> 
         val iso = day.toString()
         val (cnt, min) = byIso[iso] ?: (0 to 0)
         val prev = byIso[start.plusDays(i.toLong() - 1).toString()]?.second ?: 0
+        val future = iso > todayIso
         ActWeekRow(
-            labelRes = actWeekLabelRes(i), iso = iso, day = day.dayOfMonth, future = iso > todayIso,
+            labelRes = actWeekLabelRes(i), iso = iso, day = day.dayOfMonth, future = future,
             sessions = cnt, minutes = min, percent = cnt * 100 / goal, completed = cnt >= goal,
             trend = when { i == 0 || future -> 0; min > prev -> 1; min < prev -> -1; else -> 0 },
         )

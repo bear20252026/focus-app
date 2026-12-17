@@ -185,12 +185,13 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
 private fun EditableActCard(
     key: String, index: Int, st: AppState, descLabel: String, content: @Composable () -> Unit,
 ) {
+    val removeDesc = stringResource(R.string.act_remove_card_desc, descLabel)
     Box(Modifier.fillMaxWidth()) {
         content()
         Box(
             Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 8.dp)
                 .size(38.dp).clip(CircleShape).background(Tok.danger)
-                .semantics { contentDescription = stringResource(R.string.act_remove_card_desc, descLabel) }
+                .semantics { contentDescription = removeDesc }
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                     st.removeActCard(key)
                 },
@@ -243,11 +244,13 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
             val editing = bridge.actEditing.value
             if (editing) {
                 // R27 编辑态：右上白色圆钮「+」打开添加卡片 Sheet + 蓝色实心圆「✓」退出编辑态。
+                val addCardDesc = stringResource(R.string.act_edit_add_card)
+                val doneDesc = stringResource(R.string.act_edit_done_desc)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         Modifier.size(46.dp).clip(CircleShape).background(Tok.card)
                             .border(1.dp, Tok.hair, CircleShape)
-                            .semantics { contentDescription = stringResource(R.string.act_edit_add_card) }
+                            .semantics { contentDescription = addCardDesc }
                             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                                 bridge.actAddSheetOpen.value = true
                             },
@@ -255,7 +258,7 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                     ) { Ico.Plus(tint = Tok.ink) }
                     Box(
                         Modifier.size(46.dp).clip(CircleShape).background(LocalPalette.current.accent)
-                            .semantics { contentDescription = stringResource(R.string.act_edit_done_desc) }
+                            .semantics { contentDescription = doneDesc }
                             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                                 bridge.actAddSheetOpen.value = false
                                 bridge.actEditing.value = false
