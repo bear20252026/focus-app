@@ -335,13 +335,11 @@ internal fun SheetHead(
  * 白色加号 30dp、accent 柔光投影 + 1dp 白色细高光边，按压 0.95；与搜索圆钮同轴对齐。
  */
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun FocusFab(
     onClick: () -> Unit,
     mod: Modifier = Modifier,
     size: Dp = 62.dp,
     desc: String? = null,
-    onLongClick: (() -> Unit)? = null,
 ) {
     val pal = LocalPalette.current
     val fabHaptics = rememberHaptics()
@@ -361,11 +359,9 @@ internal fun FocusFab(
             .background(Tok.fabBlue)
             .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
-            .combinedClickable(interactionSource = interaction, indication = null, onClick = {
+            .clickable(interactionSource = interaction, indication = null, onClick = {
                 fabHaptics.click()
                 onClick()
-            }, onLongClick = onLongClick?.let { long ->
-                { fabHaptics.click(); long() }
             }),
         contentAlignment = Alignment.Center,
     ) {

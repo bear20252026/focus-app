@@ -99,7 +99,7 @@ internal fun DueSheet(
     TaskSheet(
         title = stringResource(R.string.sheet_due_title),
         onClose = onDismiss,
-        onConfirm = { picked?.let(onPick); onDismiss() },
+        onConfirm = { picked?.let { onPick(it) }; onDismiss() },
         onDelete = { onPick(null); onDismiss() },
     ) {
         Column(
