@@ -35,6 +35,9 @@
     <string name="notif_channel_status_desc">Persistent timer notification showing the current phase and time left</string>
     <string name="notif_channel_finish">Phase finished</string>
     <string name="notif_channel_finish_desc">Alert when a focus or break phase ends, with vibration and sound</string>
+    <string name="timer_prev_desc">Previous phase</string>
+    <string name="timer_next_desc">Skip phase</string>
+    <string name="timer_play_desc">Start or pause</string>
     <string name="timer_finish_title">%1$s done</string>
     <string name="timer_finish_body">Next: %1$s</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -69,9 +70,11 @@ private fun SettingsSheet(
                     .background(Tok.card),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                    SheetHead(title = stringResource(title), onClose = onClose, onOk = onClose) {
-                        Ico.Check(tint = palette.accent)
-                    }
+                    SheetHead(
+                        title = stringResource(title), onClose = onClose, onOk = onClose,
+                        okContent = { Ico.Check(tint = palette.accent) },
+                        mod = Modifier.padding(horizontal = 0.dp, vertical = 12.dp),
+                    )
                     content()
                 }
             }
@@ -106,6 +109,11 @@ internal fun SessionSheet(st: AppState, onClose: () -> Unit) {
     }
 }
 
+/**
+ * 周起始日（R26 重排）：标签独占一行（固定左对齐、不再被右侧 chips 挤成竖排），
+ * 下方 7 个星期 chip 等宽 weight(1f) 铺满卡片内容宽度（11sp 单行、高 32dp、间距 4dp），
+ * 全部落在卡片内、不横向溢出、不互相压叠（窄屏/英文均成立）。
+ */
 @Composable
 private fun WeekStartRow(st: AppState) {
     val palette = LocalPalette.current
@@ -114,23 +122,26 @@ private fun WeekStartRow(st: AppState) {
         R.string.dash_week_sun, R.string.dash_week_mon, R.string.dash_week_tue, R.string.dash_week_wed,
         R.string.dash_week_thu, R.string.dash_week_fri, R.string.dash_week_sat,
     )
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.set_week_start), Modifier.weight(1f), fontSize = 17.sp, color = Tok.ink)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text(stringResource(R.string.set_week_start), fontSize = 17.sp, color = Tok.ink)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             days.forEachIndexed { i, res ->
                 val selected = st.weekStart == i
                 val interaction = remember { MutableInteractionSource() }
                 Box(
-                    Modifier.clip(RoundedCornerShape(50))
+                    Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(50))
                         .background(if (selected) palette.accent else Tok.chipBg)
                         .clickable(interactionSource = interaction, indication = null) {
                             dayHaptics.tick()
                             st.setWeekStart(i)
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(stringResource(res), fontSize = 12.sp,
+                    Text(stringResource(res), fontSize = 11.sp, maxLines = 1, softWrap = false,
                         color = if (selected) palette.onAccent else Tok.sub)
                 }
             }

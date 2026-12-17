@@ -1693,6 +1693,8 @@ run_settings_walk() {
   if tap_node2 "时段" "Session"; then
     sleep "$SETTLE_OVERLAY"; dump_xml
     if _py_has "$STATE_XML" "周起始日" "Week starts on"; then echo "时段弹层打开 ✓" >> "$WALK_LOG"; else echo "时段弹层未打开 ✗" >> "$WALK_LOG"; fi
+    shot "settings-period-sheet" "周起始日" "Week starts on"
+    if ! _r26_period_check; then fatal_record "mismatch" "r26-period-sheet" "时段弹层布局断言不符（见 r26-layout.txt）"; fi
     tap_xy 60 200 "关闭时段弹层遮罩"; sleep "$SETTLE_OVERLAY"
   else echo "入口未命中: 时段 ✗" >> "$WALK_LOG"; fi
 
@@ -1732,6 +1734,168 @@ PYEOF
     sleep "$SETTLE"; dump_xml
     if _py_has "$STATE_XML" "每日目标" "Daily goal"; then echo "活动行跳转活动 tab ✓" >> "$WALK_LOG"; else echo "活动行跳转失败 ✗" >> "$WALK_LOG"; fi
   else echo "入口未命中: 活动 ✗" >> "$WALK_LOG"; fi
+}
+
+# ==============================================================================
+# R26 定点取证（R26_ONLY=1 时只跑这一段）：计时器面板三键/延长浮层、设置→时段弹层。
+# 除出图外，用 uiautomator bounds 做 DP 级几何断言，写入 $OUT/r26-layout.txt。
+# ==============================================================================
+R26_LOG="$OUT/r26-layout.txt"
+
+_r26_timer_check() {
+  local mode="${1:-controls}"
+  dump_xml
+  python3 - "$STATE_XML" "$DENSITY" "$mode" <<'PYEOF' 2>&1 | tee -a "$R26_LOG"
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+scale = float(sys.argv[2]) / 160.0
+want_ext = (sys.argv[3] == "ext")
+nodes = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    t = re.search(r'text="([^"]*)"', tag); d = re.search(r'content-desc="([^"]*)"', tag)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b: continue
+    x1,y1,x2,y2 = map(int, b.groups())
+    nodes.append(((t.group(1) if t else ""), (d.group(1) if d else ""), x1,y1,x2,y2))
+def by_desc(names):
+    for n in nodes:
+        if n[1] in names: return n
+    return None
+def by_text(names):
+    for n in nodes:
+        if n[0] in names: return n
+    return None
+ok = True
+side = by_desc({"上一段","Previous phase"}); center = by_desc({"开始或暂停","Start or pause"})
+nxt = by_desc({"跳过本段","Skip phase"})
+for label, n, need in (("prev", side, 52.0), ("play", center, 74.0), ("next", nxt, 52.0)):
+    if n is None:
+        print(f"timer-control {label}: FAIL 节点未找到"); ok = False; continue
+    w = (n[4]-n[2]) / scale
+    good = w >= need
+    print(f"timer-control {label}: {'PASS' if good else 'FAIL'} 直径 {w:.1f}dp (要求>={need}dp)")
+    ok = ok and good
+if side and center and (center[4]-center[2]) <= (side[4]-side[2]):
+    print("timer-control: FAIL 中央钮不大于侧钮"); ok = False
+t5 = by_text({"延长 5 分钟","Add 5 min"}); cu = by_text({"自定义","Custom"}); title = by_text({"计时器","Timer"})
+hourglass = by_desc({"延长计时","Extend timer"})
+if not want_ext:
+    pass
+elif t5 and cu:
+    dy = (cu[3]-t5[3]) / scale
+    good = 150.0 <= dy <= 215.0
+    print(f"timer-extend 行距跨度: {'PASS' if good else 'FAIL'} 延长5→自定义 {dy:.1f}dp (目标≈176dp)")
+    ok = ok and good
+    if title:
+        # 标题节点为 weight(1f) 合并节点（bounds 铺满行），按字形实际占位判定：左 22dp + 3 字×28dp = 106dp。
+        glyph_right = title[2] + 106.0 * scale
+        good2 = glyph_right <= t5[2] + 1
+        print(f"timer-extend 不遮标题: {'PASS' if good2 else 'FAIL'} 标题字形right≈{glyph_right:.0f}px 卡片left={t5[2]}px")
+        ok = ok and good2
+    if hourglass:
+        good3 = hourglass[5] <= t5[3] + 2
+        print(f"timer-extend 在沙漏下方: {'PASS' if good3 else 'FAIL'} 沙漏bottom={hourglass[5]}px 卡片top={t5[3]}px")
+        ok = ok and good3
+else:
+    print("timer-extend: FAIL 找不到 延长5分钟/自定义 文案"); ok = False
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
+_r26_period_check() {
+  dump_xml
+  python3 - "$STATE_XML" "$DENSITY" <<'PYEOF2' 2>&1 | tee -a "$R26_LOG"
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+scale = float(sys.argv[2]) / 160.0
+nodes = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    t = re.search(r'text="([^"]*)"', tag); d = re.search(r'content-desc="([^"]*)"', tag)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if not b: continue
+    x1,y1,x2,y2 = map(int, b.groups())
+    nodes.append(((t.group(1) if t else ""), (d.group(1) if d else ""), x1,y1,x2,y2))
+ok = True
+label = next((n for n in nodes if n[0] in {"周起始日","Week starts on"}), None)
+if label is None:
+    print("period-label: FAIL 未找到 周起始日"); ok = False
+else:
+    w = (label[4]-label[2]) / scale; h = (label[5]-label[3]) / scale
+    good = w >= 55.0 and w > h * 1.6
+    print(f"period-label 横排: {'PASS' if good else 'FAIL'} 周起始日 {w:.1f}x{h:.1f}dp")
+    ok = ok and good
+days_zh = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"]
+days_en = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+chips = []
+for zh, en in zip(days_zh, days_en):
+    n = next((n for n in nodes if n[0] == zh or n[0] == en), None)
+    if n is None:
+        print(f"period-chip {zh}: FAIL 未找到"); ok = False
+    else:
+        chips.append((zh, n))
+if len(chips) == 7:
+    ys = [(n[3]+n[5])/2 for _, n in chips]
+    same_row = max(ys) - min(ys) <= 24
+    widths = [(n[4]-n[2])/scale for _, n in chips]
+    cs = sorted([n for _, n in chips], key=lambda n: n[2])
+    overlap = any(cs[i][4] > cs[i+1][2] + 1 for i in range(6))
+    good = same_row and (not overlap) and min(widths) >= 24.0
+    print(f"period-chips 7 等宽: {'PASS' if good else 'FAIL'} 同排={same_row} 重叠={overlap} 宽dp={[round(w,1) for w in widths]} y范围={round(max(ys)-min(ys))}px")
+    ok = ok and good
+sys.exit(0 if ok else 1)
+PYEOF2
+}
+
+run_r26_only() {
+  : > "$R26_LOG"
+  echo "# R26 几何断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R26_LOG"
+  ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
+  scroll_to_top >/dev/null 2>&1 || true
+  local box=""
+  for _try in 1 2 3 4; do
+    dump_xml
+    if [ "$(_py_count_desc "计时器更多选项" "Timer more options")" -ge 1 ] 2>/dev/null; then
+      box="$(_py_dots_after_clock "$((PHYS_W-60))")"; [ -n "$box" ] && break
+    fi
+    scroll_to_top >/dev/null 2>&1 || true; sleep 0.4
+  done
+  if [ -z "$box" ]; then fatal_record "not-on-page" "r26-timer" "计时胶囊更多圆点未定位"; return 1; fi
+  read -r x1 y1 x2 y2 <<< "$box"
+  tap_at "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" "R26 打开计时器面板（圆点）"
+  sleep "$SETTLE"
+  ensure_page "下一时段" "Next:" || fatal_record "not-on-page" "r26-timer" "未进入计时器面板"
+  shot "timer-sheet" "计时器" "Timer"
+  if ! _r26_timer_check controls; then fatal_record "mismatch" "r26-timer-controls" "三键尺寸/位置断言不符（见 r26-layout.txt）"; fi
+  if tap_node2 "延长计时" "Extend timer"; then
+    sleep "$SETTLE_OVERLAY"
+    shot "timer-sheet-extend" "延长 5 分钟" "Add 5 min"
+    if ! _r26_timer_check ext; then fatal_record "mismatch" "r26-extend-card" "延长浮层紧凑度/不遮标题断言不符（见 r26-layout.txt）"; fi
+    tap_xy "$((PHYS_W*15/100))" "$((PHYS_H*82/100))" "关闭延长浮层（点卡片外部）"
+    sleep "$SETTLE_OVERLAY"
+  else
+    fatal_record "not-on-page" "r26-extend" "未定位到计时器右上沙漏延长按钮"
+  fi
+  guard_back "下一时段" "Next:" || true
+
+  ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
+  tap_node2_recover "设置" "Settings" || true
+  sleep "$SETTLE_OVERLAY"
+  if tap_node2 "时段" "Session"; then
+    sleep "$SETTLE_OVERLAY"
+    shot "settings-period-sheet" "周起始日" "Week starts on"
+    if ! _r26_period_check; then fatal_record "mismatch" "r26-period-sheet" "时段弹层布局断言不符（见 r26-layout.txt）"; fi
+    tap_xy 60 200 "关闭时段弹层遮罩"
+    sleep "$SETTLE_OVERLAY"
+  else
+    fatal_record "not-on-page" "r26-period-sheet" "未定位到 时段 行"
+  fi
+  tap_node2 "关闭" "Close" >/dev/null 2>&1 || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 0.5
+  if [ -s "$FATAL" ]; then echo "[shots] R26_ONLY FATAL:"; cat "$FATAL"; return 1; fi
+  echo "[shots] R26_ONLY 全部断言通过"
+  return 0
 }
 
 # ---- 主流程 ------------------------------------------------------------------
@@ -1801,6 +1965,12 @@ main() {
   # ===== 二、仪表板：顶态 + 滚动态各一张 =====
   assert_fg || true
   shot "dashboard" "仪表板" "Dashboard"
+
+  # R26 定点模式：只拍计时器面板 / 延长浮层 / 时段弹层并做几何断言。
+  if [ "${R26_ONLY:-0}" = "1" ]; then
+    run_r26_only || return 1
+    return 0
+  fi
 
   shot_zoom "nav-pill" "仪表板" 22 600 276 72 3.0 \
     "底栏 pill 放大（$GLASS_TIER 档）"

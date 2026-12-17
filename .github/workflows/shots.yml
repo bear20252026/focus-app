@@ -22,6 +22,10 @@ on:
         description: "附加 am start extra（对照实验用，如 --es glass_backdrop off；空 = 基线）"
         default: ""
         required: false
+      mode:
+        description: "r26 = 只拍计时器面板/延长浮层/时段弹层并做几何断言（快速定点）；留空 = 全量"
+        default: ""
+        required: false
 
 jobs:
   screenshots:
@@ -116,6 +120,8 @@ jobs:
 
       - name: Capture screens on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          R26_ONLY: ${{ github.event.inputs.mode == 'r26' && '1' || '' }}
         with:
           api-level: 34
           arch: x86_64

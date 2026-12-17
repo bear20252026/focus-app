@@ -320,9 +320,10 @@ internal fun SheetHead(
     onClose: () -> Unit,
     onOk: (() -> Unit)? = null,
     okContent: (@Composable BoxScope.() -> Unit)? = null,
+    mod: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
 ) {
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        mod,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SheetIconBtn(onClick = onClose) { Ico.X(tint = Tok.ink) }
