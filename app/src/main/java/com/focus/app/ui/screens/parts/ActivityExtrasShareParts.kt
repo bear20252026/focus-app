@@ -265,16 +265,24 @@ private fun persistShareImage(ctx: Context, bmp: android.graphics.Bitmap?, nowMs
     return uri.toString()
 }
 
-/** 清理 Pictures/FocusApp 下历史 `focus-share-*.png`：每次新分享前删除旧图，目录内最多保留最新一张。 */
+/**
+ * 清理 Pictures/FocusApp 下历史 `focus-share-*.png`：按添加时间倒序保留最新 [MAX_SHARE_IMAGES] 张，
+ * 删除更早的文件。不能每次导出都清空目录，否则用户连续分享 4 页时前面已导出的页会消失。
+ */
+private const val MAX_SHARE_IMAGES = 12
+
 private fun cleanupOldShareImages(ctx: Context) {
     runCatching {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
-        ctx.contentResolver.query(collection, proj, null, null, null)?.use { cur ->
+        val order = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        var kept = 0
+        ctx.contentResolver.query(collection, proj, null, null, order)?.use { cur ->
             while (cur.moveToNext()) {
                 val id = cur.getLong(0)
                 val name = cur.getString(1).orEmpty()
                 if (!name.startsWith("focus-share-")) continue
+                if (kept < MAX_SHARE_IMAGES) { kept++; continue }
                 val old = ContentUris.withAppendedId(collection, id)
                 runCatching { ctx.contentResolver.delete(old, null, null) }
             }
