@@ -3288,6 +3288,15 @@ main() {
 
   capture_tab_sequence
 
+  # GOLDEN_ONLY=1：只复现两条滑动黄金（R25 P0 回归），不做后续全量出图。
+  if [ "${GOLDEN_ONLY:-0}" = "1" ]; then
+    run_golden_repro
+    run_golden_settings
+    if [ -s "$FATAL" ]; then echo "[shots] GOLDEN_ONLY FATAL:"; cat "$FATAL"; return 1; fi
+    echo "[shots] GOLDEN_ONLY 两条滑动黄金复现通过"
+    return 0
+  fi
+
   # ---- R25 P0 证据前置：时序压力二分 / 两条黄金复现 / 猴子压测 / 滚动冒烟 ----
   # 放在主流程最前段（仪表板↔任务 tab 序列之后、其余 UI 出图之前）：模拟器后段若发生 infra 抖动，
   # P0 证据也已落盘；每段自带 tap_tab/探针，不依赖后续出图状态。

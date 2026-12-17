@@ -23,7 +23,7 @@ on:
         default: ""
         required: false
       mode:
-        description: "r26 = 只拍计时器面板/延长浮层/时段弹层；r27 = 只验证仪表板引言卡冷启轮播（首启/切Tab/两次force-stop 共 3 条）；留空 = 全量"
+        description: "r26 = 只拍计时器面板/延长浮层/时段弹层；r27 = R27 定点验收；golden = 只跑两条滑动黄金复现；留空 = 全量"
         default: ""
         required: false
 
@@ -123,6 +123,7 @@ jobs:
         env:
           R26_ONLY: ${{ github.event.inputs.mode == 'r26' && '1' || '' }}
           R27_ONLY: ${{ github.event.inputs.mode == 'r27' && '1' || '' }}
+          GOLDEN_ONLY: ${{ github.event.inputs.mode == 'golden' && '1' || '' }}
         with:
           api-level: 34
           arch: x86_64
