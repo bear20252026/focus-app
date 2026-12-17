@@ -109,8 +109,6 @@ internal fun ActivityScreen(
             bridge.actOrder.forEach { key ->
                 if (key !in bridge.actHidden) ActCardByKey(key, st, selectedDay)
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line).padding(bottom = 14.dp))
-            BottomPills(st)
         }
     }
 }
