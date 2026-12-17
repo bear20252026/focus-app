@@ -102,12 +102,9 @@ internal fun GlassOverlayLayer(
 
         if (st.timerOpen && !captureMode) TimerSheet(st)
 
-        // R27 活动页卡片编辑二级 Sheet「添加卡片」：与 actEditing 态联动，下滑 / × / 返回关闭恢复四钮。
-        if (st.route is Route.Activity && bridge.actEditing.value) {
-            ActivityAddCardSheet(st, bridge) {
-                bridge.actEditing.value = false
-                bridge.resetActLayout()
-            }
+        // R27 活动页「添加卡片」二级 Sheet：仅编辑态点右上 + 打开；关闭仅收起 Sheet（留在编辑态）。
+        if (st.route is Route.Activity && bridge.actEditing.value && bridge.actAddSheetOpen.value) {
+            ActivityAddCardSheet(st, bridge) { bridge.actAddSheetOpen.value = false }
         }
 
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。

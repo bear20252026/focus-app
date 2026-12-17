@@ -104,8 +104,14 @@ internal fun ActivityScreen(
                     end = Tok.screenPadH, bottom = Tok.screenPadBottom,
                 )),
         ) {
-            bridge.actOrder.forEach { key ->
-                if (key !in bridge.actHidden) ActCardByKey(key, st, selectedDay)
+            st.actOrder.forEachIndexed { index, key ->
+                if (editing) {
+                    EditableActCard(key, index, st, descLabel = actCardLabelText(key)) {
+                        ActCardByKey(key, st, selectedDay)
+                    }
+                } else {
+                    ActCardByKey(key, st, selectedDay)
+                }
             }
         }
     }
@@ -119,6 +125,8 @@ private fun ActCardByKey(key: String, st: AppState, day: DayInfo = st.nowDate) {
         "summary" -> SummaryCard(st, day)
         "recent" -> RecentCard(st)
         "task" -> TaskActivityCard(st)
+        "week" -> ActivityWeekCard(st, Modifier.padding(bottom = 14.dp))
+        "slots" -> ActivitySlotsCard(st, Modifier.padding(bottom = 14.dp))
         else -> ActivityTimelineCard(st)
     }
 }
@@ -172,6 +180,56 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
     }
 }
 
+/** 编辑态单卡容器：左上红圆 − 删除该卡，右上 < > 上下移；所有改动即时落库。 */
+@Composable
+private fun EditableActCard(
+    key: String, index: Int, st: AppState, descLabel: String, content: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth()) {
+        content()
+        Box(
+            Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 8.dp)
+                .size(38.dp).clip(CircleShape).background(Tok.danger)
+                .semantics { contentDescription = stringResource(R.string.act_remove_card_desc, descLabel) }
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
+                    st.removeActCard(key)
+                },
+            contentAlignment = Alignment.Center,
+        ) { Box(Modifier.width(14.dp).height(2.5.dp).clip(RoundedCornerShape(999.dp)).background(Color.White)) }
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            EditRoundBtn(stringResource(R.string.dash_edit_up), index > 0) { st.moveActCard(key, -1) }
+            EditRoundBtn(stringResource(R.string.dash_edit_down), index < st.actOrder.lastIndex) { st.moveActCard(key, 1) }
+        }
+    }
+}
+
+@Composable
+private fun EditRoundBtn(desc: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(Tok.card)
+            .border(1.dp, Tok.hair, CircleShape)
+            .semantics { contentDescription = desc }
+            .clickable(enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Ico.Next(size = 14.dp, tint = if (enabled) Tok.ink else Tok.faint) }
+}
+
+@Composable
+private fun actCardLabelText(key: String): String = stringResource(
+    when (key) {
+        "goal" -> R.string.act_edit_card_goal
+        "summary" -> R.string.act_edit_card_summary
+        "recent" -> R.string.act_edit_card_recent
+        "task" -> R.string.act_edit_card_task
+        "week" -> R.string.act_week_title
+        "slots" -> R.string.act_slots_title
+        else -> R.string.act_edit_card_timeline
+    },
+)
+
 /** 顶栏：左设置圆钮；右玻璃胶囊内 日历 / 分享 / 添加 / 更多 四枚工具钮。 */
 @Composable
 private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
@@ -182,32 +240,28 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 mod = Modifier.a11y(R.string.act_desc_settings)) {
                 Ico.User(size = 24.dp, tint = Tok.ink)
             }
-            // R27：「…」点击后原地替换为白色圆角胶囊（蓝色编辑图标 +「编辑活动」），无压暗遮罩/下拉卡；
-            // 再次点空白 / 返回恢复四钮玻璃胶囊。
-            if (bridge.actMenuOpen.value && !bridge.actEditing.value) {
-                val palette = LocalPalette.current
-                val actEditEntryDesc = stringResource(R.string.act_edit_menu)
-                Row(
-                    Modifier
-                        .width(190.dp).height(46.dp)
-                        .shadow(2.dp, RoundedCornerShape(999.dp), clip = false)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Tok.card)
-                        .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
-                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                            bridge.actMenuOpen.value = false
-                            bridge.actEditing.value = true
-                        }
-                        .semantics { contentDescription = actEditEntryDesc },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Ico.EditPanel(size = 20.dp, tint = palette.accent)
-                    Text(
-                        stringResource(R.string.act_edit_menu),
-                        fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink,
-                        modifier = Modifier.padding(start = 6.dp), maxLines = 1,
-                    )
+            val editing = bridge.actEditing.value
+            if (editing) {
+                // R27 编辑态：右上白色圆钮「+」打开添加卡片 Sheet + 蓝色实心圆「✓」退出编辑态。
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        Modifier.size(46.dp).clip(CircleShape).background(Tok.card)
+                            .border(1.dp, Tok.hair, CircleShape)
+                            .semantics { contentDescription = stringResource(R.string.act_edit_add_card) }
+                            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
+                                bridge.actAddSheetOpen.value = true
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Ico.Plus(tint = Tok.ink) }
+                    Box(
+                        Modifier.size(46.dp).clip(CircleShape).background(LocalPalette.current.accent)
+                            .semantics { contentDescription = stringResource(R.string.act_edit_done_desc) }
+                            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
+                                bridge.actAddSheetOpen.value = false
+                                bridge.actEditing.value = false
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Ico.Check(tint = Color.White) }
                 }
             } else {
                 // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
@@ -227,20 +281,15 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                         ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
                             Ico.Plus(tint = Tok.ink)
                         }
-                        val editing = bridge.actEditing.value
                         ToolBtn(
-                            desc = stringResource(if (editing) R.string.act_edit_done else R.string.act_desc_more),
+                            desc = stringResource(R.string.act_desc_more),
                             onClick = {
-                                if (editing) {
-                                    bridge.actEditing.value = false
-                                    bridge.resetActLayout()
-                                } else {
-                                    bridge.actMenuOpen.value = true
-                                }
+                                // R27：点「…」直接进入卡片编辑态（右上变 + / 蓝色 ✓），无压暗、无内联编辑卡。
+                                bridge.actMenuOpen.value = false
+                                bridge.actAddSheetOpen.value = false
+                                bridge.actEditing.value = true
                             },
-                        ) {
-                            if (editing) Ico.Check(tint = Tok.ink) else Ico.Dots(tint = Tok.ink)
-                        }
+                        ) { Ico.Dots(tint = Tok.ink) }
                     }
                 }
             }

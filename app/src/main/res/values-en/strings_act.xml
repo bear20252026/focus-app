@@ -135,4 +135,12 @@
     <string name="act_today_label">Today</string>
     <string name="act_compare_metrics">Show comparison</string>
     <string name="act_add_cards_manage">Page cards</string>
+
+    <!-- R27 card add/edit mode -->
+    <string name="act_added">Added</string>
+    <string name="act_add_card_desc">Add %1$s</string>
+    <string name="act_remove_card_desc">Remove %1$s</string>
+    <string name="act_edit_add_card">Add card</string>
+    <string name="act_edit_done_desc">Finish editing</string>
+    <string name="act_trend_equal">=</string>
 </resources>

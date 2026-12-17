@@ -133,4 +133,12 @@
     <string name="act_today_label">今日</string>
     <string name="act_compare_metrics">显示比较指标</string>
     <string name="act_add_cards_manage">页面卡片</string>
+
+    <!-- R27 卡片新增/编辑态 -->
+    <string name="act_added">已添加</string>
+    <string name="act_add_card_desc">添加%1$s</string>
+    <string name="act_remove_card_desc">删除%1$s</string>
+    <string name="act_edit_add_card">添加卡片</string>
+    <string name="act_edit_done_desc">完成编辑</string>
+    <string name="act_trend_equal">=</string>
 </resources>

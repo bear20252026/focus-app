@@ -109,6 +109,10 @@ enum class SortMode { MANUAL, EARLIEST, LATEST, NAME }
 /** 活动页统计区间；是否命中由记录日期与时钟当天比较得出，不写死边界。 */
 enum class DateRange { TODAY, WEEK, LAST_10, MONTH, ALL }
 
+/** R27 活动页卡片键：默认 5 张 + 可新增的「本周」「时段」卡。 */
+val ACT_ALL_CARD_KEYS: List<String> = listOf("goal", "summary", "recent", "task", "timeline", "week", "slots")
+val ACT_DEFAULT_CARD_KEYS: List<String> = listOf("goal", "summary", "recent", "task", "timeline")
+
 /** 计时阶段快照（冷启动恢复用）。 */
 data class TimerSnapshot(
     val phaseIndex: Int,

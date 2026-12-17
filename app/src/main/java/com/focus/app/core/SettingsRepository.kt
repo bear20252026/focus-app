@@ -133,6 +133,35 @@ class SettingsRepository(
         setDashHidden(next)
     }
 
+    // ---------- R27 活动页卡片编排 / 新增 / 比较指标开关（真落库） ----------
+    private var _actOrder by mutableStateOf(readActOrder())
+    val actOrder: List<String> get() = _actOrder
+
+    private fun readActOrder(): List<String> {
+        val saved = store.getString("actOrder") ?: return ACT_DEFAULT_CARD_KEYS
+        val parsed = runCatching { codec.decodeStrings(saved) }.getOrDefault(emptyList())
+        return parsed.filter { it in ACT_ALL_CARD_KEYS }.distinct()
+    }
+
+    fun setActOrder(order: List<String>) {
+        _actOrder = order.filter { it in ACT_ALL_CARD_KEYS }.distinct()
+        store.putString("actOrder", codec.encodeStrings(_actOrder))
+    }
+
+    private var _actCompareWeek by mutableStateOf(store.getBoolean("actCompareWeek", true))
+    val actCompareWeek: Boolean get() = _actCompareWeek
+    fun setActCompareWeek(v: Boolean) {
+        _actCompareWeek = v
+        store.putBoolean("actCompareWeek", v)
+    }
+
+    private var _actCompareSlots by mutableStateOf(store.getBoolean("actCompareSlots", true))
+    val actCompareSlots: Boolean get() = _actCompareSlots
+    fun setActCompareSlots(v: Boolean) {
+        _actCompareSlots = v
+        store.putBoolean("actCompareSlots", v)
+    }
+
     companion object {
         const val DASH_OVERVIEW = "overview"
         const val DASH_TIMELINE = "timeline"

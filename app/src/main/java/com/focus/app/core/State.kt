@@ -157,6 +157,28 @@ class AppState(
     fun setDashHidden(hidden: Set<String>) = vm.settings.setDashHidden(hidden)
     fun toggleDashHidden(key: String) = vm.settings.toggleDashHidden(key)
 
+    // ---------- R27 活动页卡片编排 / 新增 / 比较指标（持久化） ----------
+    val actOrder: List<String> get() = vm.settings.actOrder
+    fun setActOrder(order: List<String>) = vm.settings.setActOrder(order)
+    fun addActCard(key: String) {
+        if (key in ACT_ALL_CARD_KEYS && key !in actOrder) setActOrder(actOrder + key)
+    }
+    fun removeActCard(key: String) = setActOrder(actOrder.filter { it != key })
+    fun moveActCard(key: String, dir: Int) {
+        val idx = actOrder.indexOf(key)
+        if (idx < 0) return
+        val j = (idx + dir).coerceIn(0, actOrder.lastIndex)
+        if (j == idx) return
+        val list = actOrder.toMutableList()
+        val item = list.removeAt(idx)
+        list.add(j, item)
+        setActOrder(list)
+    }
+    val actCompareWeek: Boolean get() = vm.settings.actCompareWeek
+    fun setActCompareWeek(v: Boolean) = vm.settings.setActCompareWeek(v)
+    val actCompareSlots: Boolean get() = vm.settings.actCompareSlots
+    fun setActCompareSlots(v: Boolean) = vm.settings.setActCompareSlots(v)
+
     // ---------- 任务列表 / 回收站转发 ----------
     // R23 #10：别名在构造时绑定仓库侧的只读包装对象（[ReadOnlyList]），读元素经包装转发到源
     // SnapshotStateList——仓库写入后外部经此句柄仍读到最新元素；包装不实现 MutableList，

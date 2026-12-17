@@ -91,18 +91,8 @@ internal class UiBridge : OverlayBridge {
     /** 顶栏「更多」气泡菜单是否展开（先于编辑态被返回键收掉）。 */
     val actMenuOpen: MutableState<Boolean> = mutableStateOf(false)
 
-    /** 活动卡片页内顺序（in-memory，不落库）；键见 [ACT_CARD_KEYS]。 */
-    val actOrder = mutableStateListOf(*ACT_CARD_KEYS)
-
-    /** 被隐藏的活动卡片键（in-memory；隐藏卡不渲染）。 */
-    val actHidden = mutableStateSetOf<String>()
-
-    /** 复位活动卡片布局：顺序还原默认、全部取消隐藏（退出编辑态时调用）。 */
-    fun resetActLayout() {
-        actOrder.clear()
-        actOrder.addAll(ACT_CARD_KEYS)
-        actHidden.clear()
-    }
+    /** R27 活动页「添加卡片」二级 Sheet 是否展开（仅编辑态可开；与 actEditing 联动）。 */
+    val actAddSheetOpen: MutableState<Boolean> = mutableStateOf(false)
 
     // ---------- 设置（Settings） ----------
 
@@ -116,6 +106,7 @@ internal class UiBridge : OverlayBridge {
      */
     override fun hasOverlay(): Boolean = when {
         actMenuOpen.value -> true
+        actAddSheetOpen.value -> true
         actEditing.value -> true
         actSheet.value != ActSheet.NONE -> true
         discardAsked.value -> true
@@ -140,7 +131,8 @@ internal class UiBridge : OverlayBridge {
      */
     override fun dismissTopmost(): Boolean = when {
         actMenuOpen.value -> { actMenuOpen.value = false; true }
-        actEditing.value -> { actEditing.value = false; resetActLayout(); true }
+        actAddSheetOpen.value -> { actAddSheetOpen.value = false; true }
+        actEditing.value -> { actEditing.value = false; true }
         actSheet.value != ActSheet.NONE -> { actSheet.value = ActSheet.NONE; true }
         discardAsked.value -> { discardAsked.value = false; true }
         addOverlay.value != AddOverlay.NONE -> { addOverlay.value = AddOverlay.NONE; true }
@@ -180,6 +172,6 @@ internal class UiBridge : OverlayBridge {
         setSheet.value = SetSheet.None
         actMenuOpen.value = false
         actEditing.value = false
-        resetActLayout()
+        actAddSheetOpen.value = false
     }
 }
