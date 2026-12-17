@@ -67,11 +67,12 @@ internal fun exportShareCardBitmap(
                 view.draw(Canvas(it))
             }
         }.getOrNull()
+        android.util.Log.e("ActivityShare", "captureNow bmp=${bmp != null} ${bmp?.width}x${bmp?.height}")
         runCatching { decor.removeView(view) }
         onDone(bmp)
     }
     decor.addView(view)
     // 离屏 Compose 需要先完成一次 composition + layout + draw 再抓取；固定延迟保证首帧已绘制，
     // 同时不依赖会被 removeView 清空的 View.post 回调（R27 run 49981315073 导出文件缺失根因）。
-    view.postDelayed({ captureNow(true) }, 320L)
+    decor.postDelayed({ captureNow(true) }, 420L)
 }

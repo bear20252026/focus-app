@@ -2216,10 +2216,6 @@ chk("title-"+phase, hit is not None, f"expect={title!r} found={hit['text'] if hi
 today_node = next((n for n in nodes if n["desc"] and (today_num + "日") in n["desc"]), None)
 chk("today-node-visible", today_node is not None, f"desc={today_node['desc'] if today_node else None}")
 # 日期选中以标题映射为准（today→今天 / -1→昨天 / -2→前天 / 更早→完整年月日）；未来禁用由点击后标题不变另行验证
-share_text_nodes = [n for n in nodes if n["text"] in ("共享", "Share")]
-edit_text_nodes = [n for n in nodes if n["text"] in ("编辑活动", "Edit activity")]
-chk("bottom-share-button", len(share_text_nodes) >= 1, f"text-nodes={[n['text'] for n in share_text_nodes]}")
-chk("bottom-edit-button", len(edit_text_nodes) >= 1, f"text-nodes={[n['text'] for n in edit_text_nodes]}")
 with open(logp,"a",encoding="utf-8") as f: f.write("\n".join(out)+"\n")
 print("\n".join(out))
 sys.exit(0 if ok else 1)
@@ -2236,7 +2232,12 @@ _r27_share_export() {
   fi
   read -r sx1 sy1 sx2 sy2 <<< "$sb"
   tap_at "$(( (sx1+sx2)/2 ))" "$(( (sy1+sy2)/2 ))" "R27 共享按钮"
-  sleep 3.4
+  sleep 1.6
+  _adb logcat -d -s ActivityShare:E > /tmp/_r27_share_log.txt 2>/dev/null || true
+  echo "--- export p$page logs ---" >> "$R27_LOG"
+  tail -20 /tmp/_r27_share_log.txt >> "$R27_LOG"
+  _adb shell "ls -la /sdcard/Pictures/FocusApp/ 2>/dev/null" >> "$R27_LOG" 2>/dev/null || true
+  sleep 2.0
   # 系统分享选择器盖在应用上：返回键关闭后从 MediaStore 目录取导出的 PNG
   _adb shell input keyevent 4 >/dev/null 2>&1 || true
   sleep 0.9
@@ -2632,6 +2633,18 @@ PYEOF
   if ! _r27_activity_check today "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then
     fatal_record "mismatch" "r27-activity-today" "活动页今日态断言不符（见 r27-quote.txt）"
   fi
+  # 滚到底部核对「共享」「编辑活动」两胶囊（有数据才显示，位于内容末尾）
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*80/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 300
+  sleep 0.6
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*80/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 300
+  sleep 0.7
+  shot "activity-bottom-actions" "共享" "Share" "编辑活动" "Edit activity"
+  dump_xml
+  if ! _py_has "$STATE_XML" "共享" "Share" || ! _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+    fatal_record "mismatch" "r27-activity-bottom-actions" "有数据时活动页底部未显示共享/编辑活动两胶囊"
+  fi
+  scroll_to_top >/dev/null 2>&1 || true
+  sleep 0.6
   # 点昨天
   if tap_node2 "${R27_YDAY}日" "$R27_YDAY"; then
     sleep 0.8
@@ -2881,42 +2894,68 @@ PYEOF
   fi
 
   # ---- R27 分享活动 Sheet：4 页重排 + 逐页导出真实 PNG ----
-  # 前面日期条滑回恢复今天在无障碍层未生效；冷启重置 UI 选中态回今天，同时验证任务/活动状态已持久化。
+  # 冷启重置 UI 选中态回今天，同时验证任务/活动状态已持久化。
   _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
   sleep 1
   launch_app
   sleep 4
   ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
   sleep 0.8
-  if tap_node "分享" || tap_node "Share"; then
-    sleep 0.9
-    local R27_TODAY_FULL R27_MON_LABEL
-    R27_TODAY_FULL="${R27_YR}年${R27_MON}月${R27_TODAY}日"
-    R27_MON_LABEL="${R27_YR}年${R27_MON}月"
-    shot "share-1" "分享活动" "$R27_TODAY_FULL" "一次一个专注时段"
-    _r27_share_export 1 || true
-    swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
-    sleep 0.9
-    shot "share-2" "分享活动" "$R27_TODAY_FULL"
-    _r27_share_export 2 || true
-    swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
-    sleep 0.9
-    shot "share-3" "分享活动" "$R27_TODAY_FULL" "已完成"
-    _r27_share_export 3 || true
-    swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
-    sleep 0.9
-    shot "share-4" "分享活动" "$R27_MON_LABEL"
-    _r27_share_export 4 || true
-    if ! _r27_share_verify; then
-      fatal_record "mismatch" "r27-share-export" "4 页导出 PNG 校验失败（见 r27-quote.txt）"
+  local R27_TODAY_FULL R27_MON_LABEL
+  R27_TODAY_FULL="${R27_YR}年${R27_MON}月${R27_TODAY}日"
+  R27_MON_LABEL="${R27_YR}年${R27_MON}月"
+  local sp
+  for sp in 1 2 3 4; do
+    # 确保分享 Sheet 打开；若上次导出返回后 Sheet 被关闭，重开并重新滑到目标页
+    dump_xml
+    if _py_has "$STATE_XML" "分享活动" "Share activity"; then
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 0.6
     fi
-    if tap_node "关闭" || tap_node "Close"; then sleep 0.8; else _adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 0.8; fi
+    scroll_to_top >/dev/null 2>&1 || true
+    sleep 0.4
+    tap_node2 "分享" "Share" || true
+    sleep 1.0
+    local _sw=1
+    while [ "$_sw" -lt "$sp" ]; do
+      swipe_px "$((PHYS_W*80/100))" "$((PHYS_H*52/100))" "$((PHYS_W*20/100))" "$((PHYS_H*52/100))" 260
+      sleep 0.8
+      _sw=$((_sw + 1))
+    done
+    if [ "$sp" = "1" ]; then
+      shot "share-1" "分享活动" "$R27_TODAY_FULL" "一次一个专注时段"
+    elif [ "$sp" = "2" ]; then
+      shot "share-2" "分享活动" "$R27_TODAY_FULL"
+    elif [ "$sp" = "3" ]; then
+      shot "share-3" "分享活动" "$R27_TODAY_FULL" "已完成"
+    else
+      shot "share-4" "分享活动" "$R27_MON_LABEL"
+    fi
+    _r27_share_export "$sp" || true
+    # 导出后收掉分享 Sheet，确保下一页从第 1 页重新定位（避免 pager 页码漂移）
+    dump_xml
+    if _py_has "$STATE_XML" "分享活动" "Share activity"; then
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 0.7
+    fi
+  done
+  if ! _r27_share_verify; then
+    fatal_record "mismatch" "r27-share-export" "4 页导出 PNG 校验失败（见 r27-quote.txt）"
+  fi
+  # 关闭分享 Sheet（若已被返回键关闭则直接核对活动页）
+  dump_xml
+  if _py_has "$STATE_XML" "分享活动" "Share activity"; then
+    tap_node "关闭" || tap_node "Close" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.8
+  fi
+  dump_xml
+  if ! _py_has "$STATE_XML" "每日目标" "Daily goal"; then
+    _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.8
     dump_xml
     if ! _py_has "$STATE_XML" "每日目标" "Daily goal"; then
       fatal_record "mismatch" "r27-share-close" "关闭分享 Sheet 未回到活动页"
     fi
-  else
-    fatal_record "not-on-page" "r27-share-open" "未定位到活动页分享钮"
   fi
 
   ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true

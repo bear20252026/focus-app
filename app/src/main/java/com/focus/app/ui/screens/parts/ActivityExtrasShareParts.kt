@@ -170,9 +170,14 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         val spec = specFor(page)
                         exporting = true
                         // 离屏渲染与屏幕同一个 ShareCardPage(spec)，按当前页真实数据/版式出 PNG。
+                        Log.e("ActivityShare", "export start page=${spec.page + 1}")
                         exportShareCardBitmap(activity, spec) { bmp ->
-                            val uri = runCatching { persistShareImage(activity, bmp, st.now, spec.page) }.getOrNull()
-                            val ok = uri != null && runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }.getOrDefault(false)
+                            val uri = runCatching { persistShareImage(activity, bmp, st.now, spec.page) }
+                                .onFailure { Log.e("ActivityShare", "persist failed", it) }.getOrNull()
+                            Log.e("ActivityShare", "persist page=${spec.page + 1} uri=$uri bmp=${bmp != null}")
+                            val ok = uri != null && runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }
+                                .onFailure { Log.e("ActivityShare", "launch failed", it) }.getOrDefault(false)
+                            Log.e("ActivityShare", "launch page=${spec.page + 1} ok=$ok")
                             if (!ok) {
                                 Log.w("ActivityShare", "share failed")
                                 st.showHint("share_failed")
