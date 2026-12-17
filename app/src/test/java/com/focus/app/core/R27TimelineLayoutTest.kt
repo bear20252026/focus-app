@@ -17,7 +17,7 @@ class R27TimelineLayoutTest {
 
     @Test fun short_record_inside_half_hour_still_gets_full_hour() {
         val w = TimelineLayout.windowFor(9 * 60 + 10, 9 * 60 + 20, 9 * 60 + 30)
-        assertEquals(30, w.spanMin)
+        assertEquals(60, w.spanMin)
         // raw 9:00–9:30 → 以 end 9:30 往前补满 60 = 8:30–9:30
         assertEquals(8 * 60 + 30, w.startMin)
         assertEquals(9 * 60 + 30, w.endMin)
