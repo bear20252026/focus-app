@@ -106,12 +106,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 ) { Ico.Prev(tint = Tok.ink) }
             }
         }
-        Route.Settings -> Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(
-                onClick = { st.pop() },
-                mod = Modifier.a11y(R.string.common_close),
-            ) { Ico.X(tint = Tok.ink) }
-        }
+        Route.Settings -> Unit // R27：关闭 × 已收进设置 Sheet 自身头部。
         Route.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(
                 onClick = { st.pop() },

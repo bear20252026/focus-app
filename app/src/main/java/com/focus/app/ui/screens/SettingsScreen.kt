@@ -25,6 +25,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,21 +76,63 @@ internal fun SettingsScreen(
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
-    Box(mod) {
+    val compact by remember(scroll) { derivedStateOf { scroll.value > 56 } }
+    // R27 最新稿：设置改为底部弹起的全屏二级 Sheet（顶部 40dp 大圆角 + handle + 白圆 ×）。
+    // 滚动到顶部时显示左对齐大标题「设置」；向下滚动后标题收进顶栏居中，并出现细分隔线。
+    Box(mod.fillMaxSize().background(SettingsSheetScrim)) {
         Column(
-            modifier = Modifier
-                .verticalScroll(scroll)
-                .padding(
-                    // R18：关闭圆钮已提升到 AppShell 浮层，顶部留出 12dp + 46dp 圆钮高度。
-                    PaddingValues(top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
-                        end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
-                ),
+            Modifier
+                .fillMaxSize()
+                .padding(top = 24.dp)
+                .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
+                .background(Tok.bg),
         ) {
-            Text(
-                stringResource(R.string.set_title), fontSize = Tok.setTtl, fontWeight = Tok.w800,
-                color = Tok.ink,
-                modifier = Modifier.padding(top = 6.dp, bottom = 22.dp),
-            )
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(Tok.line))
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (compact) 10.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(Tok.card)
+                        .then(Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircleBtn(
+                        onClick = { st.pop() },
+                        mod = Modifier.a11y(R.string.common_close),
+                        size = 52.dp,
+                    ) { Ico.X(tint = Tok.ink) }
+                }
+                if (compact) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.set_title), fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
+                    }
+                    Box(Modifier.size(52.dp))
+                } else {
+                    Box(Modifier.weight(1f))
+                }
+            }
+            if (compact) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scroll)
+                    .padding(
+                        PaddingValues(top = if (compact) 14.dp else 4.dp, start = Tok.screenPadH,
+                            end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
+                    ),
+            ) {
+            if (!compact) {
+                Text(
+                    stringResource(R.string.set_title), fontSize = Tok.setTtl, fontWeight = Tok.w800,
+                    color = Tok.ink,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 22.dp),
+                )
+            }
 
             GroupHeader(stringResource(R.string.set_general_group))
             SetGroup {
@@ -106,8 +150,12 @@ internal fun SettingsScreen(
 
             VersionFooter()
         }
+        }
     }
 }
+
+
+private val SettingsSheetScrim = Color(0x33121418)
 
 /**
  * 设置偏好底部弹层（浮层挂载）：时段目标 / 主题。
