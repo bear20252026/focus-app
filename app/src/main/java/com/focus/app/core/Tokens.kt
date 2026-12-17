@@ -143,6 +143,14 @@ object Tok {
     var goalFill by mutableStateOf(Color(0xFFFBEADB)); private set
     var goalNum by mutableStateOf(Color(0xFFE8823C)); private set
 
+    // ---- R28：R27 活动/任务 Sheet 与比较条浅色硬编码迁入主题令牌（light=原 hex，dark 中性深色） ----
+    var addSheetBg by mutableStateOf(Color(0xFFF3F4F6)); private set
+    var previewTagBg by mutableStateOf(Color(0xFFFFE7D1)); private set
+    var weekPillPast by mutableStateOf(Color(0xD9FFFFFF)); private set
+    var shareSheetTint by mutableStateOf(Color(0xFFF4F8FF)); private set
+    var sheetHandle by mutableStateOf(Color(0xFFDDE1E7)); private set
+    var actCompareTrack by mutableStateOf(Color(0xFFDDE3EA)); private set
+
     // ---- 任务卡四种固定配色（不随主题） ----
     // 极轻 135° 渐变（左上→右下，色停 0f/1f，无中间色）；旧单色字段保留为渐变中点，
     // 应用层改渐变时改取下面的 *Top / *Bottom 端点对（§3c）。
@@ -263,6 +271,9 @@ object Tok {
         iconCheck = s(iconCheck, t.iconCheck); trashFill = s(trashFill, t.trashFill); chev = s(chev, t.chev)
         goalRing = s(goalRing, t.goalRing); goalTrack = s(goalTrack, t.goalTrack); goalInner = s(goalInner, t.goalInner)
         goalArc = s(goalArc, t.goalArc); goalFill = s(goalFill, t.goalFill); goalNum = s(goalNum, t.goalNum)
+        addSheetBg = s(addSheetBg, t.addSheetBg); previewTagBg = s(previewTagBg, t.previewTagBg)
+        weekPillPast = s(weekPillPast, t.weekPillPast); shareSheetTint = s(shareSheetTint, t.shareSheetTint)
+        sheetHandle = s(sheetHandle, t.sheetHandle); actCompareTrack = s(actCompareTrack, t.actCompareTrack)
     }
 
 }

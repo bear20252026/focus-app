@@ -60,7 +60,6 @@ import com.focus.app.ui.common.tnumStyle
  * - 顶部 40×5 拖拽把手；左 X 取消、右对勾确认（accent 实心）。
  */
 
-private val SheetHandleColor = Color(0xFFDDE1E7)
 private val SheetScrim = Color(0xFF121418)
 private val WheelItemH = 36.dp
 private val WheelPad = 48.dp
@@ -102,7 +101,7 @@ internal fun TaskSheet(
                             .align(Alignment.CenterHorizontally)
                             .size(width = 40.dp, height = 5.dp)
                             .clip(CircleShape)
-                            .background(SheetHandleColor),
+                            .background(Tok.sheetHandle),
                     )
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),

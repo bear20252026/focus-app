@@ -49,8 +49,6 @@ internal data class ActWeekRow(
     val sessions: Int, val minutes: Int, val percent: Int, val completed: Boolean, val trend: Int,
 )
 
-private val ActCompareTrack = Color(0xFFDDE3EA)
-
 internal fun buildActWeekRows(st: AppState, todayIso: String): List<ActWeekRow> {
     val zone = st.clock.zone()
     val goal = st.goal.coerceAtLeast(1)
@@ -212,7 +210,7 @@ internal fun ActCompareRow(enabled: Boolean, onToggle: (Boolean) -> Unit, modifi
         Text(label, fontSize = 13.sp, color = Tok.sub, modifier = Modifier.weight(1f))
         Box(
             Modifier.width(42.dp).height(24.dp).clip(RoundedCornerShape(999.dp))
-                .background(if (enabled) LocalPalette.current.accent else ActCompareTrack)
+                .background(if (enabled) LocalPalette.current.accent else Tok.actCompareTrack)
                 .padding(2.dp),
             contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart,
         ) { Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White)) }

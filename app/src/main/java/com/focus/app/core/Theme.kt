@@ -65,6 +65,12 @@ private val DGoalInner = Color(0xFF2B2620)
 private val DGoalArc = Color(0xFFE8823C)
 private val DGoalFill = Color(0xFF3A2E22)
 private val DGoalNum = Color(0xFFF0A35A)
+private val DAddSheetBg = Color(0xFF2A2C30)
+private val DPreviewTagBg = Color(0xFF332A20)
+private val DWeekPillPast = Color(0x26FFFFFF)
+private val DShareSheetTint = Color(0xFF2E3034)
+private val DSheetHandle = Color(0xFF323235)
+private val DActCompareTrack = Color(0xFF3A3C40)
 
 /** 主题令牌：ThemeTokens = f(mode, accent)。所有页面只读 Tok / LocalTokens，不直写颜色。 */
 data class ThemeTokens(
@@ -75,6 +81,8 @@ data class ThemeTokens(
     val quoteMark: Color, val quoteText: Color, val iconCheck: Color, val trashFill: Color, val chev: Color,
     val goalRing: Color, val goalTrack: Color, val goalInner: Color, val goalArc: Color,
     val goalFill: Color, val goalNum: Color,
+    val addSheetBg: Color, val previewTagBg: Color, val weekPillPast: Color,
+    val shareSheetTint: Color, val sheetHandle: Color, val actCompareTrack: Color,
 ) {
     companion object {
         fun light() = ThemeTokens(
@@ -87,6 +95,9 @@ data class ThemeTokens(
             iconCheck = Color(0xFFADADAD), trashFill = Color(0xFFEE7B7B), chev = Color(0xFFC3C7CD),
             goalRing = Color(0xFFF5A83C), goalTrack = Color(0xFFFBE7CE), goalInner = Color(0xFFFDF8F1),
             goalArc = Color(0xFFE8823C), goalFill = Color(0xFFFBEADB), goalNum = Color(0xFFE8823C),
+            addSheetBg = Color(0xFFF3F4F6), previewTagBg = Color(0xFFFFE7D1),
+            weekPillPast = Color(0xD9FFFFFF), shareSheetTint = Color(0xFFF4F8FF),
+            sheetHandle = Color(0xFFDDE1E7), actCompareTrack = Color(0xFFDDE3EA),
         )
         fun dark() = ThemeTokens(
             dark = true, bg = DBg, card = DCard, ink = DInk, sub = DSub, line = DLine, stroke = DStroke,
@@ -95,6 +106,8 @@ data class ThemeTokens(
             up = DUp, hair = DHair, quoteMark = DQuoteMark, quoteText = DQuoteText, iconCheck = DIconCheck,
             trashFill = DTrashFill, chev = DChev, goalRing = DGoalRing, goalTrack = DGoalTrack,
             goalInner = DGoalInner, goalArc = DGoalArc, goalFill = DGoalFill, goalNum = DGoalNum,
+            addSheetBg = DAddSheetBg, previewTagBg = DPreviewTagBg, weekPillPast = DWeekPillPast,
+            shareSheetTint = DShareSheetTint, sheetHandle = DSheetHandle, actCompareTrack = DActCompareTrack,
         )
     }
 }

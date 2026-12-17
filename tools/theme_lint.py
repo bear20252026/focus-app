@@ -3,8 +3,7 @@
 import pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/com/focus/app/ui"
 allowed = {
-    "BrandRed", "ShareSheetTint", "SheetHandleColor", "SheetScrim", "WeekPillPast",
-    "NewTaskScrim", "SettingsSheetScrim", "ActCompareTrack", "AddSheetBg", "PreviewTagBg", "PreviewTagFg",
+    "BrandRed", "SheetScrim", "NewTaskScrim", "SettingsSheetScrim", "PreviewTagFg",
     "NavInactiveTint", "HairShadow", "ScrimDark", "BubbleScrim", "SheetShadow", "NavInactive",
 }
 bad = []

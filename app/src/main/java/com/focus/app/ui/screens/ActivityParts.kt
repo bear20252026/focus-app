@@ -76,9 +76,6 @@ import java.util.Calendar
 
 private const val DAY_MS = 86_400_000L
 
-/** 过去可选日期列的淡白胶囊底（§3.2b 一次性品牌色）。 */
-private val WeekPillPast = Color(0xD9FFFFFF)
-
 private val WeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
     R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
 
@@ -156,7 +153,7 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
             val bg = when {
                 isSelected -> Tok.card
                 isFuture -> Color.Transparent
-                else -> WeekPillPast // 过去可选列：淡白胶囊底
+                else -> Tok.weekPillPast // 过去可选列：淡白胶囊底
             }
             Column(
                 Modifier
