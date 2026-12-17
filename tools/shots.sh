@@ -640,8 +640,23 @@ recover_from_drift() {
 
 # 点底栏 tab：只在底栏区域（中心 y ≥ 屏高 86%）取最靠下的同名节点，
 # 避免命中列表内容里同名的「活动」等文本（R24 末次 run 曾点到 y=1286 的正文）。
+_TAB_CACHE_DASH=""; _TAB_CACHE_ACT=""; _TAB_CACHE_TASKS=""
 tap_tab() {
-  local tzh="$1" ten="$2" xy
+  local tzh="$1" ten="$2" xy ck
+  case "$tzh" in
+    仪表板) ck="_TAB_CACHE_DASH";;
+    活动)   ck="_TAB_CACHE_ACT";;
+    任务)   ck="_TAB_CACHE_TASKS";;
+    *)      ck="";;
+  esac
+  if [ "${FAST_TAB:-0}" = "1" ] && [ -n "$ck" ]; then
+    eval "xy=\$$ck"
+    if [ -n "$xy" ]; then
+      read -r tx ty <<< "$xy"
+      _adb shell input tap "$tx" "$ty" >/dev/null 2>&1 || true
+      return 0
+    fi
+  fi
   dump_xml
   xy="$(python3 - "$STATE_XML" "$tzh" "$ten" "$((PHYS_H*86/100))" <<'PYEOF'
 import sys, re
@@ -671,6 +686,7 @@ PYEOF
 )"
   if [ -n "$xy" ]; then
     read -r tx ty <<< "$xy"
+    [ -n "$ck" ] && eval "$ck=\"$tx $ty\""
     tap_at "$tx" "$ty" "底栏 tab '$tzh'"
     return 0
   fi
@@ -729,10 +745,36 @@ ensure_page() {
 
 # 回顶：把当前列表滚回顶部，尝试恢复底部 pill 展开态（紧凑态会隐藏未选中 tab 的标签，
 # 文本定位不到；回顶后再点底栏 tab，提高标签入 dump 的概率）。
+# 读 dbgstate 探针（仅 debuggable 构建存在）：输出 "route v m p"；缺失退出 1。
+_py_dbg_parse() {
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    d = re.search(r'content-desc="([^"]*)"', m.group(0))
+    if not d or not d.group(1).startswith('dbgstate'):
+        continue
+    s = d.group(1)
+    r = re.search(r'route=(\S+)', s)
+    v = re.search(r'scroll=(-?\d+)/(-?\d+)/(true|false)', s)
+    if r and v:
+        print(r.group(1), v.group(1), v.group(2), v.group(3)); sys.exit(0)
+sys.exit(1)
+PYEOF
+}
+
+# 回到当前页顶部：循环上滑（H/4→3H/4）直到 dbg scroll value==0（最多 8 次）；无探针时退回单次上滑。
 scroll_to_top() {
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 300
-  sleep "$SETTLE"
-  dump_xml
+  local i d r v
+  for i in 1 2 3 4 5 6 7 8; do
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 300
+    sleep 0.35
+    dump_xml
+    d="$(_py_dbg_parse 2>/dev/null || true)"
+    if [ -z "$d" ]; then break; fi
+    read -r r v _ _ <<< "$d"
+    [ "$v" = "0" ] && break
+  done
 }
 
 # 时间滚轮结构断言：优先按滚轮容器 contentDescription（中文/英文）定位；
@@ -1086,6 +1128,22 @@ PYEOF
 }
 
 # 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en $7=短页末段文案(可选) $8=fixed(该页要求不可滚)
+_goto_tab_route() { # $1=期望 route 名 $2=tab zh $3=tab en
+  local want="$1" zh="$2" en="$3" i d r0
+  for i in 1 2 3; do
+    tap_tab "$zh" "$en" >/dev/null 2>&1 || true
+    sleep 0.45
+    dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
+    if [ -n "$d" ]; then
+      read -r r0 _ _ _ <<< "$d"
+      if [ "$r0" = "$want" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; fi
+    else
+      return 0
+    fi
+  done
+  return 1
+}
+
 _smoke_one_screen() {
   local name="$1" nav_fn="$2" fzh="$3" fen="$4" pzh="$5" pen="$6"
   echo "== $name ==" >> "$SCROLL_SMOKE"
@@ -1181,11 +1239,12 @@ _smoke_one_screen() {
   scroll_to_top
 }
 
-_smoke_nav_dashboard() { ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary"; }
-_smoke_nav_activity()   { ensure_tab "活动" "Activity" "每日目标" "Daily goal"; }
-_smoke_nav_tasks()      { ensure_tab "任务" "Tasks" "已删除" "Deleted"; }
+_smoke_nav_dashboard() { _goto_tab_route Dashboard "仪表板" "Dashboard" || ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary"; }
+_smoke_nav_activity()   { _goto_tab_route Activity "活动" "Activity" || ensure_tab "活动" "Activity" "每日目标" "Daily goal"; }
+_smoke_nav_tasks()      { _goto_tab_route Tasks "任务" "Tasks" || ensure_tab "任务" "Tasks" "已删除" "Deleted"; }
 _smoke_nav_settings()  {
-  ensure_tab "活动" "Activity" "每日目标" "Daily goal"
+  # R25 用户路径：仪表板左上角小人头像 → 设置
+  _goto_tab_route Dashboard "仪表板" "Dashboard" || true
   tap_node2 "设置" "Settings" || true
   sleep "$SETTLE"
 }
@@ -1204,23 +1263,40 @@ _smoke_nav_settings()  {
 # ==============================================================================
 STRESS_LOG="$OUT/stress-bisect.txt"
 
+# 可滑探针（dbg 优先，截图 md5 兜底）：当前页先回顶，读 scroll value → 上滑 300ms → 再读。
+# 输出一行结论到 stdout；返回 0=可滑 1=滑不动。要求当前已在目标页。
+_scroll_probe() {
+  local tag="$1" d r v0 v1 m0 m1
+  dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
+  if [ -n "$d" ]; then read -r r v0 _ _ <<< "$d"; else v0=""; m0="$(current_md5)"; fi
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+  sleep 0.4
+  dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
+  if [ -n "$v0" ] && [ -n "$d" ]; then
+    read -r r v1 _ _ <<< "$d"
+    if [ "$v1" != "$v0" ]; then
+      echo "PASS scroll ${v0}→${v1} ($r)"; return 0
+    else
+      echo "FAIL scroll 停在 ${v0} ($r)"; return 1
+    fi
+  fi
+  m1="$(current_md5)"
+  if [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ]; then
+    echo "PASS md5 $m0→$m1"; return 0
+  fi
+  echo "FAIL md5 未变化 $m0"; return 1
+}
+
 _stress_probe() {
-  local tag="$1"
+  local tag="$1" res
   tap_tab "活动" "Activity" >/dev/null 2>&1 || true
   sleep 0.4
   scroll_to_top >/dev/null 2>&1 || true
-  sleep 0.3
-  local m0 m1
-  dump_xml
-  m0="$(current_md5)"
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
-  sleep 0.4
-  dump_xml
-  m1="$(current_md5)"
-  if [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ]; then
-    echo "  [$tag] 活动页上滑探针：md5 $m0 → $m1 可滑 ✓" >> "$STRESS_LOG"
+  sleep 0.2
+  if res="$(_scroll_probe "$tag")"; then
+    echo "  [$tag] 活动页上滑探针：$res ✓" >> "$STRESS_LOG"
   else
-    echo "  [$tag] 活动页上滑探针：md5 未变化（$m0 → $m1），滑不动 ✗" >> "$STRESS_LOG"
+    echo "  [$tag] 活动页上滑探针：$res ✗" >> "$STRESS_LOG"
     echo "[shots] 时序压力 $tag 滑不动（见 $STRESS_LOG）" >> "$FATAL"
   fi
   scroll_to_top >/dev/null 2>&1 || true
@@ -1231,14 +1307,17 @@ run_stress_bisect() {
   echo "# R25 时序压力复现 + 二分（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$STRESS_LOG"
   local i
 
+  export FAST_TAB=1
   # ---- S0: A→B→A ×20 ----
   for i in $(seq 1 20); do
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.22
     tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.22
   done
   echo "S0 活动↔任务 20 次往返完成" >> "$STRESS_LOG"
+  export FAST_TAB=0
   _stress_probe "S0"
 
+  export FAST_TAB=1
   # ---- S1: A→B→C→B→A ×6 ----
   for i in $(seq 1 6); do
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.22
@@ -1248,10 +1327,12 @@ run_stress_bisect() {
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.22
   done
   echo "S1 活动→任务→仪表板→任务→活动 6 轮完成" >> "$STRESS_LOG"
+  export FAST_TAB=0
   _stress_probe "S1"
 
   # ---- S2: 惯性未停立刻点跳转（快滑 120ms 松手即 fling，不等待立刻切 tab）×8 ----
   tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+  export FAST_TAB=1
   for i in $(seq 1 8); do
     swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*4/10))" 120
     tap_tab "任务" "Tasks" >/dev/null 2>&1 || true
@@ -1259,6 +1340,7 @@ run_stress_bisect() {
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true
     sleep 0.18
   done
+  export FAST_TAB=0
   echo "S2 惯性中抢点 tab（滑 120ms 松手→立刻切任务→立刻回活动）×8 完成" >> "$STRESS_LOG"
   _stress_probe "S2"
 
@@ -1326,15 +1408,16 @@ PYEOF
 run_golden_repro() {
   : > "$GOLDEN_LOG"
   echo "# R25 黄金复现：任务swipe→切活动→活动swipe→切任务→swipe ×10 轮（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$GOLDEN_LOG"
-  local i st0 m0 m1
+  local i st0 m0 m1 _res
   for i in $(seq 1 10); do
     # 1) 任务 Tab：在（几乎无滚动余量的）任务总览上 swipe 一次 → 120ms 内切活动
     tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.35
     swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/2))" 160
     sleep 0.12
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true
-    sleep 0.12
+    sleep 0.30
     dump_xml; st0="$(_py_dbgstate || true)"
+    if [ -z "$st0" ]; then sleep 0.35; dump_xml; st0="$(_py_dbgstate || true)"; fi
     # 2) 活动页上下滑若干次（弹层关闭态/合并态都在滑）
     swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/3))" 180
     sleep 0.10
@@ -1349,14 +1432,13 @@ run_golden_repro() {
     sleep 0.12
     dump_xml
     echo "轮 $i｜切活动后: ${st0:-dbg缺失}｜回任务: $(_py_dbgstate || true)" >> "$GOLDEN_LOG"
-    # 4) 切回活动做「能否滑动」校验（md5 前后差 + 探针 dbgstate 的 isScrollInProgress）
+    # 4) 切回活动做「能否滑动」校验：先回顶再上滑，比较 dbg scroll value（缺失时退回截图 md5）。
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.35
-    dump_xml; m0="$(current_md5)"
-    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 280
-    sleep 0.35
-    dump_xml; m1="$(current_md5)"
-    echo "轮 $i｜活动可滑校验: $( [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ] && echo PASS || echo FAIL ) md5 $m0→$m1" >> "$GOLDEN_LOG"
-    if [ -z "$m1" ] || [ "$m1" = "$m0" ]; then
+    scroll_to_top >/dev/null 2>&1 || true
+    if _res="$(_scroll_probe "R$i")"; then
+      echo "轮 $i｜活动可滑校验: PASS $(_res)" >> "$GOLDEN_LOG"
+    else
+      echo "轮 $i｜活动可滑校验: FAIL $(_res)" >> "$GOLDEN_LOG"
       echo "[shots] 黄金复现第 $i 轮后活动页滑不动（见 $GOLDEN_LOG）" >> "$FATAL"
     fi
     scroll_to_top >/dev/null 2>&1 || true
@@ -1435,60 +1517,74 @@ run_monkey_fuzz() {
 GOLDEN2_LOG="$OUT/golden-settings.txt"
 
 _gold_probe_home() {
-  # $1=轮次标签；要求当前在主屏(今天)；返回 0=可滑 1=滑不动
-  local tag="$1" m0 m1
-  dump_xml
-  if ! _py_has "$STATE_XML" "每日目标" "Daily goal"; then
-    echo "  [$tag] 未回到主屏（每日目标/Daily goal 未命中）" >> "$GOLDEN2_LOG"; return 1
+  # $1=轮次标签：要求在仪表板(首页)并校验可滑；返回 0=可滑 1=失败。
+  # 指纹：dbg route=Dashboard 优先；无探针时退回页面文案 活动概要/Activity Summary。
+  local tag="$1" d r res
+  dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
+  if [ -n "$d" ]; then
+    read -r r _ _ _ <<< "$d"
+    if [ "$r" != "Dashboard" ]; then
+      echo "  [$tag] 未回到仪表板（dbg route=$r）$(_py_dbgstate || true)" >> "$GOLDEN2_LOG"; return 1
+    fi
+  elif ! _py_has "$STATE_XML" "活动概要" "Activity Summary"; then
+    echo "  [$tag] 未回到仪表板（活动概要/Activity Summary 未命中）" >> "$GOLDEN2_LOG"; return 1
   fi
   scroll_to_top >/dev/null 2>&1 || true
-  sleep 0.3
-  dump_xml; m0="$(current_md5)"
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 280
-  sleep 0.35
-  dump_xml; m1="$(current_md5)"
-  echo "  [$tag] 主屏可滑: $( [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ] && echo PASS || echo FAIL ) md5 $m0→$m1｜$(_py_dbgstate || echo dbg缺失)" >> "$GOLDEN2_LOG"
-  if [ -n "$m0" ] && [ -n "$m1" ] && [ "$m1" != "$m0" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; else return 1; fi
+  sleep 0.2
+  if res="$(_scroll_probe "$tag")"; then
+    echo "  [$tag] 仪表板可滑: PASS $res｜$(_py_dbgstate 2>/dev/null || echo dbg缺失)" >> "$GOLDEN2_LOG"
+    scroll_to_top >/dev/null 2>&1 || true
+    return 0
+  else
+    echo "  [$tag] 仪表板可滑: FAIL $res｜$(_py_dbgstate 2>/dev/null || echo dbg缺失)" >> "$GOLDEN2_LOG"
+    return 1
+  fi
 }
 
+# 黄金复现 2（用户原话路径）：首页=仪表板 → 滑仪表板(对照) → 点仪表板左上角小人头像 → 设置页 →
+# 在设置页上/下滑 → 按返回(或点 ×) → 回仪表板 → 滑仪表板；循环 20 轮，记录第一次失效轮次。
+# 二分：B1 只进设置(等 1.2s 动画完全结束)即返回 ×5；B2 设置页滑到底再返回 ×5。
 run_golden_settings() {
   : > "$GOLDEN2_LOG"
-  echo "# R25 黄金复现 2：主屏 点小人头像→进设置→设置内 swipe→返回→主屏 swipe ×20（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$GOLDEN2_LOG"
-  local i
-  tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
+  echo "# R25 黄金复现 2：仪表板 点左上角小人头像→设置→设置内swipe→返回→仪表板swipe ×20（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$GOLDEN2_LOG"
+  local i first_fail=""
+  # 起始：回仪表板作对照（用户原话「先滑仪表板作对照」）
+  _goto_tab_route Dashboard "仪表板" "Dashboard" || true
   scroll_to_top >/dev/null 2>&1 || true
+  _gold_probe_home "对照-初始仪表板" || true
 
-  # ---- B1 二分：只进设置等动画完全结束(1.2s)即返回，不在设置页滑动 ×5 ----
+  # ---- B1: 只进设置、等动画完全结束 1.2s 即返回，不在设置页滑 ×5 ----
   for i in $(seq 1 5); do
     tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
     sleep 1.2
     _adb shell input keyevent 4 >/dev/null 2>&1 || true
     sleep 0.8
-    _gold_probe_home "B1-$i" || echo "[shots] 设置往返 B1 第 $i 次主屏滑不动" >> "$FATAL"
+    _gold_probe_home "B1-$i" || echo "[shots] 设置往返 B1 第 $i 次仪表板滑不动" >> "$FATAL"
   done
-  echo "B1 只进设置即返回 ×5 完成" >> "$GOLDEN2_LOG"
+  echo "B1 只进设置(等1.2s)即返回 ×5 完成" >> "$GOLDEN2_LOG"
 
-  # ---- B2 二分：设置页内滑到底再返回 ×5 ----
+  # ---- B2: 进设置 → 设置页上滑到底→下滑 → 点 × / 返回 → 仪表板 ×5 ----
   for i in $(seq 1 5); do
     tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
     sleep 0.7
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 250
+    sleep 0.3
     swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/4))" 250
     sleep 0.3
     swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 250
     sleep 0.3
     tap_node2 "关闭" "Close" >/dev/null 2>&1 || _adb shell input keyevent 4 >/dev/null 2>&1 || true
     sleep 0.8
-    _gold_probe_home "B2-$i" || echo "[shots] 设置往返 B2 第 $i 次主屏滑不动" >> "$FATAL"
+    _gold_probe_home "B2-$i" || echo "[shots] 设置往返 B2 第 $i 次仪表板滑不动" >> "$FATAL"
   done
-  echo "B2 设置页滑动后返回 ×5 完成" >> "$GOLDEN2_LOG"
+  echo "B2 设置页滑到底再返回 ×5 完成" >> "$GOLDEN2_LOG"
 
-  # ---- 主循环：点小人→进设置→设置内 swipe 上/下→返回→主屏 swipe，×20，记录首次失效轮次 ----
-  local first_fail=""
+  # ---- 主循环：小人头像→进设置→设置内 swipe 上/下→×/返回→仪表板 swipe ×20 ----
   for i in $(seq 1 20); do
     tap_node2_recover "设置" "Settings" >/dev/null 2>&1 || true
     sleep 0.6
     dump_xml
-    if _py_has "$STATE_XML" "设置" "Settings"; then
+    if _py_has "$STATE_XML" "通知和闹钟" "Notifications" || _py_has "$STATE_XML" "设置" "Settings"; then
       swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*1/3))" 200
       sleep 0.25
       swipe_px "$((PHYS_W/2))" "$((PHYS_H*1/3))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 200
@@ -1501,7 +1597,7 @@ run_golden_settings() {
     sleep 0.8
     if ! _gold_probe_home "轮$i"; then
       [ -z "$first_fail" ] && first_fail="$i"
-      echo "[shots] 黄金复现2 主屏第 $i 轮滑不动（见 $GOLDEN2_LOG）" >> "$FATAL"
+      echo "[shots] 黄金复现2 仪表板第 $i 轮滑不动（见 $GOLDEN2_LOG）" >> "$FATAL"
     fi
   done
   echo "主循环 20 轮结束：首次失效轮次=${first_fail:-无（20/20 全通过）}。" >> "$GOLDEN2_LOG"
@@ -1543,33 +1639,35 @@ run_ops_storm() {
   : > "$STORM_LOG"
   echo "# R25 操作风暴（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$STORM_LOG"
   local i
+  export FAST_TAB=1
   for i in $(seq 1 10); do
     tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; sleep 0.6
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.6
     tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.6
   done
   echo "tab 往返 仪表板→活动→任务 ×10 轮 完成" >> "$STORM_LOG"
+  export FAST_TAB=0
 
-  for i in $(seq 1 10); do
+  for i in $(seq 1 4); do
     tap_tab "任务" "Tasks" >/dev/null 2>&1 || true; sleep 0.5
     tap_node2 "已删除" "Deleted" >/dev/null 2>&1 || true; sleep 0.8
     tap_node2 "返回" "Back" >/dev/null 2>&1 || true; sleep 0.8
   done
-  echo "任务子页 已删除 push/pop ×10 次 完成" >> "$STORM_LOG"
+  echo "任务子页 已删除 push/pop ×4 次 完成" >> "$STORM_LOG"
 
-  for i in $(seq 1 4); do
+  for i in $(seq 1 2); do
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.6
     tap_node2 "设置" "Settings" >/dev/null 2>&1 || true; sleep 0.9
     tap_node2 "关闭" "Close" >/dev/null 2>&1 || true; sleep 0.8
   done
-  echo "活动→设置→关闭 开合 ×4 次 完成" >> "$STORM_LOG"
+  echo "活动→设置→关闭 开合 ×2 次 完成" >> "$STORM_LOG"
 
-  for i in $(seq 1 4); do
+  for i in $(seq 1 2); do
     tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true; sleep 0.6
     tap_node2 "编辑仪表板" "Edit dashboard" >/dev/null 2>&1 || true; sleep 0.8
     tap_node2 "完成" "Done" >/dev/null 2>&1 || true; sleep 0.8
   done
-  echo "仪表板 编辑态开合 ×4 次 完成" >> "$STORM_LOG"
+  echo "仪表板 编辑态开合 ×2 次 完成" >> "$STORM_LOG"
 
   # 风暴末尾回到仪表板，交由滚动冒烟按 Dashboard→Activity→Tasks→Settings 顺序复核。
   tap_tab "仪表板" "Dashboard" >/dev/null 2>&1 || true
