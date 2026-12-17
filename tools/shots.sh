@@ -2325,8 +2325,9 @@ for i in range(1, 5):
             o = x * bpp; R, G, B = r[o], r[o+1], r[o+2]
             if R > 215 and 110 < G < 200 and B < 110: orange += 1
             if G > 140 and G > R + 35 and G > B + 20: green += 1
-    res.append((w, h, px(30, 30), px(540, 300), orange, green, md5))
-    lines.append(f"share-export-p{i}: {w}x{h} corner={px(30,30)} centerTop={px(540,300)} orange={orange} green={green} md5={md5}")
+    # 采样点取圆角卡内部右下 (950,950)：导出位图保留 32dp 圆角，四角 (30,30) 为透明像素，不能代表卡面底色。
+    res.append((w, h, px(950, 950), px(540, 300), orange, green, md5))
+    lines.append(f"share-export-p{i}: {w}x{h} cardBg={px(950,950)} centerTop={px(540,300)} orange={orange} green={green} md5={md5}")
     if (w, h) != (1080, 1000): lines.append(f"  FAIL size {w}x{h} != 1080x1000"); ok = False
 if len(md5s) != 4:
     lines.append(f"FAIL exports not distinct: {len(md5s)} unique md5"); ok = False
