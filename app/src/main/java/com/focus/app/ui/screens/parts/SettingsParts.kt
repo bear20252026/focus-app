@@ -72,10 +72,9 @@ private fun SettingsSheet(
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     SheetHead(
                         title = stringResource(title), onClose = onClose, onOk = onClose,
+                        okContent = { Ico.Check(tint = palette.accent) },
                         mod = Modifier.padding(horizontal = 0.dp, vertical = 12.dp),
-                    ) {
-                        Ico.Check(tint = palette.accent)
-                    }
+                    )
                     content()
                 }
             }
