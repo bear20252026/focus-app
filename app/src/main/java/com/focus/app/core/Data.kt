@@ -177,15 +177,9 @@ object Repo {
 
     /** 按分类计数（原型第 541–544 行）；DELETED 计数走回收站列表。 */
     fun count(tasks: List<Task>, kind: TaskKind, deletedCount: Int, today: String): Int =
-        when (kind) {
-            TaskKind.ALL -> tasks.size
-            TaskKind.TODAY -> tasks.count { !it.done && it.due == today }
-            TaskKind.DUE -> tasks.count { !it.done && it.due != null && it.due > today }
-            TaskKind.DONE -> tasks.count { it.done }
-            TaskKind.DELETED -> deletedCount
-        }
+        filter(tasks, kind, today).size.let { if (kind == TaskKind.DELETED) deletedCount else it }
 
-    /** 按分类过滤（原型第 573–577 行）。 */
+    /** 按分类过滤（原型第 573–577 行）；列表与计数同源，禁止页面各算一套。 */
     fun filter(tasks: List<Task>, kind: TaskKind, today: String): List<Task> = when (kind) {
         TaskKind.ALL -> tasks
         TaskKind.TODAY -> tasks.filter { !it.done && it.due == today }
