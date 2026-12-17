@@ -767,7 +767,8 @@ PYEOF
 scroll_to_top() {
   local i d r v
   for i in 1 2 3 4 5 6 7 8; do
-    swipe_px "$((PHYS_W/2))" "$((PHYS_H/4))" "$((PHYS_W/2))" "$((PHYS_H*3/4))" 300
+    # 起手点必须在固定 Header 带（约 500px）以下：从 H/4 起手会落在活动页 WeekStrip 日期圆(clickable)上被吃掉，滚不动。
+    swipe_px "$((PHYS_W/2))" "$((PHYS_H*45/100))" "$((PHYS_W/2))" "$((PHYS_H*85/100))" 300
     sleep 0.35
     dump_xml
     d="$(_py_dbg_parse 2>/dev/null || true)"
@@ -1269,7 +1270,7 @@ _scroll_probe() {
   local tag="$1" d r v0 v1 m0 m1
   dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
   if [ -n "$d" ]; then read -r r v0 _ _ <<< "$d"; else v0=""; m0="$(current_md5)"; fi
-  swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H/4))" 300
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*78/100))" "$((PHYS_W/2))" "$((PHYS_H*36/100))" 300
   sleep 0.4
   dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
   if [ -n "$v0" ] && [ -n "$d" ]; then
@@ -1332,7 +1333,6 @@ run_stress_bisect() {
 
   # ---- S2: 惯性未停立刻点跳转（快滑 120ms 松手即 fling，不等待立刻切 tab）×8 ----
   tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.4
-  export FAST_TAB=1
   for i in $(seq 1 8); do
     swipe_px "$((PHYS_W/2))" "$((PHYS_H*3/4))" "$((PHYS_W/2))" "$((PHYS_H*4/10))" 120
     tap_tab "任务" "Tasks" >/dev/null 2>&1 || true
@@ -1340,7 +1340,6 @@ run_stress_bisect() {
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true
     sleep 0.18
   done
-  export FAST_TAB=0
   echo "S2 惯性中抢点 tab（滑 120ms 松手→立刻切任务→立刻回活动）×8 完成" >> "$STRESS_LOG"
   _stress_probe "S2"
 
@@ -1436,9 +1435,9 @@ run_golden_repro() {
     tap_tab "活动" "Activity" >/dev/null 2>&1 || true; sleep 0.35
     scroll_to_top >/dev/null 2>&1 || true
     if _res="$(_scroll_probe "R$i")"; then
-      echo "轮 $i｜活动可滑校验: PASS $(_res)" >> "$GOLDEN_LOG"
+      echo "轮 $i｜活动可滑校验: PASS $_res" >> "$GOLDEN_LOG"
     else
-      echo "轮 $i｜活动可滑校验: FAIL $(_res)" >> "$GOLDEN_LOG"
+      echo "轮 $i｜活动可滑校验: FAIL $_res" >> "$GOLDEN_LOG"
       echo "[shots] 黄金复现第 $i 轮后活动页滑不动（见 $GOLDEN_LOG）" >> "$FATAL"
     fi
     scroll_to_top >/dev/null 2>&1 || true
