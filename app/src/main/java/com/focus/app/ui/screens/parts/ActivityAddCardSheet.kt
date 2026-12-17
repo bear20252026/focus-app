@@ -48,8 +48,6 @@ import com.focus.app.ui.shell.UiBridge
  * - 下滑 / × / 返回只关 Sheet，留在编辑态；点活动页蓝色 ✓ 才退出编辑态恢复四钮胶囊。
  */
 
-private val AddSheetBg = Color(0xFFF3F4F6)
-private val PreviewTagBg = Color(0xFFFFE7D1)
 private val PreviewTagFg = Color(0xFFE07A2E)
 
 @Composable
@@ -60,7 +58,7 @@ internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () ->
                 .fillMaxWidth()
                 .heightIn(max = 700.dp)
                 .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
-                .background(AddSheetBg)
+                .background(Tok.addSheetBg)
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 26.dp),
         ) {
@@ -84,7 +82,7 @@ internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () ->
             }
             Box(
                 Modifier.padding(start = 18.dp, top = 2.dp).padding(bottom = 12.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(PreviewTagBg)
+                    .clip(RoundedCornerShape(999.dp)).background(Tok.previewTagBg)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(stringResource(R.string.act_preview), fontSize = 13.sp, fontWeight = Tok.w600, color = PreviewTagFg)

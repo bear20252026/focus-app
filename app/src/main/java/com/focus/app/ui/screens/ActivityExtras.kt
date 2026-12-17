@@ -51,9 +51,6 @@ import com.focus.app.ui.common.a11y
  *  - 年度概览：`st.push(Route.YearOverview)`。
  */
 
-/** 分享 Sheet 玻璃背板的轻蓝白罩（一次性材质色，§3.2b）。 */
-private val ShareSheetTint = Color(0xFFF4F8FF)
-
 /** 弹层骨架：B3 跟手下拉 + fling/位移关闭 + spring 回弹 + 下层微缩；遮罩点按关闭。
  *  R27：分享 Sheet 传入 minHeight（页顶约屏高 35–36%）与 glow（顶部白底柔和蓝/暖光晕）。 */
 @Composable
@@ -79,7 +76,7 @@ internal fun SheetScaffold(
                     mod = Modifier.fillMaxWidth().heightIn(min = minHeight),
                     shape = shape,
                     role = GlassRole.Bar,
-                    tint = ShareSheetTint,
+                    tint = Tok.shareSheetTint,
                     base = Color.Transparent,
                 ) {
                     if (glow) {
