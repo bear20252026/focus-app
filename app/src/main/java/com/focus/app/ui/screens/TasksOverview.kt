@@ -44,6 +44,30 @@ import com.focus.app.ui.common.a11y
 /** 统计卡按压：scale .972 + brightness .96（§4 statcard）。 */
 private const val StatCardPress = 0.972f
 
+/**
+ * R27 任务总览比例锁定（对照设计稿 1170×2532 @3x）：
+ * 2×2 卡高 88dp / 卡间距 14dp（更小更透气）、数字 26sp / 标签 15sp / 图标 24dp；
+ * 已删除条高 42dp、左右贴设计稿 16dp（不再被 80dp 右侧让位截短）；
+ * FAB 直径 62dp（修复 GlassSurface wrap-content 只画出 28dp 小圆的问题）并与搜索圆钮同轴。
+ */
+object TaskOverviewMetrics {
+    const val CARD_HEIGHT_DP = 88f
+    const val CARD_GAP_DP = 14f
+    const val CARD_RADIUS_DP = 22f
+    const val CARD_PAD_H_DP = 14f
+    const val CARD_PAD_V_DP = 11f
+    const val CARD_ICON_DP = 24f
+    const val CARD_NUM_SP = 26f
+    const val CARD_LABEL_SP = 15f
+    const val DELETED_HEIGHT_DP = 42f
+    const val DELETED_SIDE_MARGIN_DP = 16f
+    const val DELETED_TOP_GAP_DP = 40f
+    const val DELETED_ICON_DP = 22f
+    const val FAB_SIZE_DP = 62f
+    const val FAB_ICON_DP = 30f
+    const val FAB_END_DP = 22f
+}
+
 /** 任务总览：顶栏人像钮、2×2 统计卡、已删除入口；FAB 由外壳浮层统一挂载。 */
 @Composable
 internal fun TasksOverviewScreen(
@@ -76,11 +100,11 @@ internal fun TasksOverviewScreen(
                 // 标题与卡片纵向间距取整：上 8dp、下 20dp（旧稿 7.6 / 19.9 已归一为整数）。
                 modifier = Modifier.offset(x = (-3).dp).padding(start = 0.dp, top = 8.dp, bottom = 20.dp),
             )
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp)) {
                 StatCard(
                     count = st.count(TaskKind.TODAY),
                     bg = cardBrush(Tok.cardTodayTop, Tok.cardTodayBottom),
-                    icon = { Ico.Star(size = 27.dp, tint = Color.White) },
+                    icon = { Ico.Star(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_today),
                     onClick = { st.push(Route.TaskList(TaskKind.TODAY)) },
                     mod = Modifier.weight(1f),
@@ -88,21 +112,21 @@ internal fun TasksOverviewScreen(
                 StatCard(
                     count = st.count(TaskKind.DUE),
                     bg = cardBrush(Tok.cardDueTop, Tok.cardDueBottom),
-                    icon = { Ico.CalDots(size = 27.dp, tint = Color.White) },
+                    icon = { Ico.CalDots(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_due),
                     onClick = { st.push(Route.TaskList(TaskKind.DUE)) },
                     mod = Modifier.weight(1f),
                 )
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(top = TaskOverviewMetrics.CARD_GAP_DP.dp),
+                Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp),
             ) {
                 StatCard(
                     count = st.count(TaskKind.ALL),
                     bg = cardBrush(Tok.cardAllTop, Tok.cardAllBottom),
                     // 四卡图标统一 27dp（26–28 区间），锚点左上；与底部标签垂直间距 ≥ 4dp，不压字。
-                    icon = { Ico.Tray(size = 27.dp, tint = Color.White) },
+                    icon = { Ico.Tray(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
                     label = stringResource(R.string.tasks_card_all),
                     onClick = { st.push(Route.TaskList(TaskKind.ALL)) },
                     mod = Modifier.weight(1f),
@@ -110,7 +134,7 @@ internal fun TasksOverviewScreen(
                 StatCard(
                     count = st.count(TaskKind.DONE),
                     bg = cardBrush(Tok.cardDoneTop, Tok.cardDoneBottom),
-                    icon = { Ico.CheckCircle(size = 27.dp) },
+                    icon = { Ico.CheckCircle(size = TaskOverviewMetrics.CARD_ICON_DP.dp) },
                     label = stringResource(R.string.tasks_card_done),
                     onClick = { st.push(Route.TaskList(TaskKind.DONE)) },
                     mod = Modifier.weight(1f),
@@ -118,29 +142,30 @@ internal fun TasksOverviewScreen(
             }
             DeletedRow(
                 onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 49.dp),
+                modifier = Modifier.padding(top = TaskOverviewMetrics.DELETED_TOP_GAP_DP.dp),
             )
     }
 }
 
-/** 已删除入口：整行白色圆角卡（高 52dp，圆角 24）。 */
+/** 已删除入口（R27）：整行白色胶囊条，高 42dp、左右贴屏幕 16dp（父列 20dp 内边距 + 外扩 4dp），
+ *  更矮更长；垃圾桶图标 22dp，右侧箭头紧贴条内 18dp（不再为 FAB 让位 80dp——FAB 在条下方远端）。 */
 @Composable
 private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val rowH = TaskOverviewMetrics.DELETED_HEIGHT_DP.dp
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .padding(horizontal = 0.dp)
+            .height(rowH)
+            .clip(RoundedCornerShape(21.dp))
             .background(Tok.card)
             .a11y(R.string.tasks_trash_desc)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
-            // 右侧为 FAB（62dp 直径、右缘留 16dp）让位：箭头右缘需落在 FAB 左缘之外，
-            // 端内边距取 62 + 16 + 2 = 80dp（2dp 呼吸缝），箭头完整露出，不去箭头。
-            .padding(start = 16.dp, end = 80.dp),
+            .padding(start = 16.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Ico.TrashFill(size = 26.dp)
+        Ico.TrashFill(size = TaskOverviewMetrics.DELETED_ICON_DP.dp)
         Text(
             stringResource(R.string.tasks_deleted),
             Modifier.weight(1f),
@@ -148,7 +173,7 @@ private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             fontWeight = Tok.w600,
             color = Tok.ink,
         )
-        Chevron()
+        Chevron(size = 15.dp)
     }
 }
 
@@ -176,32 +201,35 @@ private fun StatCard(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        mod.height(98.dp)
+        mod.height(TaskOverviewMetrics.CARD_HEIGHT_DP.dp)
             .graphicsLayer {
                 val s = if (pressed) StatCardPress else 1f
                 scaleX = s
                 scaleY = s
             }
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(TaskOverviewMetrics.CARD_RADIUS_DP.dp))
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 13.dp),
+            .padding(
+                horizontal = TaskOverviewMetrics.CARD_PAD_H_DP.dp,
+                vertical = TaskOverviewMetrics.CARD_PAD_V_DP.dp,
+            ),
     ) {
-        Box(Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 6.dp)) {
+        Box(Modifier.align(Alignment.TopStart).padding(start = 2.dp, top = 3.dp)) {
             icon()
         }
         Text(
             count.toString(),
-            Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 8.dp),
-            fontSize = 30.sp,
+            Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 4.dp),
+            fontSize = TaskOverviewMetrics.CARD_NUM_SP.sp,
             fontWeight = FontWeight(700),
             letterSpacing = Type.spacing(LsRole.StatNum),
             color = Color.White,
         )
         Text(
             label,
-            Modifier.align(Alignment.BottomStart).padding(start = 2.dp, bottom = 16.dp),
-            fontSize = 17.sp,
+            Modifier.align(Alignment.BottomStart).padding(start = 2.dp, bottom = 10.dp),
+            fontSize = TaskOverviewMetrics.CARD_LABEL_SP.sp,
             fontWeight = Tok.w500,
             color = Color.White.copy(alpha = 0.95f),
         )

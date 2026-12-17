@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,10 +28,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,7 +126,8 @@ internal fun TaskListScreen(
  */
 @Composable
 internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
-    PopOverlay(
+    // R27：排序浮层改为右上白色下拉菜单卡，无页面压暗遮罩（透明触点层只负责点外关闭）。
+    SortMenuOverlay(
         visible = bridge.showSort.value,
         onDismiss = { bridge.showSort.value = false },
     ) {
@@ -178,14 +183,58 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
     }
 }
 
-/** 排序菜单内容：选项按 kind 取，当前项右侧勾选，色 Tok.ink；外壳由 [PopOverlay] 提供。 */
+/** R27 排序下拉菜单比例（对照设计稿 1170×2532：宽约 230–249dp、3 行×48dp、圆角 28dp）。 */
+internal object TaskSortMetrics {
+    const val WIDTH_DP = 232f
+    const val RADIUS_DP = 28f
+    const val ROW_HEIGHT_DP = 48f
+    const val PANEL_PAD_V_DP = 6f
+    const val ROW_PAD_H_DP = 18f
+    const val CHECK_DP = 18f
+    const val ANCHOR_TOP_DP = 6f
+}
+
+/** 排序菜单内容：选项按 kind 取，选中项左侧 ✓；必须置于 Column 中（R27 修复原 BoxScope 叠行）。 */
 @Composable
 internal fun SortSheet(st: AppState, kind: TaskKind, onPick: () -> Unit = {}) {
     val current = st.sortFor(kind)
-    cfg(kind).modes.forEach { mode ->
-        SortItem(stringResource(sortLabel(mode)), mode == current) {
-            st.setSort(kind, mode); onPick()
+    Column(Modifier.fillMaxWidth()) {
+        cfg(kind).modes.forEach { mode ->
+            SortItem(stringResource(sortLabel(mode)), mode == current) {
+                st.setSort(kind, mode); onPick()
+            }
         }
+    }
+}
+
+/**
+ * R27 排序下拉菜单专属浮层：
+ * - 透明 scrim（不压暗页面），只拦截外部点按用于关闭；底层页面保持正常亮度；
+ * - 面板锚定右上、右缘与顶栏圆钮 / 标题卡片网格同 padding（Tok.screenPadH）；
+ * - 白底圆角卡 + 轻投影，高度随选项数自适应（3 项 156dp / 全部 4 项 204dp）。
+ */
+@Composable
+internal fun SortMenuOverlay(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    BubbleOverlay(
+        visible = visible,
+        onDismiss = onDismiss,
+        anchor = Alignment.TopEnd,
+        scrim = Color.Transparent,
+    ) {
+        val shape = RoundedCornerShape(TaskSortMetrics.RADIUS_DP.dp)
+        val sortMenuDescLabel = stringResource(R.string.tasks_sort_menu_desc)
+        Column(
+            Modifier
+                .statusBarsPadding()
+                .padding(top = TaskSortMetrics.ANCHOR_TOP_DP.dp, end = Tok.screenPadH)
+                .width(TaskSortMetrics.WIDTH_DP.dp)
+                .shadow(elevation = 12.dp, shape = shape, clip = false)
+                .clip(shape)
+                .background(Tok.card)
+                .border(1.dp, Tok.hair, shape)
+                .padding(vertical = TaskSortMetrics.PANEL_PAD_V_DP.dp)
+                .semantics { contentDescription = sortMenuDescLabel },
+        ) { content() }
     }
 }
 
@@ -211,16 +260,19 @@ private fun SortItem(label: String, checked: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Row(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().height(TaskSortMetrics.ROW_HEIGHT_DP.dp).padding(horizontal = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(if (pressed) Tok.chipBg else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick).padding(horizontal = 12.dp),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = (TaskSortMetrics.ROW_PAD_H_DP - 6f).dp)
+            .semantics { selected = checked },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (checked) Ico.Check(size = 18.dp, tint = Tok.ink)
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            if (checked) Ico.Check(size = TaskSortMetrics.CHECK_DP.dp, tint = Tok.ink)
         }
-        Text(label, Modifier.padding(start = 8.dp).weight(1f), fontSize = Tok.body,
-            fontWeight = Tok.w600, color = Tok.ink)
+        Text(label, Modifier.padding(start = 8.dp).weight(1f), fontSize = 16.5.sp,
+            fontWeight = FontWeight.Medium, color = Tok.ink, maxLines = 1)
     }
 }
 

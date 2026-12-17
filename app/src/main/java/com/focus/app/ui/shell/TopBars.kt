@@ -114,13 +114,14 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
             CircleBtn(onClick = { st.pop() }, size = 44.dp) { Ico.X(tint = Tok.ink) }
         }
         // 任务总览：设置钮随 R18 模式提升到浮层（吸顶态由 StickyTopBar 接管，二者按同一阈值互斥）。
+        // R27：设置入口（小人头像）在仪表板 / 任务 / 活动三个主 Tab 统一左上角白圆钮、同坐标同尺寸。
         Route.Tasks -> if (!compact) {
             Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.size(Tok.btnSize))
                 CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc),
-                ) { Ico.User() }
+                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
+                Spacer(Modifier.size(Tok.btnSize))
             }
         }
         // 添加活动：关闭钮 / 标题 / 保存钮提升到浮层（R21-C），采样外壳录制层，不再需要屏内录制层。
@@ -226,6 +227,10 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 Route.Dashboard -> CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings),
+                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
+                Route.Tasks -> CircleBtn(
+                    onClick = { st.push(Route.Settings) },
+                    mod = Modifier.a11y(R.string.tasks_settings_desc),
                 ) { Ico.User(tint = Tok.ink) }
                 is Route.TaskList -> CircleBtn(
                     onClick = { st.pop() },
@@ -252,10 +257,7 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 // Dashboard 页内右上钮是「编辑仪表板」切换（页内自有状态）；吸顶态不再复刻，
                 // 且不保留「网格跳设置」这一误导入口，右侧留空。
                 Route.Dashboard -> Spacer(Modifier.size(Tok.btnSize))
-                Route.Tasks -> CircleBtn(
-                    onClick = { st.push(Route.Settings) },
-                    mod = Modifier.a11y(R.string.tasks_settings_desc),
-                ) { Ico.User(tint = Tok.ink) }
+                Route.Tasks -> Spacer(Modifier.size(Tok.btnSize))
                 is Route.TaskList -> {
                     val cfg = stickyBarConfig(route.kind)
                     when {

@@ -331,10 +331,8 @@ internal fun SheetHead(
 
 /**
  * 全局唯一的悬浮新建按钮（FAB）。**任何屏幕都不许再自己画一个**。
- * 量自设计稿（390×844 @3x，px/3）：直径 62dp、圆心距右边 16dp、底边距胶囊顶 16dp，
- * accent 实心 + accent 投影 `0 10px 24px accent-shadow`，按压 0.95。
- * 位置由调用方给（原型 `.fab{right:22;bottom:190}` 是相对 .screen 的绝对值，不同屏幕不同），
- * 因此这里只管外观与按压，不含定位。
+ * R27：62dp 实心蓝圆（去除 GlassSurface wrap-content 只量到 28dp 图标导致 FAB 变小的问题），
+ * 白色加号 30dp、accent 柔光投影 + 1dp 白色细高光边，按压 0.95；与搜索圆钮同轴对齐。
  */
 @Composable
 internal fun FocusFab(
@@ -353,11 +351,13 @@ internal fun FocusFab(
             .scale(scale)
             .shadow(
                 elevation = 10.dp,
-                shape = RoundedCornerShape(999.dp),
+                shape = CircleShape,
                 ambientColor = pal.accentShadow,
                 spotColor = pal.accentShadow,
             )
             .clip(CircleShape)
+            .background(Tok.fabBlue)
+            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 fabHaptics.click()
@@ -365,13 +365,6 @@ internal fun FocusFab(
             }),
         contentAlignment = Alignment.Center,
     ) {
-        GlassSurface(
-            shape = RoundedCornerShape(999.dp),
-            role = GlassRole.SmallButton,
-            base = Tok.fabBlue,
-            state = if (pressed) GlassState.Pressed else GlassState.Selected,
-        ) {
-            Ico.Plus(size = 28.dp, tint = Color.White)
-        }
+        Ico.Plus(size = 30.dp, tint = Color.White)
     }
 }

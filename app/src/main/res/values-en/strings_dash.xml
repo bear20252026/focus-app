@@ -32,7 +32,8 @@
 
     <!-- Timeline record duration -->
     <string name="dash_duration_ms">%1$d min %2$d s</string>
-    <string name="dash_pill_range">%1$s – %2$s</string>
+    <string name="dash_duration_m">%1$d min</string>
+    <string name="dash_pill_range">%1$s–%2$s</string>
     <string name="dash_pill_label">%1$s (%2$s)</string>
     <plurals name="dash_plural_second">
         <item quantity="one">%1$d s</item>

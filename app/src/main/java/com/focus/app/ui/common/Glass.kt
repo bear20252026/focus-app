@@ -2,6 +2,7 @@ package com.focus.app.ui.common
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +19,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -268,56 +271,66 @@ internal fun GlassSurface(
 // ---------- 底栏选中片 ----------
 
 /**
- * 底栏液态选中片。
+ * 底栏液态选中片（R27：水滴水光版）。
  *
- * 液态过渡由外部给 [morph]（0=在旧 tab，1=落在新 tab）：
- * - 位置在旧 / 新槽位间按 [Motion.morph] 插值；
- * - 宽度随速度在行程中段短暂拉伸，落定前轻微回弹；
- * - **禁止淡入淡出跨位**：整段位移由同一条 420ms cubic-bezier 驱动。
+ * - 位移 / 拉伸由 [morph] lambda 在 graphicsLayer 里读取（只触发绘制阶段，不重组调用方），
+ *   旧槽位静态落位后，translationX 按 (selected-from)*slotW*eased 滑动，scaleX/scaleY 走 [TabJelly]；
+ * - [pulse] lambda 读取切换瞬间 1→0 的水光脉冲，白色 overlay alpha = [TabJelly.pulseAlpha]；
+ *   常态是灰白半透明药丸 + 1dp 白高光边，底栏底板不随切换变透明；
+ * - 只有容器宽度变化时才重组（onGloballyPositioned），动画帧不重组整条底栏。
  *
  * @param count tab 总数；[selected] 当前槽位；[from] 过渡起点槽位（静止时与 selected 相同）。
- * @param morph 0..1 过渡进度，生产由 animateFloatAsState 驱动，测试可给固定值出帧。
+ * @param morph 0..1 过渡进度（读 lamba 值，勿在组合期直接读 Animatable.value）。
+ * @param pulse 0..1 水光强度（1=刚切换峰值，0=常态）。
  */
 @Composable
 internal fun GlassTabIndicator(
     count: Int,
     selected: Int,
-    morph: Float,
+    morph: () -> Float,
     from: Int = selected,
     mod: Modifier = Modifier,
-    intensity: GlassIntensity = GlassIntensity.Heavy,
+    pulse: () -> Float = { 0f },
 ) {
     val density = LocalDensity.current
     var containerW by remember { mutableStateOf(0) }
 
     val slotW = if (containerW > 0) containerW.toFloat() / count else 0f
     val padFrac = 0.07f
-    val eased = Motion.morph.transform(morph.coerceIn(0f, 1f))
-
     val xFrom = from * slotW + slotW * padFrac
-    val xTo = selected * slotW + slotW * padFrac
-    val x = lerp(xFrom, xTo, eased)
     val baseW = slotW * (1f - padFrac * 2f)
-
-    // 速度代理：行程中段拉伸（sin π·morph），峰值 ×1.14（液态拉伸带 1.08~1.15）；末端回落并轻微回弹。
-    val stretch = sin(PI * morph.coerceIn(0f, 1f)).toFloat() * 0.14f
-    val rebound = if (morph > 0.86f) {
-        -0.05f * sin(PI * (morph - 0.86f) / 0.14f).toFloat()
-    } else 0f
-    val widthFactor = 1f + stretch + rebound
+    val shape = RoundedCornerShape(999.dp)
+    val restColor = Color(TabJelly.INDICATOR_REST_ARGB)
 
     Box(mod.onGloballyPositioned { containerW = it.size.width }) {
         if (containerW > 0) {
-            val pillW = baseW * widthFactor
-            GlassSurface(
-                mod = Modifier
-                    .offset { IntOffset(x.roundToInt(), 0) }
-                    .width(with(density) { pillW.toDp() })
-                    .fillMaxHeight(),
-                shape = RoundedCornerShape(999.dp),
-                role = GlassRole.TabIndicator,
-                state = GlassState.Selected,
-            ) {}
+            Box(
+                Modifier
+                    .offset { IntOffset(xFrom.roundToInt(), 0) }
+                    .width(with(density) { baseW.toDp() })
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        val m = morph().coerceIn(0f, 1f)
+                        val eased = Motion.morph.transform(m)
+                        // 槽位间滑动 + 果冻拉伸/压缩（中心为轴，左右对称撑开再回弹）。
+                        translationX = (selected - from) * slotW * eased
+                        scaleX = TabJelly.scaleX(m)
+                        scaleY = TabJelly.scaleY(m)
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+                    .clip(shape)
+                    .background(restColor)
+                    .border(1.dp, Color.White.copy(alpha = 0.78f), shape),
+            ) {
+                // 水光脉冲：切换瞬间白色 overlay 快速提亮，~360ms 回落；只改 alpha，无重组。
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = TabJelly.pulseAlpha(pulse()) }
+                        .clip(shape)
+                        .background(Color.White),
+                )
+            }
         }
     }
 }

@@ -216,8 +216,10 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
             // R25 顶部收紧（按设计稿 1170×2532 比例实测）：顶栏上留白 46→14dp、标题上下 8→4/2dp、
             // 日期条垂直留白 10→4dp / 圆 38→34dp / 字-圆间距 7→4dp、底部羽化 24→12dp；
             // 整带高度较改版前缩短 ≈80dp，首屏按设计稿露出「每日目标 / 活动概要」卡片主体。
+            // R27：顶栏上留白 14→12dp，与仪表板/任务 TopActionsOverlay 的 topActionInset 对齐，
+            // 三个主 Tab 的设置头像圆钮同坐标同尺寸（左上角白圆钮 46dp）。
             Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
-                .padding(top = 14.dp)) {
+                .padding(top = 12.dp)) {
                 ActivityTopBar(st, bridge)
                 Text(stringResource(R.string.act_title), fontSize = Tok.h1, fontWeight = Tok.w800,
                     color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
@@ -239,7 +241,7 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(onClick = { st.push(Route.Settings) },
                 mod = Modifier.a11y(R.string.act_desc_settings)) {
-                Ico.User(tint = Tok.ink)
+                Ico.User(size = 24.dp, tint = Tok.ink)
             }
             // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
             GlassSurface(

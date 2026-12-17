@@ -176,10 +176,11 @@ internal fun NavCircleBtn(
                 .border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) { content() }
         } else {
             // 搜索圆钮（62dp 小圆钮档）：SmallButton 档玻璃 + 白底。
+            // R27：乳白玻璃（白色 95% 底 + SmallButton 档 1dp 高光边），与导航 pill 同一材质语言。
             GlassSurface(
                 shape = RoundedCornerShape(999.dp),
                 role = GlassRole.SmallButton,
-                base = Color.Transparent,
+                base = Color(com.focus.app.ui.common.TabJelly.MILK_BASE_ARGB),
                 state = if (pressed) GlassState.Pressed else GlassState.Idle,
             ) { content() }
         }

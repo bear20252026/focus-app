@@ -1965,6 +1965,221 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
+# 顶栏「设置」头像圆钮 bounds（仪表板/任务/活动三主 Tab 应同坐标同尺寸）。
+_r27_avatar_bounds() {
+  dump_xml
+  python3 - "$STATE_XML" "$PHYS_H" <<'PYEOF'
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+H = int(sys.argv[2])
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    d = re.search(r'content-desc="([^"]*)"', tag)
+    desc = html.unescape(d.group(1)) if d else ""
+    if desc in ("设置", "Settings"):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            x1,y1,x2,y2 = map(int, b.groups())
+            if y1 < H * 0.25:
+                print(x1, y1, x2, y2); sys.exit(0)
+sys.exit(1)
+PYEOF
+}
+
+# 任务总览比例断言：头像左上 18dp 起、FAB 62dp 右距 22dp、已删除条高 42dp 且近全宽。
+_r27_tasks_check() {
+  dump_xml
+  python3 - "$STATE_XML" "$PHYS_W" "$PHYS_H" "$DENSITY" <<'PYEOF' >> "$R27_LOG"
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+W, H, dens = int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
+scale = dens / 160.0
+nodes = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    def g(a):
+        mm = re.search(a + r'="([^"]*)"', tag)
+        return html.unescape(mm.group(1)) if mm else ""
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b:
+        nodes.append((g('text'), g('content-desc'), tuple(map(int, b.groups()))))
+ok = True
+def chk(name, cond, detail):
+    global ok
+    print(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
+    if not cond: ok = False
+av = next((n for n in nodes if n[1] in ("设置", "Settings") and n[2][1] < H*0.25), None)
+if av:
+    x1,y1,x2,y2 = av[2]
+    left_dp = x1/scale
+    size_dp = (x2-x1)/scale
+    chk("tasks-avatar-top-left", 14 <= left_dp <= 22 and 44 <= size_dp <= 48, f"left={round(left_dp,1)}dp size={round(size_dp,1)}dp bounds={av[2]}")
+else:
+    chk("tasks-avatar-top-left", False, "avatar missing")
+fab = next((n for n in nodes if n[1] in ("新建任务", "New task")), None)
+if fab:
+    x1,y1,x2,y2 = fab[2]
+    w_dp = (x2-x1)/scale; h_dp=(y2-y1)/scale; right_dp=(W-x2)/scale
+    chk("tasks-fab-62dp-right-aligned", 58 <= w_dp <= 66 and 58 <= h_dp <= 66 and 18 <= right_dp <= 26,
+        f"size={round(w_dp,1)}x{round(h_dp,1)}dp right={round(right_dp,1)}dp bounds={fab[2]}")
+else:
+    chk("tasks-fab-62dp-right-aligned", False, "fab missing")
+tr = next((n for n in nodes if n[1] in ("删除", "Delete") and n[2][1] > H*0.3), None)
+if tr:
+    x1,y1,x2,y2 = tr[2]
+    h_dp=(y2-y1)/scale; w_dp=(x2-x1)/scale; left_dp=x1/scale
+    chk("deleted-row-short-and-long", 36 <= h_dp <= 46 and w_dp >= (W/scale - 46),
+        f"h={round(h_dp,1)}dp w={round(w_dp,1)}dp left={round(left_dp,1)}dp")
+else:
+    chk("deleted-row-short-and-long", False, "deleted row missing")
+labels = [n[0] for n in nodes if n[0] in ("今日","即将到期","全部","已完成","Today","Due soon","All","Done")]
+chk("cards-four-labels", len(set(labels)) >= 4, f"labels={sorted(set(labels))}")
+print(f"task-overview-check: {'PASS' if ok else 'FAIL'}")
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
+# R27 任务子页 FAB bounds（desc=新建任务/New task）。
+_r27_fab_bounds() {
+  dump_xml
+  python3 - "$STATE_XML" <<'PYEOF'
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    d = re.search(r'content-desc="([^"]*)"', tag)
+    desc = html.unescape(d.group(1)) if d else ""
+    if desc in ("新建任务", "New task"):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            print(" ".join(b.groups())); sys.exit(0)
+sys.exit(1)
+PYEOF
+}
+
+# R27 花朵 FAB 展开态断言：× 原位（与 FAB 同 bounds）、三枚白圆按设计稿偏移/gap 绽放、不压底栏。
+_r27_fab_expanded_check() {
+  local ref="${1:-}"
+  dump_xml
+  python3 - "$STATE_XML" "$PHYS_W" "$PHYS_H" "$DENSITY" "$R27_LOG" "$ref" <<'PYEOF'
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+W, H, dens, logp, ref = int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6]
+scale = dens / 160.0
+nodes=[]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0)
+    def g(a):
+        mm=re.search(a+r'="([^"]*)"', tag)
+        return html.unescape(mm.group(1)) if mm else ""
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b: nodes.append((g('text'), g('content-desc'), tuple(map(int,b.groups()))))
+out=[]; ok=True
+def chk(name, cond, detail):
+    global ok
+    out.append(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
+    if not cond: ok=False
+toggle = next((n for n in nodes if n[1] in ("收起新建菜单","Close create menu")), None)
+if toggle:
+    tb = toggle[2]
+    same = (ref.strip() == " ".join(map(str, tb))) if ref else True
+    chk("toggle-x-at-fab-position", same, f"x={tb} fab_ref={ref}")
+    cx=(tb[0]+tb[2])/2; cy=(tb[1]+tb[3])/2
+else:
+    chk("toggle-x-at-fab-position", False, "toggle x missing"); cx=cy=None
+expect = {
+    "今日任务": (-120, 0), "Today tasks": (-120, 0),
+    "即将到期任务": (-86, -72), "Due tasks": (-86, -72),
+    "全部任务": (0, -124), "All tasks": (0, -124),
+}
+seen={}
+for n in nodes:
+    if n[1] in expect:
+        x1,y1,x2,y2=n[2]
+        sz=((x2-x1)/scale, (y2-y1)/scale)
+        dx=((x1+x2)/2-cx)/scale if cx is not None else 0
+        dy=((y1+y2)/2-cy)/scale if cy is not None else 0
+        seen[n[1]]= (sz,dx,dy,n[2],y2)
+chk("three-white-items-visible", len(seen) >= 3, f"seen={list(seen.keys())}")
+for key,(ex,ey) in expect.items():
+    if key in seen:
+        sz,dx,dy,b,y2 = seen[key]
+        chk(f"item-{key}-geo", 50 <= sz[0] <= 58 and 50 <= sz[1] <= 58 and abs(dx-ex) <= 8 and abs(dy-ey) <= 8,
+            f"size={round(sz[0],1)}x{round(sz[1],1)}dp d=({round(dx,1)},{round(dy,1)}) exp=({ex},{ey})")
+# 不压底栏：三枚圆底缘都不超过原位 FAB 底缘（FAB 已悬在计时胶囊上方 16dp）
+if cx is not None:
+    fab_bottom = int(ref.strip().split()[3]) if ref and len(ref.strip().split())==4 else None
+    if fab_bottom:
+        chk("items-above-capsule", all(v[4] <= fab_bottom + 2 for v in seen.values()),
+            f"max_bottom={max(v[4] for v in seen.values()) if seen else None} fab_bottom={fab_bottom}")
+with open(logp,"a",encoding="utf-8") as f: f.write("\n".join(out)+"\n")
+print("\n".join(out))
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
+# R27 排序下拉菜单断言：白卡尺寸/右对齐、三行不重叠、不压标题、FAB 仍在原坐标；
+# 参数：$1=open|selected  $2=期望选中项（中文） $3=期望选中项（英文）
+_r27_sort_check() {
+  local mode="$1" sel_zh="${2:-}" sel_en="${3:-}"
+  dump_xml
+  python3 - "$STATE_XML" "$PHYS_W" "$PHYS_H" "$DENSITY" "$R27_LOG" "$mode" "$sel_zh" "$sel_en" <<'PYEOF'
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+W, H, dens, logp, mode, sel_zh, sel_en = int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6], sys.argv[7], sys.argv[8]
+scale = dens / 160.0
+nodes=[]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0)
+    def g(a):
+        mm=re.search(a+r'="([^"]*)"', tag)
+        return html.unescape(mm.group(1)) if mm else ""
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b: nodes.append((g('text'), g('content-desc'), g('selected'), tuple(map(int,b.groups()))))
+out=[]; ok=True
+def chk(name, cond, detail):
+    global ok
+    out.append(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
+    if not cond: ok=False
+if mode == "open":
+    menu = next((n for n in nodes if n[1] in ("排序菜单","Sort menu")), None)
+    if menu:
+        x1,y1,x2,y2 = menu[2]
+        wdp=(x2-x1)/scale; hdp=(y2-y1)/scale; right=(W-x2)/scale; top=y1/scale
+        chk("sort-menu-card-size", 224 <= wdp <= 240 and 148 <= hdp <= 166, f"w={round(wdp,1)}dp h={round(hdp,1)}dp")
+        chk("sort-menu-right-aligned", 15 <= right <= 21, f"right={round(right,1)}dp")
+        chk("sort-menu-top-below-status", 20 <= top <= 55, f"top={round(top,1)}dp")
+        labels = ["最早任务优先","最近任务优先","名称","Earliest first","Latest first","Name"]
+        lns = []
+        for n in nodes:
+            if n[0] in labels:
+                lns.append(n)
+        tops = sorted(set(round((n[2][1]+n[2][3])/2/scale) for n in lns))
+        chk("sort-labels-no-overlap", len(lns) >= 3 and all(36 <= (b-a) <= 60 for a,b in zip(tops,tops[1:])),
+            f"labels={[(n[0], round((n[2][1]+n[2][3])/2/scale,1)) for n in lns]}")
+        title = next((n for n in nodes if n[0] in ("今日","Today") and n[2][1] < H*0.35 and n[2][1] > 0), None)
+        if title:
+            tx1,ty1,tx2,ty2 = title[2]
+            overlap = not (tx2 <= x1 or x2 <= tx1 or ty2 <= y1 or y2 <= ty1)
+            chk("sort-menu-not-over-title", not overlap, f"title={title[2]} menu={menu[2]}")
+        else:
+            chk("sort-menu-not-over-title", False, "title node missing")
+    else:
+        chk("sort-menu-card-size", False, "menu card missing")
+    fab = next((n for n in nodes if n[1] in ("新建任务","New task")), None)
+    chk("fab-visible-under-sort-menu", fab is not None, f"bounds={fab[2] if fab else None}")
+else:
+    target = sel_zh or sel_en
+    alt = sel_en if target == sel_zh else sel_zh
+    hit = next((n for n in nodes if (n[0] == target or n[0] == alt or target in n[0])), None)
+    chk("sort-selected-check", hit is not None and hit[2] == "true", f"node={hit[:3] if hit else None}")
+with open(logp,"a",encoding="utf-8") as f:
+    f.write("\n".join(out)+"\n")
+print("\n".join(out))
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
 run_r27_only() {
   : > "$R27_LOG"
   echo "# R27 引言卡断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R27_LOG"
@@ -1978,14 +2193,181 @@ run_r27_only() {
     fatal_record "mismatch" "r27-dashboard-layout" "仪表板比例断言不符（见 r27-quote.txt）"
   fi
 
+  # 三主 Tab 头像同坐标：记录仪表板头像 bounds 作为基准
+  local AV_REF AV_T
+  AV_REF="$(_r27_avatar_bounds || true)"
+  echo "avatar dashboard=[$AV_REF]" >> "$R27_LOG"
+
   # ② 同一次启动内切 Tab（任务）再回仪表板：必须仍是第 1 条
-  ensure_tab "任务" "Tasks" "今日" "Today" >/dev/null 2>&1 || true
+  # 先直接点底栏「任务」并在点击后立刻截一帧（R27 选中片水光脉冲中段，亮态对比帧）。
+  local tbox txs_t tys_t tx tiy
+  tbox="$(_py_find_bounds "任务" || _py_find_bounds "Tasks" || true)"
+  if [ -n "$tbox" ]; then
+    read -r txs_t tys_t txe_t tye_t <<< "$tbox"
+    tx=$(( (txs_t + txe_t) / 2 )); tiy=$(( (tys_t + tye_t) / 2 ))
+    tap_at "$tx" "$tiy" "R27 底栏任务 tab（脉冲中段截图）"
+    screencap_to "$OUT/r27-tab-pulse-mid.png" || true
+    sleep "$SETTLE"
+  else
+    ensure_tab "任务" "Tasks" "今日" "Today" >/dev/null 2>&1 || true
+  fi
+  if ! (dump_xml && _py_has "$STATE_XML" "今日" "Today" "即将到期" "Due soon"); then
+    ensure_tab "任务" "Tasks" "今日" "Today" >/dev/null 2>&1 || true
+  sleep 0.4
+  fi
   sleep "$SETTLE_OVERLAY"
+  shot "tasks-overview" "今日" "即将到期" "全部" "已完成" "已删除"
+  if ! _r27_tasks_check; then
+    fatal_record "mismatch" "r27-tasks-overview" "任务总览比例断言不符（见 r27-quote.txt）"
+  fi
+  AV_T="$(_r27_avatar_bounds || true)"
+  if [ -n "$AV_REF" ] && [ "$AV_REF" != "$AV_T" ]; then
+    echo "avatar tasks=[$AV_T] vs dashboard=[$AV_REF] 不一致" >> "$R27_LOG"
+    fatal_record "mismatch" "r27-avatar-tasks" "任务页头像与仪表板不同坐标（见 r27-quote.txt）"
+  fi
+  echo "avatar tasks=[$AV_T]" >> "$R27_LOG"
+  sleep 0.6
+  screencap_to "$OUT/r27-tab-settled.png" || true
+
+  # ---- R27 任务子页：FAB 与排序下拉菜单（今日 / 即将到期 / 全部 / 已完成 / 已删除） ----
+  local FAB_REF FAB_T
+  FAB_REF="$(_r27_fab_bounds || true)"
+  echo "fab overview=[$FAB_REF]" >> "$R27_LOG"
+  # R27 花朵 FAB：点 + 展开 → 三枚白圆交错绽放 + 原位 ×；出图 tasks-fab-expanded
+  if [ -n "$FAB_REF" ]; then
+    read -r fx1 fy1 fx2 fy2 <<< "$FAB_REF"
+    tap_at "$(( (fx1+fx2)/2 ))" "$(( (fy1+fy2)/2 ))" "R27 点开新建 FAB（花朵展开）"
+    sleep 0.85
+    shot "tasks-fab-expanded" "今日任务" "即将到期任务" "全部任务"
+    if ! _r27_fab_expanded_check "$FAB_REF"; then
+      fatal_record "mismatch" "r27-fab-expanded" "FAB 展开态几何断言不符（见 r27-quote.txt）"
+    fi
+    # 点空白处收起
+    tap_xy "$((PHYS_W*14/100))" "$((PHYS_H*55/100))" "点空白收起 FAB 花朵"
+    sleep 0.7
+    dump_xml
+    if _py_has "$STATE_XML" "收起新建菜单" "Close create menu"; then
+      fatal_record "mismatch" "r27-fab-outside" "点空白后 FAB 未收起"
+    fi
+    # 再次展开 → 点「今日任务」进入今日列表并自动收起
+    tap_at "$(( (fx1+fx2)/2 ))" "$(( (fy1+fy2)/2 ))" "R27 再次展开 FAB"
+    sleep 0.85
+    if tap_node2 "今日任务" "Today tasks"; then
+      sleep 1.0
+      dump_xml
+      if ! _py_has "$STATE_XML" "无今日任务" "No tasks today" "今日" "Today"; then
+        fatal_record "mismatch" "r27-fab-item-nav" "点展开项「今日任务」未进入今日子页"
+      fi
+    else
+      fatal_record "not-on-page" "r27-fab-item-today" "展开态未定位到「今日任务」"
+    fi
+    FAB_T="$(_r27_fab_bounds || true)"
+    echo "fab today=[$FAB_T]" >> "$R27_LOG"
+    if [ -z "$FAB_REF" ] || [ "$FAB_REF" != "$FAB_T" ]; then
+      fatal_record "mismatch" "r27-today-fab" "今日子页 FAB 缺失或与任务总览不同坐标（见 r27-quote.txt）"
+    fi
+    # 打开排序：白卡下拉、无压暗、三行完整、不压标题、FAB 照常显示
+    if tap_node2 "排序" "Sort"; then
+      sleep 0.7
+      shot "task-sort-menu" "最早任务优先" "最近任务优先" "名称"
+      if ! _r27_sort_check open; then
+        fatal_record "mismatch" "r27-sort-menu" "排序菜单几何断言不符（见 r27-quote.txt）"
+      fi
+      # 点菜单外空白：仅关闭菜单，页面仍停在今日
+      tap_xy "$((PHYS_W*14/100))" "$((PHYS_H*55/100))" "点排序菜单外部"
+      sleep 0.8
+      dump_xml
+      if _py_has "$STATE_XML" "排序菜单" "Sort menu"; then
+        fatal_record "mismatch" "r27-sort-outside" "点外部后排序菜单未关闭"
+      fi
+      if ! _py_has "$STATE_XML" "无今日任务" "No tasks today" "今日" "Today"; then
+        fatal_record "mismatch" "r27-sort-outside-page" "关闭排序菜单后今日子页异常"
+      fi
+      # 重新打开 → 选「最近任务优先」→ 立即关闭并生效；再开断言选中 ✓
+      if tap_node2 "排序" "Sort"; then
+        sleep 0.6
+        if tap_node2 "最近任务优先" "Latest first"; then
+          sleep 0.8
+          dump_xml
+          if _py_has "$STATE_XML" "排序菜单" "Sort menu"; then
+            fatal_record "mismatch" "r27-sort-pick" "选择排序项后菜单未关闭"
+          fi
+          if tap_node2 "排序" "Sort"; then
+            sleep 0.6
+            if ! _r27_sort_check selected "最近任务优先" "Latest first"; then
+              fatal_record "mismatch" "r27-sort-selected" "排序选中态 ✓ 未落在最近任务优先"
+            fi
+            tap_xy "$((PHYS_W*14/100))" "$((PHYS_H*55/100))" "关闭排序菜单"
+            sleep 0.6
+          else
+            fatal_record "not-on-page" "r27-sort-reopen" "二次打开排序未定位到排序钮"
+          fi
+        else
+          fatal_record "not-on-page" "r27-sort-pick" "未定位到「最近任务优先」"
+        fi
+      else
+        fatal_record "not-on-page" "r27-sort-reopen" "重开排序未定位到排序钮"
+      fi
+    else
+      fatal_record "not-on-page" "r27-sort" "今日子页未定位到排序圆钮"
+    fi
+    # 截图验证返回钮白圆底 + 今日子页 FAB 常态
+    screencap_to "$OUT/r27-tasklist-today.png" || true
+    _adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.9
+  else
+    fatal_record "not-on-page" "r27-task-today" "任务总览未定位到「今日」卡片"
+  fi
+  # 其余子页（即将到期 / 全部 / 已完成 / 已删除）逐个核对 FAB 与总览同坐标
+  local lbl zh en fb
+  for pair in "即将到期|Due soon" "全部|All" "已完成|Done" "已删除|Deleted"; do
+    zh="${pair%%|*}"; en="${pair#*|}"
+    if tap_node2 "$zh" "$en"; then
+      sleep 0.9
+      fb="$(_r27_fab_bounds || true)"
+      echo "fab $zh=[$fb]" >> "$R27_LOG"
+      if [ -z "$FAB_REF" ] || [ "$FAB_REF" != "$fb" ]; then
+        fatal_record "mismatch" "r27-subpage-fab-$zh" "子页 $zh 的 FAB 缺失或与总览不同坐标（见 r27-quote.txt）"
+      fi
+      if [ "$zh" = "全部" ]; then
+        screencap_to "$OUT/r27-tasklist-all.png" || true
+      fi
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 0.9
+    else
+      fatal_record "not-on-page" "r27-subpage-$zh" "任务总览未定位到「$zh」入口"
+    fi
+  done
+  dump_xml
+  if ! _py_has "$STATE_XML" "今日" "Today"; then
+    ensure_tab "任务" "Tasks" "今日" "Today" >/dev/null 2>&1 || true
+    sleep 0.6
+  fi
+
+  # 活动页也核对头像位置（同坐标同尺寸）
+  ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
+  sleep "$SETTLE_OVERLAY"
+  local AV_A
+  AV_A="$(_r27_avatar_bounds || true)"
+  echo "avatar activity=[$AV_A]" >> "$R27_LOG"
+  if [ -n "$AV_REF" ] && [ "$AV_REF" != "$AV_A" ]; then
+    fatal_record "mismatch" "r27-avatar-activity" "活动页头像与仪表板不同坐标（见 r27-quote.txt）"
+  fi
+
   ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
   sleep "$SETTLE_OVERLAY"
   if ! _r27_quote_check "unforgiving minute" "Rudyard Kipling" "same-launch-after-tab-switch"; then
     fatal_record "mismatch" "r27-same-launch" "同一次启动切 Tab 后引言被更换（见 r27-quote.txt）"
   fi
+
+  # 无记录态时间线（自适应 1 小时默认窗，高度≤420dp）出图：滚到仪表板底部
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*78/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 320
+  sleep 0.6
+  swipe_px "$((PHYS_W/2))" "$((PHYS_H*78/100))" "$((PHYS_W/2))" "$((PHYS_H*22/100))" 320
+  sleep 0.8
+  shot "dashboard-timeline-empty" "2026"
+  scroll_to_top >/dev/null 2>&1 || true
+  sleep 0.4
 
   # ③ 完全退出（force-stop）后第 2 次冷启动：第 2 条 Hope... / Emily Dickinson
   _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true

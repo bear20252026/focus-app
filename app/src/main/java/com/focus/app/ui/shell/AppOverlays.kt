@@ -1,21 +1,49 @@
 package com.focus.app.ui.shell
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.focus.app.R
-import com.focus.app.core.ActSheet
 import com.focus.app.core.AppState
 import com.focus.app.core.Route
+import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.FocusFab
+import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.rememberHaptics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.focus.app.core.ActSheet
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.screens.AddActivityPopups
 import com.focus.app.ui.screens.ActivityAddSheet
@@ -57,23 +85,10 @@ internal fun GlassOverlayLayer(
 
         if (!hideCluster && !captureMode) {
             BottomCluster(st, scroll)
-            // 悬浮新建钮：只在任务总览页出现，钉在浮层右下角，滚动时不随内容移动。
-            if (st.route is Route.Tasks) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        // 悬浮钮悬在展开态计时胶囊之上：胶囊底距 + 胶囊高 + 间隙，取值自 Tok，不写死小数坐标。
-                        .padding(
-                            end = 16.dp,
-                            bottom = Tok.capExpandedBottom + Tok.capExpandedHeight + 16.dp,
-                        ),
-                ) {
-                    FocusFab(
-                        onClick = { st.push(Route.Detail(null, true)) },
-                        desc = stringResource(R.string.tasks_fab_desc),
-                    )
-                }
+            // R27 悬浮新建钮：任务总览 + 全部任务子页共用同一个双态 FAB（收起=蓝圆白加号，
+            // 展开=灰圆 × + 三枚白色圆钮交错绽放）。设置/添加等其它路由不渲染。
+            if (st.route is Route.Tasks || st.route is Route.TaskList) {
+                TaskFabCluster(st)
             }
         }
 
@@ -99,5 +114,183 @@ internal fun GlassOverlayLayer(
 
         // 未接入入口的可见提示行（最上层）。
         HintBar(st)
+    }
+}
+
+/** R27 花朵 FAB 几何/时序常量（相对 62dp FAB 圆心；对照设计稿 1170×2532 展开态）。 */
+internal object TaskFabMetrics {
+    const val FAB_SIZE_DP = 62f
+    const val ITEM_SIZE_DP = 54f
+    const val ITEM_ICON_DP = 26f
+    const val TODAY_DX = -120f
+    const val TODAY_DY = 0f
+    const val DUE_DX = -86f
+    const val DUE_DY = -72f
+    const val ALL_DX = 0f
+    const val ALL_DY = -124f
+    const val STAGGER_MS = 55L
+    const val COLLAPSE_STAGGER_MS = 28L
+    const val SCALE_FROM = 0.35f
+    const val SPRING_DAMPING = 0.62f
+    const val SPRING_STIFFNESS = 260f
+    const val TOGGLE_BG_ARGB = 0xFFF1F2F4L
+    const val X_ARGB = 0xFF8E9095L
+    const val ALL_ICON_ARGB = 0xFFF0A35AL
+    const val DUE_ICON_ARGB = 0xFFC24DE0L
+    const val TODAY_ICON_ARGB = 0xFFF1C04CL
+}
+
+/**
+ * R27 右下新建 FAB 双态（任务总览 + 所有任务子页共用）：
+ * - 收起：蓝色实心 62dp 圆 + 白色粗加号（[FocusFab]），与搜索圆钮同轴；
+ * - 展开：原位换浅灰圆 + 灰色 ×，三枚 54dp 白色圆钮从圆心向 今日(左) / 即将到期(左上) / 全部(上)
+ *   以交错 spring 绽放（scale+alpha+位移全部走 graphicsLayer 读取 Animatable，不触发整屏重组）；
+ * - 点外部/返回键收起；点任一项进入对应 TaskList 并自动收起；展开层透明不压暗、不遮底栏计时胶囊。
+ */
+@Composable
+internal fun TaskFabCluster(st: AppState) {
+    var expanded by remember { mutableStateOf(false) }
+    // 路由切换（例如选中项 push 到子页、或点任务卡进子页）立即收起。
+    LaunchedEffect(st.route) { expanded = false }
+    BackHandler(enabled = expanded) { expanded = false }
+
+    val progresses = remember { List(3) { Animatable(0f) } }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            progresses.forEachIndexed { i, a ->
+                launch {
+                    delay(i * TaskFabMetrics.STAGGER_MS)
+                    a.animateTo(1f, spring(
+                        dampingRatio = TaskFabMetrics.SPRING_DAMPING,
+                        stiffness = TaskFabMetrics.SPRING_STIFFNESS,
+                    ))
+                }
+            }
+        } else {
+            progresses.reversed().forEachIndexed { i, a ->
+                launch {
+                    delay(i * TaskFabMetrics.COLLAPSE_STAGGER_MS)
+                    a.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 520f))
+                }
+            }
+        }
+    }
+
+    val clusterHaptics = rememberHaptics()
+    val itemInteractions = remember { List(3) { MutableInteractionSource() } }
+    val toggleInteraction = remember { MutableInteractionSource() }
+    val items = listOf(
+        Triple(
+            TaskKind.TODAY,
+            Pair(TaskFabMetrics.TODAY_DX, TaskFabMetrics.TODAY_DY),
+            R.string.tasks_fab_item_today,
+        ),
+        Triple(
+            TaskKind.DUE,
+            Pair(TaskFabMetrics.DUE_DX, TaskFabMetrics.DUE_DY),
+            R.string.tasks_fab_item_due,
+        ),
+        Triple(
+            TaskKind.ALL,
+            Pair(TaskFabMetrics.ALL_DX, TaskFabMetrics.ALL_DY),
+            R.string.tasks_fab_item_all,
+        ),
+    )
+    val icons: List<(@Composable () -> Unit)> = listOf(
+        { Ico.Star(size = TaskFabMetrics.ITEM_ICON_DP.dp, tint = Color(TaskFabMetrics.TODAY_ICON_ARGB)) },
+        { Ico.CalDots(size = TaskFabMetrics.ITEM_ICON_DP.dp, tint = Color(TaskFabMetrics.DUE_ICON_ARGB)) },
+        { Ico.Tray(size = TaskFabMetrics.ITEM_ICON_DP.dp, tint = Color(TaskFabMetrics.ALL_ICON_ARGB)) },
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        // 透明触点层：点击菜单外任意空白只收起（不压暗、不改变原页面）。
+        if (expanded) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures { expanded = false }
+                    },
+            )
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+            Box(
+                Modifier
+                    .navigationBarsPadding()
+                    // 与搜索圆钮同右边距 22dp；竖直悬在展开态计时胶囊上方 16dp（底栏不遮挡）。
+                    .padding(
+                        end = 22.dp,
+                        bottom = Tok.capExpandedBottom + Tok.capExpandedHeight + 16.dp,
+                    )
+                    .size(TaskFabMetrics.FAB_SIZE_DP.dp),
+            ) {
+                items.forEachIndexed { i, (kind, dxy, descRes) ->
+                    val a = progresses[i]
+                    val desc = stringResource(descRes)
+                    Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .size(TaskFabMetrics.ITEM_SIZE_DP.dp)
+                            .graphicsLayer {
+                                val t = a.value
+                                translationX = dxy.first * t
+                                translationY = dxy.second * t
+                                scaleX = TaskFabMetrics.SCALE_FROM + (1f - TaskFabMetrics.SCALE_FROM) * t
+                                scaleY = scaleX
+                                alpha = t.coerceIn(0f, 1f)
+                            }
+                            .shadow(5.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(Tok.card)
+                            .border(1.dp, Tok.hair, CircleShape)
+                            .semantics {
+                                if (expanded) contentDescription = desc
+                            }
+                            .then(
+                                if (expanded) Modifier.clickable(
+                                    interactionSource = itemInteractions[i],
+                                    indication = null,
+                                ) {
+                                    clusterHaptics.click()
+                                    expanded = false
+                                    st.push(Route.TaskList(kind))
+                                } else Modifier
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) { icons[i]() }
+                }
+
+                if (!expanded) {
+                    FocusFab(
+                        onClick = { expanded = true },
+                        mod = Modifier.align(Alignment.Center),
+                        size = TaskFabMetrics.FAB_SIZE_DP.dp,
+                        desc = stringResource(R.string.tasks_fab_desc),
+                    )
+                } else {
+                    val collapseDesc = stringResource(R.string.tasks_fab_collapse)
+                    Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .size(TaskFabMetrics.FAB_SIZE_DP.dp)
+                            .shadow(5.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(Color(TaskFabMetrics.TOGGLE_BG_ARGB))
+                            .border(1.dp, Tok.hair, CircleShape)
+                            .semantics { contentDescription = collapseDesc }
+                            .clickable(
+                                interactionSource = toggleInteraction,
+                                indication = null,
+                            ) {
+                                clusterHaptics.click()
+                                expanded = false
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Ico.X(size = 30.dp, tint = Color(TaskFabMetrics.X_ARGB))
+                    }
+                }
+            }
+        }
     }
 }

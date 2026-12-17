@@ -124,6 +124,8 @@ internal object GlyphRes {
         "Bulb" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_bulb, false))),
         "Inbox" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_inbox, false))),
         "Mic" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_mic, false))),
+        "Timeline" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_timeline, false))),
+        "Sofa" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_sofa, false))),
     )
 }
 

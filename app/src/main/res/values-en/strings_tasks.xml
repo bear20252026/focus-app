@@ -54,6 +54,11 @@
     <string name="tasks_settings_desc">Settings</string>
     <string name="tasks_back_desc">Back</string>
     <string name="tasks_sort_desc">Sort</string>
+    <string name="tasks_sort_menu_desc">Sort menu</string>
+    <string name="tasks_fab_collapse">Close create menu</string>
+    <string name="tasks_fab_item_today">Today tasks</string>
+    <string name="tasks_fab_item_due">Due tasks</string>
+    <string name="tasks_fab_item_all">All tasks</string>
     <string name="tasks_trash_desc">Delete</string>
 
     <!-- Detail screen (existing task / new draft share this form) -->

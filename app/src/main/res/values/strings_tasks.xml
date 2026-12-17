@@ -54,6 +54,11 @@
     <string name="tasks_settings_desc">设置</string>
     <string name="tasks_back_desc">返回</string>
     <string name="tasks_sort_desc">排序</string>
+    <string name="tasks_sort_menu_desc">排序菜单</string>
+    <string name="tasks_fab_collapse">收起新建菜单</string>
+    <string name="tasks_fab_item_today">今日任务</string>
+    <string name="tasks_fab_item_due">即将到期任务</string>
+    <string name="tasks_fab_item_all">全部任务</string>
     <string name="tasks_trash_desc">删除</string>
 
     <!-- 详情页（详情态 / 新建草稿态共用） -->

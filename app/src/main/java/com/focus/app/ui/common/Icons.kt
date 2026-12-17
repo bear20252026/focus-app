@@ -98,4 +98,8 @@ internal object Ico {
         Glyph(size, tint, GlyphRes.map.getValue("Inbox"), desc)
     @Composable fun Mic(size: Dp = 18.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Mic"), desc)
+    @Composable fun Timeline(size: Dp = 22.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("Timeline"), desc)
+    @Composable fun Sofa(size: Dp = 22.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
+        Glyph(size, tint, GlyphRes.map.getValue("Sofa"), desc)
 }

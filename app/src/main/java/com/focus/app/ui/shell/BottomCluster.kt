@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
@@ -49,11 +52,13 @@ import com.focus.app.core.tab
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.GlassTabIndicator
+import com.focus.app.ui.common.TabJelly
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.hair
 import com.focus.app.ui.common.a11y
+import kotlinx.coroutines.launch
 
 /**
  * 底部导航 + 计时胶囊合并簇（唯一实现处）。叶子子组件见 [BottomClusterParts.kt]。
@@ -125,9 +130,17 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val selectedIdx = st.route.tab()?.ordinal ?: 0
     var prevIdx by remember { mutableStateOf(selectedIdx) }
     val morphAnim = remember { Animatable(1f) }
+    // R27 水光脉冲：切换瞬间 1→0（约 360ms 回落）；与 morphAnim 并行、共用同一个 LaunchedEffect。
+    // 两个 Animatable 都只在 graphicsLayer lambda 里读取 → 动画帧不重组整条底栏。
+    // 再次切 Tab / 离开底栏时 LaunchedEffect 取消会同时停掉两条动画（结构化并发）。
+    val pulseAnim = remember { Animatable(0f) }
     LaunchedEffect(selectedIdx) {
         if (selectedIdx != prevIdx) {
             morphAnim.snapTo(0f)
+            pulseAnim.snapTo(1f)
+            launch {
+                pulseAnim.animateTo(0f, tween(TabJelly.PULSE_MS, easing = LinearEasing))
+            }
             morphAnim.animateTo(
                 1f,
                 spring(
@@ -207,7 +220,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .size(smallBtn)
                         .shadow(6.dp, CircleShape, ambientColor = clusterShadow, spotColor = clusterShadow)
                         .clip(CircleShape)
-                        .background(Tok.card),
+                        .background(Color(TabJelly.MILK_BASE_ARGB))
+                        .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape),
                 ) {
                     CompactNavButton(st, selectedIdx)
                 }
@@ -220,18 +234,21 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
                         .clip(RoundedCornerShape(50)),
                 ) {
-                    // 导航 pill 外壳：Bar 档（blur 8 / lens 24），白底保留。
+                    // 导航 pill 外壳：Bar 档（blur 8 / lens 24）+ 乳白玻璃底（R27）。
+                    // R27：乳白玻璃底（白色 95% 不透明度 + 既有 Bar 档模糊 / 透镜 / 1dp 高光边 +
+                    // 外层 8dp 柔和投影），立体浮起；采样参数体系不变。
                     GlassSurface(
                         Modifier.fillMaxSize(),
                         shape = RoundedCornerShape(999.dp),
                         role = GlassRole.Bar,
-                        base = Color.Transparent,
+                        base = Color(TabJelly.MILK_BASE_ARGB),
                     ) {}
                     GlassTabIndicator(
                         count = 3,
                         selected = selectedIdx,
-                        morph = morphAnim.value,
+                        morph = { morphAnim.value },
                         from = prevIdx,
+                        pulse = { pulseAnim.value },
                         mod = Modifier.fillMaxSize(),
                     )
                     Row(

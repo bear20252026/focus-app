@@ -1,6 +1,9 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
@@ -50,6 +53,8 @@ import com.focus.app.core.LsRole
 import com.focus.app.core.QuoteFamily
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
+import com.focus.app.core.TimelineLayout
+import com.focus.app.core.minuteOfDay
 import com.focus.app.core.TimelineSegment
 import com.focus.app.R
 import com.focus.app.ui.common.Card
@@ -87,10 +92,6 @@ object DashboardMetrics {
     const val TOP_BTN_ICON_DP = 24f
 }
 
-private const val START_HOUR = 8
-private const val END_HOUR = 20
-private val ROW_H = 56.dp
-private val GUTTER = 56.dp
 
 /** 星期资源下标：0 = 周日 … 6 = 周六，与 [AppState.weekdayIndex] 对齐。 */
 private val WeekdayRes = listOf(
@@ -353,8 +354,10 @@ private fun OverviewCard(st: AppState) {
                 stringResource(R.string.dash_label_focus), st.minutes(DateRange.TODAY))
             StatCell(Modifier.weight(1f), { Ico.Coffee(size = icon, tint = Tok.faint) },
                 stringResource(R.string.dash_label_break), summary.shortMinutes)
-            StatCell(Modifier.weight(1f), { Ico.Book(size = icon, tint = Tok.faint) },
-                stringResource(R.string.dash_label_reading), summary.readingMinutes)
+            // R27：设计稿第三列是「休息」+ 长沙发/床图标（长休），不是「读书」+ 书本；
+            // 数据取既有字段 summary.longMinutes（Record.KIND_LONG）。
+            StatCell(Modifier.weight(1f), { Ico.Sofa(size = icon, tint = Tok.faint) },
+                stringResource(R.string.dash_label_break), summary.longMinutes)
         }
     }
 }
@@ -386,7 +389,10 @@ private fun RowScope.StatCell(
     }
 }
 
-/** 当日时间线：08:00–20:00 刻度 + 今日记录胶囊，位置/高度由 core 时间轴 API 给出。 */
+/** 当日时间线（R27）：窗口按当天记录自适应（最早 start–最晚 end，半小时对齐、最小 1 小时、
+ *  无记录给当前半小时起算的 1 小时默认窗）；刻度间距 400dp/小时线性映射真实分钟；
+ *  多条按实际时间纵向堆叠、重叠时分道避让；可视高度上限 420dp，超出内部滚动。
+ *  所有数值来自 core 的 [TimelineLayout] / [AppState.timelineToday]。 */
 @Composable
 private fun TimelineCard(st: AppState) {
     val palette = LocalPalette.current
@@ -395,46 +401,71 @@ private fun TimelineCard(st: AppState) {
         R.string.dash_date_full,
         day.year, day.month, day.dayOfMonth,
     )
-    Card(Modifier.padding(bottom = 14.dp)) {
+    val segs = st.timelineToday()
+    val nowMin = minuteOfDay(st.now, st.clock.zone())
+    val win = TimelineLayout.windowFor(
+        segs.minOfOrNull { it.startMin },
+        segs.maxOfOrNull { it.endMin },
+        nowMin,
+    )
+    val (lanes, laneCount) = TimelineLayout.assignLanes(segs)
+    val contentH = TimelineLayout.contentHeightDp(win).dp
+    val viewportH = TimelineLayout.viewportHeightDp(win).dp
+
+    Card(Modifier.padding(bottom = 12.dp)) {
         SectionHead(
-            icon = { Ico.Calendar(tint = palette.accent) },
+            icon = { Ico.Timeline(tint = palette.accent) },
             title = dateHead,
         )
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
         Box(
-            Modifier.fillMaxWidth().padding(top = 10.dp)
-                .height(ROW_H * (END_HOUR - START_HOUR + 1)),
+            Modifier.fillMaxWidth()
+                .padding(top = 10.dp, bottom = 10.dp)
+                .height(viewportH)
+                .verticalScroll(rememberScrollState()),
         ) {
-            for (h in START_HOUR..END_HOUR) {
-                Box(
-                    Modifier.fillMaxWidth().height(ROW_H)
-                        .offset(y = ROW_H * (h - START_HOUR)),
-                ) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(contentH)) {
+                val availW = maxWidth - TimelineLayout.GUTTER_DP.dp - 8.dp
+                val laneGap = 4.dp
+                val laneW = if (laneCount > 0) (availW - laneGap * (laneCount - 1).toFloat()) / laneCount.toFloat() else availW
+
+                // 刻度：每 30 分钟一条线；整点/半点都标 HH:MM，首尾即窗口边界。
+                TimelineLayout.ticks(win).forEach { t ->
+                    val y = TimelineLayout.yDp(t, win.startMin).dp
+                    // 首刻度线落在内容顶部，末刻度线只画到底部内，避免被裁。
+                    val lineY = y.coerceIn(0.dp, contentH - 1.dp)
                     Box(
                         Modifier.fillMaxWidth().height(1.dp)
-                            .align(Alignment.TopStart).background(Tok.line),
+                            .offset(y = lineY).background(Tok.line),
                     )
                     Text(
-                        String.format("%02d:00", h),
+                        clockMin(t),
                         style = tnumStyle,
                         fontSize = 13.sp, color = Tok.faint,
-                        modifier = Modifier.align(Alignment.TopStart).offset(y = (-9).dp),
+                        modifier = Modifier.offset(y = (lineY - 9.dp).coerceAtLeast(0.dp)),
                     )
                 }
-            }
-            st.timelineToday().forEach { seg ->
-                Box(
-                    Modifier.fillMaxWidth().padding(start = GUTTER, end = 8.dp)
-                        .offset(y = seg.top.dp).height(seg.height.dp)
-                        .clip(RoundedCornerShape(8.dp)).background(palette.accentMid),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(
-                        pillLabel(seg),
-                        style = tnumStyle,
-                        fontSize = 12.sp, fontWeight = Tok.w500, color = palette.accentDark,
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                    )
+                // 事件条：位置/高度按分钟线性映射；同刻多条走各自 lane（横向避让，非重叠仍全宽）。
+                segs.forEachIndexed { i, seg ->
+                    val top = TimelineLayout.yDp(seg.startMin, win.startMin).dp
+                    val h = TimelineLayout.pillHeightDp(seg.startMin, seg.endMin, win.endMin).dp
+                    val lane = lanes.getOrElse(i) { 0 }
+                    Box(
+                        Modifier
+                            .offset(x = TimelineLayout.GUTTER_DP.dp + (laneW + laneGap) * lane.toFloat(), y = top)
+                            .width(laneW)
+                            .height(h)
+                            .clip(RoundedCornerShape(8.dp)).background(palette.accentMid),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            pillLabel(seg),
+                            style = tnumStyle,
+                            fontSize = 12.sp, fontWeight = Tok.w500, color = palette.accentDark,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                    }
                 }
             }
         }
@@ -446,8 +477,11 @@ private fun TimelineCard(st: AppState) {
 private fun recordDuration(sec: Int): String {
     val min = sec / 60
     val remain = sec % 60
-    return if (min > 0) stringResource(R.string.dash_duration_ms, min, remain)
-    else pluralStringResource(R.plurals.dash_plural_second, sec, sec)
+    return when {
+        min > 0 && remain == 0 -> stringResource(R.string.dash_duration_m, min)
+        min > 0 -> stringResource(R.string.dash_duration_ms, min, remain)
+        else -> pluralStringResource(R.plurals.dash_plural_second, sec, sec)
+    }
 }
 
 /** 分钟数 → HH:MM（与语言无关，core 时钟格式化出口）。 */

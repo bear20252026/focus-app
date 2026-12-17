@@ -31,8 +31,9 @@
     <string name="dash_date_full">%1$d年%2$d月%3$d日</string>
 
     <!-- 时间线记录时长 -->
-    <string name="dash_duration_ms">%1$d 分钟 %2$d 秒</string>
-    <string name="dash_pill_range">%1$s – %2$s</string>
+    <string name="dash_duration_ms">%1$d分钟%2$d秒</string>
+    <string name="dash_duration_m">%1$d分钟</string>
+    <string name="dash_pill_range">%1$s–%2$s</string>
     <string name="dash_pill_label">%1$s（%2$s）</string>
     <plurals name="dash_plural_second">
         <item quantity="other">%1$d 秒</item>
