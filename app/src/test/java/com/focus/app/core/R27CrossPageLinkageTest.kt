@@ -51,7 +51,7 @@ class R27CrossPageLinkageTest {
         assertTrue(digest.timeline.isNotEmpty())
         // 重启后同源数据仍在
         val reopened = state(store)
-        assertEquals(25, AppSelectors.activityDigest(reopened.records, reopened.today, zone).today.focus.min)
+        assertEquals(25, AppSelectors.activityDigest(reopened.records, reopened.today, zone).today.focusMinutes)
         assertEquals(1, reopened.records.size)
     }
 

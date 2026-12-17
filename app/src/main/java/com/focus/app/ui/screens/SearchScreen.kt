@@ -44,7 +44,6 @@ import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.imeOrNavBottomPadding
 
-private val SearchDuePurple = Color(0xFF8B5CF6)
 
 /**
  * 共用搜索页（底部放大镜独立路由，全主 Tab 同一入口；单一数据源 [AppState] 派生）：
@@ -198,13 +197,13 @@ private fun SearchRow(
                     Modifier
                         .padding(top = 8.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(SearchDuePurple.copy(alpha = 0.14f))
+                        .background(accent.copy(alpha = 0.12f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Ico.Calendar(size = 13.dp, tint = SearchDuePurple)
-                    Text(searchDueLabel(st, iso), fontSize = 12.sp, fontWeight = Tok.w600, color = SearchDuePurple)
+                    Ico.Calendar(size = 13.dp, tint = accent)
+                    Text(searchDueLabel(st, iso), fontSize = 12.sp, fontWeight = Tok.w600, color = accent)
                 }
             }
         }

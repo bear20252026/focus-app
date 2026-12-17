@@ -253,12 +253,12 @@ internal fun PillBtn(
     val bg = when {
         !enabled -> Tok.panelDeep
         ghost -> palette.accentLight
-        else -> Tok.fabBlue
+        else -> palette.accent
     }
     val fg = when {
         !enabled -> Tok.faintStrong
         ghost -> palette.accent
-        else -> Color.White
+        else -> palette.onAccent
     }
     Box(
         mod.scale(scale).height(62.dp).clip(RoundedCornerShape(50))
@@ -356,8 +356,8 @@ internal fun FocusFab(
                 spotColor = pal.accentShadow,
             )
             .clip(CircleShape)
-            .background(Tok.fabBlue)
-            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .background(pal.accent)
+            .border(1.dp, pal.onAccent.copy(alpha = 0.35f), CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 fabHaptics.click()
@@ -365,6 +365,6 @@ internal fun FocusFab(
             }),
         contentAlignment = Alignment.Center,
     ) {
-        Ico.Plus(size = 30.dp, tint = Color.White)
+        Ico.Plus(size = 30.dp, tint = pal.onAccent)
     }
 }

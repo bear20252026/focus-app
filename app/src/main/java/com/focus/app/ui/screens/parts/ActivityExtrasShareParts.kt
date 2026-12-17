@@ -154,7 +154,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                     .height(ShareMetrics.BUTTON_HEIGHT_DP.dp)
                     .scale(if (sharePressed) Motion.pressScale else 1f)
                     .clip(RoundedCornerShape(50))
-                    .background(Tok.fabBlue)
+                    .background(LocalPalette.current.accent)
                     .clickable(interactionSource = shareInteraction, indication = null, onClick = {
                         if (exporting) return@clickable
                         val activity = ctx.findActivity()

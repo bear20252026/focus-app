@@ -49,8 +49,6 @@ internal data class ActWeekRow(
     val sessions: Int, val minutes: Int, val percent: Int, val completed: Boolean, val trend: Int,
 )
 
-private val ActCompareBg = Color(0xFFEAF2FE)
-private val ActCompareBorder = Color(0xFFB9D4FB)
 private val ActCompareTrack = Color(0xFFDDE3EA)
 
 internal fun buildActWeekRows(st: AppState, todayIso: String): List<ActWeekRow> {
@@ -204,8 +202,8 @@ internal fun ActCompareRow(enabled: Boolean, onToggle: (Boolean) -> Unit, modifi
     val label = stringResource(R.string.act_compare_metrics)
     Row(
         modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp))
-            .background(ActCompareBg)
-            .border(1.dp, ActCompareBorder, RoundedCornerShape(14.dp))
+            .background(LocalPalette.current.accent.copy(alpha = 0.10f))
+            .border(1.dp, LocalPalette.current.accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
             .toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle)
             .semantics { contentDescription = label }
             .padding(horizontal = 12.dp),
