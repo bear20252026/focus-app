@@ -7,7 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,7 +64,15 @@ internal fun exportShareCardBitmap(
         }
     }
     var finished = false
-    fun captureNow(removeFirst: Boolean) {
+    fun releaseView() {
+        // R28：先 disposeComposition 释放离屏 Compose 的 Recomposer/快照订阅，再从 decor 移除，
+        // 避免每次导出泄漏 composition 与观察者。
+        runCatching { view.disposeComposition() }
+            .onFailure { Log.w("ActivityShare", "disposeComposition failed", it) }
+        runCatching { decor.removeView(view) }
+            .onFailure { Log.w("ActivityShare", "removeView failed", it) }
+    }
+    fun captureNow() {
         if (finished) return
         finished = true
         val bmp = runCatching {
@@ -76,13 +84,23 @@ internal fun exportShareCardBitmap(
             Bitmap.createBitmap(SHARE_BITMAP_W, SHARE_BITMAP_H, Bitmap.Config.ARGB_8888).also {
                 view.draw(Canvas(it))
             }
-        }.onFailure { android.util.Log.e("ActivityShare", "capture failed", it) }.getOrNull()
-        android.util.Log.e("ActivityShare", "captureNow bmp=${bmp != null} ${bmp?.width}x${bmp?.height}")
-        runCatching { decor.removeView(view) }
+        }.onFailure { Log.e("ActivityShare", "capture failed", it) }.getOrNull()
+        Log.d("ActivityShare", "captureNow bmp=${bmp != null} ${bmp?.width}x${bmp?.height}")
+        releaseView()
         onDone(bmp)
     }
     decor.addView(view)
     // 离屏 Compose 需要先完成一次 composition + layout + draw 再抓取；固定延迟保证首帧已绘制，
     // 同时不依赖会被 removeView 清空的 View.post 回调（R27 run 49981315073 导出文件缺失根因）。
-    decor.postDelayed({ captureNow(true) }, 420L)
+    decor.postDelayed({
+        if (finished) return@postDelayed
+        // R28：延迟回调期间宿主 Activity 可能已销毁；直接放弃抓取并释放离屏视图，避免泄漏/闪退。
+        if (activity.isFinishing || activity.isDestroyed) {
+            finished = true
+            Log.d("ActivityShare", "skip capture: activity finishing/destroyed")
+            releaseView()
+            return@postDelayed
+        }
+        captureNow()
+    }, 420L)
 }
