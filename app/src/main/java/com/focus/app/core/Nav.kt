@@ -13,7 +13,7 @@ sealed interface Route {
     data object Settings : Route
     data object Search : Route
     /** 详情页；[taskId] 为 null 时是新建草稿，[isNew] 标记草稿态。 */
-    data class Detail(val taskId: String? = null, val isNew: Boolean = false) : Route
+    data class Detail(val taskId: String? = null, val isNew: Boolean = false, val dueSeed: String? = null) : Route
     /** 活动扩展：添加活动弹层。 */
     data object ActivityAdd : Route
     /** 活动扩展：分享活动弹层。 */

@@ -68,6 +68,7 @@
     <string name="detail_label_note">附注</string>
     <string name="detail_placeholder_title">添加标题</string>
     <string name="detail_placeholder_note">添加附注</string>
+    <string name="detail_tomorrow">明天</string>
     <string name="detail_chip_due">到期日</string>
     <string name="detail_chip_alloc">分配</string>
     <string name="detail_chip_dur">持续时间</string>

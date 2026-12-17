@@ -2479,9 +2479,13 @@ run_r27_only() {
     if [ -n "$FAB_T" ]; then
       read -r fx1 fy1 fx2 fy2 <<< "$FAB_T"
       local fcx=$(( (fx1+fx2)/2 )) fcy=$(( (fy1+fy2)/2 ))
-      _adb shell input swipe "$fcx" "$fcy" "$fcx" "$fcy" 900 >/dev/null 2>&1 || true
+      tap_at "$fcx" "$fcy" "R27 今日子页点 FAB 直接新建"
       sleep 1.0
-      shot "task-new-sheet" "新任务" "New task" "标题" "附注"
+      shot "task-new-today" "新任务" "New task" "今天" "Today" "标题" "附注"
+      dump_xml
+      if _py_has "$STATE_XML" "今日任务" "Today tasks"; then
+        fatal_record "mismatch" "r27-today-fab-no-flower" "今日子页点 FAB 不应展开花朵"
+      fi
       if tap_node2 "到期日" "Due date"; then
         sleep 0.8
         shot "task-due-sheet" "设定到期日" "Set due date"
@@ -2527,6 +2531,28 @@ run_r27_only() {
       fi
       if [ "$zh" = "全部" ]; then
         screencap_to "$OUT/r27-tasklist-all.png" || true
+      fi
+      # 子页 FAB：直接打开新任务 Sheet；即将到期默认明天、全部无默认到期日。
+      if [ -n "$fb" ]; then
+        read -r bx1 by1 bx2 by2 <<< "$fb"
+        tap_at "$(( (bx1+bx2)/2 ))" "$(( (by1+by2)/2 ))" "R27 子页点 FAB 新建（$zh）"
+        sleep 1.0
+        if [ "$zh" = "即将到期" ]; then
+          shot "task-new-due" "新任务" "New task" "明天" "Tomorrow"
+          _adb shell input keyevent 4 >/dev/null 2>&1 || true
+          sleep 0.7
+        elif [ "$zh" = "全部" ]; then
+          shot "task-new-all" "新任务" "New task" "标题" "附注"
+          dump_xml
+          if _py_has "$STATE_XML" "今天" "Today" "明天" "Tomorrow"; then
+            fatal_record "mismatch" "r27-all-fab-seed" "全部子页新建不应预填今天/明天到期日"
+          fi
+          _adb shell input keyevent 4 >/dev/null 2>&1 || true
+          sleep 0.7
+        else
+          _adb shell input keyevent 4 >/dev/null 2>&1 || true
+          sleep 0.7
+        fi
       fi
       _adb shell input keyevent 4 >/dev/null 2>&1 || true
       sleep 0.9

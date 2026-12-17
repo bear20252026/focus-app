@@ -68,6 +68,7 @@
     <string name="detail_label_note">Notes</string>
     <string name="detail_placeholder_title">Add a title</string>
     <string name="detail_placeholder_note">Add notes</string>
+    <string name="detail_tomorrow">Tomorrow</string>
     <string name="detail_chip_due">Due date</string>
     <string name="detail_chip_alloc">Assigned</string>
     <string name="detail_chip_dur">Duration</string>

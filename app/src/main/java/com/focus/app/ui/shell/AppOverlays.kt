@@ -37,6 +37,8 @@ import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
+import com.focus.app.core.TasksFab
+import com.focus.app.core.TasksFabAction
 import com.focus.app.core.DesignDimens
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.FocusFab
@@ -274,11 +276,16 @@ internal fun TaskFabCluster(st: AppState) {
 
                 if (!expanded) {
                     FocusFab(
-                        onClick = { expanded = true },
+                        onClick = {
+                            when (val act = TasksFab.tap(st.route)) {
+                                TasksFabAction.ExpandFlower -> expanded = true
+                                is TasksFabAction.NewTask -> st.push(Route.Detail(null, true, act.dueSeed))
+                                TasksFabAction.Ignore -> Unit
+                            }
+                        },
                         mod = Modifier.align(Alignment.Center),
                         size = TaskFabMetrics.FAB_SIZE_DP.dp,
                         desc = stringResource(R.string.tasks_fab_desc),
-                        onLongClick = { st.push(Route.Detail(null, true)) },
                     )
                 } else {
                     val collapseDesc = stringResource(R.string.tasks_fab_collapse)

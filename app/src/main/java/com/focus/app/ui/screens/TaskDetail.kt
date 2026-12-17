@@ -37,6 +37,7 @@ import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
+import com.focus.app.core.shiftDay
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetIconBtn
 import com.focus.app.ui.shell.UiBridge
@@ -62,9 +63,12 @@ internal fun TaskDetail(
     // 草稿由外壳桥接持有：内容表单与底部弹层回填同读一份，弹层挂在浮层子树。
     LaunchedEffect(route.taskId) {
         if (bridge.draft.value == null) {
+            val seedDue = if (route.taskId == null) {
+                com.focus.app.core.TasksFab.seedDue(st.today, route.dueSeed, st.clock.zone())
+            } else null
             bridge.draft.value = existing?.let {
                 TaskDraft(it.title, it.note, it.due, it.segments, it.minutes)
-            } ?: TaskDraft("", "", null, 0, 25)
+            } ?: TaskDraft("", "", seedDue, 0, 25)
         }
     }
     val draft = bridge.draft.value ?: TaskDraft("", "", null, 0, 25)
@@ -113,7 +117,7 @@ internal fun TaskDetail(
             multiline = true,
             onChange = { updateDraft { d -> d.copy(note = it) } },
         )
-        DetailChips(draft = draft, palette = palette, lang = st.lang, bridge = bridge, todayIso = st.today)
+        DetailChips(draft = draft, palette = palette, lang = st.lang, bridge = bridge, todayIso = st.today, tomorrowIso = shiftDay(st.today, 1, st.clock.zone()))
         Text(
             stringResource(R.string.detail_activity),
             fontSize = 15.sp,
@@ -148,7 +152,14 @@ internal fun TaskDetail(
                     SheetIconBtn(onClick = { st.pop() }, desc = stringResource(R.string.common_close)) {
                         Ico.X(size = 20.dp, tint = Tok.ink)
                     }
-                    Spacer(Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.detail_new_title),
+                        Modifier.weight(1f),
+                        fontSize = Tok.h2,
+                        fontWeight = Tok.w700,
+                        color = Tok.ink,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                     Box(
                         Modifier
                             .size(46.dp)
@@ -164,14 +175,6 @@ internal fun TaskDetail(
                         Ico.Check(size = 20.dp, tint = if (canSave) palette.onAccent else Tok.faintStrong)
                     }
                 }
-                Text(
-                    stringResource(R.string.detail_new_title),
-                    fontSize = 32.sp,
-                    fontWeight = Tok.w700,
-                    color = Tok.ink,
-                    letterSpacing = Type.letterSpacing(st.lang),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
-                )
                 FormBody()
             }
         }
@@ -248,13 +251,21 @@ private fun DetailChips(
     lang: Lang,
     bridge: UiBridge,
     todayIso: String,
+    tomorrowIso: String,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+        Text(
+            stringResource(R.string.detail_chip_due),
+            fontSize = 15.sp,
+            color = Tok.sub,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
         val dueLabel = draft.due?.let { iso ->
-            if (iso == todayIso) stringResource(R.string.act_title) else dueDayLabel(iso, lang)
+            when (iso) {
+                todayIso -> stringResource(R.string.act_title)
+                tomorrowIso -> stringResource(R.string.detail_tomorrow)
+                else -> dueDayLabel(iso, lang)
+            }
         } ?: stringResource(R.string.detail_chip_due)
         DraftChip(
             label = dueLabel,
@@ -262,22 +273,29 @@ private fun DetailChips(
             icon = { Ico.Calendar(size = 18.dp, tint = palette.accent) },
             onClick = { bridge.detailSub.value = "due" },
         )
-        DraftChip(
-            label = if (draft.segments > 0) {
-                stringResource(R.string.detail_stat_seg_val, draft.segments)
-            } else {
-                stringResource(R.string.detail_chip_alloc)
-            },
-            active = draft.segments > 0,
-            icon = { Ico.Pie(size = 18.dp, tint = palette.accent) },
-            onClick = { bridge.detailSub.value = "alloc" },
-        )
-        DraftChip(
-            label = stringResource(R.string.detail_chip_dur),
-            active = true,
-            icon = { Ico.Clock(size = 18.dp, tint = palette.accent) },
-            onClick = { bridge.detailSub.value = "dur" },
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 18.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DraftChip(
+                label = if (draft.segments > 0) {
+                    stringResource(R.string.detail_stat_seg_val, draft.segments)
+                } else {
+                    stringResource(R.string.detail_chip_alloc)
+                },
+                active = draft.segments > 0,
+                icon = { Ico.Pie(size = 18.dp, tint = palette.accent) },
+                onClick = { bridge.detailSub.value = "alloc" },
+            )
+            Spacer(Modifier.size(8.dp))
+            DraftChip(
+                label = stringResource(R.string.detail_chip_dur),
+                active = true,
+                icon = { Ico.Clock(size = 18.dp, tint = palette.accent) },
+                onClick = { bridge.detailSub.value = "dur" },
+            )
+        }
     }
 }
 
