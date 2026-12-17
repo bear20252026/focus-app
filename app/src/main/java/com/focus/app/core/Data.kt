@@ -345,6 +345,68 @@ object Repo {
         }
     }
 
+    /**
+     * R25 柱图口径：按「专注分钟」聚合的日桶（与 [rangeStats] 的分钟同源：sum(sec) / 60）。
+     * - [alignedWeekMinutes]：按周起始偏好对齐的本周 7 天（下标 0 = 锚点日），未来日恒 0；
+     * - [dailyBucketMinutes]：WEEK 滚动 7 天 / LAST_10 10 天 / MONTH 当月每天。
+     * 纯函数，不读时钟。
+     */
+    fun alignedWeekMinutes(
+        records: List<Record>,
+        today: String,
+        zone: ZoneId,
+        weekStart: Int,
+    ): List<DayBucket> {
+        val anchor = weekAnchorIso(today, weekStart, zone)
+        val secByDay = records
+            .filter { it.kind == Record.KIND_FOCUS && plausible(it) }
+            .groupBy { recordDate(it, zone) }
+            .mapValues { e -> e.value.sumOf { it.sec } }
+        return (0..6).map { offset ->
+            val day = shiftDay(anchor, offset, zone)
+            DayBucket(day, if (day > today) 0 else (secByDay[day] ?: 0) / 60)
+        }
+    }
+
+    /** 按周起始日对齐的本周统计（时段数 + 专注分钟 + 秒）：窗口 = 锚点日 .. min(锚点+6, today)。 */
+    fun alignedWeekStats(
+        records: List<Record>,
+        today: String,
+        zone: ZoneId,
+        weekStart: Int,
+    ): Stats {
+        val anchor = weekAnchorIso(today, weekStart, zone)
+        val end = shiftDay(anchor, 6, zone).let { if (it > today) today else it }
+        val f = records.filter {
+            it.kind == Record.KIND_FOCUS && plausible(it) &&
+                recordDate(it, zone).let { d -> d >= anchor && d <= end }
+        }
+        val sec = f.sumOf { it.sec }
+        return Stats(f.size, sec / 60, sec)
+    }
+
+    fun dailyBucketMinutes(
+        records: List<Record>,
+        range: DateRange,
+        today: String,
+        zone: ZoneId,
+    ): List<DayBucket> {
+        val secByDay = records
+            .filter { it.kind == Record.KIND_FOCUS && plausible(it) }
+            .groupBy { recordDate(it, zone) }
+            .mapValues { e -> e.value.sumOf { it.sec } }
+        fun bucket(iso: String) = DayBucket(iso, if (iso > today) 0 else (secByDay[iso] ?: 0) / 60)
+        return when (range) {
+            DateRange.WEEK -> (0..6).map { bucket(shiftDay(today, -it, zone)) }
+            DateRange.LAST_10 -> (0..9).map { bucket(shiftDay(today, -it, zone)) }
+            DateRange.MONTH -> {
+                val prefix = today.substring(0, 7)
+                (1..daysInMonth(today)).map { d -> bucket("%s-%02d".format(prefix, d)) }
+            }
+            else -> emptyList()
+        }
+    }
+
     /** 区间起始 ISO 日期（区间文案用；MONTH 回到当月 1 日）。 */
     fun rangeStartIso(range: DateRange, today: String, zone: ZoneId): String = when (range) {
         DateRange.WEEK -> shiftDay(today, -6, zone)

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +38,9 @@ import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetIconBtn
 import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.hair
+import com.focus.app.ui.common.WheelCycle
 import com.focus.app.ui.common.rememberHaptics
+import kotlinx.coroutines.launch
 import com.focus.app.ui.common.tnumStyle
 
 /**
@@ -184,19 +187,27 @@ internal fun WheelPicker(
     current: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    cyclic: Boolean = false,
 ) {
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = current)
+    // R25：cyclic=true 时间数值列走无限循环映射（小时 23→00、分钟 59→00 首尾相接）；
+    // 计数/时长等有界列表保持 cyclic=false 原语义。
+    val count = values.size
+    val total = if (cyclic) WheelCycle.total(count) else count
+    fun indexOf(v: Int): Int = if (cyclic) WheelCycle.anchor(count, v) else v.coerceIn(0, count - 1)
+    fun valueOf(i: Int): Int = if (cyclic) WheelCycle.valueAt(i, count) else i.coerceIn(0, count - 1)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = indexOf(current))
     val wheelHaptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(current) {
-        if (state.firstVisibleItemIndex != current) state.scrollToItem(current)
+        if (valueOf(state.firstVisibleItemIndex) != current) state.scrollToItem(indexOf(current))
     }
     LaunchedEffect(state.isScrollInProgress) {
         if (!state.isScrollInProgress) {
-            val idx = state.firstVisibleItemIndex.coerceIn(0, values.lastIndex)
+            val idx = valueOf(state.firstVisibleItemIndex.coerceIn(0, total - 1))
             if (idx != current) {
                 wheelHaptics.tick()
                 onSelect(idx)
-                state.animateScrollToItem(idx)
+                if (!cyclic) state.animateScrollToItem(idx)
             }
         }
     }
@@ -214,9 +225,13 @@ internal fun WheelPicker(
             flingBehavior = rememberSnapFlingBehavior(state),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = WheelPad),
         ) {
-            itemsIndexed(values) { i, v ->
+            items(total) { i ->
+                val v = values[valueOf(i)]
                 Box(
-                    Modifier.fillMaxWidth().height(WheelItemH),
+                    Modifier.fillMaxWidth().height(WheelItemH)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            scope.launch { state.animateScrollToItem(i) }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

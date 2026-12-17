@@ -15,13 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +49,8 @@ import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
+import kotlinx.coroutines.launch
+import com.focus.app.ui.common.WheelCycle
 import com.focus.app.ui.common.tnumStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
@@ -148,59 +152,97 @@ internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Fl
     }
 }
 
-/** 双列滚轮（小时 / 分钟）：选中行铺满浅灰胶囊，上下行渐隐变小；选完回填。 */
+/** 双列循环滚轮（小时 0–23 / 分钟 0–59，首尾相接闭环）：选中行铺满浅灰胶囊，上下渐隐变小。 */
 @Composable
 internal fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier = Modifier) {
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = current }
     val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
     val minute = cal.get(java.util.Calendar.MINUTE)
 
-    // 滚轮底板：中档玻璃 + 卡片白底（气泡底板档）。
+    // 滚轮底板：中档玻璃 + 卡片白底（气泡底板档）；R25 起宽度铺满内容网格（左右 18dp 与
+    // 「开始/结束时间」行同缘），两列等宽、行高 40dp 与居中选中带一致、上下渐隐遮罩。
     GlassSurface(
-        modifier.width(230.dp).height(132.dp).padding(vertical = 14.dp)
+        mod = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
             .a11y(R.string.act_add_wheel_desc),
-        shape = RoundedCornerShape(Tok.cardRadius),
+        shape = RoundedCornerShape(26.dp),
         role = GlassRole.Capsule,
         base = Color.Transparent,
     ) {
-        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(36.dp)
-            .clip(RoundedCornerShape(12.dp)).background(Tok.panelDeep))
-        Row(Modifier.fillMaxWidth()) {
-            WheelColumn(Modifier.weight(1f), (0..23).map { "%02d".format(it) }, hour) { h ->
+        Box(
+            Modifier.align(Alignment.Center).padding(horizontal = 12.dp).fillMaxWidth()
+                .height(WheelRowH)
+                .clip(RoundedCornerShape(14.dp)).background(Tok.panelDeep),
+        )
+        Row(Modifier.fillMaxWidth().height(WheelCardH)) {
+            WheelColumn(Modifier.weight(1f), 24, hour) { h ->
                 cal.set(java.util.Calendar.HOUR_OF_DAY, h); onPick(cal.timeInMillis)
             }
-            WheelColumn(Modifier.weight(1f), (0..59).map { "%02d".format(it) }, minute) { m ->
+            WheelColumn(Modifier.weight(1f), 60, minute) { m ->
                 cal.set(java.util.Calendar.MINUTE, m); onPick(cal.timeInMillis)
             }
         }
+        // 上下渐隐遮罩：把滚出中间的条目淡出，避免硬边。
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WheelFadeH)
+                .background(Brush.verticalGradient(listOf(Tok.card, Tok.card.copy(alpha = 0f)))),
+        )
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WheelFadeH)
+                .background(Brush.verticalGradient(listOf(Tok.card.copy(alpha = 0f), Tok.card))),
+        )
     }
 }
 
+private val WheelCardH = 150.dp
+private val WheelRowH = 40.dp
+private val WheelFadeH = 46.dp
+
+/**
+ * 单列循环滚轮：列表 = 真实值重复 WheelCycle.LOOPS 圈，索引经 WheelCycle 映射回 0 until count；
+ * 居中项 = firstVisibleItemIndex（contentPadding 上下对称）；点击任意项动画居中；停止后回写真实值。
+ */
 @Composable
-private fun WheelColumn(modifier: Modifier = Modifier, values: List<String>, current: Int, onPick: (Int) -> Unit) {
-    val state = rememberLazyListState(current)
+private fun WheelColumn(modifier: Modifier = Modifier, count: Int, current: Int, onPick: (Int) -> Unit) {
+    val total = WheelCycle.total(count)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = WheelCycle.anchor(count, current))
     val wheelHaptics = rememberHaptics()
-    LaunchedEffect(current) { if (state.firstVisibleItemIndex != current) state.scrollToItem(current) }
-    LaunchedEffect(!state.isScrollInProgress) {
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(current) {
+        if (WheelCycle.valueAt(state.firstVisibleItemIndex, count) != current) {
+            state.scrollToItem(WheelCycle.anchor(count, current))
+        }
+    }
+    LaunchedEffect(state.isScrollInProgress) {
         if (!state.isScrollInProgress) {
-            val idx = state.firstVisibleItemIndex.coerceIn(0, values.lastIndex)
-            if (idx != current) {
+            val v = WheelCycle.valueAt(state.firstVisibleItemIndex, count)
+            if (v != current) {
                 wheelHaptics.tick()
-                onPick(idx)
+                onPick(v)
             }
         }
     }
-    LazyColumn(modifier, state = state,
+    LazyColumn(
+        modifier, state = state,
         flingBehavior = rememberSnapFlingBehavior(state),
-        contentPadding = PaddingValues(vertical = 48.dp)) {
-        itemsIndexed(values) { i, v ->
-            val dist = kotlin.math.abs(i - current)
-            val alpha = when { dist == 0 -> 1f; dist == 1 -> 0.45f; else -> 0.25f }
-            Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
-                Text(v, style = tnumStyle, fontSize = 18.sp,
+        contentPadding = PaddingValues(vertical = (WheelCardH - WheelRowH) / 2),
+    ) {
+        items(total) { i ->
+            val v = WheelCycle.valueAt(i, count)
+            val center = state.firstVisibleItemIndex
+            val dist = kotlin.math.abs(i - center)
+            Box(
+                Modifier.fillMaxWidth().height(WheelRowH)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        scope.launch { state.animateScrollToItem(i) }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "%02d".format(v), style = tnumStyle, fontSize = 20.sp,
                     color = if (dist == 0) Tok.ink else Tok.faint,
                     fontWeight = if (dist == 0) Tok.w600 else Tok.w400,
-                    modifier = Modifier.alpha(alpha))
+                    modifier = Modifier.alpha(when (dist) { 0 -> 1f; 1 -> 0.55f; else -> 0.3f }),
+                )
             }
         }
     }

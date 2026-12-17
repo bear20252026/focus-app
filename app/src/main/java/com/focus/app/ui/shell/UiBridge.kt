@@ -159,6 +159,7 @@ internal class UiBridge : OverlayBridge {
      * 外壳持有后需要在这里等价复位。
      */
     fun reset() {
+        dashEditing.value = false
         showSort.value = false
         showDeleteConfirm.value = false
         actionFor.value = null

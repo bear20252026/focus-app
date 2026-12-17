@@ -4,10 +4,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -99,8 +102,13 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
     val thresholdInt = thresholdPx.toInt()
     val hysteresisPx = (thresholdPx / 3f).toInt()
-    var compact by remember { mutableStateOf(false) }
-    compact = clusterStateFor(scroll.value, thresholdInt, hysteresisPx, compact)
+    // R25：只在「展开 ↔ 收起」翻转时通知重组（原先在组合期每帧写 compact 并在滚动时
+    // 整簇重组 → 滑动发涩/掉帧）；remember 绑定当前 ScrollState 实例：换屏（含切 tab 新开）
+    // 时滞回从展开态重算，不继承上一屏的 compact 残留。
+    val compact: Boolean by remember(scroll) {
+        var last = false
+        derivedStateOf { clusterStateFor(scroll.value, thresholdInt, hysteresisPx, last).also { last = it } }
+    }
 
     // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
     // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。
@@ -128,15 +136,20 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     )
 
     // ---- 胶囊几何（展开 / 合并） ----
-    val capStart by animateDpAsState(if (compact) 86.dp else 22.dp, compactSpring)
-    val capEnd by animateDpAsState(if (compact) 92.dp else 22.dp, compactSpring)
-    val capBottom by animateDpAsState(if (compact) 14.dp else 92.dp, compactSpring)
-    val capHeight by animateDpAsState(if (compact) 64.dp else 47.dp, compactSpring)
-    val padH by animateDpAsState(if (compact) 10.dp else 14.dp, compactSpring)
-    val padV by animateDpAsState(if (compact) 4.dp else 6.dp, compactSpring)
-    val iconSize by animateDpAsState(if (compact) 52.dp else Tok.capRing, compactSpring)
-    val innerSize by animateDpAsState(if (compact) 44.dp else Tok.capInner, compactSpring)
-    val playSize by animateDpAsState(if (compact) 40.dp else 44.dp, compactSpring)
+    // R25 收起态做小做轻（设计稿）：导航行 62→48 高、单圆钮 62→42、搜索钮 62→42；
+    // 计时胶囊高 64→56、圆环 52→40、时钟字 24→18sp、左右 gap 收紧（左钮 42 + 8 gap → 72）。
+    val navH by animateDpAsState(if (compact) 48.dp else 62.dp, compactSpring)
+    val navBottom by animateDpAsState(if (compact) 14.dp else 21.dp, compactSpring)
+    val smallBtn by animateDpAsState(if (compact) 42.dp else 62.dp, compactSpring)
+    val capStart by animateDpAsState(if (compact) 72.dp else 22.dp, compactSpring)
+    val capEnd by animateDpAsState(if (compact) 72.dp else 22.dp, compactSpring)
+    val capBottom by animateDpAsState(if (compact) 12.dp else 92.dp, compactSpring)
+    val capHeight by animateDpAsState(if (compact) 56.dp else 47.dp, compactSpring)
+    val padH by animateDpAsState(if (compact) 8.dp else 14.dp, compactSpring)
+    val padV by animateDpAsState(if (compact) 3.dp else 6.dp, compactSpring)
+    val iconSize by animateDpAsState(if (compact) 40.dp else Tok.capRing, compactSpring)
+    val innerSize by animateDpAsState(if (compact) 34.dp else Tok.capInner, compactSpring)
+    val playSize by animateDpAsState(if (compact) 34.dp else 44.dp, compactSpring)
 
     val barsBottom = WindowInsets.navigationBars.getBottom(density)
     // R18：计时相关状态（timerLeftSec / timerProgress / timerRunning / timerMode / timerTaskId）
@@ -154,27 +167,23 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 .padding(
                     start = 22.dp,
                     end = 22.dp,
-                    bottom = 21.dp + with(density) { barsBottom.toDp() },
+                    bottom = navBottom + with(density) { barsBottom.toDp() },
                 )
-                .height(62.dp)
+                .height(navH)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (compact) {
-                // 合并态：当前 tab 单圆钮 + 弹性空隙把搜索钮推到右缘。
+                // 合并态（R25 做小做轻）：当前 tab 单圆钮 42dp，实底白圆 + 发丝描边（不走玻璃采样，
+                // 消除圆钮被裁 / 毛玻璃拖影糊边）+ 弹性空隙把搜索钮推到右缘。
                 Box(
                     Modifier
-                        .size(62.dp)
-                        .shadow(8.dp, RoundedCornerShape(50), ambientColor = clusterShadow, spotColor = clusterShadow)
-                        .clip(RoundedCornerShape(50)),
+                        .size(smallBtn)
+                        .shadow(6.dp, CircleShape, ambientColor = clusterShadow, spotColor = clusterShadow)
+                        .clip(CircleShape)
+                        .background(Tok.card),
                 ) {
-                    GlassSurface(
-                        Modifier.fillMaxSize(),
-                        shape = RoundedCornerShape(999.dp),
-                        role = GlassRole.Bar,
-                        base = Color.Transparent,
-                    ) {}
                     CompactNavButton(st, selectedIdx)
                 }
                 Spacer(Modifier.weight(1f))
@@ -212,7 +221,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 }
             }
             // 搜索圆钮：62×62，同阴影。
-            NavCircleBtn(onClick = { st.push(Route.Search) }, size = 62.dp, shadow = clusterShadow, border = clusterBorder) {
+            NavCircleBtn(onClick = { st.push(Route.Search) }, size = smallBtn, shadow = if (compact) hair(0.06f) else clusterShadow, border = clusterBorder) {
                 Ico.Search(tint = Tok.ink)
             }
         }
@@ -243,7 +252,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 Row(
                     Modifier
                         .fillMaxSize()
-                        .padding(start = 6.dp, end = padH, top = padV, bottom = padV),
+                        .padding(start = if (compact) 4.dp else 6.dp, end = padH, top = padV, bottom = padV),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                 // 左侧留出圆环宽度（圆环叠加在下层 Box）。
@@ -255,7 +264,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .padding(start = if (compact) 2.dp else 12.dp),
                     horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
-                    CapsuleClockText(st)
+                    CapsuleClockText(st, compact = compact)
                     if (!compact) CapsuleTitle(st)
                 }
 

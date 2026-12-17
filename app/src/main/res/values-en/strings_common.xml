@@ -15,11 +15,17 @@
     <string name="timer_phase_short">Short Break</string>
     <string name="timer_phase_long">Long Break</string>
     <string name="timer_extend">Add %1$d min</string>
+    <string name="timer_extend_desc">Extend timer</string>
+    <string name="timer_extend_custom">Custom</string>
+    <string name="timer_extend_less">One minute less</string>
+    <string name="timer_extend_more">One minute more</string>
 
     <!-- Shared terms -->
     <string name="common_minutes">%1$d min</string>
     <string name="common_close">Close</string>
     <string name="common_all">All</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
 
     <!-- Launcher icon switch feedback -->
     <string name="app_icon_switched">App icon changed</string>

@@ -124,8 +124,9 @@ internal fun SettingsPopups(st: AppState, bridge: UiBridge) {
 
 @Composable
 private fun GroupHeader(text: String) {
+    // R25：分组标题与白卡左缘对齐（20dp 页面网格，不再额外 start=4dp 造成视觉错位）。
     Text(text, fontSize = Tok.fsSub, fontWeight = Tok.w600, color = Tok.sub,
-        modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+        modifier = Modifier.padding(start = 0.dp, top = 4.dp, bottom = 10.dp))
 }
 
 @Composable
@@ -147,7 +148,7 @@ private fun SetRow(
 ) {
     Column {
         PressableRow(onClick = onClick, mod = Modifier.fillMaxWidth()) {
-            Box(Modifier.padding(start = 12.dp).size(34.dp).clip(CircleShape).background(bg),
+            Box(Modifier.padding(start = 12.dp).size(36.dp).clip(CircleShape).background(bg),
                 Alignment.Center) { icon() }
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(stringResource(label), fontSize = 17.sp, color = Tok.ink,
@@ -190,8 +191,20 @@ private fun AppearanceSwatch(st: AppState) {
 
 @Composable
 private fun LangRow(st: AppState) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.set_language), Modifier.weight(1f), fontSize = 17.sp, color = Tok.ink)
+    // R25：语言行纳入「通用」白卡内并沿用统一行几何——左右 16dp 内边距、与上方带图标行
+    // 左对齐（16 + 36 图标 + 14 间距 = 64dp 起字），右侧分段控件收在 16dp 内边距内，
+    // 不再顶出卡片圆角 / 压在卡片下缘外。
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.set_language),
+            Modifier.padding(start = 48.dp).weight(1f),
+            fontSize = 17.sp,
+            color = Tok.ink,
+            maxLines = 1,
+        )
         LangSegment(st)
     }
 }
@@ -202,9 +215,9 @@ private fun LangSegment(st: AppState) {
     val ctx = LocalContext.current
     val segHaptics = rememberHaptics()
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Tok.chipBg).padding(4.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(Tok.chipBg).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         langOptions.forEach { option ->
             val selected = st.lang == option.lang
@@ -217,7 +230,7 @@ private fun LangSegment(st: AppState) {
                         st.setLang(option.lang)
                         (ctx as? Activity)?.recreate()
                     }
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                    .padding(horizontal = 9.dp, vertical = 9.dp),
             ) {
                 Text(stringResource(option.label), fontSize = 12.sp,
                     fontWeight = if (selected) Tok.w700 else Tok.w400,

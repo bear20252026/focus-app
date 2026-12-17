@@ -3,6 +3,8 @@ package com.focus.app.ui.shell
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.Lang
@@ -56,11 +59,12 @@ private val NavInactiveTint = Color(0xFF6B7280)
 
 /** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
 @Composable
-internal fun CapsuleClockText(st: AppState) {
+internal fun CapsuleClockText(st: AppState, compact: Boolean = false) {
     Text(
         text = LocaleHelper.clock(st.timerLeftSec),
         style = tnumStyle,
-        fontSize = Tok.capsuleTime,
+        // R25 收起态时间文字缩小一档（24sp → 18sp），整体更轻。
+        fontSize = if (compact) 18.sp else Tok.capsuleTime,
         fontWeight = Tok.w700,
         letterSpacing = Type.spacing(LsRole.Clock),
         color = Tok.ink,
@@ -97,8 +101,10 @@ internal fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Mo
     val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
     val isFocus = st.timerMode == "focus"
     Box(modifier.size(iconSize), contentAlignment = Alignment.Center) {
+        // R25 收起态圆环更小（40dp），描边随尺寸减细（6→4dp），不糊边。
+        val strokeDp = if (iconSize < 44.dp) 4.dp else 6.dp
         Canvas(Modifier.size(iconSize)) {
-            val stroke = 6.dp.toPx()
+            val stroke = strokeDp.toPx()
             val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
             val topLeft = Offset(
                 (size.width - arcSize.width) / 2f,
@@ -163,13 +169,20 @@ internal fun NavCircleBtn(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // 搜索圆钮（≤62dp 小圆钮档）：SmallButton 档玻璃 + 白底。
-        GlassSurface(
-            shape = RoundedCornerShape(999.dp),
-            role = GlassRole.SmallButton,
-            base = Color.Transparent,
-            state = if (pressed) GlassState.Pressed else GlassState.Idle,
-        ) { content() }
+        if (size < 50.dp) {
+            // R25 收起态小圆钮（42dp）：实底白圆 + 发丝描边（不再走玻璃采样），彻底消除毛玻璃
+            // 拖影 / 发虚糊边；圆角 clip 到自身 CircleShape，边缘干净。
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(Tok.card)
+                .border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) { content() }
+        } else {
+            // 搜索圆钮（62dp 小圆钮档）：SmallButton 档玻璃 + 白底。
+            GlassSurface(
+                shape = RoundedCornerShape(999.dp),
+                role = GlassRole.SmallButton,
+                base = Color.Transparent,
+                state = if (pressed) GlassState.Pressed else GlassState.Idle,
+            ) { content() }
+        }
     }
 }
 

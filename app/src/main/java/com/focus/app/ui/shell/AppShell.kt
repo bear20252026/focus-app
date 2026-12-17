@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -97,6 +100,8 @@ internal fun AppShell(
 
     val route = st.route
     // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
+    // 滚动状态的回收不在此处做：转场中出屏槽位仍在组合/布局，提前清掉其 ScrollState
+    // 会让再次切回时新建状态与仍在出屏旧槽位脱节；改为槽位销毁时回收（见 ScreenContentLayer）。
     LaunchedEffect(route) { bridge.reset() }
 
     // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层 / 外壳桥接浮层打开时由应用收掉；
@@ -163,7 +168,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scroll, captureMode, startScroll, bridge, activityHeaderHeight.value)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value)
                 }
             }
             if (backdrop != null) {
@@ -178,6 +183,19 @@ internal fun AppShell(
                     activityHeaderHeight.value = it
                 }
             }
+            // R25 时序压力取证探针（仅 debuggable 构建渲染，release 无影响）：一个 2dp 语义节点，
+            // 把「当前路由 / 该路由 ScrollState 的 value/maxValue/isScrollInProgress / 返回栈深度 /
+            // 编辑态与弹层可见态」写进 content-desc，uiautomator dump 可逐轮读取，定位谁被锁死。
+            val dbgCtx = LocalContext.current
+            val debuggable = remember(dbgCtx) {
+                (dbgCtx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            }
+            if (debuggable) {
+                val cur = scrollRegistry[st.route]
+                val dbg = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
+                Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
+                    .semantics { contentDescription = dbg })
+            }
         }
     }
 }
@@ -186,7 +204,7 @@ internal fun AppShell(
 @Composable
 private fun ScreenContentLayer(
     st: AppState,
-    scroll: ScrollState,
+    scrollRegistry: MutableMap<Route, ScrollState>,
     captureMode: Boolean,
     startScroll: Int,
     bridge: UiBridge,
@@ -237,8 +255,21 @@ private fun ScreenContentLayer(
             },
             label = "route-transition",
         ) { current ->
+            // 每个转场槽位绑定本槽位路由自己的 ScrollState：转场期间新旧两屏同时组合时，
+            // 不再共用同一个 ScrollState，避免两端 maxValue 互相覆盖 / 滚动值越界卡住。
+            val slotScroll = scrollRegistry.getOrPut(current) { ScrollState(startScroll) }
+            // 槽位销毁即回收：该路由已不在当前屏也不在返回栈 → 它连同 ScrollState 一并丢弃，
+            // 下次进入从顶部新开（切 tab 归零）；返回栈内的路由（push/pop）保留位置。
+            // 必须等槽位真正 dispose 才移除：转场被快速切换打断时旧槽位仍在用旧状态。
+            DisposableEffect(current) {
+                onDispose {
+                    if (current != st.route && current !in st.backStackList) {
+                        scrollRegistry.remove(current)
+                    }
+                }
+            }
             if (startScroll != 0) {
-                LaunchedEffect(startScroll) { scroll.scrollTo(startScroll) }
+                LaunchedEffect(startScroll) { slotScroll.scrollTo(startScroll) }
             }
             // 旧页（出屏层）压暗 0.08；新页（入屏层）不挂遮罩。判定：本槽位状态 != 当前路由（转场目标态）。
             val isOutgoing = current != st.route
@@ -254,7 +285,7 @@ private fun ScreenContentLayer(
                         .statusBarsPadding()
                         .then(
                             if (captureMode) Modifier.onGloballyPositioned {
-                                CaptureProbe.maxScroll = scroll.value
+                                CaptureProbe.maxScroll = slotScroll.value
                             } else Modifier,
                         )
                         .graphicsLayer {
@@ -262,15 +293,15 @@ private fun ScreenContentLayer(
                         },
                 ) {
                     when (current) {
-                        Route.Onboarding -> OnboardingScreen(st, scroll = scroll)
-                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = scroll)
-                        Route.Tasks -> TasksOverviewScreen(st, scroll = scroll)
-                        Route.Activity -> ActivityScreen(st, bridge, scroll = scroll, headerHeight = activityHeaderHeight)
-                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = scroll)
-                        Route.Settings -> SettingsScreen(st, bridge, scroll = scroll)
-                        Route.Search -> SearchScreen(st, scroll = scroll)
-                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = scroll)
-                        Route.YearOverview -> YearOverviewScreen(st, scroll = scroll)
+                        Route.Onboarding -> OnboardingScreen(st, scroll = slotScroll)
+                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
+                        Route.Tasks -> TasksOverviewScreen(st)
+                        Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
+                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = slotScroll)
+                        Route.Settings -> SettingsScreen(st, bridge, scroll = slotScroll)
+                        Route.Search -> SearchScreen(st, scroll = slotScroll)
+                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
+                        Route.YearOverview -> YearOverviewScreen(st, scroll = slotScroll)
                         Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
                         Route.ActivityShare -> ActivityShareSheet(st) { st.pop() }
                     }

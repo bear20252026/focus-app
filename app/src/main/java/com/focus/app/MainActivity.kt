@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import com.focus.app.core.CrashLog
+import com.focus.app.core.FileStore
 import com.focus.app.core.FocusTheme
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
@@ -84,6 +85,12 @@ class MainActivity : ComponentActivity() {
                 AppShell(st)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // R25：持久化写盘已下沉到单线程 IO 队列；退后台时同步排空，保证被杀前数据落盘。
+        FileStore.flush()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
