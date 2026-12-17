@@ -141,7 +141,8 @@ internal fun ActivityScreen(
 @Composable
 private fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
+    // 底部留白避开悬浮底栏簇（计时胶囊顶约屏底 139dp + 导航 pill），保证两枚胶囊完整可见不被遮挡。
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 150.dp)) {
         Box(Modifier.fillMaxWidth().padding(bottom = 16.dp).height(1.dp).background(Tok.line))
         Box(
             Modifier
