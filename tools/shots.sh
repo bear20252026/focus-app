@@ -1794,8 +1794,8 @@ elif t5 and cu:
         print(f"timer-extend 不遮标题: {'PASS' if good2 else 'FAIL'} 标题字形right≈{glyph_right:.0f}px 卡片left={t5[2]}px")
         ok = ok and good2
     if hourglass:
-        good3 = hourglass[5] <= t5[1] + 2
-        print(f"timer-extend 在沙漏下方: {'PASS' if good3 else 'FAIL'} 沙漏bottom={hourglass[5]}px 卡片top={t5[1]}px")
+        good3 = hourglass[5] <= t5[3] + 2
+        print(f"timer-extend 在沙漏下方: {'PASS' if good3 else 'FAIL'} 沙漏bottom={hourglass[5]}px 卡片top={t5[3]}px")
         ok = ok and good3
 else:
     print("timer-extend: FAIL 找不到 延长5分钟/自定义 文案"); ok = False
