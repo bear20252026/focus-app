@@ -310,7 +310,7 @@ fun FocusTheme(
     systemDark: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val tokens = ThemeTokens.resolve(mode, systemDark)
+    val tokens = ThemeTokens.light().resolve(mode, systemDark)
     // 同步全局令牌：读写均为 Compose state，主题切换时所有读 Tok.* 的页面/Sheet/Canvas 自动换肤。
     SideEffect { Tok.applyTheme(tokens) }
     val scheme = if (tokens.dark) {
