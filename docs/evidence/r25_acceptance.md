@@ -1,6 +1,6 @@
 # R25 验收：用户 v1.4 真机实测整改（滑动/触摸 P0 + 一轮 UI 回归）
 
-- 基线：`origin/main` `493e234`（R24）→ 整合分支 `integrate/r25`，最终 commit **`74a0b2a`**
+- 基线：`origin/main` `493e234`（R24）→ 整合分支 `integrate/r25`，最终代码 commit **`74a0b2a`**，最终整合分支 commit **`fc9cbfd`**（其后仅 `tools/shots.sh` 取证脚本迭代，App 源码/资源/APK 与 `74a0b2a` 字节一致：两次 build 产物 md5 均为 `f22f3c85a015fbc4aa76669e4829888c`）
 - 版本：versionCode **6** / versionName **1.5**（`app/build.gradle.kts`）
 - 硬约束：本机全程仅静态闸门（`spec_lint/path_lint/color_gate/check_launcher_assets/icon_gate/bash -n`）+ PIL 纯脚本；**未执行 gradle/编译/单测**，编译/单测/出图全部由 GitHub Actions CI 完成。
 - 口径变更（用户明确，逐条记录）：① 原「玻璃洁净度 / veil 微调」用户收回 —— **撤销、不做、不合 C 线**（`r25/c-glass` f9f1c01 废弃未合并）；② 任务总览页**取消整页上下滚动**；③ Dashboard 顶部那条「白色圆角片」用户澄清是下一张业务卡露边，**正常不用查**；④ 底栏透字/底部三组叠压用户明确**不用管、不要改**；⑤ 本轮只聚焦 P0 卡顿滑不动，其余 UI 项排后但仍随本轮带上。
@@ -11,10 +11,10 @@
 
 | 项 | 结果 |
 | --- | --- |
-| 最终 build（integrate/r25 `74a0b2a`） | run **`49846151232`** success（上一 c024497 = 49844549605 亦 success；74a0b2a 仅把 dbgstate 探针改挂 debuggable） |
+| 最终 build（integrate/r25 `74a0b2a` / 脚本 commit `fc9cbfd`） | run **`49846151232`**（74a0b2a）success；run **`49953986639`**（fc9cbfd）success，APK artifact 17070936432 与 17023016649 md5 相同 |
 | 单测 | **`UNIT_TEST_SUMMARY files=44 tests=259 failures=0 errors=0 skipped=0`**（R24 基线 245/41 → 259/44，新增 14：WheelCycle 7 / ActivityChartMinutes 4 / ShellInvariantFuzz 3） |
 | 中途失败记录 | 53830fc 插件解析瞬时失败（非代码）；908d55e `GlassSurface(modifier=…)` 参数名错（已改 `mod=`，db849b6）；93f3ac4 ShellInvariantFuzz 2 例失败——**fuzz 自身抓到模型缺陷**（见 §三.5）→ 修 `TRANSITION_SETTLE` 清手势锁 + 不变量改按切页前后帧判定，c024497 全绿 |
-| 最终 emulator-shots（`74a0b2a`） | run **`49846825072`**（dispatch 后运行中，结果见 §四；落笔时状态如实标注） |
+| 最终 emulator-shots | 多次尝试（见 §四）：run 49846825072 / 49943180863 / 49950139614 / 49954332388。**单次 job 未能在超时/预算内跑完整套脚本**（模拟器每轮 dump≈1.5–3s，全量脚本 45–60min）；cancel 保留 artifact，已拿到 P0 关键证据：**stress-bisect S0–S4 全 PASS、golden-repro 10/10 PASS、golden-settings 对照+B1 5/5+B2 1–2 PASS、ops-storm 完成**；`monkey-fuzz`/`scroll-smoke`/B2-3 之后轮次与后续新增出图帧仍未取到 → **PARTIAL** |
 | 最终 APK | `/home/user/Doubao/chats/38460199372331266/FocusApp-debug-r25.apk` |
 
 ### 最终 APK 校验（artifact `focus-app-debug` id 17023016649 ← run 49846151232 / 74a0b2a）
@@ -93,14 +93,34 @@
 
 ---
 
-## 四、CI 出图与脚本断言（run `49846825072`）
-- 新增/改动帧：`dashboard-top`、`dashboard-recent-bars`、`dashboard-bottom-collapsed`、`add-activity-dirty`（原 add-discard）、`add-wheel-cycle`、`timer-sheet-extend`、`settings-top/mid/bottom` + `settings-walk.txt`、`ops-storm.txt`、`stress-bisect.txt`、`golden-repro.txt`、`golden-settings.txt`、`monkey-fuzz.txt`、`scroll-smoke.txt`。
-- 结果：**见本轮 CI run 49846825072 产物**（落笔时仍在运行；如实记录，不预写 DONE）。
+## 四、CI 出图与脚本断言（实测记录，run 49954332388 / commit fc9cbfd）
 
----
+证据持久化目录：`/home/user/Doubao/chats/38460199372331266/r25_shots/`（run-49846825072 / 49943180863 / 49950139614 / 49954332388 的 auto·static artifact 原样解压）。
+
+### 1. run `49846825072`（74a0b2a，首跑）— **failure**
+- auto job：Pixel Launcher ANR（`Pixel Launcher isn't responding`），App 前台始终 nexuslauncher，全帧 hit=0（基础设施，非 App 崩溃，无 AndroidRuntime FATAL）。
+- static job：onboarding/dashboard/tasks/activity/share/add/settings/year-overview 等帧均 hit=1；但 `add-wheel-cycle` 因默认停在当前时段跳过、计时器圆点定位在底栏合并态走结构回退误点播放键（timer-sheet/timer-sheet-extend hit=0）；随后模拟器 `Failed to find ColorBuffer / Failed to bind to texture`，P0 脚本挂在尾部未执行。
+
+### 2. 脚本修正迭代（tools/shots.sh，commit 7a35005 → a1151bb → fc9cbfd）
+- P0 证据脚本（ops_storm / stress_bisect / golden_repro / golden_settings / monkey_fuzz / scroll_smoke）前置到主流程前段（capture_tab_sequence 之后）。
+- 探针修正：`scroll_to_top` 改循环回顶直到 `dbgstate scroll value==0`，且**起手点从 H/4 改到 H*45%**（H/4 落在活动页固定 Header 的 WeekStrip 可点日期圆上被 clickable 吃掉 → 回顶无效是 S2/S3「停在 2651」误报的真因）；可滑探针改用 `dbgstate scroll=value/maxValue/isScrollInProgress` 前后 value 比较（截图 md5 兜底）；黄金复现2 改用户原话路径：**仪表板 → 点左上小人头像(desc 设置) → 设置页 → 设置内 swipe → ×/BACK → 仪表板 → swipe**，指纹用 `dbg route=Dashboard`（原误用活动页「每日目标」，页面滚动后不在视口误报「未回主屏」）。
+- 其它：add-wheel-cycle 先在小时列上滑找「23」再验同屏「00」；add-activity-dirty 截图前等 0.4s；计时器圆点定位前确认底栏处于展开态（desc「计时器更多选项/Timer more options」）；tap_tab 坐标缓存 FAST_TAB=1 加速压力循环。
+
+### 3. run `49943180863`（7a35005）— 已取消（artifact 保留，首次拿到 P0 探针数据）
+- ops-storm 完成；stress S2/S3 曾报滑不动，golden-repro 10 轮多数报滑不动，golden-settings B1/B2 报「未回到主屏」——经 dump 取证均为上述手势/指纹/回顶脚本误判（`dbgstate route=Activity scroll=2651/2651/false`；dump 中实际全程 scroll 值随滑动变化 0→757→2651）。
+
+### 4. run `49954332388`（fc9cbfd）— 取消（保留 artifact），**P0 关键段全绿**
+- `ops-storm.txt`：tab 往返 ×10、任务子页已删除 push/pop ×4、活动→设置→关闭 ×2、仪表板编辑态开合 ×2 全部完成。
+- `stress-bisect.txt`：**S0 PASS scroll 0→643 (Activity)；S1 PASS 0→640；S2（120ms fling 抢点 tab ×8）PASS 0→766；S3（点设置后 0.05s BACK ×8）PASS 0→667，可点探针 ✓；S4 PASS 0→761** —— 五阶段全绿，无首次失效引入点。
+- `golden-repro.txt`：**10/10 轮 PASS**（每轮活动页可滑校验 `PASS scroll 0→626~782 (Activity)`；每轮 dbgstate `route=Activity scroll=0/2651/false stack=0`，回任务前 scroll 在 827~2256 之间变化，isScrollInProgress 均为 false，无锁死）。
+- `golden-settings.txt`：按用户原话路径（仪表板→左上小人头像→设置→设置内 swipe→返回→仪表板 swipe）：**对照-初始仪表板 PASS (0→678)；B1 只进设置等 1.2s 返回 5/5 PASS；B2 设置页滑到底返回 第 1、2 轮 PASS（0→729 / 0→1241）**，随后 job 被取消（余下 B2-3~5 与主循环 20 轮未跑到）。
+- `FATAL.txt`：空（截至取消时无任何失败项）。
+- 尚未在本轮 CI 跑到：golden-settings B2-3 起及主循环 20 轮、`monkey-fuzz.txt`、`scroll-smoke.txt`，以及主流程后段的 `dashboard-top / dashboard-recent-bars / dashboard-bottom-collapsed / add-activity-dirty / add-wheel-cycle / timer-sheet-extend / settings-*` 出图帧复核（脚本已写入，但模拟器单轮耗时使全量约 45–60min，四次尝试均在 20–40min 处因超时/预算取消）。
+- 早前 run 49846825072 已确认这些 UI 帧的脚本可达性（add-wheel-cycle/timer-sheet 两处脚本问题已修）。
 
 ## 五、PARTIAL / NOT DONE（如实）
 1. **debug 广播探针 / debug 看门狗未做**：未实现 `adb` 广播状态快照与「连续触摸但滚动值不变」看门狗日志；替代为 captureMode 下 `dbgstate` 语义探针（只暴露当前路由的 ScrollState 摘要 + 栈/弹层/编辑态，不含各屏全量 map 与「最近命中层」）。记 PARTIAL。
 2. **猴子压测规模**：CI 默认 1 个种子 × 50 步（环境变量可放大到多 seed/数千步）；未做自动 delta debugging（失败仅打印 seed/步号/最后动作，不做自动最小化回写）。记 PARTIAL。
 3. 状态机穷举是**模型级**（纯 JVM 规则与外壳同构），不是 Compose 运行时状态捕获。
 4. 本机未执行任何 gradle/单测；所有数字来自 CI 日志与 artifact。
+5. **emulator-shots 整套一次跑完未达成**：模拟器每轮 uiautomator dump≈1.5–3s，全量脚本（P0 六项 + 全量出图）约 45–60min；4 次尝试均在 20–40min 取消（artifact 保留）。已确认：stress S0–S4 全 PASS、golden-repro 10/10、golden-settings 对照+B1 5/5+B2 1–2 PASS、ops-storm 完成、FATAL 空；未确认：golden-settings 余下轮次与主循环、monkey-fuzz、scroll-smoke、后段新增出图帧（需在更长 timeout/更快 runner 补跑）。
