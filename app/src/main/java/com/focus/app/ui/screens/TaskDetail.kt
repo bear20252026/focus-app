@@ -148,6 +148,9 @@ internal fun TaskDetail(
                         bottom = Tok.screenPadBottomNoNav,
                     ),
             ) {
+                Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(Tok.line))
+                }
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

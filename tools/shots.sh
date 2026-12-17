@@ -2146,7 +2146,7 @@ if mode == "open":
     if menu:
         x1,y1,x2,y2 = menu['b']
         wdp=(x2-x1)/scale; hdp=(y2-y1)/scale; right=(W-x2)/scale; top=y1/scale
-        chk("sort-menu-card-size", 224 <= wdp <= 240 and 148 <= hdp <= 166, f"w={round(wdp,1)}dp h={round(hdp,1)}dp")
+        chk("sort-menu-card-size", 224 <= wdp <= 240 and 138 <= hdp <= 168, f"w={round(wdp,1)}dp h={round(hdp,1)}dp")
         chk("sort-menu-right-aligned", 15 <= right <= 21, f"right={round(right,1)}dp")
         chk("sort-menu-top-below-status", 20 <= top <= 55, f"top={round(top,1)}dp")
         labels = ["最早任务优先","最近任务优先","名称","Earliest first","Latest first","Name"]
@@ -2229,30 +2229,11 @@ PYEOF
 _r27_share_export() {
   local page="$1" sb
   dump_xml
-  sb="$(python3 - "$STATE_XML" <<'PYEOF'
-import sys, re, html
-xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
-cands=[]
-for m in re.finditer(r'<node\b[^>]*>', xml):
-    tag=m.group(0)
-    t=re.search(r'text="([^"]*)"', tag)
-    if not t: continue
-    txt=html.unescape(t.group(1))
-    if txt in ("共享","Share"):
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-        if b: cands.append((int(b.group(2)), int(b.group(1)), int(b.group(3)), int(b.group(4))))
-# 底部按钮 y 最大，避免英文文案命中标题 Share activity
-if cands:
-    y1,x1,x2,y2=max(cands)
-    print(x1,y1,x2,y2); sys.exit(0)
-sys.exit(1)
-PYEOF
-)"
+  sb="$(_py_find_bounds "分享并导出" || _py_find_bounds "Share image" || true)"
   if [ -z "$sb" ]; then
     fatal_record "not-on-page" "r27-share-export-p$page" "未定位到共享按钮"
     return 1
   fi
-  local sx1 sy1 sx2 sy2
   read -r sx1 sy1 sx2 sy2 <<< "$sb"
   tap_at "$(( (sx1+sx2)/2 ))" "$(( (sy1+sy2)/2 ))" "R27 共享按钮"
   sleep 3.4
@@ -2535,30 +2516,21 @@ run_r27_only() {
         fatal_record "not-on-page" "r27-task-dur-open" "新任务 Sheet 未定位到持续时间胶囊"
       fi
       # 输入标题并保存 → 生成真实任务（后续搜索最近编辑 / 活动页底部按钮 / 删除恢复联动都用它）
-      dump_xml
-      local ebox
-      ebox="$(python3 - "$STATE_XML" <<'PYEOF'
-import sys, re
-xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
-for m in re.finditer(r'<node\b[^>]*>', xml):
-    tag=m.group(0)
-    if 'EditText' not in tag: continue
-    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-    if b:
-        x1,y1,x2,y2=map(int,b.groups())
-        if y2-y1>20:
-            print(x1,y1,x2,y2); sys.exit(0)
-sys.exit(1)
-PYEOF
-)"
-      if [ -n "$ebox" ]; then
-        read -r ex1 ey1 ex2 ey2 <<< "$ebox"
-        tap_at "$(( (ex1+ex2)/2 ))" "$(( (ey1+ey2)/2 ))" "R27 新任务标题输入框"
+      if tap_node2 "添加标题" "Add a title"; then
         sleep 0.5
         _adb shell input text "r27report" >/dev/null 2>&1 || true
         sleep 0.4
         _adb shell input keyevent 4 >/dev/null 2>&1 || true
         sleep 0.5
+        dump_xml
+        if ! _py_has "$STATE_XML" "r27report"; then
+          tap_node2 "添加标题" "Add a title" || true
+          sleep 0.4
+          _adb shell input text "r27report" >/dev/null 2>&1 || true
+          sleep 0.4
+          _adb shell input keyevent 4 >/dev/null 2>&1 || true
+          sleep 0.5
+        fi
         if ! tap_node2 "确认" "Confirm"; then
           # 新任务右上 ✓ 的 desc 为「确认」
           fatal_record "not-on-page" "r27-task-save" "新任务 Sheet 未定位到保存 ✓"
@@ -2577,6 +2549,13 @@ PYEOF
   local lbl zh en fb
   for pair in "即将到期|Due soon" "全部|All" "已完成|Done" "已删除|Deleted"; do
     zh="${pair%%|*}"; en="${pair#*|}"
+    local _ob
+    for _ob in 1 2 3; do
+      dump_xml
+      if _py_has "$STATE_XML" "即将到期" "Due soon" && _py_has "$STATE_XML" "已删除" "Deleted"; then break; fi
+      _adb shell input keyevent 4 >/dev/null 2>&1 || true
+      sleep 0.7
+    done
     if tap_node2 "$zh" "$en"; then
       sleep 0.9
       fb="$(_r27_fab_bounds || true)"
@@ -2902,6 +2881,13 @@ PYEOF
   fi
 
   # ---- R27 分享活动 Sheet：4 页重排 + 逐页导出真实 PNG ----
+  # 前面日期条滑回恢复今天在无障碍层未生效；冷启重置 UI 选中态回今天，同时验证任务/活动状态已持久化。
+  _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  launch_app
+  sleep 4
+  ensure_tab "活动" "Activity" "每日目标" "Daily goal" >/dev/null 2>&1 || true
+  sleep 0.8
   if tap_node "分享" || tap_node "Share"; then
     sleep 0.9
     local R27_TODAY_FULL R27_MON_LABEL

@@ -141,4 +141,5 @@
     <string name="act_edit_add_card">添加卡片</string>
     <string name="act_edit_done_desc">完成编辑</string>
     <string name="act_trend_equal">=</string>
+    <string name="act_share_export_desc">分享并导出</string>
 </resources>

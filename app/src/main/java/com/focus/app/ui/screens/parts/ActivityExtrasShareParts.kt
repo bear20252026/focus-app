@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
@@ -143,6 +145,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
             }
         }
 
+        val shareExportDesc = stringResource(R.string.act_share_export_desc)
         val shareInteraction = remember { MutableInteractionSource() }
         val sharePressed by shareInteraction.collectIsPressedAsState()
         Row(
@@ -156,6 +159,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                     .scale(if (sharePressed) Motion.pressScale else 1f)
                     .clip(RoundedCornerShape(50))
                     .background(LocalPalette.current.accent)
+                    .semantics { contentDescription = shareExportDesc }
                     .clickable(interactionSource = shareInteraction, indication = null, onClick = {
                         if (exporting) return@clickable
                         val activity = ctx.findActivity()

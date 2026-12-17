@@ -73,7 +73,7 @@ object DashboardMetrics {
     const val TITLE_SP = 30f
     const val TITLE_LINE_SP = 34f
     const val QUOTE_MARK_SP = 108f
-    const val QUOTE_MARK_LINE_SP = 40f
+    const val QUOTE_MARK_LINE_SP = 28f
     const val QUOTE_BODY_SP = 16.5f
     const val QUOTE_BODY_LINE_SP = 27f
     const val QUOTE_BODY_MAX_LINES = 4
@@ -178,7 +178,7 @@ private enum class DashModule(val key: String, val labelRes: Int) {
 private fun QuoteBlock(quote: com.focus.app.core.Quote) {
     val side = DashboardMetrics.QUOTE_SIDE_EXTRA_DP.dp
     Column(
-        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -200,7 +200,7 @@ private fun QuoteBlock(quote: com.focus.app.core.Quote) {
             color = Tok.quoteText, textAlign = TextAlign.Center,
             maxLines = DashboardMetrics.QUOTE_BODY_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
         )
         Text(
             quote.byline,
@@ -210,7 +210,7 @@ private fun QuoteBlock(quote: com.focus.app.core.Quote) {
             color = Tok.sub,
             textAlign = TextAlign.End, maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
         )
     }
 }
