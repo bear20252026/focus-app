@@ -47,7 +47,7 @@ import com.focus.app.ui.common.rememberHaptics
  */
 
 @Composable
-private fun SettingsSheet(
+internal fun SettingsSheet(
     onClose: () -> Unit,
     title: Int,
     content: @Composable ColumnScope.() -> Unit,

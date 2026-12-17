@@ -225,7 +225,7 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun AppearanceRow(label: String, trailing: @Composable RowScope.() -> Unit, onClick: () -> Unit) {
+private fun AppearanceRow(label: String, trailing: @Composable () -> Unit, onClick: () -> Unit) {
     PressableRow(onClick = onClick, mod = Modifier.fillMaxWidth()) {
         Text(label, fontSize = 16.sp, fontWeight = Tok.w600, color = Tok.ink, modifier = Modifier.weight(1f).padding(start = 16.dp))
         Box(Modifier.padding(end = 12.dp)) { trailing() }
