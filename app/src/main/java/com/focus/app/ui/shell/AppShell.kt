@@ -62,6 +62,8 @@ import com.focus.app.ui.screens.ActivityScreen
 import com.focus.app.ui.screens.ActivityHeaderBand
 import com.focus.app.ui.screens.TaskListScreen
 import com.focus.app.ui.screens.SettingsScreen
+import com.focus.app.ui.screens.AppearanceScreen
+import com.focus.app.ui.screens.AccentScreen
 import com.focus.app.ui.screens.SearchScreen
 import com.focus.app.ui.screens.TaskDetail
 import com.focus.app.ui.screens.YearOverviewScreen
@@ -121,6 +123,7 @@ internal fun AppShell(
     // 引导 / 设置 / 搜索 / 详情 / 年度概览：原型隐藏导航与计时胶囊（vApp render 同步逻辑）。
     val hideCluster = route is Route.Onboarding || route is Route.Settings ||
         route is Route.Search || route is Route.Detail || route is Route.YearOverview ||
+        route is Route.Appearance || route is Route.Accent ||
         route is Route.ActivityAdd
 
     // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
@@ -299,6 +302,8 @@ private fun ScreenContentLayer(
                         Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
                         is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = slotScroll)
                         Route.Settings -> SettingsScreen(st, bridge, scroll = slotScroll)
+                        Route.Appearance -> AppearanceScreen(st)
+                        Route.Accent -> AccentScreen(st)
                         Route.Search -> SearchScreen(st, scroll = slotScroll)
                         is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)

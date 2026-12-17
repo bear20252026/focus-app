@@ -11,6 +11,8 @@ sealed interface Route {
     data object Activity : Route
     data class TaskList(val kind: TaskKind) : Route
     data object Settings : Route
+    data object Appearance : Route
+    data object Accent : Route
     data object Search : Route
     /** 详情页；[taskId] 为 null 时是新建草稿，[isNew] 标记草稿态。 */
     data class Detail(val taskId: String? = null, val isNew: Boolean = false, val dueSeed: String? = null) : Route

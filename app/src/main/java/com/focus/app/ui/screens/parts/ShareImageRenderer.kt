@@ -54,45 +54,24 @@ internal fun exportShareCardBitmap(
         }
     }
     var finished = false
-    val capture = object : ViewTreeObserver.OnPreDrawListener {
-        override fun onPreDraw(): Boolean {
-            if (finished) return true
-            finished = true
-            view.viewTreeObserver.removeOnPreDrawListener(this)
-            val bmp = runCatching {
-                view.measure(
-                    View.MeasureSpec.makeMeasureSpec(SHARE_BITMAP_W, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(SHARE_BITMAP_H, View.MeasureSpec.EXACTLY),
-                )
-                view.layout(0, 0, SHARE_BITMAP_W, SHARE_BITMAP_H)
-                Bitmap.createBitmap(SHARE_BITMAP_W, SHARE_BITMAP_H, Bitmap.Config.ARGB_8888).also {
-                    view.draw(Canvas(it))
-                }
-            }.getOrNull()
-            decor.post { runCatching { decor.removeView(view) } }
-            view.post { onDone(bmp) }
-            return true
-        }
+    fun captureNow(removeFirst: Boolean) {
+        if (finished) return
+        finished = true
+        val bmp = runCatching {
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(SHARE_BITMAP_W, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(SHARE_BITMAP_H, View.MeasureSpec.EXACTLY),
+            )
+            view.layout(0, 0, SHARE_BITMAP_W, SHARE_BITMAP_H)
+            Bitmap.createBitmap(SHARE_BITMAP_W, SHARE_BITMAP_H, Bitmap.Config.ARGB_8888).also {
+                view.draw(Canvas(it))
+            }
+        }.getOrNull()
+        runCatching { decor.removeView(view) }
+        onDone(bmp)
     }
     decor.addView(view)
-    view.viewTreeObserver.addOnPreDrawListener(capture)
-    // 兜底：个别机型离屏视图不触发 preDraw（例如父层被裁剪），下一帧直接尝试抓取并清理。
-    view.postDelayed({
-        if (!finished) {
-            finished = true
-            runCatching { view.viewTreeObserver.removeOnPreDrawListener(capture) }
-            val bmp = runCatching {
-                view.measure(
-                    View.MeasureSpec.makeMeasureSpec(SHARE_BITMAP_W, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(SHARE_BITMAP_H, View.MeasureSpec.EXACTLY),
-                )
-                view.layout(0, 0, SHARE_BITMAP_W, SHARE_BITMAP_H)
-                Bitmap.createBitmap(SHARE_BITMAP_W, SHARE_BITMAP_H, Bitmap.Config.ARGB_8888).also {
-                    view.draw(Canvas(it))
-                }
-            }.getOrNull()
-            runCatching { decor.removeView(view) }
-            onDone(bmp)
-        }
-    }, 1200L)
+    // 离屏 Compose 需要先完成一次 composition + layout + draw 再抓取；固定延迟保证首帧已绘制，
+    // 同时不依赖会被 removeView 清空的 View.post 回调（R27 run 49981315073 导出文件缺失根因）。
+    view.postDelayed({ captureNow(true) }, 320L)
 }

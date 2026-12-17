@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
@@ -105,26 +108,37 @@ internal fun TaskSheet(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SheetIconBtn(onClick = onClose, desc = stringResource(R.string.sheet_close_desc)) {
-                            Ico.X(tint = Tok.ink)
-                        }
+                        val closeDesc = stringResource(R.string.sheet_close_desc)
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).background(Tok.card)
+                                .border(1.dp, Tok.hair, CircleShape)
+                                .semantics { contentDescription = closeDesc }
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+                            contentAlignment = Alignment.Center,
+                        ) { Ico.X(size = 20.dp, tint = Tok.ink) }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Text(title, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
                         }
                         if (onConfirm != null || onDelete != null) {
                             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (onDelete != null) {
-                                    SheetIconBtn(onClick = onDelete, desc = stringResource(R.string.tasks_trash_desc)) {
-                                        Ico.Trash(size = 18.dp, tint = Tok.danger)
-                                    }
+                                    val delDesc = stringResource(R.string.tasks_trash_desc)
+                                    Box(
+                                        Modifier.size(44.dp).clip(CircleShape).background(Tok.card)
+                                            .border(1.dp, Tok.hair, CircleShape)
+                                            .semantics { contentDescription = delDesc }
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDelete),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Ico.Trash(size = 18.dp, tint = Tok.danger) }
                                 }
                                 if (onConfirm != null) {
-                                    SheetIconBtn(onClick = onConfirm, desc = stringResource(R.string.sheet_ok_desc)) {
-                                        Box(
-                                            Modifier.matchParentSize().clip(CircleShape).background(palette.accent),
-                                            contentAlignment = Alignment.Center,
-                                        ) { Ico.Check(size = 20.dp, tint = palette.onAccent) }
-                                    }
+                                    val okDesc = stringResource(R.string.sheet_ok_desc)
+                                    Box(
+                                        Modifier.size(44.dp).clip(CircleShape).background(palette.accent)
+                                            .semantics { contentDescription = okDesc }
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onConfirm),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Ico.Check(size = 20.dp, tint = palette.onAccent) }
                                 } else {
                                     Box(Modifier.size(44.dp))
                                 }

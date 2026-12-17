@@ -134,6 +134,10 @@ class AppState(
     val themeIndex: Int get() = vm.settings.themeIndex
     val palette: Palette get() = vm.settings.palette
     fun setTheme(i: Int) = vm.settings.setTheme(i)
+    val themeMode: ThemeMode get() = vm.settings.themeMode
+    fun setThemeMode(m: ThemeMode) = vm.settings.setThemeMode(m)
+    val preventSleep: Boolean get() = vm.settings.preventSleep
+    fun setPreventSleep(b: Boolean) = vm.settings.setPreventSleep(b)
 
     val lang: Lang get() = vm.settings.lang
     fun setLang(l: Lang) = vm.settings.setLang(l)

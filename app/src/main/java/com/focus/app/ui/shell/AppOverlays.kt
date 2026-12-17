@@ -191,6 +191,7 @@ internal fun TaskFabCluster(st: AppState) {
     }
 
     val clusterHaptics = rememberHaptics()
+    val fabDensity = androidx.compose.ui.platform.LocalDensity.current
     val itemInteractions = remember { List(3) { MutableInteractionSource() } }
     val toggleInteraction = remember { MutableInteractionSource() }
     val items = listOf(
@@ -247,8 +248,8 @@ internal fun TaskFabCluster(st: AppState) {
                             .size(TaskFabMetrics.ITEM_SIZE_DP.dp)
                             .graphicsLayer {
                                 val t = a.value
-                                translationX = dxy.first * t
-                                translationY = dxy.second * t
+                                translationX = with(fabDensity) { dxy.first.dp.toPx() } * t
+                                translationY = with(fabDensity) { dxy.second.dp.toPx() } * t
                                 scaleX = TaskFabMetrics.SCALE_FROM + (1f - TaskFabMetrics.SCALE_FROM) * t
                                 scaleY = scaleX
                                 alpha = t.coerceIn(0f, 1f)

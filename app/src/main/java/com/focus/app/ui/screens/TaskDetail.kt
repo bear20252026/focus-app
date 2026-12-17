@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -25,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
@@ -149,9 +152,14 @@ internal fun TaskDetail(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SheetIconBtn(onClick = { st.pop() }, desc = stringResource(R.string.common_close)) {
-                        Ico.X(size = 20.dp, tint = Tok.ink)
-                    }
+                    val closeDesc = stringResource(R.string.common_close)
+                    Box(
+                        Modifier.size(46.dp).clip(CircleShape).background(Tok.card)
+                            .border(1.dp, Tok.hair, CircleShape)
+                            .semantics { contentDescription = closeDesc }
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.pop() },
+                        contentAlignment = Alignment.Center,
+                    ) { Ico.X(size = 20.dp, tint = Tok.ink) }
                     Text(
                         stringResource(R.string.detail_new_title),
                         Modifier.weight(1f),
@@ -160,11 +168,13 @@ internal fun TaskDetail(
                         color = Tok.ink,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
+                    val okDesc = stringResource(R.string.sheet_ok_desc)
                     Box(
                         Modifier
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(if (canSave) palette.accent else Tok.hair)
+                            .semantics { contentDescription = okDesc }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

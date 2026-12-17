@@ -1,6 +1,9 @@
 package com.focus.app.ui.screens
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
@@ -141,11 +144,41 @@ internal fun SettingsScreen(
                 SetRow({ Ico.Bell(tint = Color.White) }, BrandRed, R.string.set_notifications,
                     trailing = { ReminderSwitch(st) },
                     onClick = { st.setReminders(!st.reminders) })
+                val ctx = LocalContext.current
+                val notifSettings = remember(ctx) {
+                    Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
+                }
+                SetRow({ Ico.Speaker(tint = Color.White) }, LocalPalette.current.accent, R.string.set_sound,
+                    onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_SOUND_SETTINGS)) } })
+                SetRow({ Ico.Realtime(tint = Color.White) }, LocalPalette.current.accent, R.string.set_live_activity,
+                    onClick = { runCatching { ctx.startActivity(notifSettings) } })
+                SetRow({ Ico.Bulb(tint = Color.White) }, LocalPalette.current.accent, R.string.set_smart_reminder,
+                    trailing = { ReminderSwitch(st) },
+                    onClick = { st.setReminders(!st.reminders) })
                 SetRow({ Ico.Bars(tint = Color.White) }, LocalPalette.current.accent, R.string.set_activity,
                     onClick = { st.setTab(Route.Activity) })
                 SetRow({ Ico.Sun(tint = Color.White) }, LocalPalette.current.accent, R.string.set_appearance,
-                    trailing = { AppearanceSwatch(st) }, onClick = { bridge.setSheet.value = SetSheet.Theme })
+                    trailing = { AppearanceSwatch(st) }, onClick = { st.push(Route.Appearance) })
                 LangRow(st)
+            }
+
+            GroupHeader(stringResource(R.string.set_more_group))
+            SetGroup {
+                val ctx = LocalContext.current
+                SetRow({ Ico.Lock(tint = Color.White) }, LocalPalette.current.accent, R.string.set_privacy,
+                    onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_PRIVACY_SETTINGS)) } })
+                SetRow({ Ico.Access(tint = Color.White) }, LocalPalette.current.accent, R.string.set_accessibility,
+                    onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) } })
+                SetRow({ Ico.Heart(tint = Color.White) }, BrandRed, R.string.set_about_detail,
+                    onClick = { bridge.setSheet.value = SetSheet.About })
+                SetRow({ Ico.Star(tint = Color.White) }, LocalPalette.current.accent, R.string.set_rate,
+                    onClick = {
+                        val pkg = ctx.packageName
+                        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+                        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+                        runCatching { ctx.startActivity(market) }.onFailure { runCatching { ctx.startActivity(web) } }
+                    }, divider = false)
             }
 
             VersionFooter()
@@ -166,6 +199,7 @@ internal fun SettingsPopups(st: AppState, bridge: UiBridge) {
     when (bridge.setSheet.value) {
         SetSheet.Session -> SessionSheet(st) { bridge.setSheet.value = SetSheet.None }
         SetSheet.Theme -> ThemeSheet(st) { bridge.setSheet.value = SetSheet.None }
+        SetSheet.About -> AboutSheet(st) { bridge.setSheet.value = SetSheet.None }
         SetSheet.None -> Unit
     }
 }
@@ -285,6 +319,23 @@ private fun LangSegment(st: AppState) {
                     color = if (selected) palette.onAccent else Tok.sub)
             }
         }
+    }
+}
+
+@Composable
+private fun AboutSheet(st: AppState, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val pkg = remember(ctx) {
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull()
+    }
+    val version = pkg?.versionName.orEmpty()
+    val code = pkg?.let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode.toInt() else @Suppress("DEPRECATION") it.versionCode } ?: 0
+    SettingsSheet(onClose, R.string.set_about_detail) {
+        Text(
+            stringResource(R.string.set_about_body, version, code),
+            fontSize = 16.sp, color = Tok.ink,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        )
     }
 }
 

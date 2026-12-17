@@ -29,17 +29,42 @@ class SettingsRepository(
         store.putInt("longBreakMin", _longBreakMin)
     }
 
-    // ---------- 主题 ----------
-    private var _themeIndex by mutableStateOf(
-        (initial?.themeIndex ?: store.getInt("theme", 0))
-            .coerceIn(0, Palette.THEMES.size - 1),
+    // ---------- 主题：ThemeMode（浅/深/自动）× AccentColor 两维正交 ----------
+    private fun oldThemeHex(idx: Int): String =
+        Palette.HEXES.getOrElse(idx.coerceIn(0, Palette.HEXES.size - 1)) { Palette.HEXES.first() }
+
+    private var _themeHex by mutableStateOf(
+        run {
+            val saved = store.getString("themeHex")
+            when {
+                !saved.isNullOrBlank() && AccentColors.ALL.any { it.hex.equals(saved, true) } -> saved.uppercase()
+                else -> oldThemeHex(initial?.themeIndex ?: store.getInt("theme", 0))
+            }
+        },
     )
-    val themeIndex: Int get() = _themeIndex
-    val palette: Palette get() = Palette.THEMES[_themeIndex]
+    val themeIndex: Int get() = AccentColors.ofHex(_themeHex)
+    val palette: Palette get() = AccentColors.ALL[themeIndex].palette
 
     fun setTheme(i: Int) {
-        _themeIndex = i.coerceIn(0, Palette.THEMES.size - 1)
-        store.putInt("theme", _themeIndex)
+        _themeHex = AccentColors.ALL[i.coerceIn(0, AccentColors.ALL.size - 1)].hex
+        store.putString("themeHex", _themeHex)
+    }
+
+    private var _themeMode by mutableStateOf(
+        runCatching { ThemeMode.valueOf(store.getString("themeMode") ?: ThemeMode.LIGHT.name) }
+            .getOrDefault(ThemeMode.LIGHT),
+    )
+    val themeMode: ThemeMode get() = _themeMode
+    fun setThemeMode(m: ThemeMode) {
+        _themeMode = m
+        store.putString("themeMode", m.name)
+    }
+
+    private var _preventSleep by mutableStateOf(store.getBoolean("preventSleep", false))
+    val preventSleep: Boolean get() = _preventSleep
+    fun setPreventSleep(b: Boolean) {
+        _preventSleep = b
+        store.putBoolean("preventSleep", b)
     }
 
     // ---------- 语言 ----------

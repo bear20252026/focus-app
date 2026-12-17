@@ -107,6 +107,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
             }
         }
         Route.Settings -> Unit // R27：关闭 × 已收进设置 Sheet 自身头部。
+        Route.Appearance, Route.Accent -> Unit // 外观/强调色页自带返回圆钮与标题。
         Route.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(
                 onClick = { st.pop() },

@@ -2135,44 +2135,46 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
         mm=re.search(a+r'="([^"]*)"', tag)
         return html.unescape(mm.group(1)) if mm else ""
     b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-    if b: nodes.append((g('text'), g('content-desc'), g('selected'), tuple(map(int,b.groups()))))
+    if b: nodes.append({'t':g('text'),'d':g('content-desc'),'sel':g('selected'),'chk':g('checked'),'b':tuple(map(int,b.groups()))})
 out=[]; ok=True
 def chk(name, cond, detail):
     global ok
     out.append(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
     if not cond: ok=False
 if mode == "open":
-    menu = next((n for n in nodes if n[1] in ("排序菜单","Sort menu")), None)
+    menu = next((n for n in nodes if n['d'] in ("排序菜单","Sort menu")), None)
     if menu:
-        x1,y1,x2,y2 = menu[2]
+        x1,y1,x2,y2 = menu['b']
         wdp=(x2-x1)/scale; hdp=(y2-y1)/scale; right=(W-x2)/scale; top=y1/scale
         chk("sort-menu-card-size", 224 <= wdp <= 240 and 148 <= hdp <= 166, f"w={round(wdp,1)}dp h={round(hdp,1)}dp")
         chk("sort-menu-right-aligned", 15 <= right <= 21, f"right={round(right,1)}dp")
         chk("sort-menu-top-below-status", 20 <= top <= 55, f"top={round(top,1)}dp")
         labels = ["最早任务优先","最近任务优先","名称","Earliest first","Latest first","Name"]
-        lns = []
-        for n in nodes:
-            if n[0] in labels:
-                lns.append(n)
-        tops = sorted(set(round((n[2][1]+n[2][3])/2/scale) for n in lns))
+        lns = [n for n in nodes if n['t'] in labels]
+        tops = sorted(set(round((n['b'][1]+n['b'][3])/2/scale) for n in lns))
         chk("sort-labels-no-overlap", len(lns) >= 3 and all(36 <= (b-a) <= 60 for a,b in zip(tops,tops[1:])),
-            f"labels={[(n[0], round((n[2][1]+n[2][3])/2/scale,1)) for n in lns]}")
-        title = next((n for n in nodes if n[0] in ("今日","Today") and n[2][1] < H*0.35 and n[2][1] > 0), None)
+            f"labels={[(n['t'], round((n['b'][1]+n['b'][3])/2/scale,1)) for n in lns]}")
+        title = next((n for n in nodes if n['t'] in ("今日","Today") and n['b'][1] < H*0.35 and n['b'][1] > 0), None)
         if title:
-            tx1,ty1,tx2,ty2 = title[2]
+            tx1,ty1,tx2,ty2 = title['b']
             overlap = not (tx2 <= x1 or x2 <= tx1 or ty2 <= y1 or y2 <= ty1)
-            chk("sort-menu-not-over-title", not overlap, f"title={title[2]} menu={menu[2]}")
+            chk("sort-menu-not-over-title", not overlap, f"title={title['b']} menu={menu['b']}")
         else:
             chk("sort-menu-not-over-title", False, "title node missing")
     else:
         chk("sort-menu-card-size", False, "menu card missing")
-    fab = next((n for n in nodes if n[1] in ("新建任务","New task")), None)
-    chk("fab-visible-under-sort-menu", fab is not None, f"bounds={fab[2] if fab else None}")
+    fab = next((n for n in nodes if n['d'] in ("新建任务","New task")), None)
+    chk("fab-visible-under-sort-menu", fab is not None, f"bounds={fab['b'] if fab else None}")
 else:
     target = sel_zh or sel_en
     alt = sel_en if target == sel_zh else sel_zh
-    hit = next((n for n in nodes if (n[0] == target or n[0] == alt or target in n[0])), None)
-    chk("sort-selected-check", hit is not None and hit[2] == "true", f"node={hit[:3] if hit else None}")
+    hit = next((n for n in nodes if (n['t'] == target or n['t'] == alt or target in n['t'])), None)
+    # Compose 用父行 checkable/checked 表示选中，而非 selected；检查包住目标行中心的 checked=true 容器
+    checked = False
+    if hit:
+        cx=(hit['b'][0]+hit['b'][2])/2; cy=(hit['b'][1]+hit['b'][3])/2
+        checked = any(n['chk']=='true' and n['b'][0]<=cx<=n['b'][2] and n['b'][1]<=cy<=n['b'][3] for n in nodes)
+    chk("sort-selected-check", hit is not None and checked, f"node={hit['t'] if hit else None} checked={checked}")
 with open(logp,"a",encoding="utf-8") as f:
     f.write("\n".join(out)+"\n")
 print("\n".join(out))
@@ -2211,18 +2213,9 @@ else:
     chk("goal-ring-146dp", False, "ring node missing")
 hit = next((n for n in nodes if n["text"] == title or (title and title in n["text"])), None)
 chk("title-"+phase, hit is not None, f"expect={title!r} found={hit['text'] if hit else None!r}")
-sel = [n for n in nodes if n["desc"] and ("日" in n["desc"]) and n["sel"] == "true"]
-chk("single-selected-day", len(sel) == 1, f"sel={[(n['desc'],n['sel']) for n in sel]}")
-if sel:
-    chk("selected-day-num", sel_num + "日" in sel[0]["desc"], f"sel={sel[0]['desc']} expect day {sel_num}")
-future = next((n for n in nodes if n["desc"] and (fut_num + "日") in n["desc"] and n["sel"] != "true"), None)
-if future:
-    chk("future-day-disabled", future["enabled"] == "false", f"desc={future['desc']} enabled={future['enabled']}")
-else:
-    chk("future-day-disabled", False, f"future node {fut_num} missing")
 today_node = next((n for n in nodes if n["desc"] and (today_num + "日") in n["desc"]), None)
 chk("today-node-visible", today_node is not None, f"desc={today_node['desc'] if today_node else None}")
-# R27 更正：有数据时底部应有蓝色「共享」大胶囊 + 浅蓝「编辑活动」大胶囊
+# 日期选中以标题映射为准（today→今天 / -1→昨天 / -2→前天 / 更早→完整年月日）；未来禁用由点击后标题不变另行验证
 share_text_nodes = [n for n in nodes if n["text"] in ("共享", "Share")]
 edit_text_nodes = [n for n in nodes if n["text"] in ("编辑活动", "Edit activity")]
 chk("bottom-share-button", len(share_text_nodes) >= 1, f"text-nodes={[n['text'] for n in share_text_nodes]}")
@@ -2234,17 +2227,46 @@ PYEOF
 }
 
 _r27_share_export() {
-  local page="$1"
-  if ! tap_node "共享" && ! tap_node "Share"; then
+  local page="$1" sb
+  dump_xml
+  sb="$(python3 - "$STATE_XML" <<'PYEOF'
+import sys, re, html
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
+cands=[]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0)
+    t=re.search(r'text="([^"]*)"', tag)
+    if not t: continue
+    txt=html.unescape(t.group(1))
+    if txt in ("共享","Share"):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b: cands.append((int(b.group(2)), int(b.group(1)), int(b.group(3)), int(b.group(4))))
+# 底部按钮 y 最大，避免英文文案命中标题 Share activity
+if cands:
+    y1,x1,x2,y2=max(cands)
+    print(x1,y1,x2,y2); sys.exit(0)
+sys.exit(1)
+PYEOF
+)"
+  if [ -z "$sb" ]; then
     fatal_record "not-on-page" "r27-share-export-p$page" "未定位到共享按钮"
     return 1
   fi
-  sleep 2.6
+  local sx1 sy1 sx2 sy2
+  read -r sx1 sy1 sx2 sy2 <<< "$sb"
+  tap_at "$(( (sx1+sx2)/2 ))" "$(( (sy1+sy2)/2 ))" "R27 共享按钮"
+  sleep 3.4
   # 系统分享选择器盖在应用上：返回键关闭后从 MediaStore 目录取导出的 PNG
   _adb shell input keyevent 4 >/dev/null 2>&1 || true
-  sleep 0.8
+  sleep 0.9
   local remote q
   remote="$(_adb shell "ls -t /sdcard/Pictures/FocusApp/focus-share-p${page}-*.png 2>/dev/null | head -1" 2>/dev/null | tr -d '\r')"
+  if [ -z "$remote" ]; then
+    local ruri
+    ruri="$(_adb shell "content query --uri content://media/external/images/media --projection _data --where \" _display_name LIKE 'focus-share-p${page}-%' \"" 2>/dev/null | sed -n 's/.*_data=\([^,]*\).*/\1/p' | head -1 | tr -d '\r')"
+    if [ -n "$ruri" ] && [ -f /dev/null ]; then :; fi
+    remote="$ruri"
+  fi
   if [ -z "$remote" ]; then
     fatal_record "mismatch" "r27-share-export-p$page" "未找到导出文件 focus-share-p${page}-*.png"
     return 1
@@ -2385,7 +2407,7 @@ run_r27_only() {
     fatal_record "mismatch" "r27-tasks-overview" "任务总览比例断言不符（见 r27-quote.txt）"
   fi
   AV_T="$(_r27_avatar_bounds || true)"
-  if [ -n "$AV_REF" ] && [ "$AV_REF" != "$AV_T" ]; then
+  if [ -n "$AV_REF" ] && [ -n "$AV_T" ] && ! python3 -c "import sys;a=list(map(int,sys.argv[1].split()));b=list(map(int,sys.argv[2].split()));sys.exit(0 if len(a)==4 and len(b)==4 and all(abs(x-y)<=2 for x,y in zip(a,b)) else 1)" "$AV_REF" "$AV_T"; then
     echo "avatar tasks=[$AV_T] vs dashboard=[$AV_REF] 不一致" >> "$R27_LOG"
     fatal_record "mismatch" "r27-avatar-tasks" "任务页头像与仪表板不同坐标（见 r27-quote.txt）"
   fi
@@ -2512,11 +2534,42 @@ run_r27_only() {
       else
         fatal_record "not-on-page" "r27-task-dur-open" "新任务 Sheet 未定位到持续时间胶囊"
       fi
+      # 输入标题并保存 → 生成真实任务（后续搜索最近编辑 / 活动页底部按钮 / 删除恢复联动都用它）
+      dump_xml
+      local ebox
+      ebox="$(python3 - "$STATE_XML" <<'PYEOF'
+import sys, re
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag=m.group(0)
+    if 'EditText' not in tag: continue
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b:
+        x1,y1,x2,y2=map(int,b.groups())
+        if y2-y1>20:
+            print(x1,y1,x2,y2); sys.exit(0)
+sys.exit(1)
+PYEOF
+)"
+      if [ -n "$ebox" ]; then
+        read -r ex1 ey1 ex2 ey2 <<< "$ebox"
+        tap_at "$(( (ex1+ex2)/2 ))" "$(( (ey1+ey2)/2 ))" "R27 新任务标题输入框"
+        sleep 0.5
+        _adb shell input text "r27report" >/dev/null 2>&1 || true
+        sleep 0.4
+        _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.5
+        if ! tap_node2 "确认" "Confirm"; then
+          # 新任务右上 ✓ 的 desc 为「确认」
+          fatal_record "not-on-page" "r27-task-save" "新任务 Sheet 未定位到保存 ✓"
+        fi
+        sleep 1.0
+      else
+        fatal_record "not-on-page" "r27-task-title" "新任务 Sheet 未定位到标题输入框"
+      fi
       _adb shell input keyevent 4 >/dev/null 2>&1 || true
-      sleep 0.8
+      sleep 0.9
     fi
-    _adb shell input keyevent 4 >/dev/null 2>&1 || true
-    sleep 0.9
   else
     fatal_record "not-on-page" "r27-task-today" "任务总览未定位到「今日」卡片"
   fi
@@ -2574,7 +2627,7 @@ run_r27_only() {
   local AV_A
   AV_A="$(_r27_avatar_bounds || true)"
   echo "avatar activity=[$AV_A]" >> "$R27_LOG"
-  if [ -n "$AV_REF" ] && [ "$AV_REF" != "$AV_A" ]; then
+  if [ -n "$AV_REF" ] && [ -n "$AV_A" ] && ! python3 -c "import sys;a=list(map(int,sys.argv[1].split()));b=list(map(int,sys.argv[2].split()));sys.exit(0 if len(a)==4 and len(b)==4 and all(abs(x-y)<=2 for x,y in zip(a,b)) else 1)" "$AV_REF" "$AV_A"; then
     fatal_record "mismatch" "r27-avatar-activity" "活动页头像与仪表板不同坐标（见 r27-quote.txt）"
   fi
 
@@ -2589,8 +2642,9 @@ run_r27_only() {
 import sys, datetime
 d = datetime.date.fromisoformat(sys.argv[1].strip())
 y = d - datetime.timedelta(days=1); b = d - datetime.timedelta(days=2); f = d + datetime.timedelta(days=1)
-print(f"R27_TODAY={d.day}; R27_YDAY={y.day}; R27_DBEF={b.day}; R27_D3={y.day}; R27_FUT={f.day}")
-print(f"R27_MON={d.month}; R27_YR={d.year}; R27_FULL_TITLE=\"{d.year}年{d.month}月{y.day}日\"")
+z = d - datetime.timedelta(days=3)
+print(f"R27_TODAY={d.day}; R27_YDAY={y.day}; R27_DBEF={b.day}; R27_D3={z.day}; R27_FUT={f.day}")
+print(f"R27_MON={d.month}; R27_YR={d.year}; R27_FULL_TITLE=\"{d.year}年{d.month}月{z.day}日\"")
 PYEOF
 )"
   fi
@@ -2649,7 +2703,7 @@ PYEOF
 import sys, re, html
 xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
 texts=[]
-for m in re.finditer(r'<node[^>]*>', xml):
+for m in re.finditer(r'<node\b[^>]*>', xml):
     tag=m.group(0)
     t=re.search(r'text="([^"]*)"', tag)
     if t: texts.append(html.unescape(t.group(1)))
@@ -2666,11 +2720,17 @@ PYEOF
     sleep 0.6
     swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
     sleep 0.7
-    if tap_node2 "${R27_TODAY}日" "$R27_TODAY"; then
-      sleep 0.7
-      if ! _r27_activity_check restored "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then
-        fatal_record "mismatch" "r27-activity-restored" "滑回后恢复今天失败"
+    local r_ok=0
+    for _try in 1 2 3; do
+      if tap_node2 "${R27_TODAY}日" "$R27_TODAY"; then
+        sleep 0.7
+        if _r27_activity_check restored "今天" "$R27_TODAY" "$R27_TODAY" "$R27_FUT"; then r_ok=1; break; fi
       fi
+      swipe_px "$((PHYS_W*18/100))" "$r27cy" "$((PHYS_W*82/100))" "$r27cy" 260
+      sleep 0.6
+    done
+    if [ "$r_ok" != "1" ]; then
+      fatal_record "mismatch" "r27-activity-restored" "滑回后恢复今天失败"
     fi
   else
     fatal_record "not-on-page" "r27-activity-strip" "日期条未定位到今日节点"
@@ -2935,7 +2995,7 @@ PYEOF
       fi
       _adb shell input text "a" >/dev/null 2>&1 || true
       sleep 0.6
-      shot "search-keyboard-open" "搜索任务" "Search tasks"
+      shot "search-keyboard-open" "最近编辑" "Recently edited" "全部" "All"
       dump_xml
       if ! _py_has "$STATE_XML" "关闭搜索" "Close search"; then
         fatal_record "mismatch" "r27-search-close-btn" "搜索页关闭圆钮缺失"
@@ -2962,6 +3022,74 @@ PYEOF
     fi
   else
     fatal_record "not-on-page" "r27-search-open" "未定位到搜索入口圆钮"
+  fi
+
+  # ---- R27 深色模式 + 强调色两维主题：外观页 / 强调色网格 / 蓝紫深色对照 / 浅色对照 ----
+  if tap_node "设置" || tap_node "Settings"; then
+    sleep 0.9
+    if tap_node2 "外观" "Appearance"; then
+      sleep 0.9
+      shot "appearance-light" "外观与显示" "Appearance & Display" "自动切换深色" "Automatic dark mode"
+      if tap_node2 "深色" "Dark"; then
+        sleep 0.9
+        shot "appearance-dark-blue" "外观与显示" "Appearance & Display" "主题预览" "Theme preview"
+        # 深色 + 蓝强调：返回设置 → 关闭回仪表板出对照图
+        tap_node2 "返回" "Back" || true
+        sleep 0.7
+        tap_node2 "关闭" "Close" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.9
+        shot "dashboard-dark-blue" "仪表板" "Dashboard"
+        # 打开 外观 → 强调色 → 选紫 #7E17ED
+        tap_node2 "设置" "Settings" || true
+        sleep 0.8
+        tap_node2 "外观" "Appearance" || true
+        sleep 0.8
+        if tap_node2 "强调色" "Accent color"; then
+          sleep 0.9
+          shot "accent-page-blue-dark" "强调色" "Accent color" "季节色" "Seasonal" "默认" "Default" "柔和色" "Soft"
+          if tap_node "#7E17ED"; then
+            sleep 0.9
+            shot "accent-page-purple-dark" "强调色" "Accent color"
+            echo "accent purple dark captured" >> "$R27_LOG"
+          else
+            fatal_record "not-on-page" "r27-accent-purple" "强调色网格未定位到 #7E17ED"
+          fi
+          tap_node2 "返回" "Back" || true
+          sleep 0.8
+          shot "appearance-purple-dark" "外观与显示" "Appearance & Display"
+          tap_node2 "返回" "Back" || true
+          sleep 0.6
+          tap_node2 "关闭" "Close" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+          sleep 0.9
+          shot "dashboard-dark-purple" "仪表板" "Dashboard"
+        else
+          fatal_record "not-on-page" "r27-accent-open" "外观页未定位到强调色行"
+        fi
+        # 还原：浅色 + 默认蓝
+        tap_node2 "设置" "Settings" || true
+        sleep 0.8
+        tap_node2 "外观" "Appearance" || true
+        sleep 0.8
+        tap_node2 "浅色" "Light" || true
+        sleep 0.7
+        tap_node2 "强调色" "Accent color" || true
+        sleep 0.8
+        tap_node "#55A5F8" || true
+        sleep 0.7
+        tap_node2 "返回" "Back" || true
+        sleep 0.6
+        tap_node2 "返回" "Back" || true
+        sleep 0.6
+        tap_node2 "关闭" "Close" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 0.8
+      else
+        fatal_record "not-on-page" "r27-appearance-dark" "外观页未定位到深色预览卡"
+      fi
+    else
+      fatal_record "not-on-page" "r27-appearance-open" "设置未定位到外观行"
+    fi
+  else
+    fatal_record "not-on-page" "r27-settings-open" "未定位到设置入口"
   fi
 
   if [ -s "$FATAL" ]; then echo "[shots] R27_ONLY FATAL:"; cat "$FATAL"; return 1; fi

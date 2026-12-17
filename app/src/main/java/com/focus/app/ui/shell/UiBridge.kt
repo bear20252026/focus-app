@@ -14,7 +14,7 @@ import com.focus.app.ui.screens.TaskDraft
 /**
  * 设置屏底部弹层（与 SettingsScreen 内部状态对齐，外壳持有）。
  */
-internal enum class SetSheet { None, Session, Theme }
+internal enum class SetSheet { None, Session, Theme, About }
 
 /** 活动页可编排卡片键（顺序即默认展示顺序；与 ActivityScreen 卡片一一对应）。 */
 internal val ACT_CARD_KEYS: Array<String> = arrayOf("goal", "summary", "recent", "task", "timeline")

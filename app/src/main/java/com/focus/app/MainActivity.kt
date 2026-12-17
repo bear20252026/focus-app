@@ -1,6 +1,7 @@
 package com.focus.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -13,9 +14,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.isSystemInDarkTheme
+import android.view.WindowManager
+import androidx.compose.ui.platform.LocalView
 import com.focus.app.core.CrashLog
 import com.focus.app.core.FileStore
 import com.focus.app.core.FocusTheme
+import com.focus.app.core.isDark
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.GlassConfig
@@ -76,7 +81,23 @@ class MainActivity : ComponentActivity() {
         // 杀进程重启恢复：持久化里计时在跑，则重启前台服务继续后台计时。
         if (st.timerRunning) TimerService.start(this)
         setContent {
-            FocusTheme(st.palette) {
+            val sysDark = isSystemInDarkTheme()
+            val dark = st.themeMode.isDark(sysDark)
+            FocusTheme(st.palette, st.themeMode, sysDark) {
+                val view = LocalView.current
+                LaunchedEffect(dark, st.preventSleep) {
+                    val win = (view.context as? Activity)?.window
+                    if (st.preventSleep) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                LaunchedEffect(dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                        else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                        navigationBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                        else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                    )
+                }
                 st.TimerDriver()
                 LaunchedEffect(st.timerRunning) {
                     if (st.timerRunning) TimerService.start(this@MainActivity)

@@ -167,8 +167,8 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         exporting = true
                         // 离屏渲染与屏幕同一个 ShareCardPage(spec)，按当前页真实数据/版式出 PNG。
                         exportShareCardBitmap(activity, spec) { bmp ->
-                            val uri = runCatching { persistShareImage(ctx, bmp, st.now, spec.page) }.getOrNull()
-                            val ok = uri != null && runCatching { launchShare(ctx, buildShareSpec(textSummary, uri)) }.getOrDefault(false)
+                            val uri = runCatching { persistShareImage(activity, bmp, st.now, spec.page) }.getOrNull()
+                            val ok = uri != null && runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }.getOrDefault(false)
                             if (!ok) {
                                 Log.w("ActivityShare", "share failed")
                                 st.showHint("share_failed")
@@ -239,11 +239,20 @@ private fun persistShareImage(ctx: Context, bmp: android.graphics.Bitmap?, nowMs
         put(MediaStore.Images.Media.DISPLAY_NAME, "focus-share-p${page + 1}-$nowMs.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
         put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FocusApp")
+        put(MediaStore.Images.Media.IS_PENDING, 1)
     }
     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
-    runCatching {
-        resolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-    }.onFailure { return null }
+    val wrote = runCatching {
+        resolver.openOutputStream(uri)?.use { out ->
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        } ?: false
+    }.getOrDefault(false)
+    if (!wrote) {
+        runCatching { resolver.delete(uri, null, null) }
+        return null
+    }
+    val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+    runCatching { resolver.update(uri, done, null, null) }
     return uri.toString()
 }
 

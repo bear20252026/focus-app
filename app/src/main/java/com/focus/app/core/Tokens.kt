@@ -8,6 +8,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -75,33 +79,33 @@ val QuoteFamily = FontFamily.Serif
 /** 颜色 / 尺寸 / 圆角 / 字号 / 字重 / 字距令牌，唯一视觉数值来源。 */
 object Tok {
     // ---- 基础色（§3c 设计稿实测，两端 5×5 均值） ----
-    val bg = Color(0xFFF7F7FA)
-    val card = Color(0xFFFFFFFF)
-    val ink = Color(0xFF000000)
-    val sub = Color(0xFF87878B)
-    val line = Color(0xFFE7E7E8)
-    val stroke = Color(0xFFEDEFF2)
-    val chipBg = Color(0xFFEBEBEC)
-    val danger = Color(0xFFDF433D)
-    val navCircle = Color(0xFFFFFFFF)
+    var bg by mutableStateOf(Color(0xFFF7F7FA)); private set
+    var card by mutableStateOf(Color(0xFFFFFFFF)); private set
+    var ink by mutableStateOf(Color(0xFF000000)); private set
+    var sub by mutableStateOf(Color(0xFF87878B)); private set
+    var line by mutableStateOf(Color(0xFFE7E7E8)); private set
+    var stroke by mutableStateOf(Color(0xFFEDEFF2)); private set
+    var chipBg by mutableStateOf(Color(0xFFEBEBEC)); private set
+    var danger by mutableStateOf(Color(0xFFDF433D)); private set
+    var navCircle by mutableStateOf(Color(0xFFFFFFFF)); private set
 
     // ---- 中性灰阶（相近色归并，禁止各屏自造灰） ----
-    val faint = Color(0xFFB4B9C0)
-    val faintStrong = Color(0xFFA9AEB6)
-    val muted = Color(0xFFC4C8CE)
-    val panel = Color(0xFFF3F4F6)
-    val panelDeep = Color(0xFFF0F1F4)
-    val up = Color(0xFF65C466)
-    val hair = Color(0xFFE6E8EC)
+    var faint by mutableStateOf(Color(0xFFB4B9C0)); private set
+    var faintStrong by mutableStateOf(Color(0xFFA9AEB6)); private set
+    var muted by mutableStateOf(Color(0xFFC4C8CE)); private set
+    var panel by mutableStateOf(Color(0xFFF3F4F6)); private set
+    var panelDeep by mutableStateOf(Color(0xFFF0F1F4)); private set
+    var up by mutableStateOf(Color(0xFF65C466)); private set
+    var hair by mutableStateOf(Color(0xFFE6E8EC)); private set
 
     // ---- 引语卡辅助灰（中性灰阶未覆盖的取色点） ----
-    val quoteMark = Color(0xFF8E9095)
-    val quoteText = Color(0xFF54585E)
+    var quoteMark by mutableStateOf(Color(0xFF8E9095)); private set
+    var quoteText by mutableStateOf(Color(0xFF54585E)); private set
 
     // ---- 图标专用固定色 ----
-    val iconCheck = Color(0xFFADADAD)
-    val trashFill = Color(0xFFEE7B7B)
-    val chev = Color(0xFFC3C7CD)
+    var iconCheck by mutableStateOf(Color(0xFFADADAD)); private set
+    var trashFill by mutableStateOf(Color(0xFFEE7B7B)); private set
+    var chev by mutableStateOf(Color(0xFFC3C7CD)); private set
 
     // ---- 液态玻璃 R24（去灰提白：细亮白描边 + 极轻中性外投影；不改主蓝 #55A5F8） ----
     /** 玻璃描边高光用白（高 alpha 细线，随形状圆角）。 */
@@ -114,13 +118,13 @@ object Tok {
     val glassRimAlpha = 0.9f
 
     // ---- 每日目标环：原型固定琥珀色，不跟随主题 ----
-    val goalRing = Color(0xFFF5A83C)
-    val goalTrack = Color(0xFFFBE7CE)
-    val goalInner = Color(0xFFFDF8F1)
+    var goalRing by mutableStateOf(Color(0xFFF5A83C)); private set
+    var goalTrack by mutableStateOf(Color(0xFFFBE7CE)); private set
+    var goalInner by mutableStateOf(Color(0xFFFDF8F1)); private set
     // 真机录屏采样的弧 / 环心填充 / 中心数字色（t22.png 同帧取色）；与原型目标环口径待设计复核。
-    val goalArc = Color(0xFFE8823C)
-    val goalFill = Color(0xFFFBEADB)
-    val goalNum = Color(0xFFE8823C)
+    var goalArc by mutableStateOf(Color(0xFFE8823C)); private set
+    var goalFill by mutableStateOf(Color(0xFFFBEADB)); private set
+    var goalNum by mutableStateOf(Color(0xFFE8823C)); private set
 
     // ---- 任务卡四种固定配色（不随主题） ----
     // 极轻 135° 渐变（左上→右下，色停 0f/1f，无中间色）；旧单色字段保留为渐变中点，
@@ -230,6 +234,20 @@ object Tok {
     val lsQuoteMark = (-4).sp
     val lsQuoteBody = 0.1.sp
     val lsStatLabel = 0.4.sp
+    /** 主题切换时把 ThemeTokens 写入动态令牌；界面通过 mutableState 自动刷新。 */
+    fun applyTheme(t: ThemeTokens) {
+        fun s(cur: Color, nv: Color) = if (cur != nv) nv else cur
+        bg = s(bg, t.bg); card = s(card, t.card); ink = s(ink, t.ink); sub = s(sub, t.sub)
+        line = s(line, t.line); stroke = s(stroke, t.stroke); chipBg = s(chipBg, t.chipBg)
+        danger = s(danger, t.danger); navCircle = s(navCircle, t.navCircle); faint = s(faint, t.faint)
+        faintStrong = s(faintStrong, t.faintStrong); muted = s(muted, t.muted); panel = s(panel, t.panel)
+        panelDeep = s(panelDeep, t.panelDeep); up = s(up, t.up); hair = s(hair, t.hair)
+        quoteMark = s(quoteMark, t.quoteMark); quoteText = s(quoteText, t.quoteText)
+        iconCheck = s(iconCheck, t.iconCheck); trashFill = s(trashFill, t.trashFill); chev = s(chev, t.chev)
+        goalRing = s(goalRing, t.goalRing); goalTrack = s(goalTrack, t.goalTrack); goalInner = s(goalInner, t.goalInner)
+        goalArc = s(goalArc, t.goalArc); goalFill = s(goalFill, t.goalFill); goalNum = s(goalNum, t.goalNum)
+    }
+
 }
 
 /** 排版字号/字距辅助；屏幕只准取这里的值，不得自写 letterSpacing。 */
@@ -286,13 +304,30 @@ object Motion {
 
 /** 主题挂载：提供 [LocalPalette] 与 MaterialTheme 包装、页面底色；Typography 全部走 [NotoSc]。 */
 @Composable
-fun FocusTheme(palette: Palette, content: @Composable () -> Unit) {
-    val scheme = lightColorScheme(
-        primary = palette.accent, onPrimary = palette.onAccent,
-        primaryContainer = palette.accentLight, onPrimaryContainer = palette.accent,
-        secondary = palette.accentDark, background = Tok.bg, onBackground = Tok.ink,
-        surface = Tok.card, onSurface = Tok.ink, onSurfaceVariant = Tok.sub, outline = Tok.stroke,
-    )
+fun FocusTheme(
+    palette: Palette,
+    mode: ThemeMode = ThemeMode.LIGHT,
+    systemDark: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val tokens = ThemeTokens.resolve(mode, systemDark)
+    // 同步全局令牌：读写均为 Compose state，主题切换时所有读 Tok.* 的页面/Sheet/Canvas 自动换肤。
+    SideEffect { Tok.applyTheme(tokens) }
+    val scheme = if (tokens.dark) {
+        androidx.compose.material3.darkColorScheme(
+            primary = palette.accent, onPrimary = palette.onAccent,
+            primaryContainer = palette.accentDark, onPrimaryContainer = palette.onAccent,
+            background = tokens.bg, onBackground = tokens.ink,
+            surface = tokens.card, onSurface = tokens.ink, onSurfaceVariant = tokens.sub, outline = tokens.stroke,
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.accent, onPrimary = palette.onAccent,
+            primaryContainer = palette.accentLight, onPrimaryContainer = palette.accent,
+            secondary = palette.accentDark, background = tokens.bg, onBackground = tokens.ink,
+            surface = tokens.card, onSurface = tokens.ink, onSurfaceVariant = tokens.sub, outline = tokens.stroke,
+        )
+    }
     CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colorScheme = scheme, typography = focusTypography(), content = content)
     }
