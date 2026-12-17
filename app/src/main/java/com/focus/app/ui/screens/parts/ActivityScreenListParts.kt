@@ -234,20 +234,6 @@ private fun EditRoundBtn(desc: String, enabled: Boolean, onClick: () -> Unit) {
     ) { Ico.Next(size = 14.dp, tint = if (enabled) Tok.ink else Tok.faint) }
 }
 
-@Composable
-internal fun actCardLabelText(key: String): String = stringResource(
-    when (key) {
-        "goal" -> R.string.act_edit_card_goal
-        "summary" -> R.string.act_edit_card_summary
-        "recent" -> R.string.act_edit_card_recent
-        "task" -> R.string.act_edit_card_task
-        "week" -> R.string.act_week_title
-        "slots" -> R.string.act_slots_title
-        "focusTime" -> R.string.act_stat_focus_time
-        else -> R.string.act_edit_card_timeline
-    },
-)
-
 /** 近期活动：分段 + 区间摘要 + 柱图 + 纵轴；三段（本周 / 过去 10 天 / 本月）均取真实聚合；0 值柱 alpha 0.2。 */
 @Composable
 internal fun RecentCard(st: AppState) {
