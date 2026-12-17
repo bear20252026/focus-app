@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.core.AppState
@@ -118,7 +119,7 @@ internal fun DashboardScreen(
                 },
             )
         }
-        QuoteBlock()
+        QuoteBlock(st.quote)
         order.forEach { key ->
             when (DashModule.byKey(key)) {
                 DashModule.OVERVIEW -> if (!hidden.contains(key)) OverviewCard(st)
@@ -139,9 +140,11 @@ private enum class DashModule(val key: String, val labelRes: Int) {
 }
 
 /** 引语区（VIDEO_FACTS §7）：无卡片包裹，直接落在 Tok.bg 浅灰底上；大衬线装饰引号 +
- *  衬线斜体居中正文 + 右对齐小字署名。 */
+ *  衬线斜体居中正文 + 右对齐小字署名。
+ *  R27：正文 / 署名取自本次进程选定的 [quote]（[AppState.quote]，冷启动轮播）；字符串已由
+ *  QuotesEn 静态初始化折行拼好，这里不做任何解析或重建，换行交给 Text 自动换行。 */
 @Composable
-private fun QuoteBlock() {
+private fun QuoteBlock(quote: com.focus.app.core.Quote) {
     Column(
         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -153,16 +156,18 @@ private fun QuoteBlock() {
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            stringResource(R.string.dash_quote_text),
+            quote.text,
             fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
             fontSize = Tok.quote, lineHeight = 30.sp, letterSpacing = Type.spacing(LsRole.QuoteBody),
             color = Tok.quoteText, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
         Text(
-            stringResource(R.string.dash_quote_by),
+            quote.byline,
             fontFamily = QuoteFamily, fontSize = Tok.fsSub, color = Tok.sub,
-            textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            lineHeight = 20.sp, textAlign = TextAlign.End, maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
     }
 }

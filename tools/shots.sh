@@ -1848,6 +1848,110 @@ sys.exit(0 if ok else 1)
 PYEOF2
 }
 
+# R27 定点取证（R27_ONLY=1）：仪表板英文引言卡「每次进程冷启动换一句」。
+# 断言三件事：① 首启显示第 1 条（If— / Rudyard Kipling）；② 同一次启动内切 Tab 再回仪表板仍是同一条；
+# ③ force-stop 后重新冷启动依次显示第 2 条（Emily Dickinson）、第 3 条（William Ernest Henley）。
+# 每条都核对 text / byline 节点存在、横向不出屏、正文高度 ≤ 4 行 × 30sp 行高；结果写 $OUT/r27-quote.txt。
+R27_LOG="$OUT/r27-quote.txt"
+
+_py_quote_bounds() {
+  python3 - "$STATE_XML" "$1" <<'PYEOF'
+import sys, re
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+needle = sys.argv[2]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    t = re.search(r'(?<![\w-])text="([^"]*)"', tag)
+    if t and needle in t.group(1):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            print(*b.groups()); sys.exit(0)
+sys.exit(1)
+PYEOF
+}
+
+# $1=期望正文片段 $2=期望署名片段 $3=标签
+_r27_quote_check() {
+  local t="$1" b="$2" label="$3" tb bb
+  dump_xml
+  if ! tb="$(_py_quote_bounds "$t")"; then
+    echo "$label: FAIL 正文未命中（want '$t'）" >> "$R27_LOG"; return 1
+  fi
+  if ! bb="$(_py_quote_bounds "$b")"; then
+    echo "$label: FAIL 署名未命中（want '$b'）" >> "$R27_LOG"; return 1
+  fi
+  python3 - "$label" "$tb" "$bb" "$PHYS_W" "$PHYS_H" "$DENSITY" "$t" <<'PYEOF' >> "$R27_LOG"
+import sys
+label, tb, bb, W, H, dens, needle = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), float(sys.argv[6]), sys.argv[7]
+tx1, ty1, tx2, ty2 = map(int, tb.split())
+bx1, by1, bx2, by2 = map(int, bb.split())
+scale = dens / 160.0
+line_px = 30.0 * scale          # 正文行高 30sp
+max_text_h = 4.0 * line_px + 12 # 4 行以内（+抗锯齿/取整容差）
+max_by_h = 2.0 * 20.0 * scale + 10
+ok = True
+def chk(name, cond, detail):
+    global ok
+    print(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
+    if not cond: ok = False
+chk("text-in-screen", tx1 >= 0 and tx2 <= W and tx2 > tx1, f"bounds=[{tx1},{ty1}][{tx2},{ty2}] screenW={W}")
+chk("text-height<=4lines", (ty2 - ty1) <= max_text_h, f"h={ty2-ty1}px ({round((ty2-ty1)/line_px,2)} lines) max={max_text_h:.0f}px")
+chk("byline-in-screen", bx1 >= 0 and bx2 <= W and bx2 > bx1, f"bounds=[{bx1},{by1}][{bx2},{by2}]")
+chk("byline-below-text", by1 >= ty2 - 4, f"byline.top={by1} text.bottom={ty2}")
+chk("byline<=2lines", (by2 - by1) <= max_by_h, f"h={by2-by1}px max={max_by_h:.0f}px")
+print(f"{label}: {'PASS' if ok else 'FAIL'} text='{needle}' text_bounds={tb} byline='{needle if False else ''}' byline_bounds={bb}")
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
+run_r27_only() {
+  : > "$R27_LOG"
+  echo "# R27 引言卡断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R27_LOG"
+
+  # ① 首启（第 1 次冷启动）：第 1 条 If— / Rudyard Kipling
+  if ! _r27_quote_check "unforgiving minute" "Rudyard Kipling" "launch#1"; then
+    fatal_record "mismatch" "r27-launch1" "首启引言不是第 1 条（见 r27-quote.txt）"
+  fi
+  shot "r27-quote-1" "unforgiving minute" "Rudyard Kipling"
+
+  # ② 同一次启动内切 Tab（任务）再回仪表板：必须仍是第 1 条
+  ensure_tab "任务" "Tasks" "今日" "Today" >/dev/null 2>&1 || true
+  sleep "$SETTLE_OVERLAY"
+  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
+  sleep "$SETTLE_OVERLAY"
+  if ! _r27_quote_check "unforgiving minute" "Rudyard Kipling" "same-launch-after-tab-switch"; then
+    fatal_record "mismatch" "r27-same-launch" "同一次启动切 Tab 后引言被更换（见 r27-quote.txt）"
+  fi
+
+  # ③ 完全退出（force-stop）后第 2 次冷启动：第 2 条 Hope... / Emily Dickinson
+  _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  launch_app
+  sleep 4
+  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
+  sleep "$SETTLE_OVERLAY"
+  if ! _r27_quote_check "Hope is the thing with feathers" "Emily Dickinson" "launch#2-after-force-stop"; then
+    fatal_record "mismatch" "r27-launch2" "第 2 次冷启动引言不是第 2 条（见 r27-quote.txt）"
+  fi
+  shot "r27-quote-2" "Hope is the thing with feathers" "Emily Dickinson"
+
+  # ④ 再次 force-stop → 第 3 次冷启动：第 3 条 Invictus / William Ernest Henley
+  _adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+  sleep 1
+  launch_app
+  sleep 4
+  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary" >/dev/null 2>&1 || true
+  sleep "$SETTLE_OVERLAY"
+  if ! _r27_quote_check "master of my fate" "William Ernest Henley" "launch#3-after-force-stop"; then
+    fatal_record "mismatch" "r27-launch3" "第 3 次冷启动引言不是第 3 条（见 r27-quote.txt）"
+  fi
+  shot "r27-quote-3" "master of my fate" "William Ernest Henley"
+
+  if [ -s "$FATAL" ]; then echo "[shots] R27_ONLY FATAL:"; cat "$FATAL"; return 1; fi
+  echo "[shots] R27_ONLY 全部断言通过"
+  return 0
+}
+
 run_r26_only() {
   : > "$R26_LOG"
   echo "# R26 几何断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R26_LOG"
@@ -1967,6 +2071,11 @@ main() {
   shot "dashboard" "仪表板" "Dashboard"
 
   # R26 定点模式：只拍计时器面板 / 延长浮层 / 时段弹层并做几何断言。
+  if [ "${R27_ONLY:-0}" = "1" ]; then
+    run_r27_only || return 1
+    return 0
+  fi
+
   if [ "${R26_ONLY:-0}" = "1" ]; then
     run_r26_only || return 1
     return 0

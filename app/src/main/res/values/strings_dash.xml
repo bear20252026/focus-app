@@ -12,10 +12,8 @@
     <string name="dash_edit_up">上移</string>
     <string name="dash_edit_down">下移</string>
 
-    <!-- 引语卡（固定引文，暂不随语言翻译） -->
+    <!-- 引语卡装饰引号（R27：正文 / 署名来自 QuotesEn 100 句英文原文库，冷启动轮播） -->
     <string name="dash_quote_mark">“</string>
-    <string name="dash_quote_text">Your work is going to fill a large part of your life, and the only way to be truly satisfied is to do what you believe is great work.</string>
-    <string name="dash_quote_by">– Steve Jobs</string>
 
     <!-- 活动概要 -->
     <string name="dash_overview">活动概要</string>

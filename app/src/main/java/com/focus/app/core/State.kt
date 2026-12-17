@@ -93,6 +93,12 @@ class AppState(
 
     private val vm = AppViewModel(store, codec, clock, initial)
 
+    /**
+     * R27：本次进程的仪表板引言。进程内唯一一次推进（[QuoteRotation.current] 带进程级缓存）：
+     * 冷启动 +1 并持久化，同一启动内的重组 / 切 Tab / 旋转都返回同一条，不随时间或页面变化。
+     */
+    val quote: Quote = QuoteRotation.current(store)
+
     // ---------- 时钟派生（每次读取都从时钟现算，跨天自动变） ----------
     val now: Long get() = clock.nowMs()
 

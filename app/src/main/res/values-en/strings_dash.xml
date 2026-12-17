@@ -12,10 +12,8 @@
     <string name="dash_edit_up">Move up</string>
     <string name="dash_edit_down">Move down</string>
 
-    <!-- Quote card (fixed quote, kept in English for now) -->
+    <!-- Quote card decorative mark (R27: body/byline come from the 100-quote English library, rotated per cold start) -->
     <string name="dash_quote_mark">“</string>
-    <string name="dash_quote_text">Your work is going to fill a large part of your life, and the only way to be truly satisfied is to do what you believe is great work.</string>
-    <string name="dash_quote_by">– Steve Jobs</string>
 
     <!-- Activity summary -->
     <string name="dash_overview">Activity Summary</string>
