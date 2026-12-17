@@ -81,7 +81,7 @@ private fun monthLabel(y: Int, m: Int, lang: Lang): String {
 internal fun DueSheet(
     st: AppState,
     currentDue: String?,
-    onPick: (String) -> Unit,
+    onPick: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val base = st.nowDate
