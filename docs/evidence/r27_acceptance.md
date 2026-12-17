@@ -1,6 +1,6 @@
 # R27 / v1.7 验收记录（PARTIAL：构建/模拟器出图进行中）
 
-> 状态说明：以下代码与单测均已提交至 `integrate/r27`；CI 构建与 `mode=r27` 模拟器 shots 尚未完成最终 green，未拍图项一律不写 DONE。
+> 状态说明：提交 `3078bcb` CI build run `49980735202` = SUCCESS（编译+单测通过）；`mode=r27` 模拟器 shots 已 dispatch 待结果；未拍图项一律不写 DONE。完整总表见 `docs/evidence/r27_plan.md`。
 
 ## 1. 架构：单一数据源 + 单向数据流
 
@@ -115,3 +115,8 @@ Repo / AppSelectors / ActivityCardEdit / TasksFab / QuoteRotation / TimelineLayo
 - 实现：`SettingsScreen` 外层改为全屏底部 Sheet 视觉（顶部 40dp 圆角 + handle + 左上白色圆 52dp ×），滚动顶部左对齐大标题「设置」，滚动超过 56dp 标题收进顶栏居中并出现细分隔线；顶部原 AppShell 浮层关闭钮对 Settings 隐藏（避免重复）；底色/文字用 Tok 主题令牌，无写死蓝。
 - 已有真实可用项：时段（Focus/短休/长休 + 周起始日 Sheet）、通知提醒开关、活动入口、外观（12 色主题 + 深浅 + 中英）、语言、版本信息；均写 AppState/SettingsRepository 持久化（`R27CrossPageLinkageTest`）。
 - 未完成（如实）：设计稿中的「声音、实时活动、智能提醒、隐私、无障碍、关于详情、喜欢 Focus/评价、账户/订阅/iCloud、Moment 推广卡、我们新 App 分组」等行尚未补齐，也**未添加任何假按钮**；现有设置行仍为原精简集合。`settings-scrolled` 已补入 shots.sh，`settings-top`/`settings-scrolled` 待 CI 出图复核。
+
+
+## 8. 最新追加（两维主题/深色/外观页/设置完整稿，PARTIAL）
+- 现有：12 色强调色 + 语言 + 时段设置已持久化；FAB/主按钮/分享按钮/glow/比较框/搜索到期胶囊已改用 `LocalPalette.current.accent`；theme_lint PASS。
+- **未实现**：`ThemeMode`(浅/深/自动) × `AccentColor` 两维正交体系、深色全量令牌与 15 张深色稿适配、外观与显示页、三列强调色网格页、防止休眠真实开关、计时器外观行、设置稿中其余行（声音/实时活动/智能提醒/隐私/无障碍/关于/评价/推广）。以上保持 PARTIAL，不虚报。
