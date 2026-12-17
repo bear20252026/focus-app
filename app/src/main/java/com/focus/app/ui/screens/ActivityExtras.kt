@@ -64,6 +64,7 @@ internal fun SheetScaffold(
     glass: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val accent = LocalPalette.current.accent
     BottomSheetHost(onClose = onClose) {
         Column(
             Modifier
@@ -87,7 +88,7 @@ internal fun SheetScaffold(
                                 Brush.radialGradient(
                                     colors = listOf(
                                         Tok.cardTodayTop.copy(alpha = 0.16f),
-                                        LocalPalette.current.accent.copy(alpha = 0.08f),
+                                        accent.copy(alpha = 0.08f),
                                         Color.Transparent,
                                     ),
                                     center = Offset(500f, 260f),
@@ -125,7 +126,7 @@ internal fun SheetScaffold(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
                                         Tok.cardTodayTop.copy(alpha = 0.20f),
-                                        LocalPalette.current.accent.copy(alpha = 0.08f),
+                                        accent.copy(alpha = 0.08f),
                                         Color.Transparent,
                                     ),
                                     center = Offset(size.width / 2f, size.height * 0.16f),
