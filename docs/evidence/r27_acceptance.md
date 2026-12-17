@@ -120,3 +120,12 @@ Repo / AppSelectors / ActivityCardEdit / TasksFab / QuoteRotation / TimelineLayo
 ## 8. 最新追加（两维主题/深色/外观页/设置完整稿，PARTIAL）
 - 现有：12 色强调色 + 语言 + 时段设置已持久化；FAB/主按钮/分享按钮/glow/比较框/搜索到期胶囊已改用 `LocalPalette.current.accent`；theme_lint PASS。
 - **未实现**：`ThemeMode`(浅/深/自动) × `AccentColor` 两维正交体系、深色全量令牌与 15 张深色稿适配、外观与显示页、三列强调色网格页、防止休眠真实开关、计时器外观行、设置稿中其余行（声音/实时活动/智能提醒/隐私/无障碍/关于/评价/推广）。以上保持 PARTIAL，不虚报。
+
+## 9. 本轮最新验证收口（如实，未虚报）
+- 分支/提交：`integrate/r27`，最新代码 `f298ce7`（该提交的 Build 在收口时仍 in_progress，未验证）；上一已验证提交 `6886fa9`。
+- 已验证 Build：run `49998745983`（`6886fa9`）SUCCESS，编译 + 单测全绿（含新增 `R27ThemeTest`、修正旧主题索引/仪表板比例断言）。
+- emulator-shots：`49999473044`（`6886fa9`）= failure。已修复并通过项：仪表板比例 `_r27_layout_check` PASS（标题/星期/统计三列在计时胶囊上方/底栏）、任务总览 `_r27_tasks_check` PASS、花朵 FAB 展开三项几何 PASS、排序菜单几何/选中✓ PASS、四子页 FAB 同坐标 PASS、头像三 Tab 容差 PASS、活动标题今天/昨天/前天/完整日期 PASS、未来日期点击冻结 PASS、活动编辑入口/添加卡片/抖删除/重排/比较开关 PASS、搜索最近编辑有真实任务 `r27report` PASS。
+- 仍未通过（`49999473044` 结果，后续 `f298ce7` 已做对应修复但尚未重跑验证）：活动页底部两胶囊初始视口不可见（已改为滚到底部单独断言）、分享导出 p1 文件仍缺失（已加 `decor.postDelayed(420ms)` + `ActivityShare.IS_PENDING` + 日志诊断，未重跑确认）、分享后返回关闭 Sheet/后续引言断言连带失败（已改逐页重开分享 Sheet + 关闭回活动页）。因此分享导出、滑动黄金、最终 emulator-shots 全绿仍为 **PARTIAL / 未验证**。
+- APK：`/home/user/Doubao/chats/38460199372331266/FocusApp-debug-r27.apk`（来自 build `49998745983` / 提交 `6886fa9`）大小 `39,930,213` 字节；md5 `d31b337b6a5c10e72231ee239381eb69`；sha256 `5027767dddd86b85c25371276b4ae3562c9e18317ab7f19287fdc601a92dd9ab`；`aapt2` 验证 package `com.focus.app` versionCode `8` versionName `1.7`。
+- 合并 main：未执行（因最终 shots 未全绿，避免把未收口提交合入 main）。
+- 新实现：ThemeMode(浅/深/自动)×AccentColor(季节3/默认9含黑白/柔和7=19色)、ThemeTokens 深浅全量、Tok 动态状态换肤、外观与显示页（双预览/自动深色/强调色/App图标/计时器外观/防止休眠 FLAG_KEEP_SCREEN_ON）、强调色三列网格页、设置页 Sheet + 新增真实行（声音/实时活动/智能提醒/隐私/无障碍/关于详情/评价）、新任务 Sheet handle/白圆×/蓝✓、分享导出修复与日志。仍 PARTIAL：散落 dp 未全收口、计时器外观仅展示「经典」无可选二级、深色图片对比虽已出图（appearance-light / appearance-dark-blue / accent-page-blue-dark / accent-page-purple-dark / appearance-purple-dark / dashboard-dark-blue / dashboard-dark-purple）但未逐张人工复核。
