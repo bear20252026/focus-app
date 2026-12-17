@@ -426,26 +426,4 @@ internal fun AllTrailing(st: AppState) {
     }
 }
 
-@Composable
-internal fun BottomPills(st: AppState) {
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(14.dp)) {
-        PillBtn(ghost = false, onClick = { st.openActSheet(ActSheet.SHARE) }) {
-            Text(stringResource(R.string.act_share), fontSize = 18.sp, fontWeight = Tok.w600,
-                color = LocalPalette.current.onAccent)
-        }
-    }
-}
-
-@Composable
-private fun PillBtn(ghost: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(999.dp))
-        .background(if (ghost) Color.Transparent else if (pressed) palette.accentDark else palette.accent)
-        .then(if (ghost) Modifier.border(1.dp, Tok.stroke, RoundedCornerShape(999.dp)) else Modifier)
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { content() }
-}
-
 private fun clockMin(min: Int): String = "%02d:%02d".format(min / 60, min % 60)

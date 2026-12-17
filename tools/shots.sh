@@ -2222,6 +2222,9 @@ else:
     chk("future-day-disabled", False, f"future node {fut_num} missing")
 today_node = next((n for n in nodes if n["desc"] and (today_num + "日") in n["desc"]), None)
 chk("today-node-visible", today_node is not None, f"desc={today_node['desc'] if today_node else None}")
+# R27 补充：活动页滚动区不得再出现底部「分享」大胶囊/按钮（入口只在右上工具胶囊）
+share_text_nodes = [n for n in nodes if n["text"] in ("分享", "Share")]
+chk("no-bottom-share-button", len(share_text_nodes) == 0, f"text-nodes={[n['text'] for n in share_text_nodes]}")
 with open(logp,"a",encoding="utf-8") as f: f.write("\n".join(out)+"\n")
 print("\n".join(out))
 sys.exit(0 if ok else 1)
