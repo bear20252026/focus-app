@@ -98,11 +98,13 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 }
             }
         }
-        is Route.Detail -> Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(
-                onClick = { st.pop() },
-                mod = Modifier.a11y(R.string.tasks_back_desc),
-            ) { Ico.Prev(tint = Tok.ink) }
+        is Route.Detail -> if (!route.isNew) {
+            Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
+                CircleBtn(
+                    onClick = { st.pop() },
+                    mod = Modifier.a11y(R.string.tasks_back_desc),
+                ) { Ico.Prev(tint = Tok.ink) }
+            }
         }
         Route.Settings -> Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(

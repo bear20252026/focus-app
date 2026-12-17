@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -22,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
@@ -35,6 +38,7 @@ import com.focus.app.core.Tok
 import com.focus.app.core.Type
 import com.focus.app.core.isoToMs
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.SheetIconBtn
 import com.focus.app.ui.shell.UiBridge
 
 /**
@@ -91,21 +95,10 @@ internal fun TaskDetail(
         st.pop()
     }
 
-    Column(
-        mod
-            .verticalScroll(scroll)
-            .fillMaxWidth()
-            .imePadding()
-            .padding(
-                top = 12.dp,
-                start = Tok.screenPadH,
-                end = Tok.screenPadH,
-                bottom = Tok.screenPadBottomNoNav,
-            ),
-    ) {
-        // 顶栏：返回 / 详情 / 工具条 / 保存钮（.dhead）
-        DetailHeader(canSave = canSave, palette = palette, lang = st.lang, onSave = { save() })
+    val isNew = route.taskId == null
 
+    @Composable
+    fun FormBody() {
         DraftField(
             label = stringResource(R.string.detail_label_title),
             value = draft.title,
@@ -120,10 +113,7 @@ internal fun TaskDetail(
             multiline = true,
             onChange = { updateDraft { d -> d.copy(note = it) } },
         )
-
-        // 参数芯片：到期日 / 分配时段 / 持续时间
-        DetailChips(draft = draft, palette = palette, lang = st.lang, bridge = bridge)
-
+        DetailChips(draft = draft, palette = palette, lang = st.lang, bridge = bridge, todayIso = st.today)
         Text(
             stringResource(R.string.detail_activity),
             fontSize = 15.sp,
@@ -132,7 +122,80 @@ internal fun TaskDetail(
         )
         DraftActivityCard(st, existing?.id)
     }
+
+    if (isNew) {
+        // 设计稿 D：新任务为全高底部弹层（顶部大圆角），左上白圆 ×、右上蓝实心 ✓，大标题「新任务」左对齐。
+        Box(mod.fillMaxSize().background(NewTaskScrim)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = 26.dp)
+                    .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
+                    .background(Tok.bg)
+                    .imePadding()
+                    .verticalScroll(scroll)
+                    .padding(
+                        top = 12.dp,
+                        start = Tok.screenPadH,
+                        end = Tok.screenPadH,
+                        bottom = Tok.screenPadBottomNoNav,
+                    ),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SheetIconBtn(onClick = { st.pop() }, desc = stringResource(R.string.common_close)) {
+                        Ico.X(size = 20.dp, tint = Tok.ink)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(if (canSave) palette.accent else Tok.hair)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = canSave,
+                            ) { save() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Ico.Check(size = 20.dp, tint = if (canSave) palette.onAccent else Tok.faintStrong)
+                    }
+                }
+                Text(
+                    stringResource(R.string.detail_new_title),
+                    fontSize = 32.sp,
+                    fontWeight = Tok.w700,
+                    color = Tok.ink,
+                    letterSpacing = Type.letterSpacing(st.lang),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                )
+                FormBody()
+            }
+        }
+    } else {
+        Column(
+            mod
+                .verticalScroll(scroll)
+                .fillMaxWidth()
+                .imePadding()
+                .padding(
+                    top = 12.dp,
+                    start = Tok.screenPadH,
+                    end = Tok.screenPadH,
+                    bottom = Tok.screenPadBottomNoNav,
+                ),
+        ) {
+            // 顶栏：返回 / 详情 / 工具条 / 保存钮（.dhead）
+            DetailHeader(canSave = canSave, palette = palette, lang = st.lang, onSave = { save() })
+            FormBody()
+        }
+    }
 }
+
+private val NewTaskScrim = Color(0x66121418)
 
 /** 详情顶栏：占位返回钮 + 标题 + 保存钮（.dhead）。 */
 @Composable
@@ -184,12 +247,15 @@ private fun DetailChips(
     palette: Palette,
     lang: Lang,
     bridge: UiBridge,
+    todayIso: String,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(top = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val dueLabel = draft.due?.let { iso -> dueDayLabel(iso, lang) } ?: stringResource(R.string.detail_chip_due)
+        val dueLabel = draft.due?.let { iso ->
+            if (iso == todayIso) stringResource(R.string.act_title) else dueDayLabel(iso, lang)
+        } ?: stringResource(R.string.detail_chip_due)
         DraftChip(
             label = dueLabel,
             active = draft.due != null,
@@ -236,9 +302,13 @@ internal fun DetailPopups(st: AppState, bridge: UiBridge) {
         )
         "dur" -> DurSheet(
             focus = draft.minutes,
-            short = 5,
-            long = 20,
-            onConfirm = { focus, _, _ -> bridge.draft.value = draft.copy(minutes = focus) },
+            short = st.shortBreakMin,
+            long = st.longBreakMin,
+            onConfirm = { focus, s, l ->
+                bridge.draft.value = draft.copy(minutes = focus)
+                st.setShortBreakMin(s)
+                st.setLongBreakMin(l)
+            },
             onDismiss = { bridge.detailSub.value = null },
         )
         else -> Unit

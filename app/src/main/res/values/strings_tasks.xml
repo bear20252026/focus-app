@@ -62,6 +62,7 @@
     <string name="tasks_trash_desc">删除</string>
 
     <!-- 详情页（详情态 / 新建草稿态共用） -->
+    <string name="detail_new_title">新任务</string>
     <string name="detail_title">详情</string>
     <string name="detail_label_title">标题</string>
     <string name="detail_label_note">附注</string>

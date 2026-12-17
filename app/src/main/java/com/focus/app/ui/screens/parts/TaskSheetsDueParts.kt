@@ -87,6 +87,7 @@ internal fun DueSheet(
     val base = st.nowDate
     var viewYear by remember { mutableStateOf(base.year) }
     var viewMonth by remember { mutableStateOf(base.month) }
+    var picked by remember(currentDue) { mutableStateOf(currentDue) }
     val days = daysInMonth(viewYear, viewMonth)
     val firstDow = firstWeekday(base, viewMonth)
 
@@ -98,6 +99,8 @@ internal fun DueSheet(
     TaskSheet(
         title = stringResource(R.string.sheet_due_title),
         onClose = onDismiss,
+        onConfirm = { picked?.let(onPick); onDismiss() },
+        onDelete = { onPick(null); onDismiss() },
     ) {
         Column(
             Modifier
@@ -155,13 +158,13 @@ internal fun DueSheet(
                                 if (idx >= firstDow && idx < firstDow + days) {
                                     val day = idx - firstDow + 1
                                     val iso = "%04d-%02d-%02d".format(viewYear, viewMonth, day)
-                                    val selected = iso == currentDue
+                                    val selected = iso == picked
                                     val today = iso == st.today
                                     DayCell(
                                         day = day,
                                         selected = selected,
                                         today = today,
-                                        onClick = { onPick(iso); onDismiss() },
+                                        onClick = { picked = iso },
                                     )
                                 }
                             }

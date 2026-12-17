@@ -62,6 +62,7 @@
     <string name="tasks_trash_desc">Delete</string>
 
     <!-- Detail screen (existing task / new draft share this form) -->
+    <string name="detail_new_title">New task</string>
     <string name="detail_title">Details</string>
     <string name="detail_label_title">Title</string>
     <string name="detail_label_note">Notes</string>

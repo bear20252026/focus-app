@@ -278,6 +278,7 @@ internal fun TaskFabCluster(st: AppState) {
                         mod = Modifier.align(Alignment.Center),
                         size = TaskFabMetrics.FAB_SIZE_DP.dp,
                         desc = stringResource(R.string.tasks_fab_desc),
+                        onLongClick = { st.push(Route.Detail(null, true)) },
                     )
                 } else {
                     val collapseDesc = stringResource(R.string.tasks_fab_collapse)

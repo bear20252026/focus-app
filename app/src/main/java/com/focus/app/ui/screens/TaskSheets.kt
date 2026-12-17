@@ -68,6 +68,7 @@ internal fun TaskSheet(
     title: String,
     onClose: () -> Unit,
     onConfirm: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -110,12 +111,23 @@ internal fun TaskSheet(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Text(title, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
                         }
-                        if (onConfirm != null) {
-                            SheetIconBtn(onClick = onConfirm, desc = stringResource(R.string.sheet_ok_desc)) {
-                                Box(
-                                    Modifier.matchParentSize().clip(CircleShape).background(palette.accent),
-                                    contentAlignment = Alignment.Center,
-                                ) { Ico.Check(size = 20.dp, tint = palette.onAccent) }
+                        if (onConfirm != null || onDelete != null) {
+                            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (onDelete != null) {
+                                    SheetIconBtn(onClick = onDelete, desc = stringResource(R.string.tasks_trash_desc)) {
+                                        Ico.Trash(size = 18.dp, tint = Tok.danger)
+                                    }
+                                }
+                                if (onConfirm != null) {
+                                    SheetIconBtn(onClick = onConfirm, desc = stringResource(R.string.sheet_ok_desc)) {
+                                        Box(
+                                            Modifier.matchParentSize().clip(CircleShape).background(palette.accent),
+                                            contentAlignment = Alignment.Center,
+                                        ) { Ico.Check(size = 20.dp, tint = palette.onAccent) }
+                                    }
+                                } else {
+                                    Box(Modifier.size(44.dp))
+                                }
                             }
                         } else {
                             Box(Modifier.size(44.dp))

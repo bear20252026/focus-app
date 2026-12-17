@@ -103,7 +103,7 @@ internal fun AllocSheet(
     }
 }
 
-/** 自定义时长弹层：Focus / 短暂休息 / 长时间休息三行，点行展开内嵌滚轮。 */
+/** 自定义时长弹层：Focus / 短暂休息 / 长时间休息三行，点行展开内嵌滚轮，确认后真实回写并持久化。 */
 @Composable
 internal fun DurSheet(
     focus: Int,
@@ -118,10 +118,16 @@ internal fun DurSheet(
     val open = remember { mutableStateMapOf("focus" to true) }
 
     @Composable
-    fun row(key: String, label: String, value: Int, icon: @Composable () -> Unit,
-            showDivider: Boolean, onChange: (Int) -> Unit) {
+    fun rowCard(key: String, label: String, value: Int, range: IntRange,
+                icon: @Composable () -> Unit, onChange: (Int) -> Unit) {
         val expanded = open[key] == true
-        Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Tok.card)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -138,14 +144,11 @@ internal fun DurSheet(
             }
             if (expanded) {
                 WheelPicker(
-                    values = (0..60).map { it.toString() },
+                    values = range.map { it.toString() },
                     current = value,
                     onSelect = onChange,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
-            }
-            if (showDivider) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
             }
         }
     }
@@ -169,19 +172,13 @@ internal fun DurSheet(
             lineHeight = 22.sp,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 18.dp),
         )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Tok.card)
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-        ) {
-            row("focus", stringResource(R.string.sheet_dur_focus), f,
-                { Ico.Lamp(tint = Tok.ink) }, showDivider = true) { f = it }
-            row("short", stringResource(R.string.timer_phase_short), s,
-                { Ico.Coffee(tint = Tok.ink) }, showDivider = true) { s = it }
-            row("long", stringResource(R.string.timer_phase_long), l,
-                { Ico.Book(tint = Tok.ink) }, showDivider = false) { l = it }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rowCard("focus", stringResource(R.string.sheet_dur_focus), f, 5..90,
+                { Ico.Lamp(tint = Tok.ink) }) { f = it }
+            rowCard("short", stringResource(R.string.timer_phase_short), s, 1..30,
+                { Ico.Coffee(tint = Tok.ink) }) { s = it }
+            rowCard("long", stringResource(R.string.timer_phase_long), l, 5..60,
+                { Ico.Book(tint = Tok.ink) }) { l = it }
         }
     }
 }
