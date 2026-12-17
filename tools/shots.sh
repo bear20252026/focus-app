@@ -2629,40 +2629,37 @@ PYEOF
     fatal_record "not-on-page" "r27-year-overview-nav" "未定位到活动页日历钮"
   fi
 
-  # ---- R27 活动页「…」→ 卡片编辑态（右上白圆 + / 蓝色 ✓；卡片红 − 与上下移）；+ 打开添加卡片二级 Sheet ----
+  # ---- R27 活动页最终流程：… → 原位白色「编辑活动」胶囊(无压暗/无Sheet/不抖动) → 点它进入编辑态+添加卡片Sheet ----
   if tap_node "更多" || tap_node "More"; then
-    sleep 0.7
-    shot "activity-card-edit-mode" "添加卡片" "Add card" "完成编辑" "Finish editing"
+    sleep 0.6
+    shot "activity-edit-entry" "编辑活动" "Edit activity"
     dump_xml
-    if ! _py_has "$STATE_XML" "完成编辑" "Finish editing" "添加卡片" "Add card"; then
-      fatal_record "mismatch" "r27-edit-mode" "点…未进入卡片编辑态（缺 + / ✓）"
+    if ! _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+      fatal_record "mismatch" "r27-edit-entry" "点…后未出现「编辑活动」白色胶囊"
     fi
-    if _py_has "$STATE_XML" "日历" "Calendar"; then
-      fatal_record "mismatch" "r27-edit-mode" "编辑态四钮胶囊未替换为 + / ✓"
+    if _py_has "$STATE_XML" "预览" "Preview"; then
+      fatal_record "mismatch" "r27-edit-entry-no-sheet" "点…入口态不应直接弹添加卡片 Sheet"
     fi
-    python3 - "$STATE_XML" "$R27_LOG" <<'PYEOF'
-import sys, re, html
-xml=open(sys.argv[1],encoding='utf-8',errors='replace').read(); logp=sys.argv[2]
-descs=[]
-for m in re.finditer(r'<node\b[^>]*>', xml):
-    d=re.search(r'content-desc="([^"]*)"', m.group(0))
-    if d: descs.append(html.unescape(d.group(1)))
-rem=[d for d in descs if d.startswith("删除") or d.startswith("Remove")]
-chk = len(rem) >= 1
-line=f"edit-mode-minus-badges: {'PASS' if chk else 'FAIL'} n={len(rem)} sample={rem[:2]}"
-open(logp,'a',encoding='utf-8').write(line+"\n"); print(line); sys.exit(0 if chk else 1)
-PYEOF
-    if [ $? -ne 0 ]; then fatal_record "mismatch" "r27-edit-minus" "编辑态卡片缺红 − 删除角标"; fi
-
-    # 点右上白圆「+」打开添加卡片 Sheet
-    if tap_node "添加卡片" || tap_node "Add card"; then
-      sleep 0.9
-      shot "activity-add-card-sheet" "添加卡片" "Add cards" "预览" "Preview" "本周" "This week" "时段" "Time slots" "显示比较指标" "Show comparison"
+    if _py_has "$STATE_XML" "完成编辑" "Finish editing"; then
+      fatal_record "mismatch" "r27-edit-entry-not-editing" "点…入口态不应直接进入编辑态"
+    fi
+    # 点空白恢复四钮胶囊
+    tap_at 30 "$((PHYS_H*58/100))" "空白关闭编辑入口"
+    sleep 0.5
+    dump_xml
+    if ! _py_has "$STATE_XML" "更多" "More" || _py_has "$STATE_XML" "编辑活动" "Edit activity"; then
+      fatal_record "mismatch" "r27-edit-entry-dismiss" "点空白未恢复四钮胶囊"
+    fi
+    # 重新进入入口态，点「编辑活动」→ 编辑态 + 添加卡片 Sheet
+    if tap_node "更多" || tap_node "More"; then sleep 0.5; fi
+    if tap_node "编辑活动" || tap_node "Edit activity"; then
+      sleep 1.0
+      shot "activity-add-card-sheet" "添加卡片" "Add cards" "预览" "Preview" "本周" "This week" "时段" "Time slots" "专注时间" "Focus time" "显示比较指标" "Show comparison"
       dump_xml
       if ! _py_has "$STATE_XML" "添加卡片" "Add cards" "预览" "Preview"; then
-        fatal_record "mismatch" "r27-add-card-sheet" "点 + 未弹出「添加卡片」二级 Sheet"
+        fatal_record "mismatch" "r27-add-card-sheet" "点编辑活动未滑出「添加卡片」二级 Sheet"
       fi
-      # 点「本周」预览卡新增进活动页（不重复：已添加后按钮禁用显示已添加）
+      # 点本周预览卡→追加且已添加后禁点（不重复）
       if tap_node "添加本周" || tap_node "Add This week"; then
         sleep 0.6
         dump_xml
@@ -2675,9 +2672,11 @@ PYEOF
       else
         fatal_record "not-on-page" "r27-add-week" "未定位到添加本周预览卡"
       fi
-      # 点「时段」预览卡新增（已添加后禁点）
-      if tap_node "添加时段" || tap_node "Add Time slots"; then sleep 0.6; fi
-      # 切换「显示比较指标」开关并出图（状态变化由 checked 属性断言）
+      # 继续点时段 / 专注时间预览卡（可继续加）
+      if tap_node "添加时段" || tap_node "Add Time slots"; then sleep 0.5; fi
+      if tap_node "添加专注时间" || tap_node "Add Focus time"; then sleep 0.5; fi
+      dump_xml
+      # 切换「显示比较指标」开关并出图
       if tap_node "显示比较指标" || tap_node "Show comparison"; then
         sleep 0.5
         shot "activity-add-card-toggle" "添加卡片" "Add cards" "显示比较指标" "Show comparison"
@@ -2699,13 +2698,36 @@ PYEOF
       else
         fatal_record "not-on-page" "r27-add-card-toggle" "未定位到显示比较指标开关"
       fi
-      # × 关闭 Sheet（留在编辑态）
-      if tap_node "关闭" || tap_node "Close"; then sleep 0.8; fi
+      # × 关闭 Sheet → 回到编辑态活动页（抖动帧+红减号）
+      if tap_node "关闭" || tap_node "Close"; then sleep 0.9; fi
       dump_xml
       if ! _py_has "$STATE_XML" "完成编辑" "Finish editing"; then
         fatal_record "mismatch" "r27-add-sheet-close" "关闭添加卡片 Sheet 后应留在编辑态"
       fi
-      # 编辑态活动页应已出现新增的本周/时段卡（滚动查找）
+      shot "activity-card-edit-mode" "完成编辑" "Finish editing" "添加卡片" "Add card"
+      python3 - "$STATE_XML" "$R27_LOG" <<'PYEOF'
+import sys, re, html
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read(); logp=sys.argv[2]
+descs=[]
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    d=re.search(r'content-desc="([^"]*)"', m.group(0))
+    if d: descs.append(html.unescape(d.group(1)))
+rem=[d for d in descs if d.startswith("删除") or d.startswith("Remove")]
+chk = len(rem) >= 1
+line=f"edit-mode-minus-badges: {'PASS' if chk else 'FAIL'} n={len(rem)} sample={rem[:2]}"
+open(logp,'a',encoding='utf-8').write(line+"\n"); print(line); sys.exit(0 if chk else 1)
+PYEOF
+      if [ $? -ne 0 ]; then fatal_record "mismatch" "r27-edit-minus" "编辑态卡片缺红 − 删除角标"; fi
+      # 重排（上移/下移）并出图 activity-card-reorder
+      if tap_node "下移" || tap_node "Move down"; then
+        sleep 0.6
+        shot "activity-card-reorder" "完成编辑" "Finish editing"
+      else
+        fatal_record "not-on-page" "r27-card-reorder" "编辑态未定位到卡片下移控件"
+      fi
+      # 滚到编辑态底部：新增的本周/时段/专注时间卡已追加到活动页末尾
+      swipe_px "$((PHYS_W/2))" "$((PHYS_H*75/100))" "$((PHYS_W/2))" "$((PHYS_H*30/100))" 280
+      sleep 0.7
       swipe_px "$((PHYS_W/2))" "$((PHYS_H*75/100))" "$((PHYS_W/2))" "$((PHYS_H*30/100))" 280
       sleep 0.8
       swipe_px "$((PHYS_W/2))" "$((PHYS_H*75/100))" "$((PHYS_W/2))" "$((PHYS_H*30/100))" 280
@@ -2713,11 +2735,21 @@ PYEOF
       shot "activity-card-add-flow" "本周" "This week" "时段" "Time slots"
       dump_xml
       if ! _py_has "$STATE_XML" "本周" "This week"; then
-        fatal_record "mismatch" "r27-card-add-flow" "新增的本周卡未出现在活动页"
+        fatal_record "mismatch" "r27-card-add-flow" "新增的本周卡未出现在活动页底部"
       fi
-      # 蓝色 ✓ 退出编辑态 → 恢复四钮胶囊
+      # 回顶 → 右上 + 重开 Sheet（验证 + 入口）→ × 关闭 → 蓝色 ✓ 退出恢复四钮
       scroll_to_top >/dev/null 2>&1 || true
       sleep 0.5
+      if tap_node "添加卡片" || tap_node "Add card"; then
+        sleep 0.8
+        dump_xml
+        if ! _py_has "$STATE_XML" "预览" "Preview"; then
+          fatal_record "mismatch" "r27-plus-reopen" "编辑态点 + 未重开添加卡片 Sheet"
+        fi
+        if tap_node "关闭" || tap_node "Close"; then sleep 0.8; fi
+      else
+        fatal_record "not-on-page" "r27-plus-reopen" "未定位到编辑态右上 + 号"
+      fi
       if tap_node "完成编辑" || tap_node "Finish editing"; then
         sleep 0.8
         dump_xml
@@ -2728,7 +2760,7 @@ PYEOF
         fatal_record "not-on-page" "r27-edit-done" "未定位到蓝色完成钮"
       fi
     else
-      fatal_record "not-on-page" "r27-add-card-open" "未定位到编辑态右上 + 添加卡片钮"
+      fatal_record "not-on-page" "r27-edit-enter" "未定位到编辑活动入口"
     fi
   else
     fatal_record "not-on-page" "r27-edit-entry" "未定位到活动页「…」更多钮"

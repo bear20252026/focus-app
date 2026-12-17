@@ -1,6 +1,14 @@
 package com.focus.app.ui.screens
 
+import android.provider.Settings
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -55,6 +66,7 @@ import com.focus.app.core.DayInfo
 import com.focus.app.core.Record
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
+import com.focus.app.core.Motion
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
@@ -72,6 +84,9 @@ import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.a11y
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * 活动页内容区：独立滚动卡片列。固定前景 Header（顶栏行 + 大标题 + 正序日期条 + 渐变羽化）
@@ -127,6 +142,7 @@ private fun ActCardByKey(key: String, st: AppState, day: DayInfo = st.nowDate) {
         "task" -> TaskActivityCard(st)
         "week" -> ActivityWeekCard(st, Modifier.padding(bottom = 14.dp))
         "slots" -> ActivitySlotsCard(st, Modifier.padding(bottom = 14.dp))
+        "focusTime" -> ActivityFocusTimeCard(st, Modifier.padding(bottom = 14.dp))
         else -> ActivityTimelineCard(st)
     }
 }
@@ -180,20 +196,83 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
     }
 }
 
-/** 编辑态单卡容器：左上红圆 − 删除该卡，右上 < > 上下移；所有改动即时落库。 */
+/**
+ * R27 编辑态单卡容器（Apple 主屏编辑模式）：
+ * - 全卡 graphicsLayer rotationZ 规律抖动（±1.2°、周期 360ms 往复、按 index 错相位；仅读 layer 不重组；
+ *   尊重系统减弱动效；拖动中暂停）；
+ * - 长按拖动卡片：lift 放大+微阴影跟随，越过阈值上下落位并持久化顺序；不动布局；
+ * - 左上红圆 −（38dp 白减号）带 160ms 缩放退出动画后删除并落库；右上 < > 兼容辅助排序。
+ */
 @Composable
 private fun EditableActCard(
     key: String, index: Int, st: AppState, descLabel: String, content: @Composable () -> Unit,
 ) {
+    val ctx = LocalContext.current
+    val reduceMotion = remember {
+        runCatching {
+            Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+    val transition = rememberInfiniteTransition(label = "actWiggle")
+    val phase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = Motion.actWigglePeriodMs, delayMillis = (index % 4) * Motion.actWigglePhaseStepMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "wigglePhase",
+    )
+    var dragging by remember { mutableStateOf(false) }
+    var dragY by remember { mutableStateOf(0f) }
+    var acc by remember { mutableStateOf(0f) }
+    var removing by remember { mutableStateOf(false) }
+    val removeScale by animateFloatAsState(if (removing) 0f else 1f, tween(Motion.actRemoveMs), label = "removeScale")
+    LaunchedEffect(removing) {
+        if (removing) {
+            delay(Motion.actRemoveMs.toLong())
+            st.removeActCard(key)
+        }
+    }
     val removeDesc = stringResource(R.string.act_remove_card_desc, descLabel)
-    Box(Modifier.fillMaxWidth()) {
+    Box(
+        Modifier.fillMaxWidth()
+            .graphicsLayer {
+                rotationZ = if (!reduceMotion && !dragging) sin(phase * 2f * PI.toFloat()) * Motion.actWiggleDeg else 0f
+                translationY = dragY
+                val sc = removeScale * if (dragging) 1.03f else 1f
+                scaleX = sc
+                scaleY = sc
+                shadowElevation = if (dragging) 16f else 0f
+            }
+            .pointerInput(key) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { dragging = true; acc = 0f },
+                    onDragCancel = { dragging = false; dragY = 0f; acc = 0f },
+                    onDragEnd = { dragging = false; dragY = 0f; acc = 0f },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragY += amount.y
+                        acc += amount.y
+                        val thr = 110.dp.toPx()
+                        val cur = st.actOrder.indexOf(key)
+                        if (cur >= 0) {
+                            if (acc > thr && cur < st.actOrder.lastIndex) {
+                                st.moveActCard(key, 1); acc = 0f
+                            } else if (acc < -thr && cur > 0) {
+                                st.moveActCard(key, -1); acc = 0f
+                            }
+                        }
+                    },
+                )
+            },
+    ) {
         content()
         Box(
             Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 8.dp)
                 .size(38.dp).clip(CircleShape).background(Tok.danger)
                 .semantics { contentDescription = removeDesc }
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                    st.removeActCard(key)
+                    if (!removing) removing = true
                 },
             contentAlignment = Alignment.Center,
         ) { Box(Modifier.width(14.dp).height(2.5.dp).clip(RoundedCornerShape(999.dp)).background(Color.White)) }
@@ -227,6 +306,7 @@ private fun actCardLabelText(key: String): String = stringResource(
         "task" -> R.string.act_edit_card_task
         "week" -> R.string.act_week_title
         "slots" -> R.string.act_slots_title
+        "focusTime" -> R.string.act_stat_focus_time
         else -> R.string.act_edit_card_timeline
     },
 )
@@ -242,7 +322,35 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 Ico.User(size = 24.dp, tint = Tok.ink)
             }
             val editing = bridge.actEditing.value
-            if (editing) {
+            if (bridge.actMenuOpen.value && !editing) {
+                // R27：点「…」仅进入「编辑活动」入口态——右上四钮胶囊原位换白色胶囊（蓝编辑图标 + 编辑活动），
+                // 不压暗、不弹 Sheet、不抖动；点空白/返回恢复四钮，点胶囊才进编辑态并滑出添加卡片 Sheet。
+                val palette = LocalPalette.current
+                val actEditEntryDesc = stringResource(R.string.act_edit_menu)
+                Row(
+                    Modifier
+                        .width(190.dp).height(46.dp)
+                        .shadow(2.dp, RoundedCornerShape(999.dp), clip = false)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Tok.card)
+                        .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
+                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
+                            bridge.actMenuOpen.value = false
+                            bridge.actEditing.value = true
+                            bridge.actAddSheetOpen.value = true
+                        }
+                        .semantics { contentDescription = actEditEntryDesc },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Ico.EditPanel(size = 20.dp, tint = palette.accent)
+                    Text(
+                        stringResource(R.string.act_edit_menu),
+                        fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink,
+                        modifier = Modifier.padding(start = 6.dp), maxLines = 1,
+                    )
+                }
+            } else if (editing) {
                 // R27 编辑态：右上白色圆钮「+」打开添加卡片 Sheet + 蓝色实心圆「✓」退出编辑态。
                 val addCardDesc = stringResource(R.string.act_edit_add_card)
                 val doneDesc = stringResource(R.string.act_edit_done_desc)
@@ -287,10 +395,8 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                         ToolBtn(
                             desc = stringResource(R.string.act_desc_more),
                             onClick = {
-                                // R27：点「…」直接进入卡片编辑态（右上变 + / 蓝色 ✓），无压暗、无内联编辑卡。
-                                bridge.actMenuOpen.value = false
-                                bridge.actAddSheetOpen.value = false
-                                bridge.actEditing.value = true
+                                // R27 最终流程：点「…」只进入「编辑活动」入口态（原位白胶囊，无遮罩无 Sheet）。
+                                bridge.actMenuOpen.value = true
                             },
                         ) { Ico.Dots(tint = Tok.ink) }
                     }

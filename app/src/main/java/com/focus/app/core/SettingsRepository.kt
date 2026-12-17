@@ -162,6 +162,13 @@ class SettingsRepository(
         store.putBoolean("actCompareSlots", v)
     }
 
+    private var _actCompareFocusTime by mutableStateOf(store.getBoolean("actCompareFocusTime", true))
+    val actCompareFocusTime: Boolean get() = _actCompareFocusTime
+    fun setActCompareFocusTime(v: Boolean) {
+        _actCompareFocusTime = v
+        store.putBoolean("actCompareFocusTime", v)
+    }
+
     companion object {
         const val DASH_OVERVIEW = "overview"
         const val DASH_TIMELINE = "timeline"

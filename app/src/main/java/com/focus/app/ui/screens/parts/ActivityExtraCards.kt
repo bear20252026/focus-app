@@ -220,3 +220,107 @@ internal fun ActCompareRow(enabled: Boolean, onToggle: (Boolean) -> Unit, modifi
         ) { Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White)) }
     }
 }
+
+/** 活动页「专注时间」卡：今日 / 本周 / 本月 focus 分钟（真实聚合）+ 绿箭头对比。 */
+@Composable
+internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, embedded: Boolean = false) {
+    val ctx = LocalContext.current
+    val today = st.rangeStats(DateRange.TODAY).focusMinutes
+    val week = st.rangeStats(DateRange.WEEK).focusMinutes
+    val month = st.rangeStats(DateRange.MONTH).focusMinutes
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier.fillMaxWidth()
+            .then(if (embedded) Modifier else Modifier.clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico.Clock(size = 20.dp, tint = LocalPalette.current.accent)
+            Text(stringResource(R.string.act_stat_focus_time), fontSize = 17.sp, fontWeight = Tok.w700,
+                color = Tok.ink, modifier = Modifier.padding(start = 8.dp))
+        }
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
+            TimeColumn(stringResource(R.string.act_today_label), today, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_range_week), week, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_range_month), month, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+        }
+        ActCompareRow(
+            enabled = st.actCompareFocusTime,
+            onToggle = { st.setActCompareFocusTime(it) },
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun TimeColumn(label: String, minutes: Int, showCompare: Boolean, ctx: Context, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 13.sp, color = Tok.sub)
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                LocaleHelper.durationMin(ctx, minutes), style = tnumStyle,
+                fontSize = if (minutes >= 60) 15.sp else 20.sp, fontWeight = Tok.w700, color = Tok.ink,
+                maxLines = 1,
+            )
+            if (showCompare) {
+                Box(
+                    Modifier.padding(start = 4.dp).size(18.dp).clip(CircleShape).background(Tok.up),
+                    contentAlignment = Alignment.Center,
+                ) { Ico.ChevronsUp(size = 12.dp, tint = Color.White) }
+            }
+        }
+    }
+}
+
+/** 活动页「专注时间」卡：今日 / 本周 / 本月 focus 分钟（真实聚合）+ 绿箭头对比。 */
+@Composable
+internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, embedded: Boolean = false) {
+    val ctx = LocalContext.current
+    val today = st.rangeStats(DateRange.TODAY).focusMinutes
+    val week = st.rangeStats(DateRange.WEEK).focusMinutes
+    val month = st.rangeStats(DateRange.MONTH).focusMinutes
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier.fillMaxWidth()
+            .then(if (embedded) Modifier else Modifier.clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico.Clock(size = 20.dp, tint = LocalPalette.current.accent)
+            Text(stringResource(R.string.act_stat_focus_time), fontSize = 17.sp, fontWeight = Tok.w700,
+                color = Tok.ink, modifier = Modifier.padding(start = 8.dp))
+        }
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
+            TimeColumn(stringResource(R.string.act_today_label), today, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_range_week), week, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_range_month), month, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+        }
+        ActCompareRow(
+            enabled = st.actCompareFocusTime,
+            onToggle = { st.setActCompareFocusTime(it) },
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun TimeColumn(label: String, minutes: Int, showCompare: Boolean, ctx: Context, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 13.sp, color = Tok.sub)
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                LocaleHelper.durationMin(ctx, minutes), style = tnumStyle,
+                fontSize = if (minutes >= 60) 15.sp else 20.sp, fontWeight = Tok.w700, color = Tok.ink,
+                maxLines = 1,
+            )
+            if (showCompare) {
+                Box(
+                    Modifier.padding(start = 4.dp).size(18.dp).clip(CircleShape).background(Tok.up),
+                    contentAlignment = Alignment.Center,
+                ) { Ico.ChevronsUp(size = 12.dp, tint = Color.White) }
+            }
+        }
+    }
+}

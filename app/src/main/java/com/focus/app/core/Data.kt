@@ -110,7 +110,7 @@ enum class SortMode { MANUAL, EARLIEST, LATEST, NAME }
 enum class DateRange { TODAY, WEEK, LAST_10, MONTH, ALL }
 
 /** R27 活动页卡片键：默认 5 张 + 可新增的「本周」「时段」卡。 */
-val ACT_ALL_CARD_KEYS: List<String> = listOf("goal", "summary", "recent", "task", "timeline", "week", "slots")
+val ACT_ALL_CARD_KEYS: List<String> = listOf("goal", "summary", "recent", "task", "timeline", "week", "slots", "focusTime")
 val ACT_DEFAULT_CARD_KEYS: List<String> = listOf("goal", "summary", "recent", "task", "timeline")
 
 /** 计时阶段快照（冷启动恢复用）。 */

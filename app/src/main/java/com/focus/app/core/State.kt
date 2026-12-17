@@ -178,6 +178,8 @@ class AppState(
     fun setActCompareWeek(v: Boolean) = vm.settings.setActCompareWeek(v)
     val actCompareSlots: Boolean get() = vm.settings.actCompareSlots
     fun setActCompareSlots(v: Boolean) = vm.settings.setActCompareSlots(v)
+    val actCompareFocusTime: Boolean get() = vm.settings.actCompareFocusTime
+    fun setActCompareFocusTime(v: Boolean) = vm.settings.setActCompareFocusTime(v)
 
     // ---------- 任务列表 / 回收站转发 ----------
     // R23 #10：别名在构造时绑定仓库侧的只读包装对象（[ReadOnlyList]），读元素经包装转发到源

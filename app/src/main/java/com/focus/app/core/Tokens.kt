@@ -277,6 +277,11 @@ object Motion {
     // ---- 浮层胶囊进出场（放弃更改条） ----
     const val overlayInMs = 300
     const val overlayOutMs = 160
+    // R27 活动页卡片编辑态：Apple 主屏式抖动 + 删除缩放退出
+    const val actWigglePeriodMs = 360
+    const val actWigglePhaseStepMs = 45
+    const val actWiggleDeg = 1.2f
+    const val actRemoveMs = 160
 }
 
 /** 主题挂载：提供 [LocalPalette] 与 MaterialTheme 包装、页面底色；Typography 全部走 [NotoSc]。 */

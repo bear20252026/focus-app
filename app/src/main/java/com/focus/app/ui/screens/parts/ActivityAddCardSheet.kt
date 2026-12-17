@@ -97,6 +97,9 @@ internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () ->
                 AddablePreviewCard(st, key = "slots", title = stringResource(R.string.act_slots_title)) {
                     ActivitySlotsCard(st, Modifier, embedded = true)
                 }
+                AddablePreviewCard(st, key = "focusTime", title = stringResource(R.string.act_stat_focus_time)) {
+                    ActivityFocusTimeCard(st, Modifier, embedded = true)
+                }
 
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tok.card)
@@ -180,6 +183,7 @@ private fun actCardLabelText(key: String): String = stringResource(
         "task" -> R.string.act_edit_card_task
         "week" -> R.string.act_week_title
         "slots" -> R.string.act_slots_title
+        "focusTime" -> R.string.act_stat_focus_time
         else -> R.string.act_edit_card_timeline
     },
 )
