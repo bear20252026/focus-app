@@ -1904,6 +1904,67 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
+# 仪表板比例断言：标题 ≤38dp、引言左右边距 ≥30dp 且 ≤4 行、署名右边距 ≥30dp、
+# 星期四 ≤32dp、三列统计「分钟」全部在计时胶囊时钟文字上方（不被胶囊遮住）、
+# 底栏标签距屏底 25–45dp（底栏下移到设计稿位置）。
+_r27_layout_check() {
+  dump_xml
+  python3 - "$STATE_XML" "$PHYS_W" "$PHYS_H" "$DENSITY" <<'PYEOF' >> "$R27_LOG"
+import sys, re, html
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+W, H, dens = int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
+scale = dens / 160.0
+nodes = []
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    tag = m.group(0)
+    def g(a):
+        mm = re.search(a + r'="([^"]*)"', tag)
+        return html.unescape(mm.group(1)) if mm else ""
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if b:
+        nodes.append((g('text'), g('content-desc'), tuple(map(int, b.groups()))))
+ok = True
+def chk(name, cond, detail):
+    global ok
+    print(f"  {name}: {'PASS' if cond else 'FAIL'} {detail}")
+    if not cond: ok = False
+# 标题（取上半屏第一个「仪表板/Dashboard」）
+title = next((n for n in nodes if n[0] in ("仪表板", "Dashboard") and n[2][1] < H*0.3), None)
+chk("title-height<=38dp", title is not None and (title[2][3]-title[2][1]) <= 38*scale,
+    f"bounds={title[2] if title else None} hdp={round((title[2][3]-title[2][1])/scale,1) if title else None}")
+quote = next((n for n in nodes if "unforgiving minute" in n[0]), None)
+byline = next((n for n in nodes if "Rudyard Kipling" in n[0]), None)
+if quote:
+    x1,y1,x2,y2 = quote[2]
+    chk("quote-side-margins>=30dp", x1 >= 30*scale and (W-x2) >= 30*scale and (y2-y1) <= 4*27*scale + 16,
+        f"left={round(x1/scale,1)}dp right={round((W-x2)/scale,1)}dp h={round((y2-y1)/scale,1)}dp bounds={quote[2]}")
+else:
+    chk("quote-side-margins>=30dp", False, "quote node missing")
+if byline:
+    chk("byline-right-margin>=30dp", (W-byline[2][2]) >= 30*scale, f"right={round((W-byline[2][2])/scale,1)}dp bounds={byline[2]}")
+else:
+    chk("byline-right-margin>=30dp", False, "byline node missing")
+wd = next((n for n in nodes if re.match(r'^(星期[一二三四五六日]|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$', n[0])), None)
+chk("weekday-height<=32dp", wd is not None and (wd[2][3]-wd[2][1]) <= 32*scale,
+    f"text={wd[0] if wd else None} hdp={round((wd[2][3]-wd[2][1])/scale,1) if wd else None}")
+clock = next((n for n in nodes if re.match(r'^\d{1,2}:\d{2}$', n[0])), None)
+units = [n for n in nodes if n[0] in ("分钟", "min") and n[2][1] > H*0.4]
+if clock and units:
+    chk("stats-above-capsule", len(units) >= 3 and all(u[2][3] < clock[2][1] - 4 for u in units),
+        f"units={len(units)} max_bottom={max(u[2][3] for u in units)} clock_top={clock[2][1]}")
+else:
+    chk("stats-above-capsule", False, f"clock={bool(clock)} units={len(units)}")
+nav = next((n for n in nodes if n[0] in ("仪表板", "Dashboard") and n[2][1] > H*0.8), None)
+if nav:
+    gap_dp = (H - nav[2][3]) / scale
+    chk("bottom-nav-lowered", 25 <= gap_dp <= 45, f"label_bottom_gap={round(gap_dp,1)}dp bounds={nav[2]}")
+else:
+    chk("bottom-nav-lowered", False, "nav label missing")
+print(f"layout-check: {'PASS' if ok else 'FAIL'}")
+sys.exit(0 if ok else 1)
+PYEOF
+}
+
 run_r27_only() {
   : > "$R27_LOG"
   echo "# R27 引言卡断言（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$R27_LOG"
@@ -1913,6 +1974,9 @@ run_r27_only() {
     fatal_record "mismatch" "r27-launch1" "首启引言不是第 1 条（见 r27-quote.txt）"
   fi
   shot "r27-quote-1" "unforgiving minute" "Rudyard Kipling"
+  if ! _r27_layout_check; then
+    fatal_record "mismatch" "r27-dashboard-layout" "仪表板比例断言不符（见 r27-quote.txt）"
+  fi
 
   # ② 同一次启动内切 Tab（任务）再回仪表板：必须仍是第 1 条
   ensure_tab "任务" "Tasks" "今日" "Today" >/dev/null 2>&1 || true

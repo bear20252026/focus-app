@@ -58,6 +58,35 @@ import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.tnumStyle
 
 // 时间线几何：08:00–20:00 共 13 格，每格 56dp，左侧 56dp 刻度栏。
+/**
+ * R27 仪表板比例锁定（对齐设计稿 1170×2532 = 390×844dp @3x 的视觉重量）：
+ * 标题 30sp；引言大引号 108sp 实心灰、正文 16.5sp/27sp 行高、左右各多留 16dp（总侧边距 36dp）、
+ * 署名 13.5sp 右对齐；活动概要卡「星期四」24sp、圆环 88dp/描边 10dp/中心字 20sp；
+ * 顶栏圆钮 46dp 白底细描边。改这些数前先对照 r27/r28 验收图。
+ */
+object DashboardMetrics {
+    const val TITLE_SP = 30f
+    const val TITLE_LINE_SP = 36f
+    const val QUOTE_MARK_SP = 108f
+    const val QUOTE_MARK_LINE_SP = 56f
+    const val QUOTE_BODY_SP = 16.5f
+    const val QUOTE_BODY_LINE_SP = 27f
+    const val QUOTE_BODY_MAX_LINES = 4
+    const val QUOTE_SIDE_EXTRA_DP = 16f
+    const val QUOTE_BYLINE_SP = 13.5f
+    const val QUOTE_BYLINE_LINE_SP = 19f
+    const val WEEKDAY_SP = 24f
+    const val WEEKDAY_LINE_SP = 30f
+    const val RING_DP = 88f
+    const val RING_STROKE_DP = 10f
+    const val RING_NUM_SP = 20f
+    const val STAT_ICON_DP = 16f
+    const val OVERVIEW_PAD_V_DP = 14f
+    const val OVERVIEW_HEAD_SP = 17f
+    const val TOP_BTN_DP = 46f
+    const val TOP_BTN_ICON_DP = 24f
+}
+
 private const val START_HOUR = 8
 private const val END_HOUR = 20
 private val ROW_H = 56.dp
@@ -96,9 +125,10 @@ internal fun DashboardScreen(
     ) {
         Text(
             stringResource(R.string.dash_title),
-            fontSize = Tok.h1, lineHeight = 43.2.sp, fontWeight = Tok.w900,
+            fontSize = DashboardMetrics.TITLE_SP.sp,
+            lineHeight = DashboardMetrics.TITLE_LINE_SP.sp, fontWeight = Tok.w900,
             letterSpacing = Type.spacing(LsRole.H1), color = Tok.ink,
-            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
+            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
         )
         if (editing) {
             EditPanel(
@@ -139,35 +169,47 @@ private enum class DashModule(val key: String, val labelRes: Int) {
     }
 }
 
-/** 引语区（VIDEO_FACTS §7）：无卡片包裹，直接落在 Tok.bg 浅灰底上；大衬线装饰引号 +
- *  衬线斜体居中正文 + 右对齐小字署名。
+/** 引语区（VIDEO_FACTS §7 / R27 设计稿比例）：无卡片包裹，直接落在 Tok.bg 浅灰底上；
+ *  大实心灰衬线引号 + 缩一档的衬线斜体居中正文（左右更宽边距，最多 4 行）+ 右对齐小字署名。
  *  R27：正文 / 署名取自本次进程选定的 [quote]（[AppState.quote]，冷启动轮播）；字符串已由
  *  QuotesEn 静态初始化折行拼好，这里不做任何解析或重建，换行交给 Text 自动换行。 */
 @Composable
 private fun QuoteBlock(quote: com.focus.app.core.Quote) {
+    val side = DashboardMetrics.QUOTE_SIDE_EXTRA_DP.dp
     Column(
-        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             stringResource(R.string.dash_quote_mark),
-            fontFamily = QuoteFamily, fontSize = 74.sp, lineHeight = 44.4.sp,
-            letterSpacing = Type.spacing(LsRole.QuoteMark), color = Tok.quoteMark.copy(alpha = 0.55f),
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            fontFamily = QuoteFamily,
+            fontSize = DashboardMetrics.QUOTE_MARK_SP.sp,
+            lineHeight = DashboardMetrics.QUOTE_MARK_LINE_SP.sp,
+            letterSpacing = Type.spacing(LsRole.QuoteMark),
+            color = Tok.quoteMark,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(
             quote.text,
             fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
-            fontSize = Tok.quote, lineHeight = 30.sp, letterSpacing = Type.spacing(LsRole.QuoteBody),
+            fontSize = DashboardMetrics.QUOTE_BODY_SP.sp,
+            lineHeight = DashboardMetrics.QUOTE_BODY_LINE_SP.sp,
+            letterSpacing = Type.spacing(LsRole.QuoteBody),
             color = Tok.quoteText, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            maxLines = DashboardMetrics.QUOTE_BODY_MAX_LINES,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 10.dp),
         )
         Text(
             quote.byline,
-            fontFamily = QuoteFamily, fontSize = Tok.fsSub, color = Tok.sub,
-            lineHeight = 20.sp, textAlign = TextAlign.End, maxLines = 2,
+            fontFamily = QuoteFamily,
+            fontSize = DashboardMetrics.QUOTE_BYLINE_SP.sp,
+            lineHeight = DashboardMetrics.QUOTE_BYLINE_LINE_SP.sp,
+            color = Tok.sub,
+            textAlign = TextAlign.End, maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 6.dp),
         )
     }
 }
@@ -238,57 +280,80 @@ private fun CompactStep(
     ) { content() }
 }
 
-/** 活动概要：星期 + 今日时段数大圆 + 三格统计。数字全部来自 core 派生 API。 */
+/** 活动概要：星期 + 今日时段数圆环 + 三格统计（R27 按设计稿收紧：星期 24sp、圆环 88dp、
+ *  统计行完整落在底部计时胶囊上方）。数字全部来自 core 派生 API。 */
 @Composable
 private fun OverviewCard(st: AppState) {
     val palette = LocalPalette.current
     val summary = st.rangeSummary(DateRange.TODAY)
-    Card(Modifier.padding(bottom = 14.dp)) {
-        SectionHead(
-            icon = { Ico.Bars(tint = palette.accent) },
-            title = stringResource(R.string.dash_overview),
-        )
+    Card(
+        Modifier.padding(bottom = 12.dp),
+        pad = PaddingValues(
+            start = 18.dp, end = 18.dp,
+            top = DashboardMetrics.OVERVIEW_PAD_V_DP.dp,
+            bottom = DashboardMetrics.OVERVIEW_PAD_V_DP.dp,
+        ),
+    ) {
+        // 卡内标题行：蓝色柱图标 + 17sp 标题，收紧下留白（不改变其他屏 SectionHead 默认值）。
+        Row(
+            Modifier.padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ico.Bars(tint = palette.accent)
+            Text(
+                stringResource(R.string.dash_overview),
+                fontSize = DashboardMetrics.OVERVIEW_HEAD_SP.sp,
+                fontWeight = Tok.w700, color = Tok.ink,
+            )
+        }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
         Text(
             stringResource(WeekdayRes[st.weekdayIndex.coerceIn(0, 6)]),
-            fontSize = Tok.dayTtl, fontWeight = Tok.w800, letterSpacing = Type.spacing(LsRole.DayTitle),
+            fontSize = DashboardMetrics.WEEKDAY_SP.sp,
+            lineHeight = DashboardMetrics.WEEKDAY_LINE_SP.sp,
+            fontWeight = Tok.w800, letterSpacing = Type.spacing(LsRole.DayTitle),
             color = Tok.ink,
-            modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
         // 暖橙色空心进度圆环：外圈目标轨 + 暖橙弧描边，内圆纯白不填橙饼，中心橙色时段数。
         val goalTotal = st.goal.coerceAtLeast(1)
         val goalPct = minOf(1f, st.segmentsToday().toFloat() / goalTotal)
         // 注意：size 必须保持 1:1 正方形（padding 放外层）——若把不对称纵向 padding 写在
-        // size 之后，内容区变 150x120，matchParentSize 的内圆会被 CircleShape 裁成椭圆，
-        // 把圆环左右两侧整段盖白，只剩上下两段弧（R24 CI 出图 04-dashboard 暴露）。
+        // size 之后，内容区变成非正方形，matchParentSize 的内圆会被 CircleShape 裁成椭圆
+        //（R24 CI 出图 04-dashboard 暴露）。
         Box(
-            Modifier.padding(top = 8.dp, bottom = 12.dp).size(150.dp)
+            Modifier.padding(top = 2.dp, bottom = 6.dp).size(DashboardMetrics.RING_DP.dp)
                 .align(Alignment.CenterHorizontally),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                val stroke = 14.dp.toPx()
+                val stroke = DashboardMetrics.RING_STROKE_DP.dp.toPx()
                 val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                 val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                 val style = Stroke(stroke, cap = StrokeCap.Round)
                 drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
                 if (goalPct > 0f) drawArc(Tok.goalArc, -90f, goalPct * 360f, false, topLeft, arcSize, style = style)
             }
-            // 内圆纯白：半径 60dp < 环内沿 61dp（150dp 盒、14dp 描边），露出完整 14dp 空心环。
-            Box(Modifier.matchParentSize().padding(15.dp).clip(CircleShape).background(Tok.card),
+            // 内圆纯白：半径 = 88/2 - 11 = 33dp，露完整 10dp 空心环（描边居中在外圈轨道上）。
+            Box(Modifier.matchParentSize().padding(11.dp).clip(CircleShape).background(Tok.card),
                 contentAlignment = Alignment.Center) {
-                Text(st.segmentsToday().toString(), style = tnumStyle, fontSize = Tok.zeroNum, fontWeight = Tok.w700, color = Tok.goalNum)
+                Text(
+                    st.segmentsToday().toString(), style = tnumStyle,
+                    fontSize = DashboardMetrics.RING_NUM_SP.sp, fontWeight = Tok.w700, color = Tok.goalNum,
+                )
             }
         }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            StatCell(Modifier.weight(1f), { Ico.Lamp(tint = Tok.faint) },
+            val icon = DashboardMetrics.STAT_ICON_DP.dp
+            StatCell(Modifier.weight(1f), { Ico.Lamp(size = icon, tint = Tok.faint) },
                 stringResource(R.string.dash_label_focus), st.minutes(DateRange.TODAY))
-            StatCell(Modifier.weight(1f), { Ico.Coffee(tint = Tok.faint) },
+            StatCell(Modifier.weight(1f), { Ico.Coffee(size = icon, tint = Tok.faint) },
                 stringResource(R.string.dash_label_break), summary.shortMinutes)
-            StatCell(Modifier.weight(1f), { Ico.Book(tint = Tok.faint) },
+            StatCell(Modifier.weight(1f), { Ico.Book(size = icon, tint = Tok.faint) },
                 stringResource(R.string.dash_label_reading), summary.readingMinutes)
         }
     }
@@ -302,7 +367,7 @@ private fun RowScope.StatCell(
     Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             icon()
             Text(
@@ -310,7 +375,7 @@ private fun RowScope.StatCell(
                 letterSpacing = Type.spacing(LsRole.StatLabel), color = Tok.faint,
             )
         }
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(value.toString(), style = tnumStyle, fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink)
             Text(
                 stringResource(R.string.dash_unit_min),

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -113,7 +114,8 @@ internal fun Card(
     )
 }
 
-/** 白色圆形按钮（cbtn）：46×46、圆 50%，按压 0.96；玻璃轻档；`desc` 为无障碍标签。 */
+/** 白色圆形按钮（cbtn）：46×46、圆 50%，按压 0.96；R27 白底 + 1dp 细描边 + 轻投影
+ *  （原先 GlassSurface 透明底在浅灰页面上几乎看不见圆钮）。`desc` 为无障碍标签。 */
 @Composable
 internal fun CircleBtn(
     onClick: () -> Unit,
@@ -123,24 +125,18 @@ internal fun CircleBtn(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     val scale = pressScale(interaction, Motion.pressScale)
     Box(
-        mod.size(size).scale(scale).clip(CircleShape)
+        mod.size(size).scale(scale)
+            .shadow(2.dp, CircleShape, ambientColor = hair(0.08f), spotColor = hair(0.08f))
+            .clip(CircleShape).background(Tok.card).border(1.dp, Tok.hair, CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) {
-        GlassSurface(
-            shape = RoundedCornerShape(999.dp),
-            role = GlassRole.SmallButton,
-            base = Color.Transparent,
-            state = if (pressed) GlassState.Pressed else GlassState.Idle,
-        ) { content() }
-    }
+    ) { content() }
 }
 
-/** 白色圆角方钮（sqbtn）：46×46、圆角 16；玻璃轻档；`desc` 为无障碍标签。 */
+/** 白色圆角方钮（sqbtn）：46×46、圆角 16；R27 同样改为白底 + 1dp 细描边 + 轻投影；`desc` 为无障碍标签。 */
 @Composable
 internal fun SquareBtn(
     onClick: () -> Unit,
@@ -150,21 +146,16 @@ internal fun SquareBtn(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     val scale = pressScale(interaction, Motion.pressScale)
+    val shape = RoundedCornerShape(Tok.sqBtnRadius)
     Box(
-        mod.size(size).scale(scale).clip(RoundedCornerShape(Tok.sqBtnRadius))
+        mod.size(size).scale(scale)
+            .shadow(2.dp, shape, ambientColor = hair(0.08f), spotColor = hair(0.08f))
+            .clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) {
-        GlassSurface(
-            shape = RoundedCornerShape(Tok.sqBtnRadius),
-            role = GlassRole.SmallButton,
-            base = Color.Transparent,
-            state = if (pressed) GlassState.Pressed else GlassState.Idle,
-        ) { content() }
-    }
+    ) { content() }
 }
 
 /** 胶囊：50% 圆角，底色可覆盖；`onClick` 非空时挂统一按压反馈。 */

@@ -73,6 +73,16 @@ import com.focus.app.ui.common.a11y
  * - 展开态：导航 pill（三 tab + 选中片）+ 计时胶囊 + 搜索钮。
  * 任一帧导航 pill 与合并圆钮只允许出现一个，不允许两套几何同时绘制。
  */
+/** R27 底栏几何锁定（设计稿 390×844：导航 pill 高 62 / 搜索圆钮 62 / 底缘距屏底 ≈26dp）。 */
+internal object BottomClusterMetrics {
+    const val NAV_HEIGHT_DP = 62f
+    const val SEARCH_SIZE_DP = 62f
+    const val NAV_BOTTOM_DP = 26f
+    const val NAV_BOTTOM_COMPACT_DP = 14f
+    const val CAPSULE_BOTTOM_DP = 92f
+    const val CAPSULE_HEIGHT_DP = 47f
+}
+
 internal fun clusterNavPillVisible(compact: Boolean): Boolean = !compact
 
 internal fun clusterCompactButtonVisible(compact: Boolean): Boolean = compact
@@ -138,13 +148,25 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     // ---- 胶囊几何（展开 / 合并） ----
     // R25 收起态做小做轻（设计稿）：导航行 62→48 高、单圆钮 62→42、搜索钮 62→42；
     // 计时胶囊高 64→56、圆环 52→40、时钟字 24→18sp、左右 gap 收紧（左钮 42 + 8 gap → 72）。
-    val navH by animateDpAsState(if (compact) 48.dp else 62.dp, compactSpring)
-    val navBottom by animateDpAsState(if (compact) 14.dp else 21.dp, compactSpring)
-    val smallBtn by animateDpAsState(if (compact) 42.dp else 62.dp, compactSpring)
+    val navH by animateDpAsState(if (compact) 48.dp else BottomClusterMetrics.NAV_HEIGHT_DP.dp, compactSpring)
+    // R27 追加：底栏按设计稿贴近屏底（底缘距屏底 ≈26dp，390×844 设计稿 2445/2532 ≈ 3.4%）。
+    // 不再把 navigationBars inset 叠加在 21dp 之上（真机上会额外抬高几十 dp）；改为
+    // max(设计间距, inset + 安全间隙)，既落在设计比例位置，又不在三键导航机上压系统栏。
+    val navBottom by animateDpAsState(
+        if (compact) BottomClusterMetrics.NAV_BOTTOM_COMPACT_DP.dp else BottomClusterMetrics.NAV_BOTTOM_DP.dp,
+        compactSpring,
+    )
+    val smallBtn by animateDpAsState(
+        if (compact) 42.dp else BottomClusterMetrics.SEARCH_SIZE_DP.dp, compactSpring,
+    )
     val capStart by animateDpAsState(if (compact) 72.dp else 22.dp, compactSpring)
     val capEnd by animateDpAsState(if (compact) 72.dp else 22.dp, compactSpring)
-    val capBottom by animateDpAsState(if (compact) 12.dp else 92.dp, compactSpring)
-    val capHeight by animateDpAsState(if (compact) 56.dp else 47.dp, compactSpring)
+    val capBottom by animateDpAsState(
+        if (compact) 12.dp else BottomClusterMetrics.CAPSULE_BOTTOM_DP.dp, compactSpring,
+    )
+    val capHeight by animateDpAsState(
+        if (compact) 56.dp else BottomClusterMetrics.CAPSULE_HEIGHT_DP.dp, compactSpring,
+    )
     val padH by animateDpAsState(if (compact) 8.dp else 14.dp, compactSpring)
     val padV by animateDpAsState(if (compact) 3.dp else 6.dp, compactSpring)
     val iconSize by animateDpAsState(if (compact) 40.dp else Tok.capRing, compactSpring)
@@ -152,6 +174,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val playSize by animateDpAsState(if (compact) 34.dp else 44.dp, compactSpring)
 
     val barsBottom = WindowInsets.navigationBars.getBottom(density)
+    val barsBottomDp = with(density) { barsBottom.toDp() }
+    val navBottomEff = maxOf(navBottom, barsBottomDp + 4.dp)
+    val capBottomEff = maxOf(capBottom, barsBottomDp + 8.dp)
     // R18：计时相关状态（timerLeftSec / timerProgress / timerRunning / timerMode / timerTaskId）
     // 全部下沉到胶囊内部的叶子组件读取，顶部不再读取；整秒跳动时仅重绘时间文字与圆环。
 
@@ -167,7 +192,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 .padding(
                     start = 22.dp,
                     end = 22.dp,
-                    bottom = navBottom + with(density) { barsBottom.toDp() },
+                    bottom = navBottomEff,
                 )
                 .height(navH)
                 .fillMaxWidth(),
@@ -233,7 +258,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 .padding(
                     start = capStart,
                     end = capEnd,
-                    bottom = capBottom + with(density) { barsBottom.toDp() },
+                    bottom = capBottomEff,
                 )
                 .height(capHeight),
         ) {

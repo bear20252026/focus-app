@@ -35,7 +35,6 @@ import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.SquareBtn
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.screens.SaveCheckBtn
 import com.focus.app.ui.screens.stickyBarConfig
@@ -70,12 +69,13 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings),
-                ) { Ico.User(tint = Tok.ink) }
+                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
                 val editing = bridge.dashEditing.value
-                SquareBtn(
+                // R27 设计稿：右上四格图标同样放在白色圆形按钮里（不是圆角方形），图标放大到 24dp。
+                CircleBtn(
                     onClick = { bridge.dashEditing.value = !editing },
                     mod = Modifier.a11y(if (editing) R.string.dash_edit_done else R.string.dash_desc_edit),
-                ) { if (editing) Ico.X(tint = Tok.ink) else Ico.Grid(tint = Tok.ink) }
+                ) { if (editing) Ico.X(size = 24.dp, tint = Tok.ink) else Ico.Grid(size = 24.dp, tint = Tok.ink) }
             }
         }
         is Route.TaskList -> if (!compact) {

@@ -95,7 +95,7 @@ object Tok {
     val hair = Color(0xFFE6E8EC)
 
     // ---- 引语卡辅助灰（中性灰阶未覆盖的取色点） ----
-    val quoteMark = Color(0xFF9AA0A6)
+    val quoteMark = Color(0xFF8E9095)
     val quoteText = Color(0xFF54585E)
 
     // ---- 图标专用固定色 ----
