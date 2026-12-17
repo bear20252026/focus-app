@@ -2488,7 +2488,7 @@ run_r27_only() {
       if _py_has "$STATE_XML" "今日任务" "Today tasks"; then
         fatal_record "mismatch" "r27-today-fab-no-flower" "今日子页点 FAB 不应展开花朵"
       fi
-      if tap_node2 "到期日" "Due date"; then
+      if tap_node2 "今天" "Today"; then
         sleep 0.8
         shot "task-due-sheet" "设定到期日" "Set due date"
         tap_node2 "取消" "Cancel" || _adb shell input keyevent 4 >/dev/null 2>&1 || true
