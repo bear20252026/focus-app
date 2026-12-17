@@ -35,6 +35,9 @@
     <string name="notif_channel_status_desc">后台计时常驻通知，显示当前相位与剩余时间</string>
     <string name="notif_channel_finish">相位结束提醒</string>
     <string name="notif_channel_finish_desc">专注 / 休息时段结束时的提示，含震动与声音</string>
+    <string name="timer_prev_desc">上一段</string>
+    <string name="timer_next_desc">跳过本段</string>
+    <string name="timer_play_desc">开始或暂停</string>
     <string name="timer_finish_title">%1$s 完成</string>
     <string name="timer_finish_body">下一段：%1$s</string>
 </resources>

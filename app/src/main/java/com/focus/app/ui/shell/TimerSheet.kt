@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -45,6 +47,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +73,26 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 
 private const val PHASE_COUNT = 4
+
+/**
+ * R26 计时器面板度量常量（纯数据，JVM 单测锁定）：
+ * 底部三键按用户参考图实拍比例 —— 左右 56dp、中央 80dp（约 1 : 1.43）；延长浮层为右上紧凑小卡
+ * （宽 216dp、行高 44dp、圆角 20dp、字 15sp），不得再出现「铺满半屏」的大卡。
+ */
+internal object TimerMetrics {
+    const val CONTROL_SIDE_DP = 56f
+    const val CONTROL_CENTER_DP = 80f
+    const val CONTROL_GAP_DP = 34f
+    const val CONTROL_ICON_SIDE_DP = 24f
+    const val CONTROL_ICON_CENTER_DP = 32f
+    const val EXTEND_CARD_WIDTH_DP = 216f
+    const val EXTEND_ROW_HEIGHT_DP = 44f
+    const val EXTEND_CORNER_DP = 20f
+    const val EXTEND_FONT_SP = 15f
+    const val EXTEND_ICON_COLUMN_DP = 20f
+    const val EXTEND_CARD_MAX_HEIGHT_DP = 250f
+    const val EXTEND_TOP_OFFSET_DP = 52f
+}
 
 /** 全屏计时器面板：上滑进入、下拉关闭；只读 st.timer*，操作走已冻结方法。 */
 @Composable
@@ -213,13 +237,15 @@ internal fun TimerSheet(st: AppState) {
                 // 主蓝实心 + 白图标；三者中心同高、居中排布，与手势条保留底部留白。
                 ControlBtn(
                     onClick = { st.prev() },
-                    size = 56.dp,
+                    size = TimerMetrics.CONTROL_SIDE_DP.dp,
                     bg = palette.accent,
-                ) { Ico.SkipPrev(size = 24.dp, tint = palette.onAccent) }
+                    desc = stringResource(R.string.timer_prev_desc),
+                ) { Ico.SkipPrev(size = TimerMetrics.CONTROL_ICON_SIDE_DP.dp, tint = palette.onAccent) }
                 ControlBtn(
                     onClick = { haptics.click(); st.toggleTimer() },
-                    size = 80.dp,
+                    size = TimerMetrics.CONTROL_CENTER_DP.dp,
                     bg = palette.accent,
+                    desc = stringResource(R.string.timer_play_desc),
                 ) {
                     SheetPlayIcon(st, palette.onAccent)
                 }
@@ -227,9 +253,10 @@ internal fun TimerSheet(st: AppState) {
                 // 相位自然走完仍会自动进下一段。next() 保留在 core/State 供程序化调用，面板不再直连。
                 ControlBtn(
                     onClick = { st.finishEarly() },
-                    size = 56.dp,
+                    size = TimerMetrics.CONTROL_SIDE_DP.dp,
                     bg = palette.accent,
-                ) { Ico.SkipNext(size = 24.dp, tint = palette.onAccent) }
+                    desc = stringResource(R.string.timer_next_desc),
+                ) { Ico.SkipNext(size = TimerMetrics.CONTROL_ICON_SIDE_DP.dp, tint = palette.onAccent) }
             }
             }
         }
@@ -246,7 +273,7 @@ internal fun TimerSheet(st: AppState) {
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(top = 52.dp, end = 18.dp),
+                    .padding(top = TimerMetrics.EXTEND_TOP_OFFSET_DP.dp, end = 14.dp),
                 onPick = { mins -> st.addMinutes(mins); extOpen = false },
                 onCustom = { extOpen = false; customMin = 10; customOpen = true },
             )
@@ -274,35 +301,43 @@ internal fun TimerSheet(st: AppState) {
     }
 }
 
-/** 延长时长浮层小卡（R25）：白底圆角 + 轻投影；4 档快选 + 分隔线 + 自定义入口。 */
+/**
+ * 延长时长浮层紧凑小卡（R26 按参考图重做）：右上角 216dp 宽、圆角 20dp、轻投影；
+ * 4 档快选每行 44dp（15sp，左缘 18dp）+ 分隔线 + 自定义行（± 图标占 20dp 列，垂直居中、
+ * 与文字基线对齐）。总高 ≈ 5×44 + 分隔 ≈ 236dp，不遮左侧「计时器」标题与右上沙漏。
+ */
 @Composable
 private fun ExtendCard(
     modifier: Modifier = Modifier,
     onPick: (Int) -> Unit,
     onCustom: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(TimerMetrics.EXTEND_CORNER_DP.dp)
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier
-            .width(262.dp)
+            .width(TimerMetrics.EXTEND_CARD_WIDTH_DP.dp)
             .shadow(
-                elevation = 18.dp, shape = shape, clip = false,
-                ambientColor = SheetShadow.copy(alpha = 0.22f),
-                spotColor = SheetShadow.copy(alpha = 0.10f),
+                elevation = 12.dp, shape = shape, clip = false,
+                ambientColor = SheetShadow.copy(alpha = 0.20f),
+                spotColor = SheetShadow.copy(alpha = 0.08f),
             )
             .clip(shape)
             .background(Tok.card)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 4.dp),
     ) {
         listOf(5, 10, 15, 20).forEach { mins ->
-            PressableRow(
-                onClick = { onPick(mins) },
-                mod = Modifier.fillMaxWidth(),
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(TimerMetrics.EXTEND_ROW_HEIGHT_DP.dp)
+                    .clickable(interactionSource = interaction, indication = null) { onPick(mins) }
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
                     text = stringResource(R.string.timer_extend, mins),
-                    modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 12.dp),
-                    fontSize = Tok.body,
+                    fontSize = TimerMetrics.EXTEND_FONT_SP.sp,
                     fontWeight = Tok.w500,
                     color = Tok.ink,
                     maxLines = 1,
@@ -311,22 +346,32 @@ private fun ExtendCard(
         }
         Box(
             Modifier
-                .padding(horizontal = 22.dp, vertical = 8.dp)
+                .padding(horizontal = 18.dp, vertical = 4.dp)
                 .fillMaxWidth()
                 .height(1.dp)
                 .background(Tok.line),
         )
-        PressableRow(onClick = onCustom, mod = Modifier.fillMaxWidth()) {
-            Text(
-                text = "±",
-                modifier = Modifier.padding(start = 22.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                fontSize = 19.sp,
-                fontWeight = Tok.w600,
-                color = Tok.ink,
-            )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(TimerMetrics.EXTEND_ROW_HEIGHT_DP.dp)
+                .clickable(interactionSource = interaction, indication = null, onClick = onCustom)
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(TimerMetrics.EXTEND_ICON_COLUMN_DP.dp), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    text = "±",
+                    fontSize = 18.sp,
+                    fontWeight = Tok.w600,
+                    color = Tok.ink,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.timer_extend_custom),
-                fontSize = Tok.body,
+                fontSize = TimerMetrics.EXTEND_FONT_SP.sp,
                 fontWeight = Tok.w500,
                 color = Tok.ink,
                 maxLines = 1,
@@ -485,8 +530,8 @@ private fun SheetPhaseDots(st: AppState, palette: Palette, modifier: Modifier) {
 /** 播放 / 暂停图标（最小叶子）：只在此读取 timerRunning。 */
 @Composable
 private fun SheetPlayIcon(st: AppState, onAccent: Color) {
-    if (st.timerRunning) Ico.Pause(size = 30.dp, tint = onAccent)
-    else Ico.Play(size = 30.dp, tint = onAccent)
+    if (st.timerRunning) Ico.Pause(size = TimerMetrics.CONTROL_ICON_CENTER_DP.dp, tint = onAccent)
+    else Ico.Play(size = TimerMetrics.CONTROL_ICON_CENTER_DP.dp, tint = onAccent)
 }
 
 /** 相位边界触觉（隔离叶子）：持有 prevPhase 与 LaunchedEffect，主体不订阅 timerPhase / timerRunning。 */
@@ -510,16 +555,25 @@ private fun phaseRes(kind: String): Int = when (kind) {
     else -> R.string.timer_phase_long
 }
 
-/** 圆形控制钮：主蓝实心圆底覆盖在玻璃按钮之上，保留统一按压缩放；尺寸由调用点按基准图给定。 */
+/** 圆形控制钮（R26 修正）：必须用「外框固定 size + 实心圆 + 图标居中」自己画圆。
+ *  原实现借 CircleBtn -> GlassSurface：GlassSurface 的 Box 是 wrap-content（matchParentSize 子件不参与测量），
+ *  蓝底圆实际只有图标大小（≈24–30dp），导致 56/80dp 被静默缩成小圆。 */
 @Composable
 private fun ControlBtn(
     onClick: () -> Unit,
     size: Dp,
     bg: Color,
+    desc: String? = null,
     icon: @Composable () -> Unit,
 ) {
-    CircleBtn(onClick = onClick, size = size) {
-        Box(Modifier.matchParentSize().clip(CircleShape).background(bg))
-        icon()
-    }
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(bg)
+            .semantics { if (desc != null) contentDescription = desc }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { icon() }
 }
