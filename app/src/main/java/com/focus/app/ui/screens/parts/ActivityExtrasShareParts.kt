@@ -1,16 +1,22 @@
 package com.focus.app.ui.screens
 
+import android.Manifest
+import android.app.Activity
 import android.content.ContentUris
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -63,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
+import java.io.File
 
 /**
  * 分享弹层与出图 / 落库 / 分享意图逻辑（R27 按设计稿重排）。
@@ -100,12 +107,80 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
     val textSummary = shareText(st, ctx, day)
     val pagerState = rememberPagerState(pageCount = { 4 })
     var exporting by remember { mutableStateOf(false) }
+    // 旧版本运行期权限申请挂起的宿主 Activity 与待导出规格；权限回调后继续导出。
+    val pendingActivity = remember { mutableStateOf<Activity?>(null) }
+    val pendingSpec = remember { mutableStateOf<ShareCardSpec?>(null) }
     // 唯一 ShareCardSpec：屏幕 pager 与离屏导出共用同一份数据 + 同一个 ShareCardPage Composable。
     fun specFor(page: Int) = shareCardSpecFor(
         page = page, dateText = dateText, sessions = summary.focus.count, minutes = summary.focusMinutes,
         goal = st.goal, year = day.year, month = day.month,
         monthSessions = monthSessions, monthMinutes = monthMinutes,
     )
+
+    /** 离屏出图 → 按版本/授权选落库目标 → 兜底 FileProvider 缓存 → 拉起系统分享。 */
+    fun captureAndExport(activity: Activity, spec: ShareCardSpec, legacyPermitted: Boolean) {
+        exporting = true
+        Log.d("ActivityShare", "export start page=${spec.page + 1}")
+        exportShareCardBitmap(activity, spec, palette, themeMode, sysDark) { bmp ->
+            if (bmp == null) {
+                Log.w("ActivityShare", "capture null page=${spec.page + 1}")
+                st.showHint("share_failed")
+                exporting = false
+                return@exportShareCardBitmap
+            }
+            shareScope.launch {
+                try {
+                    val target = decideShareImageTarget(Build.VERSION.SDK_INT, legacyPermitted)
+                    // 主线程抓到 Bitmap 后立刻切 IO：按目标落库；主目标失败再兜底缓存，避免阻塞主线程。
+                    val uri = withContext(Dispatchers.IO) {
+                        val primary = when (target) {
+                            ShareImageTarget.MEDIA_STORE ->
+                                runCatching { persistShareImage(activity, bmp, st.now, spec.page) }
+                                    .onFailure { Log.e("ActivityShare", "persist failed", it) }.getOrNull()
+                            ShareImageTarget.FILE_PROVIDER_CACHE ->
+                                runCatching { persistShareImageToCache(activity, bmp, st.now, spec.page) }
+                                    .onFailure { Log.e("ActivityShare", "cache persist failed", it) }.getOrNull()
+                        }
+                        primary ?: runCatching { persistShareImageToCache(activity, bmp, st.now, spec.page) }
+                            .onFailure { Log.e("ActivityShare", "cache fallback failed", it) }.getOrNull()
+                    }
+                    Log.d("ActivityShare", "persist page=${spec.page + 1} uri=$uri bmp=${bmp.width}x${bmp.height}")
+                    // 切回 Main 拉起系统分享，并在用完后回收 Bitmap。
+                    val ok = withContext(Dispatchers.Main) {
+                        val launched = if (activity.isFinishing || activity.isDestroyed) {
+                            Log.d("ActivityShare", "skip launch: activity finishing/destroyed")
+                            false
+                        } else {
+                            // uri 为空时仍带文案走系统分享（纯文案降级），不静默失败只剩 hint。
+                            runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }
+                                .onFailure { Log.e("ActivityShare", "launch failed", it) }.getOrDefault(false)
+                        }
+                        Log.d("ActivityShare", "launch page=${spec.page + 1} ok=$launched")
+                        runCatching { bmp.recycle() }
+                        launched
+                    }
+                    if (!ok) {
+                        Log.w("ActivityShare", "share failed")
+                        st.showHint("share_failed")
+                    }
+                } finally {
+                    // 取消/异常路径兜底回收，避免大位图泄漏。
+                    if (!bmp.isRecycled) runCatching { bmp.recycle() }
+                    exporting = false
+                }
+            }
+        }
+    }
+
+    val storagePermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val act = pendingActivity.value
+        val spec = pendingSpec.value
+        pendingActivity.value = null
+        pendingSpec.value = null
+        if (act != null && spec != null) captureAndExport(act, spec, legacyPermitted = granted)
+    }
 
     SheetScaffold(
         onClose = onClose,
@@ -186,48 +261,19 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         }
                         val page = pagerState.currentPage
                         val spec = specFor(page)
-                        exporting = true
-                        // 离屏渲染与屏幕同一个 ShareCardPage(spec)，按当前页真实数据/版式出 PNG。
-                        Log.d("ActivityShare", "export start page=${spec.page + 1}")
-                        exportShareCardBitmap(activity, spec, palette, themeMode, sysDark) { bmp ->
-                            if (bmp == null) {
-                                Log.w("ActivityShare", "capture null page=${spec.page + 1}")
-                                st.showHint("share_failed")
-                                exporting = false
-                                return@exportShareCardBitmap
-                            }
-                            shareScope.launch {
-                                try {
-                                    // 主线程抓到 Bitmap 后立刻切 IO：清理旧图 + PNG 压缩落库，避免阻塞主线程。
-                                    val uri = withContext(Dispatchers.IO) {
-                                        runCatching { persistShareImage(activity, bmp, st.now, spec.page) }
-                                            .onFailure { Log.e("ActivityShare", "persist failed", it) }.getOrNull()
-                                    }
-                                    Log.d("ActivityShare", "persist page=${spec.page + 1} uri=$uri bmp=${bmp.width}x${bmp.height}")
-                                    // 切回 Main 拉起系统分享，并在用完后回收 Bitmap。
-                                    val ok = withContext(Dispatchers.Main) {
-                                        val launched = if (activity.isFinishing || activity.isDestroyed) {
-                                            Log.d("ActivityShare", "skip launch: activity finishing/destroyed")
-                                            false
-                                        } else {
-                                            uri != null && runCatching { launchShare(activity, buildShareSpec(textSummary, uri)) }
-                                                .onFailure { Log.e("ActivityShare", "launch failed", it) }.getOrDefault(false)
-                                        }
-                                        Log.d("ActivityShare", "launch page=${spec.page + 1} ok=$launched")
-                                        runCatching { bmp.recycle() }
-                                        launched
-                                    }
-                                    if (!ok) {
-                                        Log.w("ActivityShare", "share failed")
-                                        st.showHint("share_failed")
-                                    }
-                                } finally {
-                                    // 取消/异常路径兜底回收，避免大位图泄漏。
-                                    if (!bmp.isRecycled) runCatching { bmp.recycle() }
-                                    exporting = false
-                                }
-                            }
+                        // API 24–28 写共享 MediaStore 需要旧版存储运行期权限；未授予则先申请，
+                        // 回调里按授权结果继续；拒绝时由落库决策降级到 FileProvider 缓存。
+                        val needsPerm = needsLegacyStoragePermission(Build.VERSION.SDK_INT)
+                        val legacyGranted = !needsPerm ||
+                            ContextCompat.checkSelfPermission(activity, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                                PackageManager.PERMISSION_GRANTED
+                        if (needsPerm && !legacyGranted) {
+                            pendingActivity.value = activity
+                            pendingSpec.value = spec
+                            storagePermLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            return@clickable
                         }
+                        captureAndExport(activity, spec, legacyPermitted = legacyGranted)
                     }),
                 contentAlignment = Alignment.Center,
             ) {
@@ -322,6 +368,23 @@ internal fun shareImageDeleteIndices(orderedNames: List<String?>, max: Int = MAX
 /** API 29 (Q) 起才有 RELATIVE_PATH / IS_PENDING 列；低版本写这两列会抛 IllegalArgumentException。 */
 internal fun usesScopedMediaStore(sdkInt: Int): Boolean = sdkInt >= 29
 
+/** API 24–28 写共享 MediaStore 需要 WRITE_EXTERNAL_STORAGE 运行期权限；29+ 分区存储不再需要。 */
+internal fun needsLegacyStoragePermission(sdkInt: Int): Boolean = sdkInt < 29
+
+/** 分享图落库目标：MediaStore 共享图库 / FileProvider 暴露的 app 缓存（降级）。 */
+internal enum class ShareImageTarget { MEDIA_STORE, FILE_PROVIDER_CACHE }
+
+/**
+ * 落库目标纯决策：分区存储（API 29+）直接进 MediaStore；旧版本持有旧权限进 MediaStore，
+ * 否则降级到 FileProvider 缓存。抽成纯函数便于 JVM 单测固定授权 / 版本分支。
+ */
+internal fun decideShareImageTarget(sdkInt: Int, hasLegacyStoragePermission: Boolean): ShareImageTarget =
+    if (!needsLegacyStoragePermission(sdkInt) || hasLegacyStoragePermission) ShareImageTarget.MEDIA_STORE
+    else ShareImageTarget.FILE_PROVIDER_CACHE
+
+/** FileProvider 授权 authority（与 Manifest `${applicationId}.fileprovider` 对应）。 */
+internal fun shareFileProviderAuthority(ctx: Context): String = "${ctx.packageName}.fileprovider"
+
 /** 把 PNG 写入 MediaStore 并返回 content URI；文件名带页号便于 CI 取证；失败返回 null。 */
 private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int): String? {
     bmp ?: return null
@@ -354,6 +417,20 @@ private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int
         runCatching { resolver.update(uri, done, null, null) }
     }
     return uri.toString()
+}
+
+/**
+ * 降级落库：把 PNG 写进 app 缓存目录（无需共享存储权限），经 FileProvider 生成可分享的
+ * content:// URI；目录不可用 / 写入失败 / 授权失败时返回 null。
+ */
+internal fun persistShareImageToCache(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int): String? {
+    bmp ?: return null
+    val dir = ctx.externalCacheDir ?: ctx.cacheDir ?: return null
+    val file = File(dir, shareImageDisplayName(page, nowMs))
+    return runCatching {
+        file.outputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        FileProvider.getUriForFile(ctx, shareFileProviderAuthority(ctx), file).toString()
+    }.onFailure { Log.e("ActivityShare", "cache persist failed", it) }.getOrNull()
 }
 
 /**

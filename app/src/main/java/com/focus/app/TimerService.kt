@@ -189,6 +189,15 @@ class TimerService : Service() {
         getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     private fun createChannels() {
+        // NotificationChannel / createNotificationChannels 为 API 26 (O) 专属；
+        // SDK<O 直接返回，不在低版本解析该类，避免类加载期 NoClassDefFoundError。
+        // 渠道构造整体隔离到 [createChannelsOnO]，并标注 @RequiresApi(O)。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        createChannelsOnO()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun createChannelsOnO() {
         val status = NotificationChannel(
             NotifyBuilder.CHANNEL_STATUS, getString(R.string.notif_channel_status),
             NotificationManager.IMPORTANCE_LOW,
