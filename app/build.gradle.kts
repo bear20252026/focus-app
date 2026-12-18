@@ -21,13 +21,31 @@ android {
 
     signingConfigs {
         // 固定 debug 签名：本地与 CI 产出的 debug APK 同签名，覆盖安装无需卸载。
-        // release 不在此配置，维持原状。
         val debugConfig = findByName("debug") ?: create("debug")
         debugConfig.apply {
             storeFile = rootProject.file("keystore/focus-debug.jks")
             storePassword = "focusdebug2026"
             keyAlias = "focus-debug"
             keyPassword = "focusdebug2026"
+        }
+
+        // Release 签名：仅当四个环境变量/CI Secrets 齐全时才创建 release signingConfig。
+        // 任一缺失则不挂签名配置（release 产出未签名包），且绝不影响 debug 构建与单测。
+        // release 私钥/keystore 只经 CI Secrets 注入临时文件，不写入本仓库。
+        val releaseKeystoreFile = System.getenv("RELEASE_KEYSTORE_FILE")
+        val releaseStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
+        val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
+        val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+        val releaseSecretsPresent = listOf(
+            releaseKeystoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword,
+        ).all { !it.isNullOrBlank() }
+        if (releaseSecretsPresent) {
+            create("release").apply {
+                storeFile = file(releaseKeystoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -36,8 +54,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = false
+            // 开启代码混淆/R8。资源裁剪（shrinkResources）本轮先关闭：需在 release 包
+            // CI 跑通并复核图标、activity-alias、字体等资源未被裁剪后再评估开启。
+            isMinifyEnabled = true
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {

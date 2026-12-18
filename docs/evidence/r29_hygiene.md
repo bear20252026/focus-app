@@ -11,8 +11,9 @@
 
 ## 2. 分支处理（D-10）
 
-- `origin/r25/c-glass`（`f9f1c01`，领先 main 1 commit）：内容为 R25 时期玻璃白罩 0.78→0.90–0.94 / blur 加强的调参。该实现已被 R28 的玻璃方案（实色面板 + 6 深色令牌 + 透明层重构）取代，不再合并。
-- 处理：记录该 commit sha 后删除本地与远端分支 `r25/c-glass`，保留其 commit 哈希可追溯。
+- `r25/c-glass`（`f9f1c01`，领先 main 1 commit）：内容为 R25 时期玻璃白罩 0.78→0.90–0.94 / blur 加强的调参。该实现已被 R28 的玻璃方案（实色面板 + 6 深色令牌 + 透明层重构）取代，不再合并。
+- 处理（2026-12-18 已执行）：确认 `f9f1c01` 已在本文件记录可追溯后，执行 `git push origin --delete r25/c-glass` 删除远端分支，并 `git branch -D r25/c-glass` 删除本地分支；`git ls-remote --origin` 已无 `r25/c-glass`。commit `f9f1c01` 仍保留在本地 reflog 直至常规 GC，哈希留存备查。
+- 其余历史分支（`r28/*` 已并入 main；`wip/resume-1214`、`crash-check` 等）本轮不动，留待后续统一盘点。
 
 ## 3. 字体体积评估（D-10）
 
