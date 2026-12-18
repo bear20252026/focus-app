@@ -96,12 +96,22 @@ class SettingsRepository(
         store.putInt("weekStart", _weekStart)
     }
 
-    // ---------- 提醒开关 ----------
-    private var _reminders by mutableStateOf(initial?.reminders ?: store.getBoolean("reminders", false))
-    val reminders: Boolean get() = _reminders
-    fun setReminders(b: Boolean) {
-        _reminders = b
-        store.putBoolean("reminders", b)
+    // ---------- 通知开关（R29 P1-03） ----------
+    // 旧版「reminders」键把通知与智能提醒合为一布尔；R29 拆出真实通知键「notifications」：
+    // 相位完成通知 / 常驻状态通知由 TimerService 真实读取本键决定是否发通知。
+    // 智能提醒调度（AlarmManager/WorkManager）本轮未闭环，对应无消费的假开关行已撤下，
+    // 说明见 docs/evidence/r29_entry_fixes.md。
+    private var _notifications by mutableStateOf(initial?.notifications ?: readNotifications())
+    val notifications: Boolean get() = _notifications
+    fun setNotifications(b: Boolean) {
+        _notifications = b
+        store.putBoolean("notifications", b)
+    }
+
+    private fun readNotifications(): Boolean {
+        // 迁移：新键未写过时回读旧 reminders 键；旧键也缺省则默认开启（相位完成提醒属核心体验）。
+        val legacy = store.getBoolean("reminders", true)
+        return store.getBoolean("notifications", legacy)
     }
 
     // ---------- 应用图标 ----------

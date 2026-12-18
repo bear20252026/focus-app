@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.focus.app.core.AppState
 import com.focus.app.core.ActSheet
+import com.focus.app.core.RecordResult
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.Motion
@@ -70,11 +71,6 @@ import com.focus.app.ui.screens.YearOverviewScreen
 import com.focus.app.ui.screens.ActivityAddScreen
 import com.focus.app.ui.screens.ActivityShareSheet
 
-/** 出图专用探针：captureMode 下把内容的真实最大滚动量回传给截图测试，避免靠猜做拼接。 */
-object CaptureProbe {
-    @Volatile var maxScroll: Int = 0
-}
-
 /**
  * 唯一屏幕容器（双层架构）：
  * - [ScreenContentLayer]：内容层，只做路由分发 + 转场，滚动由各屏幕自己持有；
@@ -90,6 +86,8 @@ internal fun AppShell(
     startScroll: Int = 0,
     /** 出图专用：隐藏底部簇与计时面板，便于整页长截图拼接。 */
     captureMode: Boolean = false,
+    /** 出图专用：滚动探针回调（A-16）；默认 no-op，不在主代码保留静态调试探针状态。 */
+    onScrollProbe: (Int) -> Unit = {},
 ) {
     // 每个路由一份滚动状态；路由切换后各自保留，回退时位置不丢。
     val scrollRegistry = remember { mutableMapOf<Route, ScrollState>() }
@@ -158,6 +156,23 @@ internal fun AppShell(
     // 活动页固定 Header 浮层（R23 #5 由屏内提升到浮层）：测量整带高度回传内容列顶部占位。
     val activityHeaderHeight = remember { mutableStateOf(0.dp) }
 
+    // 「添加活动」唯一保存入口：默认草稿顶栏保存钮与脏态顶栏 ✓ 共用这一条链路——
+    // 闸门放行才落库并退出；被拒（倒挂 / 非法时长 / 超 24h / 重叠）留在页内并经 showHint 反馈原因。
+    val addSave: () -> Unit = {
+        val detail = bridge.addWorkRows.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        val result = st.addManualRecord(
+            bridge.addKind.value,
+            bridge.addStartMs.value,
+            bridge.addEndMs.value,
+            bridge.addTaskId.value,
+            detail,
+        )
+        when (result) {
+            is RecordResult.Accepted -> st.pop()
+            is RecordResult.Rejected -> st.showHint(result.reason)
+        }
+    }
+
     // 采样源只下发给浮层兄弟子树；内容子树不再回读同一个录制层（见下）。
     CompositionLocalProvider(LocalContext provides localCtx) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
@@ -171,7 +186,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value, addSave, onScrollProbe)
                 }
             }
             if (backdrop != null) {
@@ -182,7 +197,7 @@ internal fun AppShell(
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
             // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge) {
+                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge, addSave) {
                     activityHeaderHeight.value = it
                 }
             }
@@ -212,6 +227,8 @@ private fun ScreenContentLayer(
     startScroll: Int,
     bridge: UiBridge,
     activityHeaderHeight: Dp,
+    onAddSave: () -> Unit,
+    onScrollProbe: (Int) -> Unit,
 ) {
     val route = st.route
     val density = LocalDensity.current
@@ -288,7 +305,7 @@ private fun ScreenContentLayer(
                         .statusBarsPadding()
                         .then(
                             if (captureMode) Modifier.onGloballyPositioned {
-                                CaptureProbe.maxScroll = slotScroll.value
+                                onScrollProbe(slotScroll.value)
                             } else Modifier,
                         )
                         .graphicsLayer {
@@ -307,7 +324,7 @@ private fun ScreenContentLayer(
                         Route.Search -> SearchScreen(st, scroll = slotScroll)
                         is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
-                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
+                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)
                         Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
                     }
                 }

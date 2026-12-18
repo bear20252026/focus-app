@@ -1,12 +1,18 @@
 package com.focus.app.core
 
 import java.time.ZoneId
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class R27TasksFabTest {
-    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
+
+    private val zone: ZoneId get() = TEST_ZONE
 
     @Test fun overviewTapExpandsFlower() {
         assertEquals(TasksFabAction.ExpandFlower, TasksFab.tap(Route.Tasks))

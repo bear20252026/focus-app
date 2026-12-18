@@ -16,9 +16,6 @@ import com.focus.app.ui.screens.TaskDraft
  */
 internal enum class SetSheet { None, Session, Theme, About }
 
-/** 活动页可编排卡片键（顺序即默认展示顺序；与 ActivityScreen 卡片一一对应）。 */
-internal val ACT_CARD_KEYS: Array<String> = arrayOf("goal", "summary", "recent", "task", "timeline")
-
 /**
  * 外壳临时 UI 态桥接（只允许落在 `ui/shell/` 内）。
  *
@@ -79,6 +76,12 @@ internal class UiBridge : OverlayBridge {
 
     /** 结束时间戳（起止滚轮共用）。 */
     val addEndMs: MutableState<Long> = mutableStateOf(0L)
+
+    /** 关联任务 id（仅 focus 可关联；休息类由 core 兜底写 null）。null = 不关联。 */
+    val addTaskId: MutableState<String?> = mutableStateOf(null)
+
+    /** 「工作内容」多行草稿：每行一条；保存时非空行以换行拼接落库到记录 detail。 */
+    val addWorkRows = mutableStateListOf<String>("")
 
     // ---------- 活动页弹层（Activity / Share） ----------
 
@@ -157,6 +160,7 @@ internal class UiBridge : OverlayBridge {
      */
     fun reset() {
         dashEditing.value = false
+        actSelectedMs.value = null
         showSort.value = false
         showDeleteConfirm.value = false
         actionFor.value = null
@@ -168,6 +172,9 @@ internal class UiBridge : OverlayBridge {
         addDirty.value = false
         addStartMs.value = 0L
         addEndMs.value = 0L
+        addTaskId.value = null
+        addWorkRows.clear()
+        addWorkRows.add("")
         actSheet.value = ActSheet.NONE
         setSheet.value = SetSheet.None
         actMenuOpen.value = false

@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- API 33+ 运行期通知权限；低版本安装即授予。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- API 24–28 写共享 MediaStore（图片落库）需要旧版存储权限；API 29+ 分区存储不再需要，maxSdkVersion=28 裁剪。 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:allowBackup="false"
@@ -32,6 +36,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="pomodoro-timer" />
         </service>
+
+        <!-- 分享图降级通道：旧版本被拒存储权限 / MediaStore 写入失败时，经 FileProvider 暴露 app 缓存内 PNG。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- 图标①：渐变底 + 白字标（默认启用）。 -->
         <activity-alias

@@ -32,6 +32,9 @@ import com.focus.app.core.Tok
 fun hintText(key: String): String = when (key) {
     "task_missing" -> stringResource(R.string.hint_task_missing)
     "share_failed" -> stringResource(R.string.hint_share_failed)
+    "record_invalid" -> stringResource(R.string.hint_record_invalid)
+    "record_overlong" -> stringResource(R.string.hint_record_overlong)
+    "record_overlap" -> stringResource(R.string.hint_record_overlap)
     else -> ""
 }
 

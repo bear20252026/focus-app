@@ -28,6 +28,7 @@ data class Task(
  * - [kind]：`focus` / `short` / `long` / `reading`；
  * - [label]：kind=reading 时为用户输入的活动名（如「读书」），其余为 null；
  * - [taskId]：kind=focus 时关联任务；休息 / 读书为 null；
+ * - [detail]：手动补录的「工作内容」多行文本（行间以换行分隔）；旧记录缺该字段时为 null；
  * - [startMs]/[endMs]：epoch 毫秒，日期由时钟时区推导；[sec] 为实际已过秒数。
  */
 data class Record(
@@ -38,6 +39,7 @@ data class Record(
     val startMs: Long,
     val endMs: Long,
     val sec: Int,
+    val detail: String? = null,
 ) {
     /** v1 兼容构造：旧测试 / fixtures 按 taskId/startMin/endMin/sec/date 位置传入；缺失 kind 迁移为 focus。 */
     constructor(taskId: String, startMin: Int, endMin: Int, sec: Int, date: String? = null) : this(
@@ -56,6 +58,30 @@ data class Record(
         const val KIND_LONG = "long"
         const val KIND_READING = "reading"
     }
+}
+
+/**
+ * 写入闸门结果：[Accepted] 表示记录已落库并持久化；[Rejected] 携带稳定提示键
+ * （UI 层映射到 strings 资源，中英成对），记录未入库、调用方应留在页内反馈原因。
+ */
+sealed class RecordResult {
+    /** 闸门放行：记录已写入并持久化。 */
+    data object Accepted : RecordResult()
+
+    /** 闸门拒绝：[reason] 为稳定提示键（`record_invalid` / `record_overlong` / `record_overlap`）。 */
+    data class Rejected(val reason: String) : RecordResult()
+}
+
+/** 闸门拒绝原因键（与 strings_hint.xml 一一对应；UI 经 showHint 透传）。 */
+object RecordGateReason {
+    /** 区间倒挂 / 空时长 / 非法秒数。 */
+    const val INVALID = "record_invalid"
+
+    /** 墙钟区间超过 24h。 */
+    const val OVERLONG = "record_overlong"
+
+    /** 与既有记录区间相交（相邻相切不算重叠）。 */
+    const val OVERLAP = "record_overlap"
 }
 
 /** 已删除任务（回收站条目）；[snapshot] 保留被删前的任务字段，用于恢复。 */
@@ -136,7 +162,7 @@ data class Persisted(
     val appIcon: Int = 0,
     val goal: Int = Repo.GOAL_DEFAULT,
     val weekStart: Int = 0,
-    val reminders: Boolean = false,
+    val notifications: Boolean = true,
     val shortBreakMin: Int = 5,
     val longBreakMin: Int = 20,
     val timer: TimerSnapshot? = null,

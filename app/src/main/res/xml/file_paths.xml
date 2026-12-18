@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 可分享目录：分享图降级到 app 缓存时，暴露内部缓存与外部缓存内的 PNG。 -->
+<paths>
+    <cache-path name="internal_cache" path="." />
+    <external-cache-path name="external_cache" path="." />
+</paths>

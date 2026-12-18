@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +56,9 @@ import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Motion
+import com.focus.app.core.NotoSc
 import com.focus.app.core.Record
+import com.focus.app.core.TaskKind
 import com.focus.app.core.Tok
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.common.BubbleOverlay
@@ -70,16 +72,17 @@ import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 
-/** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮。 */
-internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
+/** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮 / 关联任务选择。 */
+internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END, TASK_MENU }
 
 /**
  * 「添加活动」全屏页（Route.ActivityAdd）。
  *
  * 数值全部由时钟与所选 kind 推导：开始 = 当前时钟，结束 = 开始 + 类型默认时长；
- * 切换类型 / 拖拽时间线 / 滚轮改时间，时长与结束时间联动重算；保存走 core
- * [AppState.addManualRecord] 真实落库并持久化。
+ * 切换类型 / 拖拽时间线 / 滚轮改时间，时长与结束时间联动重算；保存经外壳单一入口
+ * [onSave] 走 core [AppState.addManualRecord] 真实落库并持久化；[onClose] 仅用于丢弃退出。
  *
+ * @param onSave 外壳注入的唯一保存入口：闸门放行落库并退出；被拒留页并提示原因。
  * @param initialOverlay 出图专用：预置展开的浮层；生产恒为 [AddOverlay.NONE]。
  * @param initialKind 出图专用：预置类型；生产默认 focus。
  * @param initialDiscard 出图专用：预置「放弃更改」胶囊；生产恒为 false。
@@ -88,6 +91,7 @@ internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END }
 internal fun ActivityAddScreen(
     st: AppState,
     onClose: () -> Unit,
+    onSave: () -> Unit,
     bridge: UiBridge,
     initialOverlay: AddOverlay = AddOverlay.NONE,
     initialKind: String? = null,
@@ -107,13 +111,15 @@ internal fun ActivityAddScreen(
             bridge.discardAsked.value = initialDiscard
         }
     }
-    val workRows = remember { mutableStateListOf("") }
+    val workRows = bridge.addWorkRows
 
     fun markDirty() { bridge.addDirty.value = true }
 
     fun pickKind(next: String) {
         bridge.addKind.value = next
         bridge.addEndMs.value = bridge.addStartMs.value + defaultMinutes(next, st) * 60_000L
+        // 休息类不允许关联任务：切换出 Focus 时清掉已选任务，避免脏 taskId 残留。
+        if (next != Record.KIND_FOCUS) bridge.addTaskId.value = null
         bridge.addOverlay.value = AddOverlay.NONE
         markDirty()
     }
@@ -208,15 +214,55 @@ internal fun ActivityAddScreen(
             }
         }
 
+        // ---- 关联任务（仅 Focus 可关联；休息类由 core 兜底不写 taskId） ----
+        if (kind == Record.KIND_FOCUS) {
+            SectionLabel(stringResource(R.string.act_add_section_task))
+            Card(Modifier.padding(bottom = 14.dp)) {
+                val selectedTask = bridge.addTaskId.value?.let { st.taskById(it) }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(interactionSource = remember { MutableInteractionSource() },
+                            indication = null) { bridge.addOverlay.value = AddOverlay.TASK_MENU }
+                        .a11y(R.string.act_add_task_row_desc)
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Ico.Tasks(size = 22.dp, tint = palette.accent)
+                    Text(
+                        selectedTask?.title ?: stringResource(R.string.act_add_task_hint),
+                        fontSize = Tok.body,
+                        color = if (selectedTask == null) Tok.faint else Tok.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
         // ---- 工作内容 ----
         SectionLabel(stringResource(R.string.act_add_section_work))
         Card(Modifier.padding(bottom = 14.dp)) {
-            workRows.forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.ifBlank { stringResource(R.string.act_add_work_hint) },
-                        fontSize = Tok.body, color = if (row.isBlank()) Tok.faint else Tok.ink)
-                }
+            workRows.forEachIndexed { index, row ->
+                androidx.compose.foundation.text.BasicTextField(
+                    value = row,
+                    onValueChange = { workRows[index] = it },
+                    textStyle = TextStyle(
+                        fontFamily = NotoSc,
+                        fontSize = Tok.body,
+                        color = Tok.ink,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    decorationBox = { inner ->
+                        Box {
+                            if (row.isEmpty()) {
+                                Text(stringResource(R.string.act_add_work_hint),
+                                    fontSize = Tok.body, color = Tok.faint)
+                            }
+                            inner()
+                        }
+                    },
+                )
             }
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(44.dp).clip(CircleShape).background(palette.accentLight)
@@ -236,7 +282,7 @@ internal fun ActivityAddScreen(
  * 弹出时底层内容仍可见（本轮纯色 / 白底，未接玻璃）。
  */
 @Composable
-internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBridge) {
+internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> Unit, bridge: UiBridge) {
     val palette = LocalPalette.current
     val overlay = bridge.addOverlay.value
     val startMs = bridge.addStartMs.value
@@ -245,6 +291,8 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
     fun pickKind(next: String) {
         bridge.addKind.value = next
         bridge.addEndMs.value = bridge.addStartMs.value + defaultMinutes(next, st) * 60_000L
+        // 休息类不允许关联任务：切换出 Focus 时清掉已选任务。
+        if (next != Record.KIND_FOCUS) bridge.addTaskId.value = null
         bridge.addOverlay.value = AddOverlay.NONE
         bridge.addDirty.value = true
     }
@@ -307,9 +355,42 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
         )
     }
 
+    // ---- 浮层：关联任务选择（仅 Focus；顶部锚点弹性展开）；点遮罩收回 ----
+    BubbleOverlay(
+        visible = overlay == AddOverlay.TASK_MENU,
+        onDismiss = { bridge.addOverlay.value = AddOverlay.NONE },
+        anchor = Alignment.TopCenter,
+    ) {
+        GlassSurface(
+            Modifier.padding(top = 186.dp).width(240.dp),
+            shape = RoundedCornerShape(Tok.cardRadius),
+            role = GlassRole.Capsule,
+            base = Color.Transparent,
+        ) {
+            val tasks = st.filter(TaskKind.ALL)
+            Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MenuOption(stringResource(R.string.act_add_task_clear)) {
+                    bridge.addTaskId.value = null
+                    bridge.addOverlay.value = AddOverlay.NONE
+                }
+                tasks.forEach { t ->
+                    MenuOption(t.title) {
+                        bridge.addTaskId.value = t.id
+                        bridge.addOverlay.value = AddOverlay.NONE
+                    }
+                }
+                if (tasks.isEmpty()) {
+                    Box(Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
+                        Text(stringResource(R.string.act_add_task_empty), fontSize = Tok.body, color = Tok.sub)
+                    }
+                }
+            }
+        }
+    }
+
     // ---- 浮层：放弃更改顶栏（R25 按设计稿）----
     // 「有未保存更改」态下取代默认顶栏（互斥，见 TopBars）：整条白色圆角横条里放
-    // 浅灰底红字「放弃更改」药丸（左，占满剩余宽）+ 蓝底白 ✓ 圆钮（右），两者点击均确认丢弃退出。
+    // 浅灰底红字「放弃更改」药丸（左，丢弃退出）+ 蓝底白 ✓ 圆钮（右，经单一入口落库退出）。
     val dirtyBar = bridge.addDirty.value || bridge.discardAsked.value
     AnimatedVisibility(
         visible = dirtyBar,
@@ -340,7 +421,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, bridge: UiBrid
             Box(
                 Modifier.padding(start = 12.dp).size(48.dp).clip(CircleShape).background(palette.accent)
                     .clickable(interactionSource = remember { MutableInteractionSource() },
-                        indication = null, onClick = onClose),
+                        indication = null, onClick = onSave),
                 contentAlignment = Alignment.Center,
             ) {
                 Ico.Check(size = 24.dp, tint = palette.onAccent)

@@ -68,16 +68,15 @@ import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
+import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.enterFloat
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.common.weekdayRes
 import com.focus.app.ui.shell.UiBridge
 import java.util.Calendar
 
 private const val DAY_MS = 86_400_000L
-
-private val WeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
-    R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
 
 internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - index) % 7 + 7) % 7
 
@@ -102,7 +101,7 @@ internal fun dayInfoAt(ms: Long, zone: java.time.ZoneId): DayInfo {
     val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone(zone)).apply { timeInMillis = ms }
     return DayInfo(
         ms = ms,
-        iso = LocaleHelper.isoDate(ms),
+        iso = LocaleHelper.isoDate(ms, zone),
         year = cal.get(Calendar.YEAR),
         month = cal.get(Calendar.MONTH) + 1,
         dayOfMonth = cal.get(Calendar.DAY_OF_MONTH),
@@ -124,7 +123,7 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
     val base = st.nowDate
     val todayIndex = ActivityMetrics.PAST_DAYS
     val total = ActivityMetrics.PAST_DAYS + 1 + ActivityMetrics.FUTURE_DAYS
-    val selectedIso = LocaleHelper.isoDate(bridge.actSelectedMs.value ?: base.ms)
+    val selectedIso = LocaleHelper.isoDate(bridge.actSelectedMs.value ?: base.ms, st.clock.zone())
     val density = LocalDensity.current
     val initialPx = with(density) {
         (((ActivityMetrics.WEEK_COL_W_DP + ActivityMetrics.WEEK_GAP_DP) *
@@ -140,14 +139,14 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
         for (i in 0 until total) {
             val offset = i - todayIndex
             val dayMs = base.ms + offset * DAY_MS
-            val iso = LocaleHelper.isoDate(dayMs)
+            val iso = LocaleHelper.isoDate(dayMs, st.clock.zone())
             val isFuture = iso > base.iso
             val isSelected = iso == selectedIso
             val isToday = iso == base.iso
             val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone(st.clock.zone())).apply { timeInMillis = dayMs }
             val dayNum = cal.get(Calendar.DAY_OF_MONTH)
             val wd = cal.get(Calendar.DAY_OF_WEEK) - 1
-            val wdLabel = stringResource(WeekdayRes[wd])
+            val wdLabel = stringResource(weekdayRes(WeekdayFamily.Act, wd))
             val dayLabel = stringResource(R.string.act_day_fmt, dayNum)
             val interaction = remember(i) { MutableInteractionSource() }
             val bg = when {

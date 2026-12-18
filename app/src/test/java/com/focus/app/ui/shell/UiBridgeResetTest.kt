@@ -22,6 +22,7 @@ class UiBridgeResetTest {
 
     /** 把桥接所有弹层字段置成「已展开 / 非默认」的脏状态。 */
     private fun seedOpen(bridge: UiBridge) {
+        bridge.actSelectedMs.value = 1_700_000_000_000L
         bridge.showSort.value = true
         bridge.showDeleteConfirm.value = true
         bridge.actionFor.value = DeletedTask(id = "t-del", title = "待恢复", whenLabel = "昨天")
@@ -33,6 +34,10 @@ class UiBridgeResetTest {
         bridge.addDirty.value = true
         bridge.addStartMs.value = 1_700_000_000_000L
         bridge.addEndMs.value = 1_700_000_900_000L
+        bridge.addTaskId.value = "t-1"
+        bridge.addWorkRows.clear()
+        bridge.addWorkRows.add("第一行草稿")
+        bridge.addWorkRows.add("")
         bridge.actSheet.value = ActSheet.ADD
         bridge.setSheet.value = SetSheet.Session
     }
@@ -45,6 +50,8 @@ class UiBridgeResetTest {
 
         bridge.reset()
 
+        // B-26：活动页选中日期随路由切换复位，不留脏选中态。
+        assertNull("活动页选中日期必须复位", bridge.actSelectedMs.value)
         // 任务子页（TaskList）
         assertFalse("排序浮层必须复位", bridge.showSort.value)
         assertFalse("清空回收站确认浮层必须复位", bridge.showDeleteConfirm.value)
@@ -59,6 +66,8 @@ class UiBridgeResetTest {
         assertFalse("脏标记必须复位", bridge.addDirty.value)
         assertEquals(0L, bridge.addStartMs.value)
         assertEquals(0L, bridge.addEndMs.value)
+        assertNull("关联任务必须复位", bridge.addTaskId.value)
+        assertEquals("工作内容草稿必须复位", listOf(""), bridge.addWorkRows)
         // 活动弹层（Activity / Share）
         assertEquals(ActSheet.NONE, bridge.actSheet.value)
         // 设置（Settings）
@@ -94,6 +103,8 @@ class UiBridgeResetTest {
         assertFalse(bridge.addDirty.value)
         assertEquals(0L, bridge.addStartMs.value)
         assertEquals(0L, bridge.addEndMs.value)
+        assertNull("关联任务必须复位", bridge.addTaskId.value)
+        assertEquals("工作内容草稿必须复位", listOf(""), bridge.addWorkRows)
         // 活动弹层一态
         assertEquals(ActSheet.NONE, bridge.actSheet.value)
         // 设置一态

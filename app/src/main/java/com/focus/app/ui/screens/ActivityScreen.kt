@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Tok
@@ -37,7 +35,7 @@ internal fun ActivityScreen(
     val editing = bridge.actEditing.value
     // R27：选中日期与标题/目标环/概要卡联动（默认跟随今天；仅会话内 UI 态）。
     val selectedMs = bridge.actSelectedMs.value ?: st.nowDate.ms
-    val selectedDay = if (LocaleHelper.isoDate(selectedMs) == st.nowDate.iso) st.nowDate
+    val selectedDay = if (LocaleHelper.isoDate(selectedMs, st.clock.zone()) == st.nowDate.iso) st.nowDate
     else dayInfoAt(selectedMs, st.clock.zone())
     Box(mod.fillMaxSize()) {
         // 独立垂直滚动，卡片从 Header 下方穿过。
@@ -65,17 +63,3 @@ internal fun ActivityScreen(
         }
     }
 }
-
-@Composable
-private fun actCardLabelText(key: String): String = stringResource(
-    when (key) {
-        "goal" -> R.string.act_edit_card_goal
-        "summary" -> R.string.act_edit_card_summary
-        "recent" -> R.string.act_edit_card_recent
-        "task" -> R.string.act_edit_card_task
-        "week" -> R.string.act_week_title
-        "slots" -> R.string.act_slots_title
-        "focusTime" -> R.string.act_stat_focus_time
-        else -> R.string.act_edit_card_timeline
-    },
-)

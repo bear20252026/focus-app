@@ -171,17 +171,3 @@ private fun ManageStep(desc: String, enabled: Boolean, onClick: () -> Unit, cont
         contentAlignment = Alignment.Center,
     ) { content() }
 }
-
-@Composable
-private fun actCardLabelText(key: String): String = stringResource(
-    when (key) {
-        "goal" -> R.string.act_edit_card_goal
-        "summary" -> R.string.act_edit_card_summary
-        "recent" -> R.string.act_edit_card_recent
-        "task" -> R.string.act_edit_card_task
-        "week" -> R.string.act_week_title
-        "slots" -> R.string.act_slots_title
-        "focusTime" -> R.string.act_stat_focus_time
-        else -> R.string.act_edit_card_timeline
-    },
-)

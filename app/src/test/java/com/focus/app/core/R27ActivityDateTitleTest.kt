@@ -1,10 +1,16 @@
 package com.focus.app.core
 
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** R27 活动页大标题日期规则（偏移 0/-1/-2/更早，中英双语）。 */
 class R27ActivityDateTitleTest {
+
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
+
     private val ms14 = 1_766_000_000_000L
 
     private fun zh(offset: Int, ms: Long) = ActivityDateTitle.label(

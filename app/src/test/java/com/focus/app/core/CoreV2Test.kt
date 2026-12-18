@@ -1,5 +1,6 @@
 package com.focus.app.core
 
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,6 +10,10 @@ import java.time.ZoneId
 
 /** CORE_V2 验收：休息 / 读书落库、分 kind 汇总、任务 CRUD 全流程、设置往返、空态工厂。 */
 class CoreV2Test {
+
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
 
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
 
@@ -20,7 +25,7 @@ class CoreV2Test {
         taskId: String? = null,
         label: String? = null,
     ): Record {
-        val zone = ZoneId.systemDefault()
+        val zone = TEST_ZONE
         val start = isoToMs(date, zone) + min * 60_000L
         return Record(
             id = "r-$date-$min", kind = kind, label = label, taskId = taskId,
@@ -37,7 +42,7 @@ class CoreV2Test {
         assertTrue(st.deleted.isEmpty())
         assertEquals(Repo.GOAL_DEFAULT, st.goal)
         assertEquals(0, st.weekStart)
-        assertFalse(st.reminders)
+        assertTrue(st.notifications)
         assertEquals(5, st.shortBreakMin)
         assertEquals(20, st.longBreakMin)
     }
@@ -170,7 +175,7 @@ class CoreV2Test {
         val store = MemoryStore()
         val a = AppState(store, clock())
         a.setWeekStart(3)
-        a.setReminders(true)
+        a.setNotifications(true)
         a.setShortBreakMin(8)
         a.setLongBreakMin(25)
         a.setLang(Lang.EN)
@@ -178,7 +183,7 @@ class CoreV2Test {
 
         val b = AppState(store, clock())
         assertEquals(3, b.weekStart)
-        assertTrue(b.reminders)
+        assertTrue(b.notifications)
         assertEquals(8, b.shortBreakMin)
         assertEquals(25, b.longBreakMin)
         assertEquals(Lang.EN, b.lang)

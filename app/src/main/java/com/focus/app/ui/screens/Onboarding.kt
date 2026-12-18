@@ -181,6 +181,8 @@ private fun OnbDeco(mod: Modifier = Modifier) {
 @Composable
 private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
     val colorDesc = stringResource(R.string.onb_color_desc)
+    // B-24：与图标步统一门禁口径——本步内主动选中任一色后「下一步」才启用；未选择保持禁用。
+    var chosen by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(scroll),
@@ -195,14 +197,24 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
                         rowColors.forEachIndexed { col, _ ->
                             val i = row * 3 + col
-                            Swatch(Palette.THEMES[i].accent, st.themeIndex == i, colorDesc) { st.setTheme(i) }
+                            Swatch(
+                                Palette.THEMES[i].accent,
+                                chosen == i || (chosen == null && st.themeIndex == i),
+                                colorDesc,
+                            ) {
+                                chosen = i
+                                st.setTheme(i)
+                            }
                         }
                     }
                 }
             }
         }
         OnbDots(st.onboardStep)
-        OnbPill(stringResource(R.string.onb_next)) { st.setOnboardStep(1) }
+        OnbPill(
+            stringResource(R.string.onb_next),
+            enabled = onbNextEnabled(chosen),
+        ) { st.setOnboardStep(1) }
     }
 }
 

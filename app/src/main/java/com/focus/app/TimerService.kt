@@ -163,6 +163,9 @@ class TimerService : Service() {
     }
 
     private fun postFinishNotification(st: AppState) {
+        // R29 P1-03：通知开关由设置仓真实持久化；关闭时不再发相位完成提醒弹窗。
+        // 常驻状态通知属前台服务前台化必需，仍按 FGS 要求保留（见 docs/evidence/r29_entry_fixes.md）。
+        if (!st.notifications) return
         notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(st)))
     }
 
@@ -186,6 +189,15 @@ class TimerService : Service() {
         getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     private fun createChannels() {
+        // NotificationChannel / createNotificationChannels 为 API 26 (O) 专属；
+        // SDK<O 直接返回，不在低版本解析该类，避免类加载期 NoClassDefFoundError。
+        // 渠道构造整体隔离到 [createChannelsOnO]，并标注 @RequiresApi(O)。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        createChannelsOnO()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun createChannelsOnO() {
         val status = NotificationChannel(
             NotifyBuilder.CHANNEL_STATUS, getString(R.string.notif_channel_status),
             NotificationManager.IMPORTANCE_LOW,

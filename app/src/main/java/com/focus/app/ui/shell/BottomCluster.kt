@@ -305,11 +305,29 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 ) {
                 // 左侧留出圆环宽度（圆环叠加在下层 Box）。
                 Box(Modifier.width(iconSize))
+                // R29 P1-02：紧凑态胶囊主体（时间/标题区）独立热区，点击打开全屏 TimerSheet；
+                // 与左侧圆环内层（toggleMode）、右侧播放钮（toggleTimer）分区不重叠。
+                // 展开态保留原三点钮入口；紧凑态主体热区补语义标签 + 触觉反馈，视觉尺寸不变。
+                val capsuleBodyDesc = stringResource(R.string.timer_dots_desc)
+                val bodyModifier = if (compact) {
+                    Modifier
+                        .semantics { contentDescription = capsuleBodyDesc }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            haptics.click()
+                            st.openTimer()
+                        }
+                } else {
+                    Modifier
+                }
                 Column(
                     Modifier
                         .weight(1f)
                         .widthIn(min = 56.dp)
-                        .padding(start = if (compact) 2.dp else 12.dp),
+                        .padding(start = if (compact) 2.dp else 12.dp)
+                        .then(bodyModifier),
                     horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
                     CapsuleClockText(st, compact = compact)

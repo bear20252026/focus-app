@@ -41,6 +41,7 @@ class ActivityRepository(
         "startMs" to r.startMs,
         "endMs" to r.endMs,
         "sec" to r.sec,
+        "detail" to r.detail,
     )
 
     private fun num(o: JsonObj, key: String, def: Long): Long =
@@ -56,6 +57,7 @@ class ActivityRepository(
             startMs = num(o, "startMs", 0L),
             endMs = num(o, "endMs", 0L),
             sec = (o["sec"] as? Number)?.toInt() ?: 0,
+            detail = (o["detail"] as? String)?.ifEmpty { null },
         )
     }
 
@@ -112,32 +114,39 @@ class ActivityRepository(
      * - 区间倒挂（`endMs <= startMs`）、空时长（`sec <= 0`）、时长 > 24h：拒绝入库并 WarnLog；
      * - 与既有记录区间相交：**拒绝新记录**，保留先写入的前者。选择「写入拒绝」而非「统计去重」，
      *   重叠时段不会在任意聚合口径里被重复计数；相邻相切（既有 end == 新 start）不算重叠，放行。
+     *
+     * @return [RecordResult.Accepted] 已落库；[RecordResult.Rejected] 未入库，[RecordResult.Rejected.reason]
+     *   为稳定提示键，调用方应留在页内经 `showHint` 反馈原因。
      */
-    fun addRecord(r: Record) {
-        if (!recordValid(r)) return
+    fun addRecord(r: Record): RecordResult {
+        recordValid(r)?.let { return it }
         if (overlapsExisting(r)) {
             WarnLog.w(TAG, "拒绝重叠记录 id=${r.id}")
-            return
+            return RecordResult.Rejected(RecordGateReason.OVERLAP)
         }
         _records.add(r)
         persistRecords()
+        return RecordResult.Accepted
     }
 
-    /** 区间 / 时长合法性：end>start、sec ∈ [1, 24h]、墙钟区间不超过 24h。 */
-    private fun recordValid(r: Record): Boolean {
+    /**
+     * 区间 / 时长合法性：end>start、sec ∈ [1, 24h]、墙钟区间不超过 24h。
+     * @return null 表示合法；否则为拒绝结果（携带原因键）。
+     */
+    private fun recordValid(r: Record): RecordResult? {
         if (r.endMs <= r.startMs) {
             WarnLog.w(TAG, "拒绝倒挂记录 end<=start id=${r.id}")
-            return false
+            return RecordResult.Rejected(RecordGateReason.INVALID)
         }
         if (r.sec !in 1..Repo.RECORD_MAX_SEC) {
             WarnLog.w(TAG, "拒绝非法时长记录 sec=${r.sec} id=${r.id}")
-            return false
+            return RecordResult.Rejected(RecordGateReason.INVALID)
         }
         if (r.endMs - r.startMs > Repo.RECORD_MAX_SEC * 1000L) {
             WarnLog.w(TAG, "拒绝超 24h 区间记录 id=${r.id}")
-            return false
+            return RecordResult.Rejected(RecordGateReason.OVERLONG)
         }
-        return true
+        return null
     }
 
     /** 半开区间相交：[startMs, endMs) 与既有任一记录相交即视为重叠；相切不算相交。 */
@@ -169,12 +178,22 @@ class ActivityRepository(
      * 手动添加活动记录（「添加活动」页保存）：按所选 kind 与起止毫秒落库并即时持久化。
      * - [kind]：focus / short / long；
      * - [taskId]：仅 focus 可关联任务，休息类一律写 null（core 兜底过滤）；
+     * - [detail]：「工作内容」多行文本（行间换行分隔），空白归一为 null；
      * - 合法性 / 重叠校验统一走 [addRecord] 闸门：倒挂、空时长、超 24h、与既有记录重叠均拒绝入库。
+     *
+     * @return [RecordResult.Accepted] 已落库；[RecordResult.Rejected] 未入库并携带原因键。
      */
-    fun addManualRecord(kind: String, startMs: Long, endMs: Long, taskId: String? = null) {
+    fun addManualRecord(
+        kind: String,
+        startMs: Long,
+        endMs: Long,
+        taskId: String? = null,
+        detail: String? = null,
+    ): RecordResult {
         val clampedEnd = maxOf(startMs, endMs)
         val sec = ((clampedEnd - startMs) / 1000).toInt().coerceAtLeast(1)
-        addRecord(Record(
+        val cleanDetail = detail?.trim().orEmpty().ifEmpty { null }
+        return addRecord(Record(
             id = newRecordId(),
             kind = kind,
             label = null,
@@ -182,6 +201,7 @@ class ActivityRepository(
             startMs = startMs,
             endMs = clampedEnd,
             sec = sec,
+            detail = cleanDetail,
         ))
     }
 

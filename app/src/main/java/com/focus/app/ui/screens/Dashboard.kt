@@ -60,7 +60,9 @@ import com.focus.app.R
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SectionHead
+import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.common.weekdayRes
 
 // 时间线几何：08:00–20:00 共 13 格，每格 56dp，左侧 56dp 刻度栏。
 /**
@@ -92,13 +94,6 @@ object DashboardMetrics {
     const val TOP_BTN_ICON_DP = 24f
 }
 
-
-/** 星期资源下标：0 = 周日 … 6 = 周六，与 [AppState.weekdayIndex] 对齐。 */
-private val WeekdayRes = listOf(
-    R.string.dash_week_sun, R.string.dash_week_mon, R.string.dash_week_tue,
-    R.string.dash_week_wed, R.string.dash_week_thu, R.string.dash_week_fri,
-    R.string.dash_week_sat,
-)
 
 /** 仪表板：顶栏 + 引语区 + 活动概要 + 当日时间线。所有时间与数字均由 [st] 派生，屏幕不取系统时钟。 */
 @Composable
@@ -310,7 +305,7 @@ private fun OverviewCard(st: AppState) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
         Text(
-            stringResource(WeekdayRes[st.weekdayIndex.coerceIn(0, 6)]),
+            stringResource(weekdayRes(WeekdayFamily.Dash, st.weekdayIndex)),
             fontSize = DashboardMetrics.WEEKDAY_SP.sp,
             lineHeight = DashboardMetrics.WEEKDAY_LINE_SP.sp,
             fontWeight = Tok.w800, letterSpacing = Type.spacing(LsRole.DayTitle),

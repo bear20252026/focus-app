@@ -11,19 +11,27 @@ name: crash-check
 
 on:
   push:
-    branches: [ main, 'r20/**' ]
+    branches: [ main, 'r*/**', 'integrate/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+# 同分支新推送取消旧运行（D-07）。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cold-start:
     name: cold-start API ${{ matrix.api-level }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        api-level: [34, 30]
+        # R29 P0-01：在原有 34 / 30 基础上补 API 24 / 26 低档位，覆盖 minSdk 24 的脱糖与
+        # 通知渠道门禁。runner 若缺某档镜像，按日志如实替换为可用低版本并在报告记录。
+        api-level: [34, 30, 26, 24]
 
     steps:
       - uses: actions/checkout@v4
@@ -93,13 +101,27 @@ jobs:
           script: |
             set -x
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb logcat -c
+            # 旧版本模拟器刚启动时 logcat 缓冲偶发清不空（非零退出），不阻断后续取证。
+            adb logcat -c || true
             adb shell am start -W -n com.focus.app/.MainActivity | tee start.txt
             grep -q "Status: ok" start.txt
             sleep 8
             adb shell pidof com.focus.app
             mkdir -p ci-artifacts
             adb exec-out screencap -p > ci-artifacts/first-frame-api${{ matrix.api-level }}.png
+
+            # R29 P0-01 低版本增强：跳过引导 → 进入活动页 → 点底部胶囊播放钮开始计时。
+            # 导航为 best-effort：uiautomator 找不到节点只告警跳过，不打断脚本；
+            # 崩溃 / 存活判定仍以 crash buffer、FATAL 日志与 pidof 为准，原有 34 / 30 检查口径不变。
+            python3 tools/ci_ui_nav.py dismiss-onboarding || true
+            sleep 2
+            python3 tools/ci_ui_nav.py tap "活动" "Activity" || true
+            sleep 2
+            python3 tools/ci_ui_nav.py tap-play || true
+            sleep 6
+
+            adb shell pidof com.focus.app | tee ci-artifacts/pid-after-timer-api${{ matrix.api-level }}.txt
+            adb exec-out screencap -p > ci-artifacts/after-timer-api${{ matrix.api-level }}.png
             adb logcat -d -b crash > ci-artifacts/crash-api${{ matrix.api-level }}.txt
             adb logcat -d '*:E' > ci-artifacts/errors-api${{ matrix.api-level }}.txt
             adb shell "run-as com.focus.app cat files/crash/last.txt" > ci-artifacts/crashlog-api${{ matrix.api-level }}.txt 2>&1 || true
@@ -112,3 +134,4 @@ jobs:
           name: crash-evidence-api${{ matrix.api-level }}
           path: ci-artifacts/
           if-no-files-found: warn
+          retention-days: 14

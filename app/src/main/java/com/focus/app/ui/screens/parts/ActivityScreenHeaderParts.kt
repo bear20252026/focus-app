@@ -76,7 +76,7 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
                 ActivityTopBar(st, bridge)
                 // R27 标题规则：今天 / 昨天 / 前天 / 更早显示完整年月日（随选中日期变化）。
                 val selMs = bridge.actSelectedMs.value ?: st.nowDate.ms
-                val selIso = LocaleHelper.isoDate(selMs)
+                val selIso = LocaleHelper.isoDate(selMs, st.clock.zone())
                 val selDay = if (selIso == st.nowDate.iso) st.nowDate else dayInfoAt(selMs, st.clock.zone())
                 val todayLabel = stringResource(R.string.act_title)
                 val titleText = ActivityDateTitle.label(

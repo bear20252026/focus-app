@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,10 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.DayInfo
-import com.focus.app.core.Lang
+import com.focus.app.core.LocaleHelper
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Route
+import com.focus.app.core.SearchFilter
 import com.focus.app.core.Task
 import com.focus.app.core.Tok
 import com.focus.app.core.shiftDay
@@ -43,6 +44,7 @@ import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.imeOrNavBottomPadding
+import java.util.Locale
 
 
 /**
@@ -50,6 +52,9 @@ import com.focus.app.ui.common.imeOrNavBottomPadding
  * - 顶部「最近编辑」小标题 + 任务白色圆角卡（左侧可点完成圆、标题、紫色到期日胶囊、右 chevron）；
  * - 输入过滤时显示 全部/未完成/已完成 分段；无匹配显示「没有匹配的任务」；
  * - 底部行：左白色圆钮 + 中间搜索框 + 右白圆 ×（退出回原页），IME 弹出时整行上移贴键盘。
+ *
+ * R29 P1-04：对全量任务过滤 / 计数（不再截断前 20 条），结果列表 LazyColumn 懒加载渲染。
+ * B-22：空查询禁用过滤钮；SYSTEM 语言先解析系统实际语言再判中/英。
  */
 @Composable
 internal fun SearchScreen(
@@ -59,54 +64,53 @@ internal fun SearchScreen(
 ) {
     val palette = LocalPalette.current
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(0) }
+    var filter by remember { mutableStateOf(SearchFilter.FILTER_ALL) }
 
     val q = query.trim()
-    val base = remember(st.tasks) { st.tasks.take(20) }
-    val filtered = base.filter { t ->
-        val matchesQuery = q.isEmpty() || t.title.contains(q, ignoreCase = true)
-        val matchesFilter = when (filter) {
-            1 -> !t.done
-            2 -> t.done
-            else -> true
-        }
-        matchesQuery && matchesFilter
-    }
+    // 全量任务过滤；纯逻辑下沉 [SearchFilter]，UI 只渲染结果。
+    val filtered = SearchFilter.filter(st.tasks, q, filter)
+    val filterEnabled = SearchFilter.filterEnabled(q)
 
     Box(mod.fillMaxSize().imeOrNavBottomPadding()) {
-        Column(
+        LazyColumn(
             Modifier
-                .verticalScroll(scroll)
                 .fillMaxWidth()
                 .padding(top = 12.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (q.isNotEmpty()) {
-                Segmented(
-                    options = listOf(
-                        stringResource(R.string.search_filter_all),
-                        stringResource(R.string.search_filter_open),
-                        stringResource(R.string.search_filter_done),
-                    ),
-                    selected = filter,
-                    onSelect = { filter = it },
-                    modifier = Modifier.padding(bottom = 18.dp),
-                )
+                item {
+                    Segmented(
+                        options = listOf(
+                            stringResource(R.string.search_filter_all),
+                            stringResource(R.string.search_filter_open),
+                            stringResource(R.string.search_filter_done),
+                        ),
+                        selected = filter,
+                        onSelect = { filter = it },
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
             }
-            Text(
-                stringResource(R.string.search_recent),
-                fontSize = 14.sp,
-                color = Tok.sub,
-                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-            )
-            if (filtered.isEmpty()) {
+            item {
                 Text(
-                    stringResource(R.string.search_empty),
+                    stringResource(R.string.search_recent),
                     fontSize = 14.sp,
                     color = Tok.sub,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 20.dp),
+                    modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
                 )
+            }
+            if (filtered.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.search_empty),
+                        fontSize = 14.sp,
+                        color = Tok.sub,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 20.dp),
+                    )
+                }
             } else {
-                filtered.forEach { t ->
+                items(filtered, key = { it.id }) { t ->
                     SearchRow(
                         task = t,
                         st = st,
@@ -129,12 +133,19 @@ internal fun SearchScreen(
                 Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(Tok.card)
+                    .background(if (filterEnabled) Tok.card else Tok.panelDeep)
                     .border(1.dp, Tok.line, CircleShape)
                     .a11y(R.string.search_view_desc)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                        filter = (filter + 1) % 3
-                    },
+                    .then(
+                        if (filterEnabled) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { filter = (filter + 1) % 3 }
+                        } else {
+                            Modifier
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) { Ico.Tasks(size = 22.dp, tint = palette.accent) }
             SearchInputBar(query = query, onQueryChange = { query = it }, mod = Modifier.weight(1f))
@@ -164,7 +175,6 @@ private fun SearchRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Tok.card)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
@@ -223,7 +233,7 @@ private fun searchDueLabel(st: AppState, iso: String): String {
             val p = iso.split("-")
             val m = p.getOrNull(1)?.toIntOrNull() ?: 1
             val d = p.getOrNull(2)?.toIntOrNull() ?: 1
-            val zh = st.lang == Lang.ZH || st.lang == Lang.SYSTEM
+            val zh = LocaleHelper.isZh(st.lang, Locale.getDefault().language)
             if (zh) stringResource(R.string.detail_due_day, m, d) else "${SearchEnMonths[m - 1]} $d"
         }
     }

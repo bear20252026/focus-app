@@ -1,6 +1,5 @@
 package com.focus.app.ui.screens
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -142,8 +141,8 @@ internal fun SettingsScreen(
                 SetRow({ Ico.Hourglass(tint = Color.White) }, LocalPalette.current.accent, R.string.set_session,
                     trailing = { GoalValue(st) }, onClick = { bridge.setSheet.value = SetSheet.Session })
                 SetRow({ Ico.Bell(tint = Color.White) }, BrandRed, R.string.set_notifications,
-                    trailing = { ReminderSwitch(st) },
-                    onClick = { st.setReminders(!st.reminders) })
+                    trailing = { NotificationSwitch(st) },
+                    onClick = { st.setNotifications(!st.notifications) })
                 val ctx = LocalContext.current
                 val notifSettings = remember(ctx) {
                     Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -153,9 +152,6 @@ internal fun SettingsScreen(
                     onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_SOUND_SETTINGS)) } })
                 SetRow({ Ico.Realtime(tint = Color.White) }, LocalPalette.current.accent, R.string.set_live_activity,
                     onClick = { runCatching { ctx.startActivity(notifSettings) } })
-                SetRow({ Ico.Bulb(tint = Color.White) }, LocalPalette.current.accent, R.string.set_smart_reminder,
-                    trailing = { ReminderSwitch(st) },
-                    onClick = { st.setReminders(!st.reminders) })
                 SetRow({ Ico.Bars(tint = Color.White) }, LocalPalette.current.accent, R.string.set_activity,
                     onClick = { st.setTab(Route.Activity) })
                 SetRow({ Ico.Sun(tint = Color.White) }, LocalPalette.current.accent, R.string.set_appearance,
@@ -253,11 +249,11 @@ private fun GoalValue(st: AppState) {
 }
 
 @Composable
-private fun ReminderSwitch(st: AppState) {
+private fun NotificationSwitch(st: AppState) {
     val palette = LocalPalette.current
     Switch(
-        checked = st.reminders,
-        onCheckedChange = { st.setReminders(it) },
+        checked = st.notifications,
+        onCheckedChange = { st.setNotifications(it) },
         colors = SwitchDefaults.colors(
             checkedTrackColor = palette.accent,
             checkedThumbColor = palette.onAccent,
@@ -294,7 +290,6 @@ private fun LangRow(st: AppState) {
 @Composable
 private fun LangSegment(st: AppState) {
     val palette = LocalPalette.current
-    val ctx = LocalContext.current
     val segHaptics = rememberHaptics()
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Tok.chipBg).padding(3.dp),
@@ -310,7 +305,8 @@ private fun LangSegment(st: AppState) {
                     .clickable(interactionSource = interaction, indication = null) {
                         segHaptics.tick()
                         st.setLang(option.lang)
-                        (ctx as? Activity)?.recreate()
+                        // 语言随 st.lang 在 Compose 树内即时重包（AppShell localCtx）；
+                        // 不再走失效的 as? Activity recreate 分支（B-12）。
                     }
                     .padding(horizontal = 9.dp, vertical = 9.dp),
             ) {
