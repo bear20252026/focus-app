@@ -68,7 +68,7 @@ core/
 | 编号 | 事项 | 处置 | 落点 |
 |---|---|---|---|
 | A-03 | core 自持 `_actSheetFallback` 双轨 | 删除 `MutableState` 兜底字段；兜底态收进 `LocalOverlayBridge`（内部桥实现），core 只经 `OverlayBridge` 接口读写 | `OverlayFacade.kt` |
-| A-04 | `overlayBridge` 可变共享引用、组合期赋值 | 保留属性（测试注入兼容），标注 `@MainThread` 与「attach 一次性注入、唯一写入点归属外壳」KDoc；移除组合期回写业务字段的口头约定 | `OverlayFacade.kt` / `AppShell.kt` |
+| A-04 | `overlayBridge` 可变共享引用、组合期赋值 | 保留属性（测试注入兼容）；classpath 未声明 `androidx.annotation`，不引入 `@MainThread` 注解，改以 KDoc 明确「主线程读写、attach 阶段一次性注入、唯一写入点归属外壳」；组合期之外不回写业务容器字段 | `OverlayFacade.kt` / `AppShell.kt` |
 | A-05 | `actCardLabelText` 两文件重复 | 上提一份 `internal` 公共件（`ui/screens` 公共件），两处复用 | 新增公共件 + 两屏改引用 |
 | A-06 | `ACT_CARD_KEYS` 死常量 | 删除 `UiBridge.ACT_CARD_KEYS`，统一引用 `core.Data.ACT_DEFAULT_CARD_KEYS` | `UiBridge.kt` |
 | A-07 | 死代码 `SquareBtn`、`Atoms.NavInactive` | 确认无引用后删除；未选中灰只取 `Tok.navInactive` | `Atoms.kt` |
@@ -76,10 +76,10 @@ core/
 | A-15 | `LauncherIcon.ioScope` 进程级从不取消 | 明确注释为进程级作用域（applicationContext、不持 Context/View）；改为每次任务一次性 IO 作用域（不再常驻 SupervisorJob），或补充取消入口；优先一次性 IO | `LauncherIcon.kt` |
 | A-16 | `CaptureProbe` 调试探针留主代码 | 无 debug sourceSet（不改 gradle）；收敛为局部测量回调参数（默认 no-op），移除静态 `@Volatile` 探针对象 | `AppShell.kt` |
 | A-17 | 星期资源映射多处重复 | 抽公共 `WeekdayFamily` + `weekdayRes(family, index)` 与周日→周六顺序常量，各屏按族复用 | 新增 `ui/common/Weekdays.kt` |
-| B-12 | 语言双来源 / `recreate()` 失效分支 | 单一来源：`attachBaseContext` 先读 Store 文件快照、回退旧 prefs；删除 Compose 树内失效的 `(ctx as? Activity)?.recreate()` 分支 | `LocaleHelper.kt` / `MainActivity.kt` / `SettingsScreen.kt` |
+| B-12 | 语言双来源 / `recreate()` 失效分支 | 单一来源：`LocaleHelper.readSavedLang` 以文件快照 `filesDir/focus/lang` 优先、旧 prefs 仅作迁移回退（`MainActivity.attachBaseContext` 既有调用点口径不变）；删除 Compose 树内失效的 `(ctx as? Activity)?.recreate()` 分支及对应 Activity 导入 | `LocaleHelper.kt` / `SettingsScreen.kt` |
 | B-13 | `isoDate(ms)` 取 systemDefault | 新增 `isoDate(ms, zone)` 重载；旧重载改传 `clock.zone()` 口径，移除 `systemDefault()` 直取 | `LocaleHelper.kt` / 调用点 |
 | B-26 | `actSelectedMs` 路由切换不复位 | `UiBridge.reset()` 补 `actSelectedMs.value = null`，补复位单测 | `UiBridge.kt` / `UiBridgeResetTest.kt` |
-| A-11 | spec 登记表与 84 个源码文件漂移 | `tools/spec_lint.py` §8.1 登记表回灌对齐 84 个实际主源码文件（按目录归属 owner），该类 WARN 清零；spec_lint 无 FAIL | `tools/spec_lint.py` |
+| A-11 | spec 登记表与源码文件漂移 | `tools/spec_lint.py` §8.1 登记表回灌对齐 94 个实际主源码文件（按目录归属 owner），未登记源码 WARN 清零；spec_lint 无 FAIL（剩余 WARN 为既有行数 / 资源键等类别） | `tools/spec_lint.py` |
 
 ## 4. 质量门槛
 
