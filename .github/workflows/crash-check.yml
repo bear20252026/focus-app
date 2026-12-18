@@ -11,15 +11,21 @@ name: crash-check
 
 on:
   push:
-    branches: [ main, 'r20/**' ]
+    branches: [ main, 'r*/**', 'integrate/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+# 同分支新推送取消旧运行（D-07）。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cold-start:
     name: cold-start API ${{ matrix.api-level }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -128,3 +134,4 @@ jobs:
           name: crash-evidence-api${{ matrix.api-level }}
           path: ci-artifacts/
           if-no-files-found: warn
+          retention-days: 14

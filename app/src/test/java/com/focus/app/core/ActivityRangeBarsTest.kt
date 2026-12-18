@@ -3,6 +3,7 @@ package com.focus.app.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.ZoneId
 
@@ -15,7 +16,11 @@ import java.time.ZoneId
  */
 class ActivityRangeBarsTest {
 
-    private val zone: ZoneId = ZoneId.systemDefault()
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
+
+    private val zone: ZoneId = TEST_ZONE
 
     @Test
     fun last10_emptyRecords_allBarsZero() {

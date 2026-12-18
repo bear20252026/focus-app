@@ -1,11 +1,16 @@
 package com.focus.app.core
 
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 日期 / 区间全部由注入时钟推导：跨天、跨月、跨年任务分组与统计区间跟随变化。 */
 class TimeTransitionTest {
+
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
 
     @Test
     fun crossYearDateDerivation() {

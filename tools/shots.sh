@@ -90,8 +90,22 @@ fatal_record() {
 
 # ---- 0. 等设备真正稳定（必须在任何其他 adb 命令之前） -------------------------
 ADB_SERIAL="${ADB_SERIAL:-}"
+# 单条 adb 命令硬超时（秒）：adb 链路卡死 / input 阻塞时不再静默挂起数十分钟。
+ADB_TIMEOUT="${ADB_TIMEOUT:-30}"
+# 裸 adb 调用层：timeout 包装；非零退出 / 超时后重试 1 次，最终退出码原样透传。
 _adb() {
-  if [ -n "$ADB_SERIAL" ]; then "$ADB" -s "$ADB_SERIAL" "$@"; else "$ADB" "$@"; fi
+  local serial=() rc=0 i
+  [ -n "$ADB_SERIAL" ] && serial=(-s "$ADB_SERIAL")
+  for i in 1 2; do
+    timeout "$ADB_TIMEOUT" "$ADB" "${serial[@]}" "$@"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then return 0; fi
+    if [ "$i" -eq 1 ]; then
+      echo "[shots] WARN: adb 调用失败（exit=$rc），1s 后重试 1 次：$*" >&2
+      sleep 1
+    fi
+  done
+  return "$rc"
 }
 
 wait_device_stable() {
@@ -208,10 +222,18 @@ apply_device_env
 # dump 驱动导航基础层
 # =============================================================================
 
-# 转储当前 UI 层级到本地 STATE_XML。
+# 转储当前 UI 层级到本地 STATE_XML。uiautomator dump / cat 经 _adb 带 timeout；
+# 转储为空（设备忙 / dump 阻塞）时重试 1 次，避免读到上一帧旧层级继续导航。
 dump_xml() {
-  _adb shell uiautomator dump /sdcard/_focus_ui.xml >/dev/null 2>&1 || true
-  _adb exec-out cat /sdcard/_focus_ui.xml > "$STATE_XML" 2>/dev/null || true
+  local i
+  for i in 1 2; do
+    _adb shell uiautomator dump /sdcard/_focus_ui.xml >/dev/null 2>&1 || true
+    _adb exec-out cat /sdcard/_focus_ui.xml > "$STATE_XML" 2>/dev/null || true
+    if [ -s "$STATE_XML" ]; then return 0; fi
+    echo "[shots] WARN: dump_xml 第 $i 次为空，重试…" >&2
+    sleep 0.4
+  done
+  return 0
 }
 
 # ---- Python 节点解析（不校验 clickable；Compose clickable 常挂父节点） ------
@@ -703,6 +725,15 @@ PYEOF
 # $1=tab zh $2=tab en $3=page zh $4=page en。
 ensure_tab() {
   local tzh="$1" ten="$2" pzh="$3" pen="$4"
+  # 导航前先按 dbgstate 路由校验：偏离目标 tab 时 force-stop + 冷启（带 START_EXTRA）恢复，
+  # 避免在错页继续点底栏造成级联漂移；探针缺失则跳过，交页面指纹兜底。
+  local want=""
+  case "$tzh" in
+    仪表板) want="Dashboard" ;;
+    活动)   want="Activity" ;;
+    任务)   want="Tasks" ;;
+  esac
+  [ -n "$want" ] && ensure_route "$want" || true
   go_home
   sleep "$SETTLE_OVERLAY"
   dump_xml
@@ -746,6 +777,43 @@ ensure_page() {
   recover_from_drift
   dump_xml
   _py_has "$STATE_XML" "$zh" "$en"
+}
+
+# ---- 路由校验 / 冷启恢复（P1-05 止血：错页不继续点，避免级联偏离） -------------
+
+# 读当前 dbgstate 路由名；探针缺失（release / 无 dbg 节点）返回空串。
+_current_route() {
+  local d r=""
+  dump_xml
+  d="$(_py_dbg_parse 2>/dev/null || true)"
+  if [ -n "$d" ]; then read -r r _ _ _ <<< "$d"; fi
+  echo "$r"
+}
+
+# 冷启恢复：am force-stop 后带 START_EXTRA 重新 am start，避免旧进程停在偏离页面。
+cold_restart() {
+  echo "[shots] am force-stop $PACKAGE（冷启恢复，携带 START_EXTRA）"
+  _adb shell am force-stop "$PACKAGE"
+  sleep 1
+  launch_app
+  sleep "$SETTLE"
+  dismiss_permission_dialog
+  dump_xml
+}
+
+# 导航前路由校验：$1=期望 route。当前不符则 force-stop + 冷启（带 START_EXTRA）恢复后重试 1 次。
+# 探针缺失时返回 0，交由页面指纹兜底，不阻断。
+ensure_route() {
+  local want="$1" i cur
+  for i in 1 2; do
+    cur="$(_current_route)"
+    if [ -z "$cur" ]; then return 0; fi
+    if [ "$cur" = "$want" ]; then return 0; fi
+    echo "[shots] route=$cur（期望 $want），第 $i 次冷启恢复"
+    cold_restart
+  done
+  cur="$(_current_route)"
+  [ "$cur" = "$want" ]
 }
 
 # 回顶：把当前列表滚回顶部，尝试恢复底部 pill 展开态（紧凑态会隐藏未选中 tab 的标签，
@@ -1147,11 +1215,24 @@ _goto_tab_route() { # $1=期望 route 名 $2=tab zh $3=tab en
       return 0
     fi
   done
+  # 三轮点 tab 仍偏离：force-stop + 冷启（带 START_EXTRA）恢复，再点一次复核路由。
+  echo "[shots] $zh 三轮后 route=${r0:-?}（期望 $want），冷启恢复重试"
+  cold_restart
+  tap_tab "$zh" "$en" >/dev/null 2>&1 || true
+  sleep 0.45
+  dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
+  if [ -n "$d" ]; then
+    read -r r0 _ _ _ <<< "$d"
+    if [ "$r0" = "$want" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; fi
+  else
+    return 0
+  fi
   return 1
 }
 
 _smoke_one_screen() {
   local name="$1" nav_fn="$2" fzh="$3" fen="$4" pzh="$5" pen="$6"
+  local tail="${7:-}" mode="${8:-}"
   echo "== $name ==" >> "$SCROLL_SMOKE"
   "$nav_fn"
   sleep "$SETTLE"
@@ -1190,32 +1271,32 @@ _smoke_one_screen() {
   echo "  基线 md5=$md0" >> "$SCROLL_SMOKE"
   echo "  上滑后 md5=$md1 / $md2 / $md3" >> "$SCROLL_SMOKE"
   echo "  探针 y: 前=${y0:-NA} 后=${y1:-NA} 位移=${delta}px" >> "$SCROLL_SMOKE"
-  if [ "$8" = "fixed" ]; then
+  if [ "$mode" = "fixed" ]; then
     # R25 用户点名：任务总览页取消整页滚动 —— 必须「滑不动」且整页完整可见。
     local sb sy2
-    sb="$(dump_xml; _py_find_bounds "$7")"
+    sb="$(dump_xml; _py_find_bounds "$tail")"
     sy2=""
     [ -n "$sb" ] && read -r _ _ _ sy2 <<< "$sb"
     if [ "$moved" -eq 1 ]; then
       echo "  [FAIL] 任务总览应固定不滚动（R25 取消整页上下滑动），但上滑后画面/探针发生变化" >> "$SCROLL_SMOKE"
       SMOKE_FAIL=1
     elif [ -n "$sy2" ] && [ "$sy2" -lt "$((PHYS_H*80/100))" ]; then
-      echo "  [PASS] 固定不滚动（R25 用户要求取消任务总览整页上下滑动）；末段文案 '$7' bottom=$sy2 < $((PHYS_H*80/100))，整页一屏完整可见" >> "$SCROLL_SMOKE"
+      echo "  [PASS] 固定不滚动（R25 用户要求取消任务总览整页上下滑动）；末段文案 '$tail' bottom=$sy2 < $((PHYS_H*80/100))，整页一屏完整可见" >> "$SCROLL_SMOKE"
     else
-      echo "  [FAIL] 任务总览虽不滚动，但末段文案 '$7' 未完整可见（bottom=${sy2:-NA}）" >> "$SCROLL_SMOKE"
+      echo "  [FAIL] 任务总览虽不滚动，但末段文案 '$tail' 未完整可见（bottom=${sy2:-NA}）" >> "$SCROLL_SMOKE"
       SMOKE_FAIL=1
     fi
   elif [ "$moved" -eq 1 ]; then
     echo "  [PASS] 内容可滚动" >> "$SCROLL_SMOKE"
-  elif [ -n "$7" ]; then
-    # 短页例外：$7 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
+  elif [ -n "$tail" ]; then
+    # 短页例外：$tail 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
     # 说明整页内容已一屏可见、无滚动余量，记 N/A 而非 FAIL。
     local sb sy2
-    sb="$(dump_xml; _py_find_bounds "$7")"
+    sb="$(dump_xml; _py_find_bounds "$tail")"
     if [ -n "$sb" ]; then
       read -r _ _ _ sy2 <<< "$sb"
       if [ "$sy2" -lt "$((PHYS_H*80/100))" ]; then
-        echo "  [N/A] 内容不足一屏（末段文案 '$7' bottom=$sy2 < $((PHYS_H*80/100))，整页已可见），无滚动余量" >> "$SCROLL_SMOKE"
+        echo "  [N/A] 内容不足一屏（末段文案 '$tail' bottom=$sy2 < $((PHYS_H*80/100))，整页已可见），无滚动余量" >> "$SCROLL_SMOKE"
       else
         echo "  [FAIL] 连续上滑后帧未变、探针未位移，页面疑似无法滑动" >> "$SCROLL_SMOKE"
         SMOKE_FAIL=1
@@ -1609,6 +1690,36 @@ run_golden_settings() {
   scroll_to_top >/dev/null 2>&1 || true
 }
 
+# 按当前路由关闭残留弹层 / 子页：Appearance/Accent 顶栏只有「返回」，先返回再兜底关闭；
+# Settings 优先「关闭」；其余非 tab 页守卫 BACK。所有关闭动作先 dump 确证，不乱发返回。
+close_current_route() {
+  local r
+  r="$(_current_route)"
+  echo "[shots] 冒烟收尾：当前 route=${r:-<探针缺失>}"
+  case "$r" in
+    Appearance|Accent)
+      # 外观 / 主题页只有「返回」（无「关闭」），先返回；兜底再点「关闭」。
+      tap_node2 "返回" "Back" || true
+      sleep "$SETTLE_OVERLAY"
+      dump_xml
+      if _py_has "$STATE_XML" "外观" "Appearance" "主题" "Theme"; then
+        tap_node2 "关闭" "Close" || true
+        sleep "$SETTLE_OVERLAY"
+      fi
+      ;;
+    Settings)
+      tap_node2 "关闭" "Close" || tap_node2 "返回" "Back" || true
+      sleep "$SETTLE_OVERLAY"
+      ;;
+    ActivityAdd|ActivityShare|TaskList*|Detail*|Search|YearOverview)
+      guard_back "返回" "Back" || true
+      sleep "$SETTLE_OVERLAY"
+      ;;
+    Dashboard|Activity|Tasks|"")
+      ;;
+  esac
+}
+
 run_scroll_smoke() {
   : > "$SCROLL_SMOKE"
   echo "# R25 滚动冒烟证据（$(date '+%Y-%m-%d %H:%M:%S')）" >> "$SCROLL_SMOKE"
@@ -1619,9 +1730,17 @@ run_scroll_smoke() {
   _smoke_one_screen "Tasks"      "_smoke_nav_tasks"      "已删除" "Deleted" "已删除" "Deleted" "已删除" "fixed"
   _smoke_one_screen "Settings"   "_smoke_nav_settings"   "通知和闹钟" "Notifications" "通知和闹钟" "Notifications"
 
-  # 设置页是顶层弹层，冒烟收尾关闭它，避免污染后续采样。
-  tap_node2 "关闭" "Close" || true
-  scroll_to_top
+  # 收尾：按当前路由关闭残留弹层 / 子页，再显式 ensure_tab 回主 Tab，并断言 route 回到主 Tab。
+  close_current_route
+  ensure_tab "仪表板" "Dashboard" "活动概要" "Activity Summary"
+  local rtail
+  rtail="$(_current_route)"
+  if [ -n "$rtail" ] && [ "$rtail" != "Dashboard" ]; then
+    echo "  [FAIL] 冒烟收尾后 route=$rtail（期望 Dashboard）" >> "$SCROLL_SMOKE"
+    SMOKE_FAIL=1
+  elif [ -n "$rtail" ]; then
+    echo "  [PASS] 冒烟收尾已回到主 Tab（route=Dashboard）" >> "$SCROLL_SMOKE"
+  fi
 
   if [ "$SMOKE_FAIL" -ne 0 ]; then
     echo "[shots] 滚动冒烟存在 FAIL（见 $SCROLL_SMOKE）" >> "$FATAL"

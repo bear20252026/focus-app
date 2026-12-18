@@ -13,7 +13,7 @@ name: emulator-shots
 
 on:
   push:
-    branches: [main, emulator-shots, 'r20/**']
+    branches: [ main, 'r*/**', 'integrate/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -27,10 +27,17 @@ on:
         default: ""
         required: false
 
+# 同分支新推送取消旧运行；双档 job 并行不叠加排队（D-07）。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   screenshots:
     name: emulator screenshots (API 34, glass=${{ matrix.glass-tier }})
     runs-on: ubuntu-latest
+    # 全量双档 + 模拟器启动留硬熔断；脚本内 adb/dump/screencap 已带 timeout + 重试。
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -163,3 +170,4 @@ jobs:
           name: emulator-shots-${{ matrix.glass-tier }}
           path: shots/
           if-no-files-found: error
+          retention-days: 14
