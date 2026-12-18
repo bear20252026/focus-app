@@ -10,32 +10,36 @@
 
 ## CI 实跑结论（均在 `r29/api-compat` 分支触发）
 
+最终 HEAD `b16f1a6` 两条 workflow 全绿：
+
 | Workflow | Run | SHA | 结论 | 说明 |
 |---|---|---|---|---|
-| Build APK (`build.yml`) | [50252594722](https://github.com/bear20252026/focus-app/actions/runs/50252594722) | `ce4302d` | **SUCCESS** | 单测 63 文件 / **348** 例 / 0 失败 / 0 错误 / 0 跳过；`assembleDebug` 成功；`desugarDebugFileDependencies` + `l8DexDesugarLibDebug` 任务均执行 |
-| crash-check (`crash-check.yml`) | [50253264546](https://github.com/bear20252026/focus-app/actions/runs/50253264546) | `ce4302d` | **SUCCESS** | 矩阵 API 34 / 30 / 26 / 24 四档全部 `RESULT: PASS` |
+| Build APK (`build.yml`) | [50254186617](https://github.com/bear20252026/focus-app/actions/runs/50254186617) | `b16f1a6` | **SUCCESS** | 单测 63 文件 / **348** 例 / 0 失败 / 0 错误 / 0 跳过；`assembleDebug` 成功；`desugarDebugFileDependencies` + `l8DexDesugarLibDebug` 任务均执行 |
+| crash-check (`crash-check.yml`) | [50254887256](https://github.com/bear20252026/focus-app/actions/runs/50254887256) | `b16f1a6` | **SUCCESS** | 矩阵 API 34 / 30 / 26 / 24 四档全部 `RESULT: PASS` |
+
+前一代码轮 `ce4302d` 同样全绿：Build [50252594722](https://github.com/bear20252026/focus-app/actions/runs/50252594722)、crash-check [50253264546](https://github.com/bear20252026/focus-app/actions/runs/50253264546)；`b16f1a6` 仅补文档，APK 与 `ce4302d` 产物逐字节一致（见下）。
 
 过程中的失败轮（已修复，留痕）：
 - Build [50248783537](https://github.com/bear20252026/focus-app/actions/runs/50248783537)（`3c19b98`）：`Unresolved reference 'rememberLauncherForActivityResult'` → 导入包修正。
 - Build [50249312342](https://github.com/bear20252026/focus-app/actions/runs/50249312342)（`7acaeec`）：局部函数前向引用 `Unresolved reference 'captureAndExport'` → 调整声明顺序。
 - crash-check [50251936805](https://github.com/bear20252026/focus-app/actions/runs/50251936805)（`ce5d801`）：API 34 / 30 / 24 成功，API 26 因 `adb logcat -c` 清缓冲返回非零误红（安装已 Success，非应用崩溃）→ 加 `|| true` 兜底后复跑全绿。
 
-## crash-check 矩阵取证（run 50253264546）
+## crash-check 矩阵取证（run 50254887256，HEAD `b16f1a6`）
 
 | API | 进程 PID（冷启后 → 导航/计时后） | crash buffer | FATAL EXCEPTION | CrashLog 落盘 | 判定 |
 |---|---|---|---|---|---|
-| 34 | 3061 → 3061 | 空 | 无 | 无 | PASS |
-| 30 | 3307 → 3307 | 空 | 无 | 无 | PASS |
-| 26 | 4567 → 4567 | 空 | 无 | 无 | PASS |
-| 24 | 4082 → 4082 | 空 | 无（48 行系统噪声） | 无 | PASS |
+| 34 | 3161 → 3161 | 空 | 无 | 无 | PASS |
+| 30 | 3056 → 3056 | 空 | 无 | 无 | PASS |
+| 26 | 4536 → 4536 | 空 | 无 | 无 | PASS |
+| 24 | 4019 → 4019 | 空 | 无 | 无 | PASS |
 
 - 每档流程：安装 → 冷启 `Status: ok` → 跳过引导 → 进入活动页（`活动`/`Activity`）→ 点胶囊播放钮尝试开始计时 → 复核进程存活、crash buffer、错误日志、CrashLog。
 - 导航点按为 best-effort（`tools/ci_ui_nav.py`，uiautomator 找不到节点只告警跳过）；崩溃 / 存活判定仍以 crash buffer、FATAL 日志与 `pidof` 为准。
 - 原有 API 34 / 30 检查口径未变，未回归。
 
-## DEX 脱糖核验（Build 50252594722 产物 `focus-app-debug`）
+## DEX 脱糖核验（Build 50254186617 产物 `focus-app-debug`，HEAD `b16f1a6`）
 
-- APK：`app-debug.apk`，40,799,327 字节，sha256 `bcdd6eef6d122670fa2c5630895dc91a65563ff84ca21eee7f8fd095876737ab`。
+- APK：`app-debug.apk`，40,799,327 字节，sha256 `bcdd6eef6d122670fa2c5630895dc91a65563ff84ca21eee7f8fd095876737ab`（与 `ce4302d` 轮产物逐字节一致）。
 - 解包 `classes*.dex` 后 `strings` 计数（出现次数，`grep -oE`）：
 
 | 引用 | 次数 |
