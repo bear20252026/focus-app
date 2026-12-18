@@ -99,3 +99,19 @@
 
 - `versionCode 9` / `versionName 1.8`（`app/build.gradle.kts`，提交 `80d62c8`）。
 - 集成分支 Build run [50262528281](https://github.com/bear20252026/focus-app/actions/runs/50262528281) 产物 `focus-app-debug`（`app-debug.apk`，40,124,605 字节 artifact 压缩包）；校验值与 main 构建产物以收口时实测为准（见下方附记）。
+---
+
+## 7. 收口附记（2026-12-18）
+
+- `r29/integrate` 已合入 `main`：merge commit `1db7914`（父 `b4f30b1` + `1fdc43f`）。
+- `main` 提交 `1db7914` CI：
+  - Build APK [50266176388](https://github.com/bear20252026/focus-app/actions/runs/50266176388) **SUCCESS**：`UNIT_TEST_SUMMARY files=69 tests=373 failures=0 errors=0 skipped=0`；`assembleDebug` 成功；静态闸门（theme/spec/path/color/icon/launcher + tools unittest）全部通过（icon/color 缺基线时 SKIP，tools unittest 4 tests OK）。
+  - crash-check [50266176096](https://github.com/bear20252026/focus-app/actions/runs/50266176096) **SUCCESS**（API 34/30/26/24）。
+  - emulator-shots [50266176202](https://github.com/bear20252026/focus-app/actions/runs/50266176202) 进入运行；全量双档绿轮结果未纳入本次收口证据（P1-05 仍为 PARTIAL）。
+- 最终调试 APK 已从 main Build run 50266176388 的 `focus-app-debug` artifact 下载并覆盖 `/home/user/Doubao/chats/38460199372331266/FocusApp-debug-r29.apk`：
+  - 字节数：**40,819,071**
+  - `versionCode = 9` / `versionName = 1.8`，`minSdkVersion = 24`
+  - md5：`c71b5b1ff023ea4e60802d615acb0bf9`
+  - sha256：`6b71c77f7445fc2ef5cc789cab02c6baa4b7ec66f807ab7266632324641a67fa`
+  - 签名：debug 证书 `CN=Focus Debug`，SHA-256 `9c189394a4daf37f10ab8e3a809947740c7c0338f63a347cb68aa7cd488b01da`（与 R28 一致，可覆盖安装）
+- 该文档附记提交为 docs-only（不改 APK 内容）。
