@@ -110,15 +110,6 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
     // 旧版本运行期权限申请挂起的宿主 Activity 与待导出规格；权限回调后继续导出。
     val pendingActivity = remember { mutableStateOf<Activity?>(null) }
     val pendingSpec = remember { mutableStateOf<ShareCardSpec?>(null) }
-    val storagePermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val act = pendingActivity.value
-        val spec = pendingSpec.value
-        pendingActivity.value = null
-        pendingSpec.value = null
-        if (act != null && spec != null) captureAndExport(act, spec, legacyPermitted = granted)
-    }
     // 唯一 ShareCardSpec：屏幕 pager 与离屏导出共用同一份数据 + 同一个 ShareCardPage Composable。
     fun specFor(page: Int) = shareCardSpecFor(
         page = page, dateText = dateText, sessions = summary.focus.count, minutes = summary.focusMinutes,
@@ -179,6 +170,16 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                 }
             }
         }
+    }
+
+    val storagePermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val act = pendingActivity.value
+        val spec = pendingSpec.value
+        pendingActivity.value = null
+        pendingSpec.value = null
+        if (act != null && spec != null) captureAndExport(act, spec, legacyPermitted = granted)
     }
 
     SheetScaffold(
