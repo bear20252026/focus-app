@@ -20,7 +20,12 @@ on:
       use_test_keystore:
         description: "使用 runner 临时生成的测试 keystore（无生产 Secrets 时验证 R8/签名链路，产物禁止发布）"
         type: boolean
-        default: false
+        # 临时验证默认值：R8 链路在特性分支跑通后改回 false。
+        default: true
+  # 临时验证触发：workflow_dispatch 工作流需先合入默认分支才会注册；
+  # 特性分支上先用 push 触发跑通 release/R8 链路，验证后移除本 push 块。
+  push:
+    branches: [ r29/release-hygiene ]
 
 jobs:
   release:
