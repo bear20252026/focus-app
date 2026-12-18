@@ -63,7 +63,9 @@ jobs:
           ENV_FILE="$SIGN_DIR/signing.env"
           umask 077
 
-          if [ "$USE_TEST_KEYSTORE" = "true" ]; then
+          # 临时验证：push 事件（特性分支链路验证）默认走测试 keystore；
+          # 验证回退后本条件只保留 "$USE_TEST_KEYSTORE" = "true" 分支。
+          if [ "$USE_TEST_KEYSTORE" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
             echo "::warning::使用 runner 临时生成的测试 keystore，产物仅用于验证 R8/签名链路，禁止对外发布。"
             keytool -genkeypair -v \
               -keystore "$SIGN_DIR/release-test.jks" \
