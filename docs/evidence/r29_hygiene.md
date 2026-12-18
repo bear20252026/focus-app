@@ -11,8 +11,9 @@
 
 ## 2. 分支处理（D-10）
 
-- `origin/r25/c-glass`（`f9f1c01`，领先 main 1 commit）：内容为 R25 时期玻璃白罩 0.78→0.90–0.94 / blur 加强的调参。该实现已被 R28 的玻璃方案（实色面板 + 6 深色令牌 + 透明层重构）取代，不再合并。
-- 处理：记录该 commit sha 后删除本地与远端分支 `r25/c-glass`，保留其 commit 哈希可追溯。
+- `r25/c-glass`（`f9f1c01`，领先 main 1 commit）：内容为 R25 时期玻璃白罩 0.78→0.90–0.94 / blur 加强的调参。该实现已被 R28 的玻璃方案（实色面板 + 6 深色令牌 + 透明层重构）取代，不再合并。
+- 处理（2026-12-18 已执行）：确认 `f9f1c01` 已在本文件记录可追溯后，执行 `git push origin --delete r25/c-glass` 删除远端分支，并 `git branch -D r25/c-glass` 删除本地分支；`git ls-remote --origin` 已无 `r25/c-glass`。commit `f9f1c01` 仍保留在本地 reflog 直至常规 GC，哈希留存备查。
+- 其余历史分支（`r28/*` 已并入 main；`wip/resume-1214`、`crash-check` 等）本轮不动，留待后续统一盘点。
 
 ## 3. 字体体积评估（D-10）
 
@@ -24,3 +25,10 @@
 ## 4. `.git` 体积
 
 - `.git` 约 69MB（含历史轮次大 blob）。本轮不做 `git filter-repo` 重写历史（会改变全部 commit sha，影响 CI 追溯与已发布产物校验），仅记录。
+
+## 5. 发布就绪与性能记录（P1-07 / D-11）
+
+- release 签名改为条件读取 CI Secrets（`RELEASE_KEYSTORE_FILE` / `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`），缺失时不挂 release signingConfig，不影响 debug 构建与单测；私钥不入库。
+- release 开启 R8 代码混淆（`shrinkResources` 暂关），保守 ProGuard 规则见 `app/proguard-rules.pro`；发布流水线 `.github/workflows/release.yml`（workflow_dispatch）。
+- 仓库当前未配置生产 release Secrets（`gh secret list` 为空）；R8 编译与签名链路已用 runner 临时测试 keystore 在 CI 验证，生产签名包未实测。
+- 冷启耗时采样、Baseline Profile 评估与 debug/release 包体记录见 `docs/evidence/r29_perf.md`。
