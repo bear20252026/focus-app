@@ -1,7 +1,6 @@
 package com.focus.app.ui.shell
 
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SnapshotStateList
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -85,7 +84,7 @@ internal class UiBridge : OverlayBridge {
     val addTaskId: MutableState<String?> = mutableStateOf(null)
 
     /** 「工作内容」多行草稿：每行一条；保存时非空行以换行拼接落库到记录 detail。 */
-    val addWorkRows: SnapshotStateList<String> = mutableStateListOf("")
+    val addWorkRows = mutableStateListOf<String>("")
 
     // ---------- 活动页弹层（Activity / Share） ----------
 
