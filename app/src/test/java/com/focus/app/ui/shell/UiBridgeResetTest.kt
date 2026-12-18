@@ -33,6 +33,10 @@ class UiBridgeResetTest {
         bridge.addDirty.value = true
         bridge.addStartMs.value = 1_700_000_000_000L
         bridge.addEndMs.value = 1_700_000_900_000L
+        bridge.addTaskId.value = "t-1"
+        bridge.addWorkRows.clear()
+        bridge.addWorkRows.add("第一行草稿")
+        bridge.addWorkRows.add("")
         bridge.actSheet.value = ActSheet.ADD
         bridge.setSheet.value = SetSheet.Session
     }
@@ -59,6 +63,8 @@ class UiBridgeResetTest {
         assertFalse("脏标记必须复位", bridge.addDirty.value)
         assertEquals(0L, bridge.addStartMs.value)
         assertEquals(0L, bridge.addEndMs.value)
+        assertNull("关联任务必须复位", bridge.addTaskId.value)
+        assertEquals("工作内容草稿必须复位", listOf(""), bridge.addWorkRows)
         // 活动弹层（Activity / Share）
         assertEquals(ActSheet.NONE, bridge.actSheet.value)
         // 设置（Settings）
@@ -94,6 +100,8 @@ class UiBridgeResetTest {
         assertFalse(bridge.addDirty.value)
         assertEquals(0L, bridge.addStartMs.value)
         assertEquals(0L, bridge.addEndMs.value)
+        assertNull("关联任务必须复位", bridge.addTaskId.value)
+        assertEquals("工作内容草稿必须复位", listOf(""), bridge.addWorkRows)
         // 活动弹层一态
         assertEquals(ActSheet.NONE, bridge.actSheet.value)
         // 设置一态

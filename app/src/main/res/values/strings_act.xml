@@ -85,7 +85,12 @@
     <string name="act_add_end_date">结束日期</string>
     <string name="act_add_discard">放弃更改</string>
     <string name="act_add_work_hint">补充本次专注的内容（可选）</string>
+    <string name="act_add_section_task">关联任务</string>
+    <string name="act_add_task_hint">选择要关联的任务（可选）</string>
+    <string name="act_add_task_clear">不关联任务</string>
+    <string name="act_add_task_empty">暂无可用任务</string>
     <!-- 出图定位用语义标签（不改变文案与布局） -->
+    <string name="act_add_task_row_desc">选择关联任务</string>
     <string name="act_add_kind_row_desc">选择活动类型</string>
     <string name="act_add_start_chip_desc">选择开始时间</string>
     <string name="act_add_end_chip_desc">选择结束时间</string>

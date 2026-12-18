@@ -53,7 +53,7 @@ import com.focus.app.ui.screens.stickyBarConfig
  * Dashboard / TaskList 在滚动进入吸顶态后由 [StickyTopBar] 接管，二者按同一阈值互斥。
  */
 @Composable
-internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollState) {
+internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollState, onAddSave: () -> Unit) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
     // R25：滚过阈值只在布尔翻转那一刻重组（原先每帧滚动都整块重组 → 掉帧发涩）。
@@ -147,10 +147,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                     color = Tok.ink,
                 )
             }
-            SaveCheckBtn(onClick = {
-                st.addManualRecord(bridge.addKind.value, bridge.addStartMs.value, bridge.addEndMs.value)
-                st.pop()
-            })
+            SaveCheckBtn(onClick = onAddSave)
         }
         else -> Unit
     }

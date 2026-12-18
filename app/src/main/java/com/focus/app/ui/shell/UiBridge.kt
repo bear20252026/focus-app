@@ -1,6 +1,7 @@
 package com.focus.app.ui.shell
 
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SnapshotStateList
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -79,6 +80,12 @@ internal class UiBridge : OverlayBridge {
 
     /** 结束时间戳（起止滚轮共用）。 */
     val addEndMs: MutableState<Long> = mutableStateOf(0L)
+
+    /** 关联任务 id（仅 focus 可关联；休息类由 core 兜底写 null）。null = 不关联。 */
+    val addTaskId: MutableState<String?> = mutableStateOf(null)
+
+    /** 「工作内容」多行草稿：每行一条；保存时非空行以换行拼接落库到记录 detail。 */
+    val addWorkRows: SnapshotStateList<String> = mutableStateListOf("")
 
     // ---------- 活动页弹层（Activity / Share） ----------
 
@@ -168,6 +175,9 @@ internal class UiBridge : OverlayBridge {
         addDirty.value = false
         addStartMs.value = 0L
         addEndMs.value = 0L
+        addTaskId.value = null
+        addWorkRows.clear()
+        addWorkRows.add("")
         actSheet.value = ActSheet.NONE
         setSheet.value = SetSheet.None
         actMenuOpen.value = false

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.focus.app.core.AppState
 import com.focus.app.core.ActSheet
+import com.focus.app.core.RecordResult
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.Motion
@@ -158,6 +159,23 @@ internal fun AppShell(
     // 活动页固定 Header 浮层（R23 #5 由屏内提升到浮层）：测量整带高度回传内容列顶部占位。
     val activityHeaderHeight = remember { mutableStateOf(0.dp) }
 
+    // 「添加活动」唯一保存入口：默认草稿顶栏保存钮与脏态顶栏 ✓ 共用这一条链路——
+    // 闸门放行才落库并退出；被拒（倒挂 / 非法时长 / 超 24h / 重叠）留在页内并经 showHint 反馈原因。
+    val addSave: () -> Unit = {
+        val detail = bridge.addWorkRows.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        val result = st.addManualRecord(
+            bridge.addKind.value,
+            bridge.addStartMs.value,
+            bridge.addEndMs.value,
+            bridge.addTaskId.value,
+            detail,
+        )
+        when (result) {
+            is RecordResult.Accepted -> st.pop()
+            is RecordResult.Rejected -> st.showHint(result.reason)
+        }
+    }
+
     // 采样源只下发给浮层兄弟子树；内容子树不再回读同一个录制层（见下）。
     CompositionLocalProvider(LocalContext provides localCtx) {
         Box(Modifier.fillMaxSize().background(Tok.bg)) {
@@ -171,7 +189,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value, addSave)
                 }
             }
             if (backdrop != null) {
@@ -182,7 +200,7 @@ internal fun AppShell(
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
             // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge) {
+                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge, addSave) {
                     activityHeaderHeight.value = it
                 }
             }
@@ -212,6 +230,7 @@ private fun ScreenContentLayer(
     startScroll: Int,
     bridge: UiBridge,
     activityHeaderHeight: Dp,
+    onAddSave: () -> Unit,
 ) {
     val route = st.route
     val density = LocalDensity.current
@@ -307,7 +326,7 @@ private fun ScreenContentLayer(
                         Route.Search -> SearchScreen(st, scroll = slotScroll)
                         is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
-                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, bridge = bridge)
+                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)
                         Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
                     }
                 }
