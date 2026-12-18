@@ -53,11 +53,9 @@ class SearchFilterTest {
     }
 
     @Test
-    fun emptyQueryReturnsAllRegardlessOfFilter() {
-        val list = tasks(10)
-        assertEquals(
-            list.size,
-            SearchFilter.filter(list, "   ", SearchFilter.FILTER_OPEN).size,
-        )
+    fun emptyQueryStillAppliesCompletionFilter() {
+        val list = tasks(10) // 偶数索引 done；奇数 open，各 5 条
+        assertEquals(5, SearchFilter.filter(list, "   ", SearchFilter.FILTER_OPEN).size)
+        assertEquals(5, SearchFilter.filter(list, "   ", SearchFilter.FILTER_DONE).size)
     }
 }
