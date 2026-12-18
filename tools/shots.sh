@@ -1232,6 +1232,7 @@ _goto_tab_route() { # $1=期望 route 名 $2=tab zh $3=tab en
 
 _smoke_one_screen() {
   local name="$1" nav_fn="$2" fzh="$3" fen="$4" pzh="$5" pen="$6"
+  local tail="${7:-}" mode="${8:-}"
   echo "== $name ==" >> "$SCROLL_SMOKE"
   "$nav_fn"
   sleep "$SETTLE"
@@ -1270,32 +1271,32 @@ _smoke_one_screen() {
   echo "  基线 md5=$md0" >> "$SCROLL_SMOKE"
   echo "  上滑后 md5=$md1 / $md2 / $md3" >> "$SCROLL_SMOKE"
   echo "  探针 y: 前=${y0:-NA} 后=${y1:-NA} 位移=${delta}px" >> "$SCROLL_SMOKE"
-  if [ "$8" = "fixed" ]; then
+  if [ "$mode" = "fixed" ]; then
     # R25 用户点名：任务总览页取消整页滚动 —— 必须「滑不动」且整页完整可见。
     local sb sy2
-    sb="$(dump_xml; _py_find_bounds "$7")"
+    sb="$(dump_xml; _py_find_bounds "$tail")"
     sy2=""
     [ -n "$sb" ] && read -r _ _ _ sy2 <<< "$sb"
     if [ "$moved" -eq 1 ]; then
       echo "  [FAIL] 任务总览应固定不滚动（R25 取消整页上下滑动），但上滑后画面/探针发生变化" >> "$SCROLL_SMOKE"
       SMOKE_FAIL=1
     elif [ -n "$sy2" ] && [ "$sy2" -lt "$((PHYS_H*80/100))" ]; then
-      echo "  [PASS] 固定不滚动（R25 用户要求取消任务总览整页上下滑动）；末段文案 '$7' bottom=$sy2 < $((PHYS_H*80/100))，整页一屏完整可见" >> "$SCROLL_SMOKE"
+      echo "  [PASS] 固定不滚动（R25 用户要求取消任务总览整页上下滑动）；末段文案 '$tail' bottom=$sy2 < $((PHYS_H*80/100))，整页一屏完整可见" >> "$SCROLL_SMOKE"
     else
-      echo "  [FAIL] 任务总览虽不滚动，但末段文案 '$7' 未完整可见（bottom=${sy2:-NA}）" >> "$SCROLL_SMOKE"
+      echo "  [FAIL] 任务总览虽不滚动，但末段文案 '$tail' 未完整可见（bottom=${sy2:-NA}）" >> "$SCROLL_SMOKE"
       SMOKE_FAIL=1
     fi
   elif [ "$moved" -eq 1 ]; then
     echo "  [PASS] 内容可滚动" >> "$SCROLL_SMOKE"
-  elif [ -n "$7" ]; then
-    # 短页例外：$7 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
+  elif [ -n "$tail" ]; then
+    # 短页例外：$tail 为该页末段可见文案；该文案完整落在底栏簇之上（bottom < 80%H）
     # 说明整页内容已一屏可见、无滚动余量，记 N/A 而非 FAIL。
     local sb sy2
-    sb="$(dump_xml; _py_find_bounds "$7")"
+    sb="$(dump_xml; _py_find_bounds "$tail")"
     if [ -n "$sb" ]; then
       read -r _ _ _ sy2 <<< "$sb"
       if [ "$sy2" -lt "$((PHYS_H*80/100))" ]; then
-        echo "  [N/A] 内容不足一屏（末段文案 '$7' bottom=$sy2 < $((PHYS_H*80/100))，整页已可见），无滚动余量" >> "$SCROLL_SMOKE"
+        echo "  [N/A] 内容不足一屏（末段文案 '$tail' bottom=$sy2 < $((PHYS_H*80/100))，整页已可见），无滚动余量" >> "$SCROLL_SMOKE"
       else
         echo "  [FAIL] 连续上滑后帧未变、探针未位移，页面疑似无法滑动" >> "$SCROLL_SMOKE"
         SMOKE_FAIL=1
