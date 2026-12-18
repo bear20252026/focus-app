@@ -25,3 +25,10 @@
 ## 4. `.git` 体积
 
 - `.git` 约 69MB（含历史轮次大 blob）。本轮不做 `git filter-repo` 重写历史（会改变全部 commit sha，影响 CI 追溯与已发布产物校验），仅记录。
+
+## 5. 发布就绪与性能记录（P1-07 / D-11）
+
+- release 签名改为条件读取 CI Secrets（`RELEASE_KEYSTORE_FILE` / `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`），缺失时不挂 release signingConfig，不影响 debug 构建与单测；私钥不入库。
+- release 开启 R8 代码混淆（`shrinkResources` 暂关），保守 ProGuard 规则见 `app/proguard-rules.pro`；发布流水线 `.github/workflows/release.yml`（workflow_dispatch）。
+- 仓库当前未配置生产 release Secrets（`gh secret list` 为空）；R8 编译与签名链路已用 runner 临时测试 keystore 在 CI 验证，生产签名包未实测。
+- 冷启耗时采样、Baseline Profile 评估与 debug/release 包体记录见 `docs/evidence/r29_perf.md`。
