@@ -87,7 +87,12 @@
     <string name="act_add_end_date">End date</string>
     <string name="act_add_discard">Discard changes</string>
     <string name="act_add_work_hint">What are you focusing on (optional)</string>
+    <string name="act_add_section_task">Linked task</string>
+    <string name="act_add_task_hint">Select a task to link (optional)</string>
+    <string name="act_add_task_clear">No linked task</string>
+    <string name="act_add_task_empty">No tasks available</string>
     <!-- Test/semantics labels (do not change layout or visible copy) -->
+    <string name="act_add_task_row_desc">Select linked task</string>
     <string name="act_add_kind_row_desc">Select activity type</string>
     <string name="act_add_start_chip_desc">Select start time</string>
     <string name="act_add_end_chip_desc">Select end time</string>

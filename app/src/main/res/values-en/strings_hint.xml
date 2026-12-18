@@ -5,4 +5,7 @@
          only real business states remain: missing linked task, share failure. -->
     <string name="hint_task_missing">The linked task no longer exists</string>
     <string name="hint_share_failed">Sharing failed, please try again later</string>
+    <string name="hint_record_invalid">Invalid period, please check start and end times</string>
+    <string name="hint_record_overlong">The period cannot exceed 24 hours</string>
+    <string name="hint_record_overlap">Overlaps an existing period; the original record was kept</string>
 </resources>

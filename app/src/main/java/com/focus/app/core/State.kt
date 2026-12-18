@@ -217,12 +217,17 @@ class AppState(
     fun sortedFor(kind: TaskKind): List<Task> = vm.tasks.sortedFor(kind, sortFor(kind))
 
     // ---------- 活动记录 / 统计转发 ----------
-    fun addRecord(r: Record) = vm.activities.addRecord(r)
+    fun addRecord(r: Record): RecordResult = vm.activities.addRecord(r)
     /** #9：月度时段数/活跃天数归并下沉仓库。 */
     fun monthExtras(year: Int): List<MonthExtra> = vm.activities.monthExtras(year)
     fun addReadingActivity(label: String, minutes: Int) = vm.activities.addReadingActivity(label, minutes)
-    fun addManualRecord(kind: String, startMs: Long, endMs: Long, taskId: String? = null) =
-        vm.activities.addManualRecord(kind, startMs, endMs, taskId)
+    fun addManualRecord(
+        kind: String,
+        startMs: Long,
+        endMs: Long,
+        taskId: String? = null,
+        detail: String? = null,
+    ): RecordResult = vm.activities.addManualRecord(kind, startMs, endMs, taskId, detail)
 
     val stats: Stats get() = vm.activities.stats
     fun segmentsToday(): Int = vm.activities.segmentsToday()

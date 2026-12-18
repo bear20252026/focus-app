@@ -70,6 +70,7 @@ internal fun GlassOverlayLayer(
     captureMode: Boolean,
     hideCluster: Boolean,
     bridge: UiBridge,
+    onAddSave: () -> Unit,
     onActivityHeaderHeight: (androidx.compose.ui.unit.Dp) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -88,7 +89,7 @@ internal fun GlassOverlayLayer(
         }
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
-        TopActionsOverlay(st, bridge, scroll)
+        TopActionsOverlay(st, bridge, scroll, onAddSave)
 
         // 吸顶顶栏：浮层内落地，背景透明，内容从其下方穿过。
         StickyTopBar(st, bridge, scroll)
@@ -121,7 +122,7 @@ internal fun GlassOverlayLayer(
         when (val route = st.route) {
             is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
             is Route.Detail -> DetailPopups(st, bridge)
-            Route.ActivityAdd -> AddActivityPopups(st, { st.pop() }, bridge)
+            Route.ActivityAdd -> AddActivityPopups(st, { st.pop() }, onAddSave, bridge)
             Route.Settings -> SettingsPopups(st, bridge)
             else -> Unit
         }

@@ -5,4 +5,7 @@
          仅保留真实业务态：关联任务已不存在、分享失败。 -->
     <string name="hint_task_missing">关联任务已不存在</string>
     <string name="hint_share_failed">分享失败，请稍后再试</string>
+    <string name="hint_record_invalid">时段无效，请检查起止时间</string>
+    <string name="hint_record_overlong">时段不能超过 24 小时</string>
+    <string name="hint_record_overlap">与既有时段重叠，已保留原记录</string>
 </resources>

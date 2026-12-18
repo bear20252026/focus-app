@@ -80,6 +80,12 @@ internal class UiBridge : OverlayBridge {
     /** 结束时间戳（起止滚轮共用）。 */
     val addEndMs: MutableState<Long> = mutableStateOf(0L)
 
+    /** 关联任务 id（仅 focus 可关联；休息类由 core 兜底写 null）。null = 不关联。 */
+    val addTaskId: MutableState<String?> = mutableStateOf(null)
+
+    /** 「工作内容」多行草稿：每行一条；保存时非空行以换行拼接落库到记录 detail。 */
+    val addWorkRows = mutableStateListOf<String>("")
+
     // ---------- 活动页弹层（Activity / Share） ----------
 
     /** 活动弹层：无 / 添加活动 / 分享活动；core 经 [OverlayBridge] 只读这一份，不再自持状态。 */
@@ -168,6 +174,9 @@ internal class UiBridge : OverlayBridge {
         addDirty.value = false
         addStartMs.value = 0L
         addEndMs.value = 0L
+        addTaskId.value = null
+        addWorkRows.clear()
+        addWorkRows.add("")
         actSheet.value = ActSheet.NONE
         setSheet.value = SetSheet.None
         actMenuOpen.value = false
