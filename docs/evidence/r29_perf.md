@@ -64,10 +64,23 @@
 - 字体：`res/font/` 4 个字重 Noto Sans SC TTF 合计 **41 MB**（regular/medium/bold/black 各约 10.6 MB），是包体最大头。任务标题、活动内容、引言均为用户输入/动态中文，不可做按字形子集化（会缺字方块）；可变字体替换作为后续候选，需重验排版与 Compose API 24/25 字重兼容（见 `r29_hygiene.md` §3）。
 - 图标：各密度 mipmap 合计约 288 KB；drawable 约 292 KB。
 
-### Release 包（R8 混淆后）
+### Release 包（R8 混淆后，测试 keystore 验证）
 
-> 待 `release.yml` 在 CI 实跑后回填：APK 大小、md5/sha256、签名证书指纹、R8 后包体相对 debug 的变化。
-> 若仓库未配置生产 release Secrets，本轮以 runner 临时测试 keystore 验证 R8 编译与签名链路（产物禁止发布）；生产签名包未实测。
+验证 run：[50249808450](https://github.com/bear20252026/focus-app/actions/runs/50249808450)（分支 `r29/release-hygiene`，commit `20066b4`，push 事件）。`minifyReleaseWithR8` 与 `assembleRelease` 均成功，`BUILD SUCCESSFUL in 2m 56s`；`apksigner verify` 通过。
+
+| 项 | 值 | 说明 |
+|---|---|---|
+| APK | `app-release.apk` | R8 代码混淆开启；`shrinkResources` 关闭 |
+| 大小 | 27,633,259 字节（约 26.35 MiB） | 日志 `stat -c %s` 实测 |
+| md5 | `c00e72dedfc2e310777369201bd9adf7` | 实测 |
+| sha256 | `90c9b1bc5e042547ad9956f672daf41d5a45b6bce80d0cde94f3f2fd49814ffe` | 实测 |
+| 签名证书 SHA-256 | `a05906e501845f24f921484c72b832f076da89f80a72f388e2029ac8d5405ce4` | **runner 临时生成的测试 keystore**（CN=Focus Test），非生产证书，产物禁止发布 |
+
+- 包体对比：debug 39,930,213 字节 → release 27,633,259 字节，减少约 12.3 MB（约 30.8%）；本轮资源裁剪未开启，降幅主要来自 R8 代码混淆与移除 debug-only Compose 工具代码。
+- 边界与未测项：
+  - 仓库未配置生产 release Secrets（`gh secret list` 为空），**生产签名 release 包未实测**；上表证书为测试 keystore。
+  - release 包仅在 CI 完成编译、R8 与签名校验，**未在模拟器做冷启冒烟**（无 release 包冷启耗时数据）；后续可在模拟器对 release 包补一次 `am start -W` 对照。
+  - 缺 Secrets 的失败分支已由首次验证 run [50249658324](https://github.com/bear20252026/focus-app/actions/runs/50249658324) 覆盖：明确报错「缺少 release Secrets」并退出 1，日志未泄露任何密钥。
 
 ## 5. 后续低成本测量项（不本轮实施）
 

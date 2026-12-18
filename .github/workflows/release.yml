@@ -20,12 +20,7 @@ on:
       use_test_keystore:
         description: "使用 runner 临时生成的测试 keystore（无生产 Secrets 时验证 R8/签名链路，产物禁止发布）"
         type: boolean
-        # 临时验证默认值：R8 链路在特性分支跑通后改回 false。
-        default: true
-  # 临时验证触发：workflow_dispatch 工作流需先合入默认分支才会注册；
-  # 特性分支上先用 push 触发跑通 release/R8 链路，验证后移除本 push 块。
-  push:
-    branches: [ r29/release-hygiene ]
+        default: false
 
 jobs:
   release:
@@ -63,10 +58,9 @@ jobs:
           ENV_FILE="$SIGN_DIR/signing.env"
           umask 077
 
-          # 临时验证：push 事件（特性分支链路验证）默认走测试 keystore；
-          # 验证回退后本条件只保留 "$USE_TEST_KEYSTORE" = "true" 分支。
-          if [ "$USE_TEST_KEYSTORE" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+          if [ "$USE_TEST_KEYSTORE" = "true" ]; then
             echo "::warning::使用 runner 临时生成的测试 keystore，产物仅用于验证 R8/签名链路，禁止对外发布。"
+            MODE="test-keystore"
             keytool -genkeypair -v \
               -keystore "$SIGN_DIR/release-test.jks" \
               -storepass testonly2026 -keypass testonly2026 \
@@ -78,7 +72,6 @@ jobs:
           export RELEASE_KEY_ALIAS="release-test"
           export RELEASE_KEY_PASSWORD="testonly2026"
           EOF
-            echo "signing_mode=test-keystore" >> "$GITHUB_OUTPUT"
           else
             missing=""
             [ -z "$KEYSTORE_BASE64" ] && missing="$missing RELEASE_KEYSTORE_BASE64"
@@ -89,6 +82,7 @@ jobs:
               echo "::error::缺少 release Secrets:$missing。请在仓库 Settings → Secrets and variables → Actions 配置后重试；或勾选 use_test_keystore 仅做链路验证。"
               exit 1
             fi
+            MODE="production-secrets"
             echo "$KEYSTORE_BASE64" | base64 -d > "$SIGN_DIR/release.jks"
             cat > "$ENV_FILE" <<EOF
           export RELEASE_KEYSTORE_FILE="$SIGN_DIR/release.jks"
@@ -96,12 +90,12 @@ jobs:
           export RELEASE_KEY_ALIAS="$KEY_ALIAS"
           export RELEASE_KEY_PASSWORD="$KEY_PASSWORD"
           EOF
-            echo "signing_mode=production-secrets" >> "$GITHUB_OUTPUT"
           fi
 
           chmod 600 "$ENV_FILE"
           echo "signing_dir=$SIGN_DIR" >> "$GITHUB_OUTPUT"
-          echo "Signing mode: ${{ steps.signing.outputs.signing_mode }}"
+          echo "signing_mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Signing mode: $MODE"
 
       - name: Assemble release APK (R8 minify)
         run: |
