@@ -148,8 +148,8 @@ class AppState(
     val weekStart: Int get() = vm.settings.weekStart
     fun setWeekStart(i: Int) = vm.settings.setWeekStart(i)
 
-    val reminders: Boolean get() = vm.settings.reminders
-    fun setReminders(b: Boolean) = vm.settings.setReminders(b)
+    val notifications: Boolean get() = vm.settings.notifications
+    fun setNotifications(b: Boolean) = vm.settings.setNotifications(b)
 
     val appIcon: Int get() = vm.settings.appIcon
     fun setAppIcon(i: Int) = vm.settings.setAppIcon(i)

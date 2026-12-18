@@ -163,6 +163,9 @@ class TimerService : Service() {
     }
 
     private fun postFinishNotification(st: AppState) {
+        // R29 P1-03：通知开关由设置仓真实持久化；关闭时不再发相位完成提醒弹窗。
+        // 常驻状态通知属前台服务前台化必需，仍按 FGS 要求保留（见 docs/evidence/r29_entry_fixes.md）。
+        if (!st.notifications) return
         notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(st)))
     }
 

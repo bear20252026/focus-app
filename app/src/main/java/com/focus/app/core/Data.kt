@@ -136,7 +136,7 @@ data class Persisted(
     val appIcon: Int = 0,
     val goal: Int = Repo.GOAL_DEFAULT,
     val weekStart: Int = 0,
-    val reminders: Boolean = false,
+    val notifications: Boolean = true,
     val shortBreakMin: Int = 5,
     val longBreakMin: Int = 20,
     val timer: TimerSnapshot? = null,
