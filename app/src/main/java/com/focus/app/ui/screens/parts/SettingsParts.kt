@@ -38,7 +38,9 @@ import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetHead
 import com.focus.app.ui.common.SheetShadow
+import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.common.weekdayResList
 
 /**
  * 设置偏好弹层（时段目标 / 主题）及其行内子件（从 [SettingsScreen.kt] 机械拆分，行为等价）。
@@ -118,10 +120,7 @@ internal fun SessionSheet(st: AppState, onClose: () -> Unit) {
 private fun WeekStartRow(st: AppState) {
     val palette = LocalPalette.current
     val dayHaptics = rememberHaptics()
-    val days = listOf(
-        R.string.dash_week_sun, R.string.dash_week_mon, R.string.dash_week_tue, R.string.dash_week_wed,
-        R.string.dash_week_thu, R.string.dash_week_fri, R.string.dash_week_sat,
-    )
+    val days = weekdayResList(WeekdayFamily.Dash)
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Text(stringResource(R.string.set_week_start), fontSize = 17.sp, color = Tok.ink)
         Row(

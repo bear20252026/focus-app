@@ -16,9 +16,6 @@ import com.focus.app.ui.screens.TaskDraft
  */
 internal enum class SetSheet { None, Session, Theme, About }
 
-/** 活动页可编排卡片键（顺序即默认展示顺序；与 ActivityScreen 卡片一一对应）。 */
-internal val ACT_CARD_KEYS: Array<String> = arrayOf("goal", "summary", "recent", "task", "timeline")
-
 /**
  * 外壳临时 UI 态桥接（只允许落在 `ui/shell/` 内）。
  *
@@ -163,6 +160,7 @@ internal class UiBridge : OverlayBridge {
      */
     fun reset() {
         dashEditing.value = false
+        actSelectedMs.value = null
         showSort.value = false
         showDeleteConfirm.value = false
         actionFor.value = null

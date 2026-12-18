@@ -3,7 +3,9 @@ package com.focus.app.core
 import android.content.Context
 import android.content.res.Configuration
 import com.focus.app.R
+import java.io.File
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -22,8 +24,18 @@ object LocaleHelper {
         Lang.EN -> Locale("en")
     }
 
-    /** 读取已保存语言；未保存时跟随系统（默认 SYSTEM，不再强改中文，避免每次冷启动替换 baseContext）。 */
+    /**
+     * 读取已保存语言（B-12 单一来源）：以 Store 文件快照 `filesDir/focus/lang` 为准，
+     * 旧 SharedPreferences 仅作 v1/v2 迁移回退；未保存时跟随系统（默认 SYSTEM）。
+     * attachBaseContext 早于 AppState 构造，直接读文件盘面，与仓库落库口径一致。
+     */
     fun readSavedLang(ctx: Context): Lang {
+        val fileValue = runCatching {
+            File(ctx.filesDir, "focus/lang").takeIf { it.exists() }?.readText()?.trim()
+        }.getOrNull()
+        if (!fileValue.isNullOrBlank()) {
+            return runCatching { Lang.valueOf(fileValue) }.getOrDefault(Lang.SYSTEM)
+        }
         val v = runCatching {
             ctx.getSharedPreferences("focus", Context.MODE_PRIVATE).getString("lang", null)
         }.getOrNull() ?: return Lang.SYSTEM
@@ -110,11 +122,11 @@ object LocaleHelper {
         Lang.SYSTEM -> systemLanguage.startsWith("zh")
     }
 
-    /** 排序用 ISO 日期 yyyy-MM-dd（Locale.US，保证字典序可比）。 */
-    fun isoDate(ms: Long): String {
-        val cal = calendarOf(ms, java.time.ZoneId.systemDefault())
-        return isoDate(cal)
-    }
+    /** 排序用 ISO 日期 yyyy-MM-dd（Locale.US，保证字典序可比）；按时区显式折算（B-13）。 */
+    fun isoDate(ms: Long, zone: ZoneId): String = isoDate(calendarOf(ms, zone))
+
+    /** 兼容旧入口：未传入时区时回退系统默认时区；新调用点应传 `clock.zone()`。 */
+    fun isoDate(ms: Long): String = isoDate(ms, ZoneId.systemDefault())
 
     fun isoDate(date: Date): String = isoDate(date.time)
 }

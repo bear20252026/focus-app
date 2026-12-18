@@ -53,8 +53,6 @@ internal val ScrimDark = Color(0xFF000000)
 internal val BubbleScrim = Color(0x29121418)
 /** Sheet 底板投影色（深墨底，alpha 在使用处叠加）。 */
 internal val SheetShadow = Color(0xFF0A0E16)
-/** 未选中导航 / 次级灰。 */
-internal val NavInactive = Color(0xFF6B7280)
 
 /** 入场动画：快照首帧即终值，避免捕获入场第一帧导致整屏发灰。
  *  `from` 形参保留以兼容既有调用签名；真实设备的入场重播在首帧后另行接入。 */
@@ -130,28 +128,6 @@ internal fun CircleBtn(
         mod.size(size).scale(scale)
             .shadow(2.dp, CircleShape, ambientColor = hair(0.08f), spotColor = hair(0.08f))
             .clip(CircleShape).background(Tok.card).border(1.dp, Tok.hair, CircleShape)
-            .semantics { if (desc != null) contentDescription = desc }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-/** 白色圆角方钮（sqbtn）：46×46、圆角 16；R27 同样改为白底 + 1dp 细描边 + 轻投影；`desc` 为无障碍标签。 */
-@Composable
-internal fun SquareBtn(
-    onClick: () -> Unit,
-    mod: Modifier = Modifier,
-    size: Dp = Tok.btnSize,
-    desc: String? = null,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = pressScale(interaction, Motion.pressScale)
-    val shape = RoundedCornerShape(Tok.sqBtnRadius)
-    Box(
-        mod.size(size).scale(scale)
-            .shadow(2.dp, shape, ambientColor = hair(0.08f), spotColor = hair(0.08f))
-            .clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
