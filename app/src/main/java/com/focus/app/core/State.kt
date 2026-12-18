@@ -3,9 +3,6 @@ package com.focus.app.core
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -18,24 +15,6 @@ data class DayInfo(
     val dayOfMonth: Int,
     val weekdayIndex: Int,
 )
-
-/**
- * 组合门面：把计时控制器 / 任务仓库 / 活动仓库 / 设置仓库组装到一起。
- * 屏幕内只面向 [AppState] 门面，不直接持有本类。
- */
-class AppViewModel(
-    store: Store,
-    codec: JsonCodec,
-    clock: Clock,
-    initial: Persisted? = null,
-) {
-    val settings = SettingsRepository(store, codec, initial)
-    val tasks = TaskRepository(store, codec, clock, initial)
-    val activities = ActivityRepository(store, codec, clock, initial)
-    val timer = TimerController(
-        clock, settings, activities, tasks, store, codec, initial?.timer,
-    )
-}
 
 /**
  * 外壳桥接浮层钩子（core 定义接口，shell 侧实现并注入）。
@@ -62,10 +41,12 @@ interface OverlayBridge {
 }
 
 /**
- * 全局唯一状态容器；屏幕内不得再建业务状态。
+ * 全局唯一状态容器（组合门面）。
  *
- * 门面保留原有方法签名，内部实现已拆到 [AppViewModel] 持有的四个仓库 / 控制器；
- * 屏幕侧调用方式不变。
+ * R29 起按职责拆分到内部领域 facade：[Navigator]（导航）、[OverlayFacade]（浮层）、
+ * [SessionUiState]（会话临时态）、[SettingsFacade]（设置域）、[TaskSession]（任务会话）、
+ * [ActivitySession]（活动会话）、[TimerSession]（计时会话）。本类只做组装与委托转发，
+ * 对外方法 / 属性签名、行为与派生值语义保持不变，屏幕侧调用方式零改动。
  *
  * @param store 持久化层；生产用 [FileStore]，测试可传 [MemoryStore]
  * @param clock 唯一时间源；生产默认 [SystemClock]，测试注入 [FixedClock]
@@ -92,6 +73,13 @@ class AppState(
     }
 
     private val vm = AppViewModel(store, codec, clock, initial)
+    private val settingsFacade = SettingsFacade(vm.settings)
+    private val taskSession = TaskSession(vm.tasks)
+    private val activitySession = ActivitySession(vm.activities)
+    private val timerSession = TimerSession(vm.timer)
+    private val navigator = Navigator(store)
+    private val overlay = OverlayFacade()
+    private val session = SessionUiState()
 
     /**
      * R27：本次进程的仪表板引言。进程内唯一一次推进（[QuoteRotation.current] 带进程级缓存）：
@@ -124,150 +112,139 @@ class AppState(
     /** 本月第一天 ISO。 */
     val monthStart: String get() = today.substring(0, 7) + "-01"
 
-    // ---------- 设置转发 ----------
-    val shortBreakMin: Int get() = vm.settings.shortBreakMin
-    fun setShortBreakMin(min: Int) = vm.settings.setShortBreakMin(min)
+    // ---------- 设置域转发 ----------
+    val shortBreakMin: Int get() = settingsFacade.shortBreakMin
+    fun setShortBreakMin(min: Int) = settingsFacade.setShortBreakMin(min)
 
-    val longBreakMin: Int get() = vm.settings.longBreakMin
-    fun setLongBreakMin(min: Int) = vm.settings.setLongBreakMin(min)
+    val longBreakMin: Int get() = settingsFacade.longBreakMin
+    fun setLongBreakMin(min: Int) = settingsFacade.setLongBreakMin(min)
 
-    val themeIndex: Int get() = vm.settings.themeIndex
-    val palette: Palette get() = vm.settings.palette
-    fun setTheme(i: Int) = vm.settings.setTheme(i)
-    val themeMode: ThemeMode get() = vm.settings.themeMode
-    fun setThemeMode(m: ThemeMode) = vm.settings.setThemeMode(m)
-    val preventSleep: Boolean get() = vm.settings.preventSleep
-    fun setPreventSleep(b: Boolean) = vm.settings.setPreventSleep(b)
+    val themeIndex: Int get() = settingsFacade.themeIndex
+    val palette: Palette get() = settingsFacade.palette
+    fun setTheme(i: Int) = settingsFacade.setTheme(i)
+    val themeMode: ThemeMode get() = settingsFacade.themeMode
+    fun setThemeMode(m: ThemeMode) = settingsFacade.setThemeMode(m)
+    val preventSleep: Boolean get() = settingsFacade.preventSleep
+    fun setPreventSleep(b: Boolean) = settingsFacade.setPreventSleep(b)
 
-    val lang: Lang get() = vm.settings.lang
-    fun setLang(l: Lang) = vm.settings.setLang(l)
+    val lang: Lang get() = settingsFacade.lang
+    fun setLang(l: Lang) = settingsFacade.setLang(l)
 
-    val goal: Int get() = vm.settings.goal
-    fun setGoal(n: Int) = vm.settings.setGoal(n)
+    val goal: Int get() = settingsFacade.goal
+    fun setGoal(n: Int) = settingsFacade.setGoal(n)
 
-    val weekStart: Int get() = vm.settings.weekStart
-    fun setWeekStart(i: Int) = vm.settings.setWeekStart(i)
+    val weekStart: Int get() = settingsFacade.weekStart
+    fun setWeekStart(i: Int) = settingsFacade.setWeekStart(i)
 
-    val reminders: Boolean get() = vm.settings.reminders
-    fun setReminders(b: Boolean) = vm.settings.setReminders(b)
+    val reminders: Boolean get() = settingsFacade.reminders
+    fun setReminders(b: Boolean) = settingsFacade.setReminders(b)
 
-    val appIcon: Int get() = vm.settings.appIcon
-    fun setAppIcon(i: Int) = vm.settings.setAppIcon(i)
+    val appIcon: Int get() = settingsFacade.appIcon
+    fun setAppIcon(i: Int) = settingsFacade.setAppIcon(i)
 
     // ---------- Dashboard 编辑态转发（C4） ----------
-    val dashOrder: List<String> get() = vm.settings.dashOrder
-    val dashHidden: Set<String> get() = vm.settings.dashHidden
-    fun setDashOrder(order: List<String>) = vm.settings.setDashOrder(order)
-    fun setDashHidden(hidden: Set<String>) = vm.settings.setDashHidden(hidden)
-    fun toggleDashHidden(key: String) = vm.settings.toggleDashHidden(key)
+    val dashOrder: List<String> get() = settingsFacade.dashOrder
+    val dashHidden: Set<String> get() = settingsFacade.dashHidden
+    fun setDashOrder(order: List<String>) = settingsFacade.setDashOrder(order)
+    fun setDashHidden(hidden: Set<String>) = settingsFacade.setDashHidden(hidden)
+    fun toggleDashHidden(key: String) = settingsFacade.toggleDashHidden(key)
 
     // ---------- R27 活动页卡片编排 / 新增 / 比较指标（持久化） ----------
-    val actOrder: List<String> get() = vm.settings.actOrder
-    fun setActOrder(order: List<String>) = vm.settings.setActOrder(order)
-    fun addActCard(key: String) {
-        if (key in ACT_ALL_CARD_KEYS && key !in actOrder) setActOrder(actOrder + key)
-    }
-    fun removeActCard(key: String) = setActOrder(actOrder.filter { it != key })
-    fun moveActCard(key: String, dir: Int) {
-        val idx = actOrder.indexOf(key)
-        if (idx < 0) return
-        val j = (idx + dir).coerceIn(0, actOrder.lastIndex)
-        if (j == idx) return
-        val list = actOrder.toMutableList()
-        val item = list.removeAt(idx)
-        list.add(j, item)
-        setActOrder(list)
-    }
-    val actCompareWeek: Boolean get() = vm.settings.actCompareWeek
-    fun setActCompareWeek(v: Boolean) = vm.settings.setActCompareWeek(v)
-    val actCompareSlots: Boolean get() = vm.settings.actCompareSlots
-    fun setActCompareSlots(v: Boolean) = vm.settings.setActCompareSlots(v)
-    val actCompareFocusTime: Boolean get() = vm.settings.actCompareFocusTime
-    fun setActCompareFocusTime(v: Boolean) = vm.settings.setActCompareFocusTime(v)
+    val actOrder: List<String> get() = settingsFacade.actOrder
+    fun setActOrder(order: List<String>) = settingsFacade.setActOrder(order)
+    fun addActCard(key: String) = settingsFacade.addActCard(key)
+    fun removeActCard(key: String) = settingsFacade.removeActCard(key)
+    fun moveActCard(key: String, dir: Int) = settingsFacade.moveActCard(key, dir)
+    val actCompareWeek: Boolean get() = settingsFacade.actCompareWeek
+    fun setActCompareWeek(v: Boolean) = settingsFacade.setActCompareWeek(v)
+    val actCompareSlots: Boolean get() = settingsFacade.actCompareSlots
+    fun setActCompareSlots(v: Boolean) = settingsFacade.setActCompareSlots(v)
+    val actCompareFocusTime: Boolean get() = settingsFacade.actCompareFocusTime
+    fun setActCompareFocusTime(v: Boolean) = settingsFacade.setActCompareFocusTime(v)
 
     // ---------- 任务列表 / 回收站转发 ----------
     // R23 #10：别名在构造时绑定仓库侧的只读包装对象（[ReadOnlyList]），读元素经包装转发到源
     // SnapshotStateList——仓库写入后外部经此句柄仍读到最新元素；包装不实现 MutableList，
     // 外部强转或变改均被拒。
-    val tasks = vm.tasks.tasks
-    val records = vm.activities.records
-    val deleted = vm.tasks.deleted
+    val tasks = taskSession.tasks
+    val records = activitySession.records
+    val deleted = taskSession.deleted
 
-    fun addTask(t: Task) = vm.tasks.addTask(t)
+    fun addTask(t: Task) = taskSession.addTask(t)
     fun create(title: String, note: String = "", dueMs: Long? = null, slot: String? = null, estMin: Int = 25): Task =
-        vm.tasks.create(title, note, dueMs, slot, estMin)
-    fun toggleTaskDone(id: String) = vm.tasks.toggleTaskDone(id)
-    fun toggleDone(id: String) = vm.tasks.toggleDone(id)
-    fun complete(id: String) = vm.tasks.complete(id)
-    fun uncomplete(id: String) = vm.tasks.uncomplete(id)
-    fun softDeleteTask(id: String) = vm.tasks.softDeleteTask(id)
-    fun softDelete(id: String) = vm.tasks.softDelete(id)
-    fun restoreTask(id: String) = vm.tasks.restoreTask(id)
-    fun restore(id: String) = vm.tasks.restore(id)
-    fun purgeTask(id: String) = vm.tasks.purgeTask(id)
-    fun purge(id: String) = vm.tasks.purge(id)
-    fun clearDeleted() = vm.tasks.clearDeleted()
-    fun updateTask(id: String, patch: Task) = vm.tasks.updateTask(id, patch)
-    fun updateTitle(id: String, title: String) = vm.tasks.updateTitle(id, title)
-    fun move(id: String, targetIndex: Int) = vm.tasks.move(id, targetIndex)
-    fun taskById(id: String): Task? = vm.tasks.taskById(id)
-    fun count(kind: TaskKind): Int = vm.tasks.count(kind)
-    fun filter(kind: TaskKind): List<Task> = vm.tasks.filter(kind)
+        taskSession.create(title, note, dueMs, slot, estMin)
+    fun toggleTaskDone(id: String) = taskSession.toggleTaskDone(id)
+    fun toggleDone(id: String) = taskSession.toggleDone(id)
+    fun complete(id: String) = taskSession.complete(id)
+    fun uncomplete(id: String) = taskSession.uncomplete(id)
+    fun softDeleteTask(id: String) = taskSession.softDeleteTask(id)
+    fun softDelete(id: String) = taskSession.softDelete(id)
+    fun restoreTask(id: String) = taskSession.restoreTask(id)
+    fun restore(id: String) = taskSession.restore(id)
+    fun purgeTask(id: String) = taskSession.purgeTask(id)
+    fun purge(id: String) = taskSession.purge(id)
+    fun clearDeleted() = taskSession.clearDeleted()
+    fun updateTask(id: String, patch: Task) = taskSession.updateTask(id, patch)
+    fun updateTitle(id: String, title: String) = taskSession.updateTitle(id, title)
+    fun move(id: String, targetIndex: Int) = taskSession.move(id, targetIndex)
+    fun taskById(id: String): Task? = taskSession.taskById(id)
+    fun count(kind: TaskKind): Int = taskSession.count(kind)
+    fun filter(kind: TaskKind): List<Task> = taskSession.filter(kind)
     /** #9：按类型过滤 + 排序整链下沉仓库，UI 只读结果。 */
-    fun sortedFor(kind: TaskKind): List<Task> = vm.tasks.sortedFor(kind, sortFor(kind))
+    fun sortedFor(kind: TaskKind): List<Task> = taskSession.sortedFor(kind, session.sortFor(kind))
 
     // ---------- 活动记录 / 统计转发 ----------
-    fun addRecord(r: Record) = vm.activities.addRecord(r)
+    fun addRecord(r: Record) = activitySession.addRecord(r)
     /** #9：月度时段数/活跃天数归并下沉仓库。 */
-    fun monthExtras(year: Int): List<MonthExtra> = vm.activities.monthExtras(year)
-    fun addReadingActivity(label: String, minutes: Int) = vm.activities.addReadingActivity(label, minutes)
+    fun monthExtras(year: Int): List<MonthExtra> = activitySession.monthExtras(year)
+    fun addReadingActivity(label: String, minutes: Int) = activitySession.addReadingActivity(label, minutes)
     fun addManualRecord(kind: String, startMs: Long, endMs: Long, taskId: String? = null) =
-        vm.activities.addManualRecord(kind, startMs, endMs, taskId)
+        activitySession.addManualRecord(kind, startMs, endMs, taskId)
 
-    val stats: Stats get() = vm.activities.stats
-    fun segmentsToday(): Int = vm.activities.segmentsToday()
-    fun minutes(range: DateRange): Int = vm.activities.minutes(range)
-    fun weekBars(): List<Int> = vm.activities.weekBars()
-    val week: List<Int> get() = vm.activities.week
+    val stats: Stats get() = activitySession.stats
+    fun segmentsToday(): Int = activitySession.segmentsToday()
+    fun minutes(range: DateRange): Int = activitySession.minutes(range)
+    fun weekBars(): List<Int> = activitySession.weekBars()
+    val week: List<Int> get() = activitySession.week
     /** 按周起始日对齐的本周 7 根柱转发（周起始偏好取自设置仓库）。 */
-    fun alignedWeekBars(): List<DayBucket> = vm.activities.alignedWeekBars()
-    fun timelineToday(): List<TimelineSegment> = vm.activities.timelineToday()
-    fun yearMonths(year: Int): List<Int> = vm.activities.yearMonths(year)
-    fun rangeSummary(range: DateRange): Summary = vm.activities.rangeSummary(range)
-    fun summaryOf(day: DayInfo): Summary = vm.activities.summaryOf(day)
-    fun rangeStats(range: DateRange): Stats = vm.activities.rangeStats(range)
-    fun dailyBuckets(range: DateRange): List<DayBucket> = vm.activities.dailyBuckets(range)
-    fun alignedWeekMinuteBars(): List<DayBucket> = vm.activities.alignedWeekMinuteBars()
-    fun dailyMinuteBuckets(range: DateRange): List<DayBucket> = vm.activities.dailyMinuteBuckets(range)
-    fun alignedWeekStats(): Stats = vm.activities.alignedWeekStats()
-    fun rangeStartIso(range: DateRange): String = vm.activities.rangeStartIso(range)
+    fun alignedWeekBars(): List<DayBucket> = activitySession.alignedWeekBars()
+    fun timelineToday(): List<TimelineSegment> = activitySession.timelineToday()
+    fun yearMonths(year: Int): List<Int> = activitySession.yearMonths(year)
+    fun rangeSummary(range: DateRange): Summary = activitySession.rangeSummary(range)
+    fun summaryOf(day: DayInfo): Summary = activitySession.summaryOf(day)
+    fun rangeStats(range: DateRange): Stats = activitySession.rangeStats(range)
+    fun dailyBuckets(range: DateRange): List<DayBucket> = activitySession.dailyBuckets(range)
+    fun alignedWeekMinuteBars(): List<DayBucket> = activitySession.alignedWeekMinuteBars()
+    fun dailyMinuteBuckets(range: DateRange): List<DayBucket> = activitySession.dailyMinuteBuckets(range)
+    fun alignedWeekStats(): Stats = activitySession.alignedWeekStats()
+    fun rangeStartIso(range: DateRange): String = activitySession.rangeStartIso(range)
 
     // ---------- 计时转发 ----------
-    val timerPhase: Int get() = vm.timer.timerPhase
-    val timerTotalSec: Int get() = vm.timer.timerTotalSec
-    val timerTick: Long get() = vm.timer.timerTick
-    val timerLeftSec: Int get() = vm.timer.timerLeftSec
-    val timerRunning: Boolean get() = vm.timer.timerRunning
-    val timerTaskId: String get() = vm.timer.timerTaskId
-    val timerOpen: Boolean get() = vm.timer.timerOpen
-    val timerMode: String get() = vm.timer.timerMode
-    val timerProgress: Float get() = vm.timer.timerProgress
-    fun phaseKind(index: Int): String = vm.timer.phaseKind(index)
-    fun openTimer() = vm.timer.openTimer()
-    fun closeTimer() = vm.timer.closeTimer()
-    fun finishEarly() = vm.timer.finishEarly()
-    fun toggleTimer() = vm.timer.toggleTimer()
-    fun next() = vm.timer.next()
-    fun prev() = vm.timer.prev()
-    fun setPhase(i: Int) = vm.timer.setPhase(i)
-    fun addMinutes(min: Int) = vm.timer.addMinutes(min)
-    fun setCustomDuration(min: Int) = vm.timer.setCustomDuration(min)
-    fun setTimerTaskId(id: String) = vm.timer.setTimerTaskId(id)
-    fun toggleMode() = vm.timer.toggleMode()
-    internal fun tick() = vm.timer.tick()
+    val timerPhase: Int get() = timerSession.timerPhase
+    val timerTotalSec: Int get() = timerSession.timerTotalSec
+    val timerTick: Long get() = timerSession.timerTick
+    val timerLeftSec: Int get() = timerSession.timerLeftSec
+    val timerRunning: Boolean get() = timerSession.timerRunning
+    val timerTaskId: String get() = timerSession.timerTaskId
+    val timerOpen: Boolean get() = timerSession.timerOpen
+    val timerMode: String get() = timerSession.timerMode
+    val timerProgress: Float get() = timerSession.timerProgress
+    fun phaseKind(index: Int): String = timerSession.phaseKind(index)
+    fun openTimer() = timerSession.openTimer()
+    fun closeTimer() = timerSession.closeTimer()
+    fun finishEarly() = timerSession.finishEarly()
+    fun toggleTimer() = timerSession.toggleTimer()
+    fun next() = timerSession.next()
+    fun prev() = timerSession.prev()
+    fun setPhase(i: Int) = timerSession.setPhase(i)
+    fun addMinutes(min: Int) = timerSession.addMinutes(min)
+    fun setCustomDuration(min: Int) = timerSession.setCustomDuration(min)
+    fun setTimerTaskId(id: String) = timerSession.setTimerTaskId(id)
+    fun toggleMode() = timerSession.toggleMode()
+    internal fun tick() = timerSession.tick()
 
     /** 对外脉冲：前台服务在后台也按时间戳模型推进相位（不做自减）。 */
-    fun pulse() = vm.timer.tick()
+    fun pulse() = timerSession.pulse()
 
     /** 唯一计时驱动；由 MainActivity 挂载一次，屏幕不得另建循环。 */
     @Composable
@@ -276,97 +253,52 @@ class AppState(
     }
 
     // ---------- 导航 ----------
-    private val _route = mutableStateOf<Route>(
-        if (store.getBoolean("onboarded", false)) Route.Dashboard else Route.Onboarding,
-    )
-    /** 仅作转场动画读的“上一屏”提示；不参与回退目标计算，回退目标只能取自 [backStack]。 */
-    private val _prev = mutableStateOf<Route?>(null)
-    /** 真后退栈：push 压入当前页，pop 出栈末位；setTab 清空。 */
-    private val backStack = mutableStateListOf<Route>()
+    val route: Route get() = navigator.route
+    val prevRoute: Route? get() = navigator.prevRoute
+    val backStackList: List<Route> get() = navigator.backStackList
+
+    fun push(r: Route) = navigator.push(r)
+    fun setTab(r: Route) = navigator.setTab(r)
 
     /**
-     * 外壳桥接浮层钩子：shell 侧创建 `UiBridge` 后注册到这里；core 不持有其具体类型。
-     * 未注册（纯业务 / 测试场景）时按无浮层处理，判定不被空指针打断。
-     */
-    var overlayBridge: OverlayBridge? = null
-
-    val route: Route get() = _route.value
-    val prevRoute: Route? get() = _prev.value
-    val backStackList: List<Route> get() = backStack.toList()
-
-    fun push(r: Route) { backStack.add(_route.value); _prev.value = _route.value; _route.value = r }
-    fun setTab(r: Route) { backStack.clear(); _prev.value = null; _route.value = r }
-
-    /**
-     * 返回键是否需要被应用收掉：真栈非空（子页逐层回退），或计时面板 / 活动弹层打开，
-     * 或外壳桥接浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿）打开。
-     * false 时 BackHandler 不拦截，直接放行系统退出；判定只此一处，UI 层不得另写一份枚举。
+     * 返回键是否需要被应用收掉：真栈非空（子页逐层回退），或计时面板 / 活动弹层 /
+     * 外壳桥接浮层打开。false 时 BackHandler 不拦截，直接放行系统退出；判定只此一处，
+     * UI 层不得另写一份枚举。
      */
     fun canGoBack(): Boolean =
-        backStack.isNotEmpty() || timerOpen || actSheet != ActSheet.NONE ||
-            overlayBridge?.hasOverlay() == true
+        navigator.canGoBack(overlay.hasOverlay() || timerSession.timerOpen)
 
-    /**
-     * 真栈 pop：回退目标从 [backStack] 末位取出；[canGoBack] 为 false 时 BackHandler 不会触发本方法。
-     * 栈空防御：非 tab 根页按 [fallbackRoute] 收束到归属 tab；tab 页栈空不动，交系统退出。
-     */
-    fun pop() {
-        val target = backStack.removeLastOrNull()
-        if (target != null) {
-            _prev.value = _route.value
-            _route.value = target
-        } else {
-            val fallback = fallbackRoute(_route.value)
-            if (fallback != null) {
-                _prev.value = _route.value
-                _route.value = fallback
-            } else {
-                _prev.value = null
-            }
-        }
-    }
+    fun pop() = navigator.pop()
 
-    // ---------- 其它屏幕态 ----------
-    private val _sort = mutableStateMapOf<TaskKind, SortMode>()
-    init {
-        _sort[TaskKind.ALL] = SortMode.MANUAL
-        _sort[TaskKind.TODAY] = SortMode.EARLIEST
-        _sort[TaskKind.DUE] = SortMode.EARLIEST
-    }
+    // ---------- 会话 UI 态 ----------
+    fun sortFor(kind: TaskKind): SortMode = session.sortFor(kind)
+    fun setSort(kind: TaskKind, mode: SortMode) = session.setSort(kind, mode)
 
-    fun sortFor(kind: TaskKind): SortMode = _sort[kind] ?: SortMode.MANUAL
-    fun setSort(kind: TaskKind, mode: SortMode) { _sort[kind] = mode }
-
-    private val _onboardStep = mutableStateOf(0)
-    val onboardStep: Int get() = _onboardStep.value
-    fun setOnboardStep(i: Int) { _onboardStep.value = i }
+    val onboardStep: Int get() = session.onboardStep
+    fun setOnboardStep(i: Int) = session.setOnboardStep(i)
 
     /** 引导完成后置 true 并持久化；再次启动不再进引导页。 */
     fun markOnboarded() { store.putBoolean("onboarded", true) }
 
-    // ---------- 活动页弹层（添加活动 / 分享活动） ----------
-    // 单一来源：bridge 注册后状态落在外壳 [OverlayBridge]（UiBridge）；core 不持重复 MutableState。
-    // bridge 未注册（纯业务 / 测试 / 预览场景）时退回本字段兜底，判定不被空指针打断。
-    private val _actSheetFallback = mutableStateOf(ActSheet.NONE)
-    val actSheet: ActSheet get() = overlayBridge?.actSheet() ?: _actSheetFallback.value
-    fun openActSheet(s: ActSheet) {
-        overlayBridge?.openActSheet(s) ?: run { _actSheetFallback.value = s }
-    }
-    fun closeActSheet() {
-        overlayBridge?.closeActSheet() ?: run { _actSheetFallback.value = ActSheet.NONE }
-    }
+    // ---------- 浮层桥接 ----------
+    /**
+     * 外壳桥接浮层钩子；shell 侧创建 `UiBridge` 后注册到这里。
+     * 主线程一次性注入；未注册（纯业务 / 测试场景）按无浮层处理，判定不被空指针打断。
+     */
+    var overlayBridge: OverlayBridge?
+        get() = overlay.overlayBridge
+        set(value) { overlay.overlayBridge = value }
+
+    val actSheet: ActSheet get() = overlay.actSheet
+    fun openActSheet(s: ActSheet) = overlay.openActSheet(s)
+    fun closeActSheet() = overlay.closeActSheet()
 
     // ---------- 业务态提示 ----------
-    /**
-     * 业务态提示键（稳定 id，不直接存文案；UI 层把键映射到 string 资源，中英成对）。
-     * R17 起通道只承载真实业务态（关联任务缺失 / 分享失败）；「功能未接入」占位入口已全部删除。
-     */
-    private val _hint = mutableStateOf<String?>(null)
-    val hint: String? get() = _hint.value
+    val hint: String? get() = session.hint
 
     /** 触发一条业务态提示；重复点击同一键也会刷新展示。 */
-    fun showHint(feature: String) { _hint.value = feature }
+    fun showHint(feature: String) = session.showHint(feature)
 
     /** 提示行自动消失 / 手动关闭。 */
-    fun clearHint() { _hint.value = null }
+    fun clearHint() = session.clearHint()
 }

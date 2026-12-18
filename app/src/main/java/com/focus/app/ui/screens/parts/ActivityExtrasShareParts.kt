@@ -81,7 +81,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
     val zone = st.clock.zone()
     // R27：分享卡跟着活动页当前选中日期；日期统一完整年月日（不走今天/昨天映射）。
     val selMs = selectedMs ?: st.nowDate.ms
-    val selIso = LocaleHelper.isoDate(selMs)
+    val selIso = LocaleHelper.isoDate(selMs, zone)
     val day = if (selIso == st.nowDate.iso) st.nowDate else dayInfoAt(selMs, zone)
     val summary = st.summaryOf(day)
     val dateText = LocaleHelper.yearMonthDay(ctx, day.ms)

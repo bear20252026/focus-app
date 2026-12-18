@@ -40,7 +40,9 @@ import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.common.weekdayRes
 import java.time.LocalDate
 
 /** R27 活动页新增卡（本周 / 时段）数据模型：全部来自真实 records 聚合，不写死。 */
@@ -71,10 +73,7 @@ internal fun buildActWeekRows(st: AppState, todayIso: String): List<ActWeekRow> 
     }
 }
 
-internal fun actWeekLabelRes(i: Int): Int = when (i) {
-    0 -> R.string.act_week_sun; 1 -> R.string.act_week_mon; 2 -> R.string.act_week_tue; 3 -> R.string.act_week_wed
-    4 -> R.string.act_week_thu; 5 -> R.string.act_week_fri; else -> R.string.act_week_sat
-}
+internal fun actWeekLabelRes(i: Int): Int = weekdayRes(WeekdayFamily.Act, i)
 
 /** 活动页「本周」卡（与添加卡片 Sheet 预览共用同一实现）。 */
 @Composable

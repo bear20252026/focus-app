@@ -72,7 +72,7 @@ internal fun YearOverviewScreen(
     val names = ctx.resources.getStringArray(R.array.act_months)
     var expanded by remember { mutableStateOf(true) }
     val zone = st.clock.zone()
-    val selectedIso = LocaleHelper.isoDate(bridge.actSelectedMs.value ?: st.nowDate.ms)
+    val selectedIso = LocaleHelper.isoDate(bridge.actSelectedMs.value ?: st.nowDate.ms, zone)
 
     val prefix = "%04d-%02d".format(year, st.nowDate.month)
     val monthIsos = remember(st.records, year, st.nowDate.month, selectedIso) {

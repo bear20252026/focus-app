@@ -70,11 +70,6 @@ import com.focus.app.ui.screens.YearOverviewScreen
 import com.focus.app.ui.screens.ActivityAddScreen
 import com.focus.app.ui.screens.ActivityShareSheet
 
-/** 出图专用探针：captureMode 下把内容的真实最大滚动量回传给截图测试，避免靠猜做拼接。 */
-object CaptureProbe {
-    @Volatile var maxScroll: Int = 0
-}
-
 /**
  * 唯一屏幕容器（双层架构）：
  * - [ScreenContentLayer]：内容层，只做路由分发 + 转场，滚动由各屏幕自己持有；
@@ -90,6 +85,8 @@ internal fun AppShell(
     startScroll: Int = 0,
     /** 出图专用：隐藏底部簇与计时面板，便于整页长截图拼接。 */
     captureMode: Boolean = false,
+    /** 出图专用：滚动探针回调（A-16）；默认 no-op，不在主代码保留静态调试探针状态。 */
+    onScrollProbe: (Int) -> Unit = {},
 ) {
     // 每个路由一份滚动状态；路由切换后各自保留，回退时位置不丢。
     val scrollRegistry = remember { mutableMapOf<Route, ScrollState>() }
@@ -171,7 +168,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value, onScrollProbe)
                 }
             }
             if (backdrop != null) {
@@ -212,6 +209,7 @@ private fun ScreenContentLayer(
     startScroll: Int,
     bridge: UiBridge,
     activityHeaderHeight: Dp,
+    onScrollProbe: (Int) -> Unit,
 ) {
     val route = st.route
     val density = LocalDensity.current
@@ -288,7 +286,7 @@ private fun ScreenContentLayer(
                         .statusBarsPadding()
                         .then(
                             if (captureMode) Modifier.onGloballyPositioned {
-                                CaptureProbe.maxScroll = slotScroll.value
+                                onScrollProbe(slotScroll.value)
                             } else Modifier,
                         )
                         .graphicsLayer {

@@ -66,7 +66,9 @@ import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
+import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.common.weekdayRes
 import com.focus.app.ui.shell.UiBridge
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -118,7 +120,7 @@ internal fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
     }
 }
 
-/** 活动卡片键 → 内容卡（与 [UiBridge] 的 ACT_CARD_KEYS 一一对应）。 */
+/** 活动卡片键 → 内容卡（默认键见 core `ACT_DEFAULT_CARD_KEYS`，全量键见 `ACT_ALL_CARD_KEYS`）。 */
 @Composable
 internal fun ActCardByKey(key: String, st: AppState, day: DayInfo = st.nowDate) {
     when (key) {
@@ -324,12 +326,9 @@ private fun rangeTitleRes(range: DateRange): Int = when (range) {
 @Composable
 private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int): String = when (range) {
     DateRange.MONTH -> stringResource(R.string.act_day_fmt, iso.substring(8, 10).toIntOrNull() ?: 1)
-    DateRange.WEEK -> stringResource(ActivityWeekdayRes[isoWeekdayIndex(iso)])
-    else -> stringResource(ActivityWeekdayRes[weekdayAt(base, index)])
+    DateRange.WEEK -> stringResource(weekdayRes(WeekdayFamily.Act, isoWeekdayIndex(iso)))
+    else -> stringResource(weekdayRes(WeekdayFamily.Act, weekdayAt(base, index)))
 }
-
-private val ActivityWeekdayRes = listOf(R.string.act_week_sun, R.string.act_week_mon, R.string.act_week_tue,
-    R.string.act_week_wed, R.string.act_week_thu, R.string.act_week_fri, R.string.act_week_sat)
 
 /** 三段区间控件：选中态真实切换，图表 / 汇总 / 区间文案随 [range] 一起更新。 */
 @Composable

@@ -1,6 +1,5 @@
 package com.focus.app.ui.screens
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -294,7 +293,6 @@ private fun LangRow(st: AppState) {
 @Composable
 private fun LangSegment(st: AppState) {
     val palette = LocalPalette.current
-    val ctx = LocalContext.current
     val segHaptics = rememberHaptics()
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Tok.chipBg).padding(3.dp),
@@ -310,7 +308,8 @@ private fun LangSegment(st: AppState) {
                     .clickable(interactionSource = interaction, indication = null) {
                         segHaptics.tick()
                         st.setLang(option.lang)
-                        (ctx as? Activity)?.recreate()
+                        // 语言随 st.lang 在 Compose 树内即时重包（AppShell localCtx）；
+                        // 不再走失效的 as? Activity recreate 分支（B-12）。
                     }
                     .padding(horizontal = 9.dp, vertical = 9.dp),
             ) {

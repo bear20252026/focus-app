@@ -25,8 +25,11 @@ import java.io.StringWriter
 object LauncherIcon {
     const val COUNT = 3
 
-    /** IO 调度作用域：组件启用/禁用与等待都不占主线程。 */
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * 进程级对象：只使用 applicationContext，不持有 Activity/View，无 Activity 泄漏。
+     * 每次切换起一个一次性 IO 作用域完成落盘 / 回读，不保留常驻 SupervisorJob，
+     * 避免进程内永不取消的生命周期（A-15）。
+     */
 
     /** 一次切换计划中的单步：[index] 为 alias 下标，[enabled] 为目标状态。 */
     data class SwitchStep(val index: Int, val enabled: Boolean)
@@ -160,7 +163,7 @@ object LauncherIcon {
      */
     fun apply(context: Context, index: Int) {
         val appCtx = context.applicationContext ?: context
-        ioScope.launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
                 val target = index.coerceIn(0, COUNT - 1)
                 prefs(appCtx).edit().putInt(KEY_SELECTED, target).apply()

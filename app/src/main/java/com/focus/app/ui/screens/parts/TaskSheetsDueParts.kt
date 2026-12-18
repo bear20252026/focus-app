@@ -30,18 +30,13 @@ import com.focus.app.core.DayInfo
 import com.focus.app.core.Lang
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.WeekdayFamily
+import com.focus.app.ui.common.weekdayRes
 
 /**
  * 到期日月历弹层（从 [TaskSheets.kt] 机械拆分，行为等价）。
  * 日历推算纯函数与月份标题随本文件；月历格子子件在 [TaskSheetsParts.kt] 的 [DayCell]。
  */
-
-/** 星期资源下标：0 = 周日 … 6 = 周六，与 DayInfo.weekdayIndex 对齐（短标签）。 */
-private val WeekdayRes = listOf(
-    R.string.task_week_sun, R.string.task_week_mon, R.string.task_week_tue,
-    R.string.task_week_wed, R.string.task_week_thu, R.string.task_week_fri,
-    R.string.task_week_sat,
-)
 
 /** 每月天数；2 月按闰年规则。 */
 private fun daysInMonth(y: Int, m: Int): Int {
@@ -139,7 +134,7 @@ internal fun DueSheet(
                 repeat(7) { i ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Text(
-                            stringResource(WeekdayRes[i]),
+                            stringResource(weekdayRes(WeekdayFamily.Task, i)),
                             fontSize = 12.sp,
                             color = Tok.faint,
                             maxLines = 1,
