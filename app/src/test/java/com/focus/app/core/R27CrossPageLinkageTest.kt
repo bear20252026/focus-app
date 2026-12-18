@@ -1,6 +1,7 @@
 package com.focus.app.core
 
 import java.time.ZoneId
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -8,7 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class R27CrossPageLinkageTest {
-    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
+
+    private val zone: ZoneId get() = TEST_ZONE
     private fun state(store: MemoryStore) =
         AppState(store, FixedClock(epoch("2026-12-17T10:00:00")))
 

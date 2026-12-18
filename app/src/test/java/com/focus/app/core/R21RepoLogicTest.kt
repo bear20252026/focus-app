@@ -1,5 +1,6 @@
 package com.focus.app.core
 
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,8 +19,12 @@ import java.time.ZoneId
  */
 class R21RepoLogicTest {
 
+    @JvmField
+    @Rule
+    val tz = FixedTimezoneRule()
+
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
-    private val zone: ZoneId get() = ZoneId.systemDefault()
+    private val zone: ZoneId get() = TEST_ZONE
 
     // ---------- 1. 排序下沉仓库 ----------
 
