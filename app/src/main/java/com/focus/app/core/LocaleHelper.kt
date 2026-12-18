@@ -100,6 +100,16 @@ object LocaleHelper {
     fun hourLabel(hour: Int): String =
         "%02d:00".format(hour)
 
+    /**
+     * 中/英判定：SYSTEM 先解析系统实际语言再判中/英（B-22）。
+     * [systemLanguage] 注入系统语言代码（如 `Locale.getDefault().language`），便于纯 JVM 单测。
+     */
+    fun isZh(lang: Lang, systemLanguage: String): Boolean = when (lang) {
+        Lang.ZH -> true
+        Lang.EN -> false
+        Lang.SYSTEM -> systemLanguage.startsWith("zh")
+    }
+
     /** 排序用 ISO 日期 yyyy-MM-dd（Locale.US，保证字典序可比）。 */
     fun isoDate(ms: Long): String {
         val cal = calendarOf(ms, java.time.ZoneId.systemDefault())

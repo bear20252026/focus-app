@@ -92,7 +92,7 @@ class R21LocaleSettingsTest {
         repo.setLang(Lang.EN)
         repo.setGoal(5)
         repo.setWeekStart(3)
-        repo.setReminders(true)
+        repo.setNotifications(true)
         repo.setAppIcon(2)
         repo.setShortBreakMin(8)
         repo.setLongBreakMin(15)
@@ -101,7 +101,7 @@ class R21LocaleSettingsTest {
         assertEquals(Lang.EN, repo.lang)
         assertEquals(5, repo.goal)
         assertEquals(3, repo.weekStart)
-        assertTrue(repo.reminders)
+        assertTrue(repo.notifications)
         assertEquals(2, repo.appIcon)
         assertEquals(8, repo.shortBreakMin)
         assertEquals(15, repo.longBreakMin)
@@ -112,7 +112,7 @@ class R21LocaleSettingsTest {
         assertEquals(Lang.EN, reloaded.lang)
         assertEquals(5, reloaded.goal)
         assertEquals(3, reloaded.weekStart)
-        assertTrue(reloaded.reminders)
+        assertTrue(reloaded.notifications)
         assertEquals(2, reloaded.appIcon)
         assertEquals(8, reloaded.shortBreakMin)
         assertEquals(15, reloaded.longBreakMin)
@@ -139,10 +139,10 @@ class R21LocaleSettingsTest {
     }
 
     @Test
-    fun settings_remindersDefaultFalseAndToggle() {
+    fun settings_notificationsDefaultOnAndToggle() {
         val repo = SettingsRepository(MemoryStore())
-        assertFalse(repo.reminders)
-        repo.setReminders(true)
-        assertTrue(repo.reminders)
+        assertTrue(repo.notifications)
+        repo.setNotifications(false)
+        assertFalse(repo.notifications)
     }
 }
