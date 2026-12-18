@@ -1,45 +1,47 @@
 # R29-A API 兼容修复验收记录（P0-01 / P1-01）
 
 - 分支：`r29/api-compat`（基线 `r29/integrate` `8f2fb6c`，含 R28 审计报告）；未合并到 `r29/integrate` / `main`，未 force push。
-- 最终提交：`ce4302d16c64caf455353f3051614c9829b07df7`
+- 最终提交：`e60a6c4f370eb1b333bda25da6bf6c8fd6ac5cdd`
 - 提交链（`8f2fb6c..HEAD`）：
   - `3c19b98` P0-01/P1-01 主体：脱糖、渠道门禁、旧版分享权限与降级、FileProvider、低版本冒烟
   - `7acaeec` 修正 `rememberLauncherForActivityResult` 导入为 `androidx.activity.compose` 包
   - `ce5d801` 调整局部函数顺序：先声明 `captureAndExport` 再注册权限 launcher
   - `ce4302d` crash-check 清 logcat 缓冲加 `|| true` 兜底（旧版本模拟器清缓冲偶发非零误红）
+  - `b16f1a6` 验收文档记录（CI 全绿、DEX 计数、矩阵取证）
+  - `e60a6c4` 验收文档数字对齐最终绿轮（docs-only，APK 与前一轮逐字节一致）
 
 ## CI 实跑结论（均在 `r29/api-compat` 分支触发）
 
-最终 HEAD `b16f1a6` 两条 workflow 全绿：
+最终 HEAD `e60a6c4` 两条 workflow 全绿：
 
 | Workflow | Run | SHA | 结论 | 说明 |
 |---|---|---|---|---|
-| Build APK (`build.yml`) | [50254186617](https://github.com/bear20252026/focus-app/actions/runs/50254186617) | `b16f1a6` | **SUCCESS** | 单测 63 文件 / **348** 例 / 0 失败 / 0 错误 / 0 跳过；`assembleDebug` 成功；`desugarDebugFileDependencies` + `l8DexDesugarLibDebug` 任务均执行 |
-| crash-check (`crash-check.yml`) | [50254887256](https://github.com/bear20252026/focus-app/actions/runs/50254887256) | `b16f1a6` | **SUCCESS** | 矩阵 API 34 / 30 / 26 / 24 四档全部 `RESULT: PASS` |
+| Build APK (`build.yml`) | [50258026428](https://github.com/bear20252026/focus-app/actions/runs/50258026428) | `e60a6c4` | **SUCCESS** | 单测 63 文件 / **348** 例 / 0 失败 / 0 错误 / 0 跳过；`assembleDebug` 成功；`desugarDebugFileDependencies` + `l8DexDesugarLibDebug` 任务均执行 |
+| crash-check (`crash-check.yml`) | [50258733373](https://github.com/bear20252026/focus-app/actions/runs/50258733373) | `e60a6c4` | **SUCCESS** | 矩阵 API 34 / 30 / 26 / 24 四档全部 `RESULT: PASS` |
 
-前一代码轮 `ce4302d` 同样全绿：Build [50252594722](https://github.com/bear20252026/focus-app/actions/runs/50252594722)、crash-check [50253264546](https://github.com/bear20252026/focus-app/actions/runs/50253264546)；`b16f1a6` 仅补文档，APK 与 `ce4302d` 产物逐字节一致（见下）。
+前一代码轮 `b16f1a6` 同样全绿：Build [50254186617](https://github.com/bear20252026/focus-app/actions/runs/50254186617)、crash-check [50254887256](https://github.com/bear20252026/focus-app/actions/runs/50254887256)；`ce4302d` 轮 Build [50252594722](https://github.com/bear20252026/focus-app/actions/runs/50252594722)、crash-check [50253264546](https://github.com/bear20252026/focus-app/actions/runs/50253264546)；`b16f1a6` / `e60a6c4` 仅补文档，APK 与代码轮产物逐字节一致（见下）。
 
 过程中的失败轮（已修复，留痕）：
 - Build [50248783537](https://github.com/bear20252026/focus-app/actions/runs/50248783537)（`3c19b98`）：`Unresolved reference 'rememberLauncherForActivityResult'` → 导入包修正。
 - Build [50249312342](https://github.com/bear20252026/focus-app/actions/runs/50249312342)（`7acaeec`）：局部函数前向引用 `Unresolved reference 'captureAndExport'` → 调整声明顺序。
 - crash-check [50251936805](https://github.com/bear20252026/focus-app/actions/runs/50251936805)（`ce5d801`）：API 34 / 30 / 24 成功，API 26 因 `adb logcat -c` 清缓冲返回非零误红（安装已 Success，非应用崩溃）→ 加 `|| true` 兜底后复跑全绿。
 
-## crash-check 矩阵取证（run 50254887256，HEAD `b16f1a6`）
+## crash-check 矩阵取证（run 50258733373，HEAD `e60a6c4`）
 
 | API | 进程 PID（冷启后 → 导航/计时后） | crash buffer | FATAL EXCEPTION | CrashLog 落盘 | 判定 |
 |---|---|---|---|---|---|
-| 34 | 3161 → 3161 | 空 | 无 | 无 | PASS |
-| 30 | 3056 → 3056 | 空 | 无 | 无 | PASS |
-| 26 | 4536 → 4536 | 空 | 无 | 无 | PASS |
-| 24 | 4019 → 4019 | 空 | 无 | 无 | PASS |
+| 34 | 2495 → 2495 | 空 | 无 | 无 | PASS |
+| 30 | 3097 → 3097 | 空 | 无 | 无 | PASS |
+| 26 | 4553 → 4553 | 空 | 无 | 无 | PASS |
+| 24 | 4035 → 4035 | 空 | 无 | 无 | PASS |
 
 - 每档流程：安装 → 冷启 `Status: ok` → 跳过引导 → 进入活动页（`活动`/`Activity`）→ 点胶囊播放钮尝试开始计时 → 复核进程存活、crash buffer、错误日志、CrashLog。
 - 导航点按为 best-effort（`tools/ci_ui_nav.py`，uiautomator 找不到节点只告警跳过）；崩溃 / 存活判定仍以 crash buffer、FATAL 日志与 `pidof` 为准。
 - 原有 API 34 / 30 检查口径未变，未回归。
 
-## DEX 脱糖核验（Build 50254186617 产物 `focus-app-debug`，HEAD `b16f1a6`）
+## DEX 脱糖核验（Build 50258026428 产物 `focus-app-debug`，HEAD `e60a6c4`）
 
-- APK：`app-debug.apk`，40,799,327 字节，sha256 `bcdd6eef6d122670fa2c5630895dc91a65563ff84ca21eee7f8fd095876737ab`（与 `ce4302d` 轮产物逐字节一致）。
+- APK：`app-debug.apk`，40,799,327 字节，sha256 `bcdd6eef6d122670fa2c5630895dc91a65563ff84ca21eee7f8fd095876737ab`（与前几轮产物逐字节一致）。
 - 解包 `classes*.dex` 后 `strings` 计数（出现次数，`grep -oE`）：
 
 | 引用 | 次数 |
