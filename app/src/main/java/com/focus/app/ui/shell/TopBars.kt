@@ -109,7 +109,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                         onClick = { bridge.showSort.value = true },
                         mod = Modifier.a11y(R.string.tasks_sort_desc).semantics { testTag = "top_sort" },
                     ) { Ico.Sort() }
-                    else -> Spacer(Modifier.size(Tok.btnSize))
+                    else -> Spacer(Modifier.size(48.dp))
                 }
             }
         }
@@ -127,7 +127,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
             CircleBtn(
                 onClick = { st.pop() },
                 mod = Modifier.a11y(R.string.common_close).semantics { testTag = "top_close" },
-                size = 44.dp,
+                size = 48.dp,
             ) { Ico.X(tint = Tok.ink) }
         }
         // 任务总览：设置钮随 R18 模式提升到浮层（吸顶态由 StickyTopBar 接管，二者按同一阈值互斥）。
@@ -138,7 +138,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc).semantics { testTag = "top_user" },
                 ) { Ico.User(size = 24.dp, tint = Tok.ink) }
-                Spacer(Modifier.size(Tok.btnSize))
+                Spacer(Modifier.size(48.dp))
             }
         }
         // 添加活动：关闭钮 / 标题 / 保存钮提升到浮层（R21-C），采样外壳录制层，不再需要屏内录制层。
@@ -266,7 +266,7 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                     onClick = { st.pop() },
                     mod = Modifier.a11y(R.string.tasks_back_desc).semantics { testTag = "top_back" },
                 ) { Ico.Prev(tint = Tok.ink) }
-                else -> Spacer(Modifier.size(Tok.btnSize))
+                else -> Spacer(Modifier.size(48.dp))
             }
         }
 
@@ -293,7 +293,7 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                             .semantics { testTag = "top_edit" },
                     ) { if (editing) Ico.X(size = 24.dp, tint = Tok.ink) else Ico.Grid(size = 24.dp, tint = Tok.ink) }
                 }
-                Route.Tasks -> Spacer(Modifier.size(Tok.btnSize))
+                Route.Tasks -> Spacer(Modifier.size(48.dp))
                 is Route.TaskList -> {
                     val cfg = stickyBarConfig(route.kind)
                     when {
@@ -305,10 +305,10 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                             onClick = { bridge.showSort.value = true },
                             mod = Modifier.a11y(R.string.tasks_sort_desc).semantics { testTag = "top_sort" },
                         ) { Ico.Sort() }
-                        else -> Spacer(Modifier.size(Tok.btnSize))
+                        else -> Spacer(Modifier.size(48.dp))
                     }
                 }
-                else -> Spacer(Modifier.size(Tok.btnSize))
+                else -> Spacer(Modifier.size(48.dp))
             }
         }
     }

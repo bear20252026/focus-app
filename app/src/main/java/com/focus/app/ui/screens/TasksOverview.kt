@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -99,7 +98,7 @@ internal fun TasksOverviewScreen(
                 letterSpacing = Type.spacing(LsRole.H1),
                 color = Tok.ink,
                 // 标题与卡片纵向间距取整：上 8dp、下 20dp（旧稿 7.6 / 19.9 已归一为整数）。
-                modifier = Modifier.offset(x = (-3).dp).padding(start = 0.dp, top = 8.dp, bottom = 20.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
             )
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp)) {
                 StatCard(

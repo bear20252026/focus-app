@@ -3,6 +3,8 @@ package com.focus.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
@@ -171,12 +173,19 @@ private fun StepperRow(
 @Composable
 private fun StepButton(label: Int, palette: Palette, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val desc = stringResource(label)
     Box(
-        Modifier.size(32.dp).clip(CircleShape).background(Tok.chipBg)
+        Modifier.size(48.dp).clip(CircleShape)
+            .semantics { role = Role.Button; contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         Alignment.Center,
     ) {
-        Text(stringResource(label), fontSize = 16.sp, fontWeight = Tok.w700, color = palette.accent)
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(Tok.chipBg),
+            Alignment.Center,
+        ) {
+            Text(stringResource(label), fontSize = 16.sp, fontWeight = Tok.w700, color = palette.accent)
+        }
     }
 }
 

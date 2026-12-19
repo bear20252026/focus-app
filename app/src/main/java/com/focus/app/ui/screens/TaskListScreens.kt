@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,12 +49,16 @@ import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
+import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
 import com.focus.app.core.Route
 import com.focus.app.core.SortMode
+import com.focus.app.core.Task
 import com.focus.app.core.TaskKind
 import com.focus.app.core.TaskPredicates
 import com.focus.app.core.Tok
+import com.focus.app.core.isoToMs
+import com.focus.app.core.shiftDay
 import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.rememberHaptics
@@ -150,10 +155,12 @@ internal fun TaskListScreen(
                 val sorted = st.sortedFor(kind)
                 sorted.forEach { t ->
                     TaskRow(
-                        title = t.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                        task = t,
                         muted = t.title.isEmpty(),
-                        done = t.done,
                         overdue = TaskPredicates.isOverdue(t, today),
+                        st = st,
+                        todayIso = st.today,
+                        tomorrowIso = shiftDay(st.today, 1, st.clock.zone()),
                         onToggleDone = { st.toggleTaskDone(t.id) },
                         onOpen = { st.push(Route.Detail(t.id, false)) },
                         onDelete = {
@@ -364,54 +371,123 @@ private fun SortItem(label: String, checked: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 普通任务行：整行进详情；左侧圆点单独切换完成态；右侧垃圾桶软删（可撤销）。 */
+/** 普通任务行：整行进详情；左侧圆点单独切换完成态；右侧垃圾桶软删（可撤销）。
+ *  行内展示到期日 pill、附注摘要、时段徽标；完成态删除线 + 变暗，与搜索页一致。 */
 @Composable
 private fun TaskRow(
-    title: String,
+    task: Task,
     muted: Boolean,
-    done: Boolean,
     overdue: Boolean,
+    st: AppState,
+    todayIso: String,
+    tomorrowIso: String,
     onToggleDone: () -> Unit,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val rowHaptics = rememberHaptics()
+    val done = task.done
+    val title = task.title.ifEmpty { stringResource(R.string.tasks_untitled) }
+    val noteSnippet = task.note.lineSequence().firstOrNull()?.trim().orEmpty()
     PressableRow(onClick = onOpen) {
         val interaction = remember { MutableInteractionSource() }
         val ring = if (done) Modifier.background(palette.accent)
         else Modifier.border(2.dp, palette.accent, CircleShape)
+        // 完成勾选：视觉 24dp，热区扩到 48dp；Role.Checkbox + stateDescription。
         Box(
-            Modifier.size(24.dp).clip(CircleShape).then(ring)
+            Modifier.size(48.dp).clip(CircleShape)
+                .semantics {
+                    role = androidx.compose.ui.semantics.Role.Checkbox
+                    stateDescription = if (done) stringResource(R.string.tasks_card_done)
+                    else stringResource(R.string.search_filter_open)
+                }
                 .clickable(interactionSource = interaction, indication = null, onClick = {
                     rowHaptics.click()
                     onToggleDone()
                 }),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Ico.Check(size = 14.dp, tint = palette.onAccent)
+            Box(Modifier.size(24.dp).clip(CircleShape).then(ring), contentAlignment = Alignment.Center) {
+                if (done) Ico.Check(size = 14.dp, tint = palette.onAccent)
+            }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(
                 title,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = if (muted) Tok.sub else Tok.ink, fontSize = Tok.body, fontWeight = Tok.w600,
+                textDecoration = if (done) TextDecoration.LineThrough else null,
+                color = when {
+                    done -> Tok.sub
+                    muted -> Tok.sub
+                    else -> Tok.ink
+                },
+                fontSize = Tok.body, fontWeight = Tok.w600,
             )
-            if (overdue) {
+            if (noteSnippet.isNotEmpty()) {
                 Text(
-                    stringResource(R.string.tasks_overdue),
-                    fontSize = 12.sp, color = Tok.danger,
+                    noteSnippet,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 12.sp, color = Tok.sub,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
+            Row(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                task.due?.let { iso ->
+                    TaskChip {
+                        Text(
+                            dueLabel(iso, st, todayIso, tomorrowIso),
+                            fontSize = 12.sp, color = Tok.sub,
+                        )
+                    }
+                }
+                if (task.segments > 0) {
+                    TaskChip {
+                        Text(
+                            stringResource(R.string.detail_stat_seg_val, task.segments),
+                            fontSize = 12.sp, color = Tok.sub,
+                        )
+                    }
+                }
+                if (overdue) {
+                    Text(
+                        stringResource(R.string.tasks_overdue),
+                        fontSize = 12.sp, color = Tok.danger,
+                    )
+                }
+            }
         }
+        // 删除钮：视觉 18dp 图标，热区 48dp。
         Box(
-            Modifier.size(36.dp).clip(CircleShape)
+            Modifier.size(48.dp).clip(CircleShape)
                 .a11y(R.string.tasks_delete_task)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDelete),
             contentAlignment = Alignment.Center,
         ) { Ico.Trash(size = 18.dp, tint = Tok.sub) }
         Chevron()
+    }
+}
+
+/** 任务行内小徽标胶囊（到期日 / 时段数）。 */
+@Composable
+private fun TaskChip(content: @Composable () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(999.dp)).background(Tok.chipBg)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) { content() }
+}
+
+/** 到期日短标签：今天 / 明天 / 月日（走 LocaleHelper 本地化，不拼字符串）。 */
+@Composable
+private fun dueLabel(iso: String, st: AppState, todayIso: String, tomorrowIso: String): String {
+    return when (iso) {
+        todayIso -> stringResource(R.string.act_title)
+        tomorrowIso -> stringResource(R.string.detail_tomorrow)
+        else -> LocaleHelper.monthDay(st.lang, isoToMs(iso, st.clock.zone()), st.clock.zone())
     }
 }
 

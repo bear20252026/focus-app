@@ -143,9 +143,10 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 // R27 编辑态：右上白色圆钮「+」打开添加卡片 Sheet + 蓝色实心圆「✓」退出编辑态。
                 val addCardDesc = stringResource(R.string.act_edit_add_card)
                 val doneDesc = stringResource(R.string.act_edit_done_desc)
+                val palette = LocalPalette.current
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape).background(Tok.card)
+                        Modifier.size(48.dp).clip(CircleShape).background(Tok.card)
                             .border(1.dp, Tok.hair, CircleShape)
                             .semantics { contentDescription = addCardDesc }
                             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
@@ -154,14 +155,14 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                         contentAlignment = Alignment.Center,
                     ) { Ico.Plus(tint = Tok.ink) }
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape).background(LocalPalette.current.accent)
+                        Modifier.size(48.dp).clip(CircleShape).background(palette.accent)
                             .semantics { contentDescription = doneDesc }
                             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                                 bridge.actAddSheetOpen.value = false
                                 bridge.actEditing.value = false
                             },
                         contentAlignment = Alignment.Center,
-                    ) { Ico.Check(tint = Color.White) }
+                    ) { Ico.Check(tint = palette.onAccent) }
                 }
             } else {
                 // 顶栏工具胶囊：中档玻璃外壳（顶栏档），四枚工具钮共用同一玻璃背板。
@@ -200,8 +201,11 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
 private fun ToolBtn(desc: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Box(Modifier.size(width = 44.dp, height = 38.dp).clip(RoundedCornerShape(999.dp))
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(999.dp))
         .background(if (pressed) Tok.chipBg else Color.Transparent)
-        .semantics { contentDescription = desc }.clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        .semantics {
+            role = androidx.compose.ui.semantics.Role.Button
+            contentDescription = desc
+        }.clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) { content() }
 }

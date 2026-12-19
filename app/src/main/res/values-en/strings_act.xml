@@ -118,6 +118,8 @@
     <string name="act_share_min_unit">min</string>
     <string name="act_share_hint">Ready to start today\'s focus journey!</string>
     <string name="act_month_report_title">%1$d · %2$d</string>
+    <string name="act_group_day">By day</string>
+    <string name="act_group_period">By period</string>
     <string-array name="act_months">
         <item>Jan</item>
         <item>Feb</item>

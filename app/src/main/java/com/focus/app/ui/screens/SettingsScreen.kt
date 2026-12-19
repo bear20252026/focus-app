@@ -136,7 +136,7 @@ internal fun SettingsScreen(
 
             GroupHeader(stringResource(R.string.set_general_group))
             SetGroup {
-                SetRow({ Ico.Hourglass(tint = Color.White) }, LocalPalette.current.accent, R.string.set_session,
+                SetRow({ Ico.Hourglass(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_session,
                     trailing = { GoalValue(st) }, onClick = { bridge.setSheet.value = SetSheet.Session })
                 SetRow({ Ico.Bell(tint = Color.White) }, BrandRed, R.string.set_notifications,
                     trailing = { NotificationSwitch(st) },
@@ -146,13 +146,13 @@ internal fun SettingsScreen(
                     Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
                 }
-                SetRow({ Ico.Speaker(tint = Color.White) }, LocalPalette.current.accent, R.string.set_sound,
+                SetRow({ Ico.Speaker(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_sound,
                     onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_SOUND_SETTINGS)) } })
-                SetRow({ Ico.Realtime(tint = Color.White) }, LocalPalette.current.accent, R.string.set_live_activity,
+                SetRow({ Ico.Realtime(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_live_activity,
                     onClick = { runCatching { ctx.startActivity(notifSettings) } })
-                SetRow({ Ico.Bars(tint = Color.White) }, LocalPalette.current.accent, R.string.set_activity,
+                SetRow({ Ico.Bars(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_activity,
                     onClick = { st.setTab(Route.Activity) })
-                SetRow({ Ico.Sun(tint = Color.White) }, LocalPalette.current.accent, R.string.set_appearance,
+                SetRow({ Ico.Sun(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_appearance,
                     trailing = { AppearanceSwatch(st) }, onClick = { st.push(Route.Appearance) })
                 LangRow(st)
             }
@@ -160,13 +160,13 @@ internal fun SettingsScreen(
             GroupHeader(stringResource(R.string.set_more_group))
             SetGroup {
                 val ctx = LocalContext.current
-                SetRow({ Ico.Lock(tint = Color.White) }, LocalPalette.current.accent, R.string.set_privacy,
+                SetRow({ Ico.Lock(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_privacy,
                     onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_PRIVACY_SETTINGS)) } })
-                SetRow({ Ico.Access(tint = Color.White) }, LocalPalette.current.accent, R.string.set_accessibility,
+                SetRow({ Ico.Access(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_accessibility,
                     onClick = { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) } })
                 SetRow({ Ico.Heart(tint = Color.White) }, BrandRed, R.string.set_about_detail,
                     onClick = { bridge.setSheet.value = SetSheet.About })
-                SetRow({ Ico.Star(tint = Color.White) }, LocalPalette.current.accent, R.string.set_rate,
+                SetRow({ Ico.Star(tint = LocalPalette.current.onAccent) }, LocalPalette.current.accent, R.string.set_rate,
                     onClick = {
                         val pkg = ctx.packageName
                         val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
@@ -207,7 +207,7 @@ private fun GroupHeader(text: String) {
 
 @Composable
 private fun SetGroup(content: @Composable ColumnScope.() -> Unit) {
-    Card(mod = Modifier.fillMaxWidth().padding(bottom = 16.dp), radius = 24.dp,
+    Card(mod = Modifier.fillMaxWidth().padding(bottom = 16.dp), radius = Tok.cardRadius,
         pad = PaddingValues(0.dp), content = content)
 }
 

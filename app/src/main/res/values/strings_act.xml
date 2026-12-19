@@ -116,6 +116,8 @@
     <string name="act_share_min_unit">分钟</string>
     <string name="act_share_hint">准备开始今天的专注之旅！</string>
     <string name="act_month_report_title">%1$d年%2$d月</string>
+    <string name="act_group_day">按天</string>
+    <string name="act_group_period">累计</string>
     <string-array name="act_months">
         <item>一月</item>
         <item>二月</item>

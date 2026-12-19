@@ -120,7 +120,7 @@ internal fun Card(
 internal fun CircleBtn(
     onClick: () -> Unit,
     mod: Modifier = Modifier,
-    size: Dp = Tok.btnSize,
+    size: Dp = 48.dp,
     desc: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -140,7 +140,7 @@ internal fun CircleBtn(
 @Composable
 internal fun Pill(
     mod: Modifier = Modifier,
-    bg: Color = Color.White,
+    bg: Color = Tok.card,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -206,7 +206,10 @@ internal fun PressableRow(
         mod.scale(scale)
             .clip(RoundedCornerShape(16.dp))
             .background(bg)
-            .semantics { if (desc != null) contentDescription = desc }
+            .semantics {
+                role = androidx.compose.ui.semantics.Role.Button
+                if (desc != null) contentDescription = desc
+            }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 14.dp),
         content = content,
@@ -281,7 +284,7 @@ internal fun SheetIconBtn(
     val pressed by interaction.collectIsPressedAsState()
     val scale = pressScale(interaction, Motion.pressScale)
     Box(
-        mod.size(44.dp).scale(scale).clip(CircleShape)
+        mod.size(48.dp).scale(scale).clip(CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -315,7 +318,7 @@ internal fun SheetHead(
         if (onOk != null && okContent != null) {
             SheetIconBtn(onClick = onOk) { okContent() }
         } else {
-            Box(Modifier.size(44.dp))
+            Box(Modifier.size(48.dp))
         }
     }
 }

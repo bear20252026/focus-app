@@ -40,7 +40,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -207,7 +209,9 @@ internal fun AppShell(
                 val cur = scrollRegistry[st.route]
                 val dbg = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
                 Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
-                    .semantics { contentDescription = dbg })
+                    // 取证探针保留供 debuggable 构建的 uiautomator dump 读取；从正常无障碍树
+                    // 移除（disabled 节点 TalkBack 不聚焦、不播报），不进用户可读语义。
+                    .clearAndSetSemantics { contentDescription = dbg; disabled() })
             }
         }
     }

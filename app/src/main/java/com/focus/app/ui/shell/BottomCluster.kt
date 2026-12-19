@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -406,7 +407,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 // R30：展开态主体同样可点（与紧凑态一致），补语义标签 + 触觉反馈，视觉尺寸不变。
                 val capsuleBodyDesc = stringResource(R.string.timer_dots_desc)
                 val bodyModifier = Modifier
-                    .semantics { contentDescription = capsuleBodyDesc }
+                    .semantics { role = Role.Button; contentDescription = capsuleBodyDesc }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -428,21 +429,27 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
 
                 if (!compact) {
                     Box(
-                        Modifier.width(34.dp).height(40.dp)
+                        Modifier.size(48.dp)
                             .a11y(R.string.timer_dots_desc)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.openTimer() },
                         contentAlignment = Alignment.Center,
-                    ) { Ico.Dots(tint = Tok.ink) }
+                    ) {
+                        Box(Modifier.width(34.dp).height(40.dp), contentAlignment = Alignment.Center) {
+                            Ico.Dots(tint = Tok.ink)
+                        }
+                    }
                 }
                 Box(
                     Modifier
-                        .size(playSize)
-                        .semantics { testTag = "timer_play" }
+                        .size(48.dp)
+                        .semantics { testTag = "timer_play"; role = Role.Button }
                         .clip(CircleShape)
                         .clickable { haptics.click(); st.toggleTimer() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    CapsulePlayIcon(st)
+                    Box(Modifier.size(playSize), contentAlignment = Alignment.Center) {
+                        CapsulePlayIcon(st)
+                    }
                 }
                 }
             }

@@ -21,7 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +47,7 @@ import com.focus.app.core.Type
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.isoToMs
 import com.focus.app.core.shiftDay
+import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SheetIconBtn
@@ -81,6 +85,10 @@ internal fun TaskDetail(
     }
     val draft = bridge.draft.value ?: TaskDraft("", "", null, 0, 25)
     val canSave = draft.title.trim().isNotEmpty()
+    // 新建草稿有未保存更改时，关闭先弹「放弃更改」确认。
+    var confirmDiscard by remember(route.taskId) { mutableStateOf(false) }
+    val draftDirty = draft.title.isNotBlank() || draft.note.isNotBlank() ||
+        draft.due != null || draft.segments != 0 || draft.minutes != 25
 
     fun updateDraft(transform: (TaskDraft) -> TaskDraft) {
         bridge.draft.value = transform(draft)
@@ -146,6 +154,29 @@ internal fun TaskDetail(
             modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp),
         )
         DraftActivityCard(st, existing?.id)
+        if (existing != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!existing.done) {
+                    DetailActionPill(
+                        label = stringResource(R.string.tasks_mark_done),
+                        accent = true,
+                        onClick = { st.toggleTaskDone(existing.id) },
+                    )
+                }
+                DetailActionPill(
+                    label = stringResource(R.string.tasks_start_focus),
+                    accent = false,
+                    onClick = {
+                        st.setTimerTaskId(existing.id)
+                        st.openTimer()
+                        st.toggleTimer()
+                    },
+                )
+            }
+        }
         if (!isNew) {
             PressableRow(
                 onClick = { deleteCurrent() },
@@ -191,7 +222,9 @@ internal fun TaskDetail(
                         Modifier.size(46.dp).clip(CircleShape).background(Tok.card)
                             .border(1.dp, Tok.hair, CircleShape)
                             .semantics { contentDescription = closeDesc }
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.pop() },
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                if (draftDirty) confirmDiscard = true else st.pop()
+                            },
                         contentAlignment = Alignment.Center,
                     ) { Ico.X(size = 20.dp, tint = Tok.ink) }
                     Text(
@@ -221,6 +254,35 @@ internal fun TaskDetail(
                 }
                 FormBody()
             }
+            // 放弃更改确认浮层：保留编辑 / 放弃更改。
+            BubbleOverlay(visible = confirmDiscard, onDismiss = { confirmDiscard = false }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(R.string.tasks_discard_title),
+                        fontSize = Tok.h3, fontWeight = Tok.w700, color = Tok.ink,
+                    )
+                    Text(
+                        stringResource(R.string.tasks_discard_body),
+                        fontSize = Tok.body, color = Tok.sub,
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    ) {
+                        DetailActionPill(
+                            label = stringResource(R.string.tasks_keep_editing),
+                            accent = false,
+                            onClick = { confirmDiscard = false },
+                        )
+                        DetailActionPill(
+                            label = stringResource(R.string.tasks_discard_action),
+                            accent = true,
+                            danger = true,
+                            onClick = { confirmDiscard = false; st.pop() },
+                        )
+                    }
+                }
+            }
         }
     } else {
         Column(
@@ -245,6 +307,34 @@ internal fun TaskDetail(
 private val NewTaskScrim = Color(0x66121418)
 
 /** 详情顶栏：占位返回钮 + 标题 + 保存钮（.dhead）。 */
+/** 详情快捷操作胶囊：accent 填充主操作，否则描边；danger 用于放弃/删除类。 */
+@Composable
+private fun DetailActionPill(
+    label: String,
+    accent: Boolean,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val filled = accent && !danger
+    val bg = if (filled) palette.accent else Tok.card
+    val fg = when {
+        danger -> Tok.danger
+        filled -> palette.onAccent
+        else -> Tok.ink
+    }
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .then(if (!filled) Modifier.border(1.dp, Tok.hair, RoundedCornerShape(999.dp)) else Modifier)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(label, fontSize = 15.sp, fontWeight = Tok.w600, color = fg)
+    }
+}
+
 @Composable
 private fun DetailHeader(
     canSave: Boolean,
@@ -336,7 +426,7 @@ private fun DetailChips(
             )
             Spacer(Modifier.size(8.dp))
             DraftChip(
-                label = stringResource(R.string.detail_chip_dur),
+                label = stringResource(R.string.detail_stat_min_val, draft.minutes),
                 active = true,
                 icon = { Ico.Clock(size = 18.dp, tint = palette.accent) },
                 onClick = { bridge.detailSub.value = "dur" },

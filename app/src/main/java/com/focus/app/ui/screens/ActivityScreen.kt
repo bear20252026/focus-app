@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.DayInfo
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Tok
 import com.focus.app.ui.shell.UiBridge
@@ -48,21 +53,61 @@ internal fun ActivityScreen(
                     end = Tok.screenPadH, bottom = Tok.screenPadBottom,
                 )),
         ) {
-            st.actOrder.forEachIndexed { index, key ->
-                androidx.compose.runtime.key(key) {
-                    if (editing) {
-                        EditableActCard(key, index, st, descLabel = actCardLabelText(key)) {
-                            ActCardByKey(key, st, selectedDay)
-                        }
-                    } else {
-                        ActCardByKey(key, st, selectedDay)
-                    }
+            // 按「按天（Goal/Summary/时间线/周/时段/专注时长）」与「累计（Recent/任务活动）」
+            // 两组归类呈现；组内保持用户配置的原始相对顺序。
+            val dayKeys = st.actOrder.filter { it in DayCardKeys }
+            val periodKeys = st.actOrder.filter { it !in DayCardKeys }
+            if (dayKeys.isNotEmpty()) {
+                GroupHeading(stringResource(R.string.act_group_day))
+                dayKeys.forEachIndexed { index, key ->
+                    ActCardBlock(key, index, editing, st, selectedDay)
+                }
+            }
+            if (periodKeys.isNotEmpty()) {
+                GroupHeading(stringResource(R.string.act_group_period))
+                periodKeys.forEachIndexed { index, key ->
+                    ActCardBlock(key, index, editing, st, selectedDay)
                 }
             }
             // R27 更正：有真实活动/任务数据时恢复底部两枚大胶囊（共享 / 编辑活动）；空态不显示误导按钮。
             if (!editing && (st.records.isNotEmpty() || st.tasks.isNotEmpty())) {
                 ActivityFooterActions(st, bridge)
             }
+        }
+    }
+}
+
+/** 按天卡片键（其余 recent / task 归入累计组）。 */
+private val DayCardKeys = setOf("goal", "summary", "week", "slots", "focusTime")
+
+/** 组标题：小字号 sub 色，上下留间距。 */
+@Composable
+private fun GroupHeading(text: String) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        fontWeight = Tok.w600,
+        color = Tok.sub,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
+    )
+}
+
+/** 单卡块：编辑态包抖动容器，普通态直接渲染内容卡。 */
+@Composable
+private fun ActCardBlock(
+    key: String,
+    index: Int,
+    editing: Boolean,
+    st: AppState,
+    selectedDay: DayInfo,
+) {
+    androidx.compose.runtime.key(key) {
+        if (editing) {
+            EditableActCard(key, index, st, descLabel = actCardLabelText(key)) {
+                ActCardByKey(key, st, selectedDay)
+            }
+        } else {
+            ActCardByKey(key, st, selectedDay)
         }
     }
 }
