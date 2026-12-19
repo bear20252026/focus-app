@@ -256,6 +256,19 @@ class FileStore internal constructor(
                 WarnLog.w(TAG, "flush 等待超时 ${timeoutMs}ms，IO 队列可能未排空")
             }
         }
+
+        /**
+         * 异步排空待落盘队列：把排空任务投递到单线程 IO 队列后立即返回，**不在主线程阻塞等待**。
+         * 供 `onStop` 这类退后台路径调用；待写值已在写穿缓存 / 待写队列中，IO 线程串行落盘。
+         * 注意：不等待意味着进程在 IO 排空前被强杀时，最后一批排队写盘仍可能丢失；
+         * 崩溃关键路径（熔断标记等）应继续走同步写（`asyncWrites = false`）或 [flush]。
+         */
+        fun flushAsync() {
+            io.execute {
+                runCatching { synchronized(ioLock) { drainOnceLocked() } }
+                    .onFailure { WarnLog.w(TAG, "flushAsync 排空失败: ${it.message}") }
+            }
+        }
     }
 }
 

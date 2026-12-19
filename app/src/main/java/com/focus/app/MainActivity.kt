@@ -125,8 +125,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // R25：持久化写盘已下沉到单线程 IO 队列；退后台时同步排空，保证被杀前数据落盘。
-        FileStore.flush()
+        // R31：持久化写盘已下沉到单线程 IO 队列；退后台时把排空任务投递到 IO 线程异步执行，
+        // 不在主线程 latch 阻塞等待（避免退后台卡帧 / 被 ANR）。写穿缓存已持有最新值，
+        // 进程存活期内由 IO 线程串行落盘；崩溃关键路径仍走同步写，不依赖此处。
+        FileStore.flushAsync()
     }
 
     private fun requestNotificationPermissionIfNeeded() {

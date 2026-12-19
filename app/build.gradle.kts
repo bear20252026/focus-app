@@ -95,6 +95,9 @@ dependencies {
     // 为 API 24/25 提供 Instant / LocalDate / ZoneId / ZonedDateTime 等 java.time 实现。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
+    // R31 #5：OrgJsonCodec 走 Android 内置 org.json；纯 JVM 单测 classpath 无该实现，
+    // 引入同名 Maven 实现使 org.json 路径可在 :app:testDebugUnitTest 真跑（含边界 / 非法 JSON / roundtrip）。
+    testImplementation("org.json:json:20240303")
     // ---- androidTest 仪器化测试（TimerService / 分享导出 / 基础无障碍） ----
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

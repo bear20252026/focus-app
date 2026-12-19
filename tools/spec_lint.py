@@ -174,6 +174,8 @@ DEP_WHITELIST = {
     "androidx.compose.ui:ui-tooling",
     "androidx.compose:compose-bom",
     "junit:junit",                    # 单测框架，testImplementation
+    # R31 #5：OrgJsonCodec 的 org.json 在纯 JVM 单测 classpath 缺失，引入同名实现供 testDebugUnitTest 真跑
+    "org.json:json",
     "org.jetbrains.kotlinx:kotlinx-coroutines-test",
     # §1.1 已登记产品级依赖（液态玻璃）；Compose 1.13+ / compileSdk 37+
     "io.github.kyant0:backdrop",
