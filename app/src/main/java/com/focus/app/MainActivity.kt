@@ -74,8 +74,8 @@ class MainActivity : ComponentActivity() {
         // selected 直接取 settings 的 appIcon（单一数据源）。一致时内部短路 0 次写，
         // 仅在不一致（多余启用 / 缺失 / 遗留双启用）时才把非 selected 别名强制 DISABLED。
         runCatching { LauncherIcon.reconcile(this, st.appIcon) }
-        // 杀进程重启恢复：持久化里计时在跑，则重启前台服务继续后台计时。
-        if (st.timerRunning) TimerService.start(this)
+        // 杀进程重启恢复由下方单一 LaunchedEffect(st.timerRunning) 统一 start/stop，
+        // 此处不再重复 start，避免双次拉起前台服务。
         setContent {
             val sysDark = isSystemInDarkTheme()
             val dark = st.themeMode.isDark(sysDark)
