@@ -393,6 +393,8 @@ private fun TaskRow(
     val done = task.done
     val title = task.title.ifEmpty { stringResource(R.string.tasks_untitled) }
     val noteSnippet = task.note.lineSequence().firstOrNull()?.trim().orEmpty()
+    val stateDesc = if (done) stringResource(R.string.tasks_card_done)
+    else stringResource(R.string.search_filter_open)
     PressableRow(onClick = onOpen) {
         val interaction = remember { MutableInteractionSource() }
         val ring = if (done) Modifier.background(palette.accent)
@@ -401,9 +403,8 @@ private fun TaskRow(
         Box(
             Modifier.size(48.dp).clip(CircleShape)
                 .semantics {
-                    role = androidx.compose.ui.semantics.Role.Checkbox
-                    stateDescription = if (done) stringResource(R.string.tasks_card_done)
-                    else stringResource(R.string.search_filter_open)
+                    role = Role.Checkbox
+                    stateDescription = stateDesc
                 }
                 .clickable(interactionSource = interaction, indication = null, onClick = {
                     rowHaptics.click()
