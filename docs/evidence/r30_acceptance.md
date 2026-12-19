@@ -57,12 +57,12 @@
 - J 线 `r30/p2-cleanup` commit `aef89fe`，run 50502307436 success（476 tests）：删 `ActivityCardEdit.kt` 及测试、`Repo.weekBarHeight`；保留并注明 AppSelectors.kt/PrefsStore/formatMinutes/Task.deleted；删重复别名并迁移；`AppViewModel.kt`→`FocusContainer.kt`；`TimerDriver` 移到 `ui/shell/TimerDriver.kt`（AppShell 零改动）；QuoteRotation 实例隔离+惰性+nowDate 单次取时；onCleared 清理；NowDateDerivationTest 2 例。
 - **PARTIAL 剩余**：①约 40 个屏幕/parts/shell 文件、约 700 处 `Tok.*` 仍经兼容门面（非组合绘制作用域 Canvas/drawBehind 无法读 CompositionLocal，故 Tok 保留为只读快照持有者）；②重复尺寸/色常量残留：`BottomClusterMetrics.NAV_HEIGHT_DP=62`、`DesignDimens.CARD_RADIUS_DP=22/NAV_HEIGHT_DP=54`、`TabJelly`/`AppOverlays` 局部色；③高重复组件抽取 GoalRing/FocusSegmentedControl/FocusSheetScaffold 未做；④`ShareCardPage` 旧 Tok 读取仍解析进程快照；⑤J 线的 parts 包名对齐 / Data.kt 拆分、LocalContext/AppHolder hack 收敛未做（映射见 `r30-issue10-J-report.md`）。
 
-## 7. #11 [P2] CI / 静态闸门 / androidTest / 文档 — **DONE（CI 流水线）/ PARTIAL（shots 主分支结论待最终确认）**
+## 7. #11 [P2] CI / 静态闸门 / androidTest / 文档 — **DONE（CI 流水线 + shots 主分支结论已回填，见 §11）**
 
 - K 线 `r30/p2-ci-tests-docs` 提交链 `50ba653`→…→`d66f601`（branch run 50503519787 success）。
 - build.yml：spec_lint FAIL 阻断（白名单补 desugar_jdk_libs / androidx test / espresso / Compose ui-test；本地 spec_lint 现 FAIL 0 exit 0）；打印 APK 体积并设预算（debug 50MB / release 30MB，可 repo vars 覆盖）；新增 API34 `connectedDebugAndroidTest` job。crash-check/shots 动态解析 build.yml run。shots.yml 双主题 light/dark、覆盖率闸门任一主题 <90% 失败（历史基线 light/static 27/30=90.0%）。release.yml 动态读 versionName、R8+签名+API34 冷启 smoke。tools/shots.sh 修复 onboarding 选色/Next、Skip 兜底、PROBES=0、assert_fg 冷启恢复、THEME_TAG、文案 needle、pager fling 220ms。新增 androidTest 9 用例（TimerService / ShareExport / Accessibility）。docs/README.md 刷新。
 - 实跑：main Build **success**（build + androidTest 双 job success，9 用例通过）；main crash-check **success**；release smoke 修复后 **success**；main emulator-shots 见 §11。
-- **PARTIAL**：`r30_ci.md` 原为骨架，本篇已回填 main 实测值；emulator-shots 最终双主题覆盖率以 §11 为准。
+- **回填**：`r30_ci.md` 骨架已补 main 实测值；emulator-shots 主分支最终结论见 §11（run 50508866144，双档双主题均 100.0%）。
 
 ## 8. #12 [Directive] 总路线图 — 波次执行记录
 
