@@ -93,7 +93,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
     val summary = st.summaryOf(day)
     val dateText = LocaleHelper.yearMonthDay(ctx, day.ms)
     val prefix = "%04d-%02d".format(day.year, day.month)
-    val (monthSessions, monthMinutes) = remember(st.records, day.year, day.month) {
+    val (monthSessions, monthMinutes) = remember(st.recordsVersion, day.year, day.month) {
         var cnt = 0
         var sec = 0
         st.records.forEach { r ->
@@ -103,6 +103,12 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
             }
         }
         cnt to (sec / 60)
+    }
+    val sessionDelta = remember(st.recordsVersion, day.year, day.month) {
+        Repo.monthSessionDelta(st.records, day.year, day.month, zone)
+    }
+    val secDelta = remember(st.recordsVersion, day.year, day.month) {
+        Repo.monthSecDelta(st.records, day.year, day.month, zone)
     }
     val textSummary = shareText(st, ctx, day, dateText)
     val pagerState = rememberPagerState(pageCount = { 4 })
@@ -117,6 +123,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
         page = page, dateText = dateText, sessions = summary.focus.count, minutes = summary.focusMinutes,
         goal = st.goal, year = day.year, month = day.month,
         monthSessions = monthSessions, monthMinutes = monthMinutes,
+        sessionDelta = sessionDelta, secDelta = secDelta,
     )
 
     /** 离屏出图 → 按版本/授权选落库目标 → 兜底 FileProvider 缓存 → 拉起系统分享。 */

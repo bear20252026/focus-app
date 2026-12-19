@@ -7,6 +7,7 @@ package com.focus.app.core
 internal class ActivitySession(private val activities: ActivityRepository) {
 
     val records: List<Record> get() = activities.records
+    val recordsVersion: Int get() = activities.recordsVersion
 
     fun addRecord(r: Record) = activities.addRecord(r)
     fun monthExtras(year: Int): List<MonthExtra> = activities.monthExtras(year)

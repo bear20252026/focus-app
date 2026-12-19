@@ -52,9 +52,9 @@ import android.widget.TextView
 import android.widget.Toast
 import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.AccentColors
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocalPalette
-import com.focus.app.core.Palette
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Ico
@@ -177,7 +177,7 @@ private fun OnbDeco(mod: Modifier = Modifier) {
     }
 }
 
-/** 步骤 0：12 色主题圆点，顺序取 Palette.HEXES，选中即全局联动。 */
+/** 步骤 0：精选 12 色主题圆点，按 hex 从 [AccentColors.ONBOARDING_SWATCHES] 派生，选中即全局联动。 */
 @Composable
 private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
     val colorDesc = stringResource(R.string.onb_color_desc)
@@ -193,17 +193,17 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(26.dp),
             ) {
-                Palette.HEXES.chunked(3).forEachIndexed { row, rowColors ->
+                AccentColors.ONBOARDING_SWATCHES.chunked(3).forEachIndexed { row, rowColors ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                        rowColors.forEachIndexed { col, _ ->
+                        rowColors.forEachIndexed { col, color ->
                             val i = row * 3 + col
                             Swatch(
-                                Palette.THEMES[i].accent,
-                                chosen == i || (chosen == null && st.themeIndex == i),
+                                color.palette.accent,
+                                chosen == i || (chosen == null && AccentColors.ofHex(color.hex) == st.themeIndex),
                                 colorDesc,
                             ) {
                                 chosen = i
-                                st.setTheme(i)
+                                st.setTheme(color)
                             }
                         }
                     }

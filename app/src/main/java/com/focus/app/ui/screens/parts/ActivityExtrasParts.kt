@@ -41,6 +41,7 @@ import com.focus.app.R
 import com.focus.app.core.DesignDimens
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
+import com.focus.app.core.Repo
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.tnumStyle
@@ -81,6 +82,9 @@ internal data class ShareCardSpec(
     val month: Int = 0,
     val monthSessions: Int = 0,
     val monthMinutes: Int = 0,
+    /** 月度趋势：对比上月；默认无基线，徽标隐藏。 */
+    val sessionDelta: Repo.PeriodDelta = Repo.PeriodDelta(0, 0),
+    val secDelta: Repo.PeriodDelta = Repo.PeriodDelta(0, 0),
 ) {
     val page: Int get() = kind.ordinal
 }
@@ -88,10 +92,13 @@ internal data class ShareCardSpec(
 internal fun shareCardSpecFor(
     page: Int, dateText: String, sessions: Int, minutes: Int, goal: Int,
     year: Int, month: Int, monthSessions: Int, monthMinutes: Int,
+    sessionDelta: Repo.PeriodDelta = Repo.PeriodDelta(0, 0),
+    secDelta: Repo.PeriodDelta = Repo.PeriodDelta(0, 0),
 ) = ShareCardSpec(
     kind = ShareCardKind.entries.getOrElse(page) { ShareCardKind.QUOTE },
     dateText = dateText, sessions = sessions, minutes = minutes, goal = goal,
     year = year, month = month, monthSessions = monthSessions, monthMinutes = monthMinutes,
+    sessionDelta = sessionDelta, secDelta = secDelta,
 )
 
 /** 分享卡唯一渲染入口：屏幕 pager 与离屏导出都调用本 Composable。 */
@@ -211,18 +218,20 @@ internal fun MonthReportCard(spec: ShareCardSpec, modifier: Modifier = Modifier)
         ReportStatRow(
             label = stringResource(R.string.act_stat_focus_time),
             value = LocaleHelper.durationMin(ctx, spec.monthMinutes),
+            delta = spec.secDelta,
             modifier = Modifier.padding(top = 12.dp),
         )
         ReportStatRow(
             label = stringResource(R.string.act_stat_focus_session),
             value = spec.monthSessions.toString(),
+            delta = spec.sessionDelta,
             modifier = Modifier.padding(top = 10.dp),
         )
     }
 }
 
 @Composable
-private fun ReportStatRow(label: String, value: String, modifier: Modifier = Modifier) {
+private fun ReportStatRow(label: String, value: String, delta: Repo.PeriodDelta? = null, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
@@ -234,13 +243,13 @@ private fun ReportStatRow(label: String, value: String, modifier: Modifier = Mod
     ) {
         Text(label, fontSize = 13.sp, color = Tok.sub, maxLines = 1)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            GreenUpCircle(Modifier.size(34.dp))
+            if (delta != null && delta.hasBaseline) TrendBadge(delta.trend)
             Text(
                 value,
                 style = tnumStyle,
                 fontSize = 25.sp, fontWeight = Tok.w700, color = Tok.ink,
                 maxLines = 1,
-                modifier = Modifier.padding(start = 10.dp),
+                modifier = Modifier.padding(start = if (delta != null && delta.hasBaseline) 10.dp else 0.dp),
             )
         }
     }
@@ -332,21 +341,6 @@ private fun ShareTwoColumns(sessions: Int, minutes: Int, ctx: Context) {
                 maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp),
             )
-        }
-    }
-}
-
-/** 绿色圆形 + 白色上折箭头（月报卡指标标）。 */
-@Composable
-private fun GreenUpCircle(modifier: Modifier = Modifier) {
-    Box(modifier.clip(CircleShape).background(Tok.up), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(18.dp)) {
-            val p = Path().apply {
-                moveTo(0f, size.height * 0.68f)
-                lineTo(size.width / 2f, size.height * 0.22f)
-                lineTo(size.width, size.height * 0.68f)
-            }
-            drawPath(p, Color.White, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
         }
     }
 }

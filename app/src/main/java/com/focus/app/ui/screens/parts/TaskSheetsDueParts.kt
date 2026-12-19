@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.DayInfo
 import com.focus.app.core.Lang
 import com.focus.app.core.LocaleHelper
+import java.time.LocalDate
 import java.util.Locale
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Ico
@@ -40,18 +40,22 @@ import com.focus.app.ui.common.weekdayRes
  * 日历推算纯函数与月份标题随本文件；月历格子子件在 [TaskSheetsParts.kt] 的 [DayCell]。
  */
 
-/** 每月天数；2 月按闰年规则。 */
-private fun daysInMonth(y: Int, m: Int): Int {
-    val feb = if (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) 29 else 28
-    return intArrayOf(31, feb, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[m - 1]
+/** 当月天数；2 月按闰年规则，由 [LocalDate.lengthOfMonth] 给出，不写死 30/31。 */
+internal fun monthDayCount(year: Int, month: Int): Int {
+    val m = month.coerceIn(1, 12)
+    return LocalDate.of(year, m, 1).lengthOfMonth().toInt()
 }
 
-/** 当月 1 号星期下标（0=周日）；由当前时钟的星期与日号回推，不取系统日历实例。 */
-private fun firstWeekday(base: DayInfo, viewMonth: Int): Int {
-    val diff = base.month - viewMonth
-    val baseWeekday = base.weekdayIndex
-    val baseDow = base.dayOfMonth
-    return ((baseWeekday - (baseDow - 1) - diff) % 7 + 7) % 7
+/**
+ * 当月 1 号落在日历首列的下标（0..6）。
+ * 星期下标口径：周日=0 … 周六=6（与 [isoWeekdayIndex] 一致）；按 [weekStart] 旋转列序。
+ * 纯 java.time 推算，不读系统日历实例、不按月份差回推。
+ */
+internal fun monthFirstColumn(year: Int, month: Int, weekStart: Int): Int {
+    val m = month.coerceIn(1, 12)
+    val dow = LocalDate.of(year, m, 1).dayOfWeek.value % 7
+    val start = weekStart.coerceIn(0, 6)
+    return ((dow - start) % 7 + 7) % 7
 }
 
 /** 月份前后切换；跨年回绕。 */
@@ -85,8 +89,9 @@ internal fun DueSheet(
     var viewYear by remember { mutableStateOf(base.year) }
     var viewMonth by remember { mutableStateOf(base.month) }
     var picked by remember(currentDue) { mutableStateOf(currentDue) }
-    val days = daysInMonth(viewYear, viewMonth)
-    val firstDow = firstWeekday(base, viewMonth)
+    val weekStart = st.weekStart
+    val days = monthDayCount(viewYear, viewMonth)
+    val firstDow = monthFirstColumn(viewYear, viewMonth, weekStart)
 
     fun shiftMonth(delta: Int) {
         val (y, m) = shiftMonthState(viewYear to viewMonth, delta)
@@ -136,7 +141,7 @@ internal fun DueSheet(
                 repeat(7) { i ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Text(
-                            stringResource(weekdayRes(WeekdayFamily.Task, i)),
+                            stringResource(weekdayRes(WeekdayFamily.Task, (i + weekStart) % 7)),
                             fontSize = 12.sp,
                             color = Tok.faint,
                             maxLines = 1,

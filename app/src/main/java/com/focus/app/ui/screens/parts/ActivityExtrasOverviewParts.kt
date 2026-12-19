@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,7 +33,6 @@ import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.MonthExtra
-import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
@@ -44,10 +44,10 @@ import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.shell.UiBridge
 
 /**
- * 年度概览（R27 按设计稿重做）：大标题「YYYY年」+ 当月白色圆角大卡：
- * 月份（主题蓝）+ 折叠箭头 + 活跃天数；两列统计（Focus 时段 / 专注时间 + 绿双上箭头）；
- * 分隔线下按日期倒序列出当月有 Focus 记录的日期行，右侧数值 + 箭头。
- * 点日期行 → 切回活动页并选中该日；× 关闭回活动页（浮层 TopBars 统一提供）。
+ * 年度概览（R27 按设计稿重做，R30 修正：渲染全年 12 个月，可折叠 / 可滚动）。
+ * 大标题「YYYY年」+ 12 张月度卡：月份（主题色）+ 活跃天数；两列统计（Focus 时段 / 专注时间，
+ * 趋势对比上一等长周期：上升绿 / 下降红 / 持平灰，无基线隐藏）；展开后按日期列出当月有
+ * Focus 记录的日期行。点日期行 → 切回活动页并选中该日。
  */
 
 /**
@@ -66,24 +66,12 @@ internal fun YearOverviewScreen(
 ) {
     val ctx = LocalContext.current
     val year = st.nowDate.year
-    val monthIdx = st.nowDate.month - 1
     val minutes = st.yearMonths(year)
     val extras = monthExtras(st, year)
     val names = ctx.resources.getStringArray(R.array.act_months)
-    var expanded by remember { mutableStateOf(true) }
     val zone = st.clock.zone()
     val selectedIso = LocaleHelper.isoDate(bridge.actSelectedMs.value ?: st.nowDate.ms, zone)
-
-    val prefix = "%04d-%02d".format(year, st.nowDate.month)
-    val monthIsos = remember(st.records, year, st.nowDate.month, selectedIso) {
-        st.records.filter { it.kind == Record.KIND_FOCUS && Repo.plausible(it) }
-            .map { Repo.recordDate(it, zone) }
-            .filter { it.startsWith(prefix) }
-            .distinct()
-            .sortedDescending()
-    }
-    val m = minutes[monthIdx]
-    val e = extras[monthIdx]
+    var expandedMonth by remember { mutableStateOf(st.nowDate.month) }
 
     Column(
         mod
@@ -103,117 +91,133 @@ internal fun YearOverviewScreen(
             modifier = Modifier.padding(bottom = 10.dp),
         )
 
-        Card(Modifier.fillMaxWidth()) {
-            // 月份头：蓝色月份名 + 活跃天数；右侧折叠箭头（收起/展开当月明细）。
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        names[monthIdx],
-                        fontSize = 22.sp, fontWeight = Tok.w700,
-                        color = LocalPalette.current.accent,
-                    )
-                    Text(
-                        stringResource(R.string.act_active_days, e.activeDays),
-                        style = tnumStyle, fontSize = 14.sp, color = Tok.sub,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Ico.ChevronDown(size = 20.dp, tint = Tok.sub)
+        (1..12).forEach { m ->
+            val monthIdx = m - 1
+            val expanded = expandedMonth == m
+            val minutesMonth = minutes[monthIdx]
+            val extra = extras[monthIdx]
+            val sessionDelta = Repo.monthSessionDelta(st.records, year, m, zone)
+            val secDelta = Repo.monthSecDelta(st.records, year, m, zone)
+            val dayExtras = remember(st.recordsVersion, year, m) {
+                Repo.monthDayExtras(st.records, year, m, zone)
             }
 
-            if (expanded) {
-                // 两列月度统计：Focus 时段 / 专注时间 + 绿色双上箭头。
-                Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
+            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .clickable { expandedMonth = if (expanded) -1 else m }
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.act_stat_focus_session), fontSize = 14.sp, color = Tok.sub)
-                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                e.sessions.toString(), style = tnumStyle,
-                                fontSize = 26.sp, fontWeight = Tok.w700, color = Tok.ink,
-                            )
-                            Ico.ChevronsUp(size = 18.dp, tint = Tok.up,
-                                desc = stringResource(R.string.act_trend_up_desc))
-                        }
+                        Text(
+                            names[monthIdx],
+                            fontSize = 20.sp, fontWeight = Tok.w700,
+                            color = LocalPalette.current.accent,
+                        )
+                        Text(
+                            stringResource(R.string.act_active_days, extra.activeDays),
+                            style = tnumStyle, fontSize = 13.sp, color = Tok.sub,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.act_stat_focus_time), fontSize = 14.sp, color = Tok.sub)
-                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                LocaleHelper.durationMin(ctx, m), style = tnumStyle,
-                                fontSize = 26.sp, fontWeight = Tok.w700, color = Tok.ink,
-                            )
-                            Ico.ChevronsUp(size = 18.dp, tint = Tok.up,
-                                desc = stringResource(R.string.act_trend_up_desc))
-                        }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            extra.sessions.toString(), style = tnumStyle,
+                            fontSize = 16.sp, fontWeight = Tok.w700, color = Tok.ink,
+                        )
+                        Text(
+                            LocaleHelper.durationMin(ctx, minutesMonth), style = tnumStyle,
+                            fontSize = 13.sp, color = Tok.sub,
+                        )
                     }
+                    Ico.ChevronDown(size = 20.dp, tint = Tok.sub)
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
-            }
 
-            if (expanded) {
-                if (monthIsos.isEmpty()) {
-                    Text(
-                        stringResource(R.string.act_year_empty),
-                        fontSize = Tok.body, color = Tok.sub,
-                        modifier = Modifier.padding(vertical = 18.dp, horizontal = 4.dp),
-                    )
-                } else {
-                    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        monthIsos.forEachIndexed { idx, iso ->
-                            val ms = isoToMs(iso, zone)
-                            val day = dayInfoAt(ms, zone)
-                            val sm = st.summaryOf(day)
-                            val highlighted = iso == selectedIso
-                            val rowShape = RoundedCornerShape(14.dp)
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .clip(rowShape)
-                                    .background(if (highlighted) Tok.chipBg else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable {
-                                        bridge.actSelectedMs.value = ms
-                                        st.pop()
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "${day.month}/${day.dayOfMonth} ${LocaleHelper.dayName(st.lang, ms)}",
-                                        fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        stringResource(R.string.act_stat_focus_session),
-                                        fontSize = 13.sp, color = Tok.sub,
-                                        modifier = Modifier.padding(top = 6.dp),
-                                    )
-                                    Text(
-                                        stringResource(R.string.act_stat_focus_time),
-                                        fontSize = 13.sp, color = Tok.sub,
-                                        modifier = Modifier.padding(top = 2.dp),
-                                    )
-                                }
-                                Column(Modifier.width(96.dp)) {
-                                    Text(
-                                        sm.focus.count.toString(), style = tnumStyle,
-                                        fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
-                                    )
-                                    Text(
-                                        LocaleHelper.durationMin(ctx, sm.focusMinutes), style = tnumStyle,
-                                        fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
-                                        modifier = Modifier.padding(top = 16.dp),
-                                    )
-                                }
-                                Chevron(color = Tok.chev, size = 16.dp)
+                if (expanded) {
+                    // 两列月度统计：Focus 时段 / 专注时间；趋势对比上月，不再写死绿色上箭头。
+                    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.act_stat_focus_session), fontSize = 14.sp, color = Tok.sub)
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    extra.sessions.toString(), style = tnumStyle,
+                                    fontSize = 26.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                )
+                                if (sessionDelta.hasBaseline) TrendBadge(sessionDelta.trend)
                             }
-                            if (idx < monthIsos.lastIndex) {
-                                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(Tok.line))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.act_stat_focus_time), fontSize = 14.sp, color = Tok.sub)
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    LocaleHelper.durationMin(ctx, minutesMonth), style = tnumStyle,
+                                    fontSize = 26.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                )
+                                if (secDelta.hasBaseline) TrendBadge(secDelta.trend)
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
+
+                    if (dayExtras.isEmpty()) {
+                        Text(
+                            stringResource(R.string.act_year_empty),
+                            fontSize = Tok.body, color = Tok.sub,
+                            modifier = Modifier.padding(vertical = 18.dp, horizontal = 4.dp),
+                        )
+                    } else {
+                        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            dayExtras.forEachIndexed { idx, day ->
+                                val ms = isoToMs(day.iso, zone)
+                                val dayInfo = dayInfoAt(ms, zone)
+                                val highlighted = day.iso == selectedIso
+                                val rowShape = RoundedCornerShape(14.dp)
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .padding(vertical = 2.dp)
+                                        .clip(rowShape)
+                                        .background(if (highlighted) Tok.chipBg else Color.Transparent)
+                                        .clickable {
+                                            bridge.actSelectedMs.value = ms
+                                            st.pop()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "${dayInfo.month}/${dayInfo.dayOfMonth} ${LocaleHelper.dayName(st.lang, ms)}",
+                                            fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            stringResource(R.string.act_stat_focus_session),
+                                            fontSize = 13.sp, color = Tok.sub,
+                                            modifier = Modifier.padding(top = 6.dp),
+                                        )
+                                        Text(
+                                            stringResource(R.string.act_stat_focus_time),
+                                            fontSize = 13.sp, color = Tok.sub,
+                                            modifier = Modifier.padding(top = 2.dp),
+                                        )
+                                    }
+                                    Column(Modifier.width(96.dp)) {
+                                        Text(
+                                            day.sessions.toString(), style = tnumStyle,
+                                            fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                        )
+                                        Text(
+                                            LocaleHelper.durationMin(ctx, day.minutes), style = tnumStyle,
+                                            fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                            modifier = Modifier.padding(top = 16.dp),
+                                        )
+                                    }
+                                    Chevron(color = Tok.chev, size = 16.dp)
+                                }
+                                if (idx < dayExtras.lastIndex) {
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(Tok.line))
+                                }
                             }
                         }
                     }

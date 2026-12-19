@@ -32,12 +32,15 @@ class R27ThemeTest {
 
     @Test fun accentGridCountsAndGroups() {
         assertEquals(3, AccentColors.ALL.count { it.group == AccentGroup.SEASONAL })
-        assertEquals(9, AccentColors.ALL.count { it.group == AccentGroup.DEFAULT })
+        assertEquals(10, AccentColors.ALL.count { it.group == AccentGroup.DEFAULT })
         assertEquals(7, AccentColors.ALL.count { it.group == AccentGroup.SOFT })
-        assertEquals(19, AccentColors.ALL.size)
-        // 默认组含黑白单色
-        assertTrue(AccentColors.ALL.any { it.group == AccentGroup.DEFAULT && it.hex == "#000000" })
-        assertTrue(AccentColors.ALL.any { it.group == AccentGroup.DEFAULT && it.hex == "#FFFFFF" })
+        assertEquals(20, AccentColors.ALL.size)
+        // 裸黑 / 裸白已替换为可见石墨 / 银灰中性色；#EC6865 已恢复。
+        assertFalse(AccentColors.ALL.any { it.hex == "#000000" })
+        assertFalse(AccentColors.ALL.any { it.hex == "#FFFFFF" })
+        assertTrue(AccentColors.ALL.any { it.hex == "#1F2430" })
+        assertTrue(AccentColors.ALL.any { it.hex == "#DDE1E7" })
+        assertTrue(AccentColors.ALL.any { it.hex == "#EC6865" })
         assertEquals(AccentColors.ofHex("#55a5f8"), AccentColors.ofHex("#55A5F8"))
     }
 
@@ -51,9 +54,21 @@ class R27ThemeTest {
         assertEquals("#7E17ED", AccentColors.ALL[reopened.themeIndex].hex)
         assertEquals(ThemeMode.DARK, reopened.themeMode)
         assertTrue(reopened.preventSleep)
-        // 旧版本仅存 theme 索引（0=蓝）时的迁移
+        // 旧版本仅存 theme 索引（0=蓝）时的迁移；旧索引 1 仍对位 #7E17ED。
         val legacy = MemoryStore()
         legacy.putInt("theme", 1)
         assertEquals("#7E17ED", AccentColors.ALL[SettingsRepository(legacy).themeIndex].hex)
+    }
+
+    @Test fun setThemeByHexAndColor_persistAndMatchPalette() {
+        val store = MemoryStore()
+        val repo = SettingsRepository(store)
+        repo.setTheme("#EC6865")
+        assertEquals("#EC6865", AccentColors.ALL[repo.themeIndex].hex)
+        repo.setTheme(AccentColors.forHex("#55A5F8"))
+        assertEquals("#55A5F8", AccentColors.ALL[repo.themeIndex].hex)
+        // 未知 hex 回退默认蓝，不越界。
+        repo.setTheme("#NOTACOLOR")
+        assertEquals(3, repo.themeIndex)
     }
 }

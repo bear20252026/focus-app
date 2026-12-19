@@ -35,6 +35,24 @@ import com.focus.app.ui.common.tnumStyle
  * 共享骨架与控件见 [TaskSheets.kt]：[TaskSheet] / [Segmented] / [WheelPicker]。
  */
 
+/**
+ * 轮子索引 ↔ 取值映射（纯函数，可单测）：
+ * 轮子下标 0 对齐 range.first，取值 = range.first + 下标。
+ */
+internal fun wheelIndex(value: Int, range: IntRange): Int =
+    (value - range.first).coerceIn(0, (range.last - range.first).coerceAtLeast(0))
+
+internal fun wheelValue(index: Int, range: IntRange): Int = range.first + index
+
+/**
+ * Time 模式总分钟 → 时段数：按单段 [sessionMinutes] 向上取整，钳到 0..20。
+ * 本地 hrs/mins 状态不再丢弃。
+ */
+internal fun plannedMinutesToSegments(hrs: Int, mins: Int, sessionMinutes: Int = 25): Int {
+    val total = (hrs.coerceAtLeast(0) * 60) + mins.coerceAtLeast(0)
+    return ((total + sessionMinutes - 1) / sessionMinutes).coerceIn(0, 20)
+}
+
 /** 时段分配弹层：时段数 / 小时·分钟双滚轮；确认写回草稿时段数。 */
 @Composable
 internal fun AllocSheet(
@@ -50,7 +68,12 @@ internal fun AllocSheet(
     TaskSheet(
         title = stringResource(R.string.sheet_alloc_title),
         onClose = onDismiss,
-        onConfirm = { onPick(segs); onDismiss() },
+        onConfirm = {
+            // Time 模式：hrs/mins 本地状态不再丢弃；总分钟按 25 分钟/段折算成时段数（向上取整）。
+            val picked = if (mode == 1) plannedMinutesToSegments(hrs, mins) else segs
+            onPick(picked)
+            onDismiss()
+        },
     ) {
         Text(
             stringResource(R.string.sheet_alloc_question),
@@ -121,6 +144,13 @@ internal fun DurSheet(
     fun rowCard(key: String, label: String, value: Int, range: IntRange,
                 icon: @Composable () -> Unit, onChange: (Int) -> Unit) {
         val expanded = open[key] == true
+        // 手风琴：一次只展开一个轮；点开新行时收起其余行。
+        fun toggle() {
+            if (expanded) open[key] = false else {
+                open.clear()
+                open[key] = true
+            }
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -131,9 +161,7 @@ internal fun DurSheet(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                        open[key] = !expanded
-                    }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = ::toggle)
                     .padding(vertical = 10.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -145,8 +173,8 @@ internal fun DurSheet(
             if (expanded) {
                 WheelPicker(
                     values = range.map { it.toString() },
-                    current = value,
-                    onSelect = onChange,
+                    current = wheelIndex(value, range),
+                    onSelect = { onChange(wheelValue(it, range)) },
                     modifier = Modifier.padding(bottom = 10.dp),
                 )
             }

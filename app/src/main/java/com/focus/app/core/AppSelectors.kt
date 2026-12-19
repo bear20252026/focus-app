@@ -40,7 +40,8 @@ object AppSelectors {
         ActivityDigest(
             today = Repo.summarize(records) { Repo.inRange(it, DateRange.TODAY, today, zone) },
             todayStats = Repo.rangeStats(records, DateRange.TODAY, today, zone),
-            weekStats = Repo.rangeStats(records, DateRange.WEEK, today, zone),
+            // 周统计与周柱图同一对齐窗口（周起始偏好），避免滚动 7 天与对齐周混用口径。
+            weekStats = Repo.alignedWeekStats(records, today, zone, weekStart),
             monthStats = Repo.rangeStats(records, DateRange.MONTH, today, zone),
             weekBars = Repo.alignedWeekBars(records, today, zone, weekStart),
             weekMinuteBars = Repo.alignedWeekMinutes(records, today, zone, weekStart),

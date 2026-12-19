@@ -79,7 +79,7 @@ internal fun actWeekLabelRes(i: Int): Int = weekdayRes(WeekdayFamily.Act, i)
 @Composable
 internal fun ActivityWeekCard(st: AppState, modifier: Modifier = Modifier, embedded: Boolean = false) {
     val ctx = LocalContext.current
-    val rows = remember(st.records, st.nowDate.iso) { buildActWeekRows(st, st.nowDate.iso) }
+    val rows = remember(st.recordsVersion, st.nowDate.iso) { buildActWeekRows(st, st.nowDate.iso) }
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth()
@@ -109,7 +109,10 @@ private fun ActWeekRowView(d: ActWeekRow, ctx: Context, showCompare: Boolean) {
                 d.future || d.sessions == 0 -> Text(
                     d.day.toString(), style = tnumStyle, fontSize = 13.sp, fontWeight = Tok.w600, color = Tok.muted,
                 )
-                d.completed -> Ico.CheckCircle(size = 24.dp, tint = Tok.up)
+                d.completed -> Box(
+                    Modifier.size(24.dp).clip(CircleShape).background(Tok.up),
+                    contentAlignment = Alignment.Center,
+                ) { Ico.Check(size = 14.dp, tint = Color.White) }
                 else -> Box(
                     Modifier.size(24.dp).clip(CircleShape).border(2.dp, Tok.goalArc, CircleShape),
                     contentAlignment = Alignment.Center,
@@ -149,9 +152,13 @@ private fun ActWeekRowView(d: ActWeekRow, ctx: Context, showCompare: Boolean) {
 /** 活动页「时段」卡：今日 / 本周 / 本月 focus 时段数（真实聚合）。 */
 @Composable
 internal fun ActivitySlotsCard(st: AppState, modifier: Modifier = Modifier, embedded: Boolean = false) {
+    val zone = st.clock.zone()
     val today = st.rangeStats(DateRange.TODAY).sessions
     val week = st.rangeStats(DateRange.WEEK).sessions
     val month = st.rangeStats(DateRange.MONTH).sessions
+    val todayDelta = Repo.periodCountDelta(st.records, DateRange.TODAY, st.today, zone, st.weekStart)
+    val weekDelta = Repo.periodCountDelta(st.records, DateRange.WEEK, st.today, zone, st.weekStart)
+    val monthDelta = Repo.periodCountDelta(st.records, DateRange.MONTH, st.today, zone, st.weekStart)
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth()
@@ -165,9 +172,9 @@ internal fun ActivitySlotsCard(st: AppState, modifier: Modifier = Modifier, embe
         }
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
-            SlotColumn(stringResource(R.string.act_today_label), today, st.actCompareSlots, Modifier.weight(1f))
-            SlotColumn(stringResource(R.string.act_range_week), week, st.actCompareSlots, Modifier.weight(1f))
-            SlotColumn(stringResource(R.string.act_range_month), month, st.actCompareSlots, Modifier.weight(1f))
+            SlotColumn(stringResource(R.string.act_today_label), today, st.actCompareSlots, todayDelta, Modifier.weight(1f))
+            SlotColumn(stringResource(R.string.act_range_week), week, st.actCompareSlots, weekDelta, Modifier.weight(1f))
+            SlotColumn(stringResource(R.string.act_range_month), month, st.actCompareSlots, monthDelta, Modifier.weight(1f))
         }
         ActCompareRow(
             enabled = st.actCompareSlots,
@@ -178,17 +185,37 @@ internal fun ActivitySlotsCard(st: AppState, modifier: Modifier = Modifier, embe
 }
 
 @Composable
-private fun SlotColumn(label: String, value: Int, showCompare: Boolean, modifier: Modifier = Modifier) {
+private fun SlotColumn(label: String, value: Int, showCompare: Boolean, delta: Repo.PeriodDelta, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 13.sp, color = Tok.sub)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(value.toString(), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700, color = Tok.ink)
-            if (showCompare) {
-                Box(
-                    Modifier.padding(start = 5.dp).size(18.dp).clip(CircleShape).background(Tok.up),
-                    contentAlignment = Alignment.Center,
-                ) { Ico.ChevronsUp(size = 12.dp, tint = Color.White) }
+            if (showCompare && delta.hasBaseline) {
+                TrendBadge(delta.trend)
             }
+        }
+    }
+}
+
+/** 趋势徽标：上升绿 / 下降红 / 持平灰；颜色随真实差值，不再写死绿色上箭头。 */
+@Composable
+internal fun TrendBadge(trend: Int, modifier: Modifier = Modifier) {
+    val bg = when (trend) {
+        1 -> Tok.up
+        -1 -> Tok.danger
+        else -> Tok.muted
+    }
+    Box(
+        modifier.padding(start = 5.dp).size(18.dp).clip(CircleShape).background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            trend > 0 -> Ico.ChevronsUp(size = 12.dp, tint = Color.White,
+                desc = stringResource(R.string.act_trend_up_desc))
+            trend < 0 -> Ico.ChevronsDown(size = 12.dp, tint = Color.White,
+                desc = stringResource(R.string.act_trend_down_desc))
+            else -> Ico.TrendFlat(size = 12.dp, tint = Color.White,
+                desc = stringResource(R.string.act_trend_flat_desc))
         }
     }
 }
@@ -216,13 +243,17 @@ internal fun ActCompareRow(enabled: Boolean, onToggle: (Boolean) -> Unit, modifi
     }
 }
 
-/** 活动页「专注时间」卡：今日 / 本周 / 本月 focus 分钟（真实聚合）+ 绿箭头对比。 */
+/** 活动页「专注时间」卡：今日 / 本周 / 本月 focus 分钟（真实聚合）+ 真实差值趋势。 */
 @Composable
 internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, embedded: Boolean = false) {
     val ctx = LocalContext.current
+    val zone = st.clock.zone()
     val today = st.rangeStats(DateRange.TODAY).focusMinutes
     val week = st.rangeStats(DateRange.WEEK).focusMinutes
     val month = st.rangeStats(DateRange.MONTH).focusMinutes
+    val todayDelta = Repo.periodSecDelta(st.records, DateRange.TODAY, st.today, zone, st.weekStart)
+    val weekDelta = Repo.periodSecDelta(st.records, DateRange.WEEK, st.today, zone, st.weekStart)
+    val monthDelta = Repo.periodSecDelta(st.records, DateRange.MONTH, st.today, zone, st.weekStart)
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth()
@@ -236,9 +267,9 @@ internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, 
         }
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
-            TimeColumn(stringResource(R.string.act_today_label), today, st.actCompareFocusTime, ctx, Modifier.weight(1f))
-            TimeColumn(stringResource(R.string.act_range_week), week, st.actCompareFocusTime, ctx, Modifier.weight(1f))
-            TimeColumn(stringResource(R.string.act_range_month), month, st.actCompareFocusTime, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_today_label), today, st.actCompareFocusTime, todayDelta, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_range_week), week, st.actCompareFocusTime, weekDelta, ctx, Modifier.weight(1f))
+            TimeColumn(stringResource(R.string.act_range_month), month, st.actCompareFocusTime, monthDelta, ctx, Modifier.weight(1f))
         }
         ActCompareRow(
             enabled = st.actCompareFocusTime,
@@ -249,7 +280,7 @@ internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, 
 }
 
 @Composable
-private fun TimeColumn(label: String, minutes: Int, showCompare: Boolean, ctx: Context, modifier: Modifier = Modifier) {
+private fun TimeColumn(label: String, minutes: Int, showCompare: Boolean, delta: Repo.PeriodDelta, ctx: Context, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 13.sp, color = Tok.sub)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,11 +289,8 @@ private fun TimeColumn(label: String, minutes: Int, showCompare: Boolean, ctx: C
                 fontSize = if (minutes >= 60) 15.sp else 20.sp, fontWeight = Tok.w700, color = Tok.ink,
                 maxLines = 1,
             )
-            if (showCompare) {
-                Box(
-                    Modifier.padding(start = 4.dp).size(18.dp).clip(CircleShape).background(Tok.up),
-                    contentAlignment = Alignment.Center,
-                ) { Ico.ChevronsUp(size = 12.dp, tint = Color.White) }
+            if (showCompare && delta.hasBaseline) {
+                TrendBadge(delta.trend)
             }
         }
     }

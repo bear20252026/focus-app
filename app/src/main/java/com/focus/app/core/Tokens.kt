@@ -32,13 +32,6 @@ data class Palette(
     val accentRing: Color, val accentLight: Color, val onAccent: Color, val accentShadow: Color,
 ) {
     companion object {
-        /** 12 色主题表，顺序固定（DEV_SPEC §3.1）。 */
-        val HEXES: List<String> = listOf(
-            "#55A5F8", "#7E17ED", "#BC36E2", "#E0406A", "#EC6865", "#EC8E43",
-            "#F2BB4B", "#78B855", "#000000", "#7FB5F2", "#6B70F6", "#E56196",
-        )
-        val THEMES: List<Palette> = HEXES.map { of(it) }
-
         /** 算法照原型 hex2rgb / mixHex / applyTheme：dark 混黑 0.18，其余混白 0.72/0.80/0.90。 */
         fun of(hex: String): Palette {
             val h = hex.removePrefix("#")

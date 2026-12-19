@@ -30,24 +30,47 @@ class SettingsRepository(
     }
 
     // ---------- 主题：ThemeMode（浅/深/自动）× AccentColor 两维正交 ----------
-    private fun oldThemeHex(idx: Int): String =
-        Palette.HEXES.getOrElse(idx.coerceIn(0, Palette.HEXES.size - 1)) { Palette.HEXES.first() }
+
+    /** 旧 `theme` 整数索引 → hex（v1 12 色表）；越界钳制，再交 [AccentColors] 归一化。 */
+    private fun legacyIndexHex(idx: Int): String {
+        val clamped = idx.coerceIn(0, AccentColors.LEGACY_HEXES.size - 1)
+        return AccentColors.LEGACY_HEXES[clamped]
+    }
+
+    /** 把任意旧存储值归一化为 [AccentColors.ALL] 内合法 hex；损坏回退默认色。 */
+    private fun resolveHex(savedHex: String?, legacyIdx: Int): String {
+        normalizeLegacyHex(savedHex)?.let { normalized ->
+            if (AccentColors.ALL.any { it.hex.equals(normalized, true) }) return normalized.uppercase()
+        }
+        val legacy = AccentColors.normalizeLegacyHex(legacyIndexHex(legacyIdx))
+        if (legacy != null && AccentColors.ALL.any { it.hex.equals(legacy, true) }) return legacy.uppercase()
+        return AccentColors.DEFAULT.hex
+    }
 
     private var _themeHex by mutableStateOf(
         run {
             val saved = store.getString("themeHex")
-            when {
-                !saved.isNullOrBlank() && AccentColors.ALL.any { it.hex.equals(saved, true) } -> saved.uppercase()
-                else -> oldThemeHex(initial?.themeIndex ?: store.getInt("theme", 0))
-            }
+            resolveHex(saved, initial?.themeIndex ?: store.getInt("theme", 0))
         },
     )
     val themeIndex: Int get() = AccentColors.ofHex(_themeHex)
     val palette: Palette get() = AccentColors.ALL[themeIndex].palette
 
-    fun setTheme(i: Int) {
-        _themeHex = AccentColors.ALL[i.coerceIn(0, AccentColors.ALL.size - 1)].hex
+    /** 主入口：按 [AccentColor] 落库（hex 唯一来源，UI 不再按索引对位）。 */
+    fun setTheme(color: AccentColor) {
+        _themeHex = color.hex
         store.putString("themeHex", _themeHex)
+    }
+
+    /** 按 hex 落库；非法 / 未知 hex 回退默认色。 */
+    fun setTheme(hex: String) {
+        setTheme(AccentColors.forHex(hex))
+    }
+
+    /** 兼容重载：按旧全量表索引落库；越界钳制。新代码优先走 [setTheme(AccentColor)]。 */
+    fun setTheme(i: Int) {
+        val clamped = i.coerceIn(0, AccentColors.ALL.size - 1)
+        setTheme(AccentColors.ALL[clamped])
     }
 
     private var _themeMode by mutableStateOf(

@@ -15,13 +15,21 @@ class ActivityRepository(
     private val store: Store,
     private val codec: JsonCodec = KotlinJsonCodec,
     private val clock: Clock = SystemClock,
+    private val settings: SettingsRepository? = null,
     initial: Persisted? = null,
 ) {
     /** 内部可变列表；对外只读视图见 [records]，写操作一律走本仓库方法。 */
     private val _records = mutableStateListOf<Record>()
 
+    /**
+     * 记录变更版本号：每次写入自增。UI 侧 `remember(st.recordsVersion, ...)` 以此为键失效，
+     * 避免只读包装对象实例稳定导致派生结果永久陈旧。
+     */
+    private var _recordsVersion = 0
+    val recordsVersion: Int get() = _recordsVersion
+
     /** 对外只读视图：稳定包装对象，读操作转发到源状态列表（保留 Compose 订阅）；运行期不可经此句柄 add/remove，强转 MutableList 被拒。 */
-    private val recordsView: List<Record> by lazy { readOnlyView(_records) }
+    private val recordsView: List<Record> by lazy { readOnlyView(_records) { _recordsVersion } }
 
     val records: List<Record> get() = recordsView
 
@@ -121,6 +129,10 @@ class ActivityRepository(
         )
     }
 
+    /** 周起始日（0=周日 … 6=周六）：优先读设置仓库，直读 Store 仅为无设置注入的测试兜底。 */
+    private val weekStart: Int
+        get() = settings?.weekStart ?: store.getInt("weekStart", 0)
+
     // ---------- 变更 ----------
     /**
      * 新增记录并即时持久化。写入闸门（产品口径，定版于 R23-P2）：
@@ -138,6 +150,7 @@ class ActivityRepository(
             return RecordResult.Rejected(RecordGateReason.OVERLAP)
         }
         _records.add(r)
+        _recordsVersion++
         persistRecords()
         return RecordResult.Accepted
     }
@@ -237,7 +250,7 @@ class ActivityRepository(
      * 现有活动页柱图仍走滚动口径 [weekBars]；本入口供周起始偏好接线使用。
      */
     fun alignedWeekBars(): List<DayBucket> =
-        Repo.alignedWeekBars(_records, today, clock.zone(), store.getInt("weekStart", 0))
+        Repo.alignedWeekBars(_records, today, clock.zone(), weekStart)
 
     /** 今日时间轴胶囊。 */
     fun timelineToday(): List<TimelineSegment> = Repo.timelineToday(_records, today, clock.zone())
@@ -262,7 +275,7 @@ class ActivityRepository(
 
     /** R25 柱图分钟桶：按周起始偏好对齐的本周 7 天专注分钟（与 alignedWeekStats 同窗口）。 */
     fun alignedWeekMinuteBars(): List<DayBucket> =
-        Repo.alignedWeekMinutes(_records, today, clock.zone(), store.getInt("weekStart", 0))
+        Repo.alignedWeekMinutes(_records, today, clock.zone(), weekStart)
 
     /** R25 柱图分钟桶：WEEK 滚动 7 天 / LAST_10 10 天 / MONTH 当月每天专注分钟。 */
     fun dailyMinuteBuckets(range: DateRange): List<DayBucket> =
@@ -270,7 +283,7 @@ class ActivityRepository(
 
     /** R25 本周统计（与 alignedWeekMinuteBars 同窗口同口径；本周段汇总文案用）。 */
     fun alignedWeekStats(): Stats =
-        Repo.alignedWeekStats(_records, today, clock.zone(), store.getInt("weekStart", 0))
+        Repo.alignedWeekStats(_records, today, clock.zone(), weekStart)
 
     /** 区间按日聚合桶（WEEK 7 / LAST_10 10 / MONTH 当月天数），供柱图读取。 */
     fun dailyBuckets(range: DateRange): List<DayBucket> =

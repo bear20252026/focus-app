@@ -59,10 +59,11 @@ class ActivityChartMinutesTest {
         val records = listOf(rec("a", "2026-12-16", 300), rec("b", "2026-12-07", 60), rec("c", "2026-12-06", 600))
         val bars = Repo.dailyBucketMinutes(records, DateRange.LAST_10, today, zone)
         assertEquals(10, bars.size)
-        assertEquals("2026-12-16", bars[0].iso)
-        assertEquals(5, bars[0].count)
-        assertEquals("2026-12-07", bars[9].iso)
-        assertEquals(1, bars[9].count)
+        // 最旧一天在左、今天在右（与 MONTH 口径一致）。
+        assertEquals("2026-12-07", bars[0].iso)
+        assertEquals(1, bars[0].count)
+        assertEquals("2026-12-16", bars[9].iso)
+        assertEquals(5, bars[9].count)
         assertEquals(6, bars.sumOf { it.count }) // 12-06 在窗口外
     }
 

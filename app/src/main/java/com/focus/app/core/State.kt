@@ -122,6 +122,8 @@ class AppState(
     val themeIndex: Int get() = settingsFacade.themeIndex
     val palette: Palette get() = settingsFacade.palette
     fun setTheme(i: Int) = settingsFacade.setTheme(i)
+    fun setTheme(color: AccentColor) = settingsFacade.setTheme(color)
+    fun setTheme(hex: String) = settingsFacade.setTheme(hex)
     val themeMode: ThemeMode get() = settingsFacade.themeMode
     fun setThemeMode(m: ThemeMode) = settingsFacade.setThemeMode(m)
     val preventSleep: Boolean get() = settingsFacade.preventSleep
@@ -168,6 +170,8 @@ class AppState(
     // 外部强转或变改均被拒。
     val tasks = taskSession.tasks
     val records = activitySession.records
+    /** 记录变更版本号：派生 remember 以此为键失效（见 [ActivityRepository.recordsVersion]）。 */
+    val recordsVersion: Int get() = activitySession.recordsVersion
     val deleted = taskSession.deleted
 
     fun addTask(t: Task) = taskSession.addTask(t)

@@ -14,7 +14,7 @@ internal class AppViewModel(
 ) {
     val settings = SettingsRepository(store, codec, initial)
     val tasks = TaskRepository(store, codec, clock, initial)
-    val activities = ActivityRepository(store, codec, clock, initial)
+    val activities = ActivityRepository(store, codec, clock, settings, initial)
     val timer = TimerController(
         clock, settings, activities, tasks, store, codec, initial?.timer,
     )

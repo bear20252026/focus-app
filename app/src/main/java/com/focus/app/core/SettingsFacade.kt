@@ -19,6 +19,8 @@ internal class SettingsFacade(private val settings: SettingsRepository) {
     val themeIndex: Int get() = settings.themeIndex
     val palette: Palette get() = settings.palette
     fun setTheme(i: Int) = settings.setTheme(i)
+    fun setTheme(color: AccentColor) = settings.setTheme(color)
+    fun setTheme(hex: String) = settings.setTheme(hex)
     val themeMode: ThemeMode get() = settings.themeMode
     fun setThemeMode(m: ThemeMode) = settings.setThemeMode(m)
     val preventSleep: Boolean get() = settings.preventSleep

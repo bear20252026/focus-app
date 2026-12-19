@@ -57,6 +57,7 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Motion
 import com.focus.app.core.Record
+import com.focus.app.core.Repo
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
 import com.focus.app.core.isoToMs
@@ -298,13 +299,13 @@ internal fun RecentCard(st: AppState) {
                 Row(Modifier.fillMaxWidth().height(labelH), verticalAlignment = Alignment.Top) {
                     buckets.forEachIndexed { i, b ->
                         Box(Modifier.weight(1f).padding(top = 6.dp), contentAlignment = Alignment.TopCenter) {
-                            Text(if (barLabelVisible(buckets.size, i)) barLabel(range, base, b.iso, i) else "",
+                            Text(if (barLabelVisible(buckets.size, i)) barLabel(range, base, b.iso, i, buckets.size) else "",
                                 fontSize = 10.5.sp, color = Tok.sub, maxLines = 1, softWrap = false)
                         }
                     }
                 }
             }
-            Column(Modifier.padding(start = 4.dp).width(16.dp).height(plotH),
+            Column(Modifier.padding(start = 4.dp).width(30.dp).height(plotH),
                 verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
                 ticks.forEach { t ->
                     Text(t.toString(), style = tnumStyle, fontSize = 10.5.sp, color = Tok.muted)
@@ -322,12 +323,12 @@ private fun rangeTitleRes(range: DateRange): Int = when (range) {
     else -> R.string.act_range_week
 }
 
-/** 柱底标签：本周段按柱位 ISO 日期取星期（对齐口径）；过去 10 天按下标相对今天取星期；本月段用日号。 */
+/** 柱底标签：本周段按柱位 ISO 日期取星期（对齐口径）；过去 10 天按「距今天数」取星期；本月段用日号。 */
 @Composable
-private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int): String = when (range) {
+private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int, count: Int): String = when (range) {
     DateRange.MONTH -> stringResource(R.string.act_day_fmt, iso.substring(8, 10).toIntOrNull() ?: 1)
     DateRange.WEEK -> stringResource(weekdayRes(WeekdayFamily.Act, isoWeekdayIndex(iso)))
-    else -> stringResource(weekdayRes(WeekdayFamily.Act, weekdayAt(base, index)))
+    else -> stringResource(weekdayRes(WeekdayFamily.Act, weekdayAt(base, count - 1 - index)))
 }
 
 /** 三段区间控件：选中态真实切换，图表 / 汇总 / 区间文案随 [range] 一起更新。 */
@@ -374,7 +375,10 @@ internal fun TaskActivityCard(st: AppState) {
             Text(stringResource(R.string.act_task_empty), fontSize = 15.sp, color = Tok.sub,
                 modifier = Modifier.padding(vertical = 14.dp))
         } else {
-            val focusTaskId = st.records.lastOrNull { it.kind == Record.KIND_FOCUS }?.taskId
+            // 单品口径：最后一次 focus 记录所属任务；只聚合该任务的时段数 / 分钟，不与全量总量混用。
+            val focusRecords = st.records.filter { it.kind == Record.KIND_FOCUS && Repo.plausible(it) }
+            val focusTaskId = focusRecords.lastOrNull()?.taskId
+            val taskRecords = focusRecords.filter { it.taskId == focusTaskId }
             val task = focusTaskId?.let { st.taskById(it) }
             val title = task?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.timer_focus)
             PressableRow(
@@ -386,7 +390,8 @@ internal fun TaskActivityCard(st: AppState) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 17.sp, fontWeight = Tok.w600, color = Tok.ink,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(sessionMinLine(ctx, summary.focus.count, summary.focusMinutes), style = tnumStyle, fontSize = 12.sp, color = Tok.sub,
+                    Text(sessionMinLine(ctx, taskRecords.size, taskRecords.sumOf { it.sec } / 60),
+                        style = tnumStyle, fontSize = 12.sp, color = Tok.sub,
                         modifier = Modifier.padding(top = 4.dp))
                 }
                 Box(Modifier.size(26.dp).clip(CircleShape).background(palette.accent))

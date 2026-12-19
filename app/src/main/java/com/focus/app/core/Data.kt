@@ -223,9 +223,10 @@ object Repo {
         SortMode.MANUAL -> list
     }
 
-    /** 记录是否落在指定区间；ISO 日期零填充，字典序比较即时间序。 */
+    /** 记录是否落在指定区间；ISO 日期零填充，字典序比较即时间序；未来日期（d > today）一律剔除。 */
     fun inRange(r: Record, range: DateRange, today: String, zone: ZoneId): Boolean {
         val d = recordDate(r, zone)
+        if (d > today) return false
         return when (range) {
             DateRange.TODAY -> d == today
             DateRange.WEEK -> d >= shiftDay(today, -6, zone)
@@ -263,6 +264,98 @@ object Repo {
         val focus = focusRecords(records, range, today, zone)
         val sec = focus.sumOf { it.sec }
         return Stats(focus.size, sec / 60, sec)
+    }
+
+    /** 当期 vs 上一等长周期的差值：[current] 当期值、[previous] 上期值（时段数或秒）。 */
+    data class PeriodDelta(val current: Int, val previous: Int) {
+        /** 1 上升 / -1 下降 / 0 持平。 */
+        val trend: Int get() = when { current > previous -> 1; current < previous -> -1; else -> 0 }
+        /** 两侧都为 0 时无基线，趋势标不应展示。 */
+        val hasBaseline: Boolean get() = current > 0 || previous > 0
+    }
+
+    /** 仅保留可信 focus 记录（供差值 / 趋势口径复用）。 */
+    private fun focusOnly(records: List<Record>): List<Record> =
+        records.filter { it.kind == Record.KIND_FOCUS && plausible(it) }
+
+    /** 上一周期窗口起始 ISO（WEEK/LAST_10 按对齐周；MONTH 回退一个自然月；TODAY 回退一天）。 */
+    private fun previousPeriodStart(
+        range: DateRange, today: String, zone: ZoneId, weekStart: Int,
+    ): String = when (range) {
+        DateRange.TODAY -> shiftDay(today, -1, zone)
+        DateRange.WEEK -> {
+            val anchor = weekAnchorIso(today, weekStart, zone)
+            shiftDay(anchor, -7, zone)
+        }
+        DateRange.LAST_10 -> shiftDay(today, -9, zone)
+        DateRange.MONTH -> {
+            val prev = LocalDate.parse(today).minusMonths(1)
+            "${prev.year}-${String.format(Locale.ROOT, "%02d", prev.monthValue)}"
+        }
+        DateRange.ALL -> today
+    }
+
+    private fun inPreviousPeriod(
+        r: Record, range: DateRange, today: String, zone: ZoneId, weekStart: Int,
+    ): Boolean {
+        val d = recordDate(r, zone)
+        if (d > today) return false
+        return when (range) {
+            DateRange.TODAY -> d == shiftDay(today, -1, zone)
+            DateRange.WEEK -> {
+                val anchor = weekAnchorIso(today, weekStart, zone)
+                d >= shiftDay(anchor, -7, zone) && d < anchor
+            }
+            DateRange.LAST_10 -> d in shiftDay(today, -18, zone)..shiftDay(today, -9, zone)
+            DateRange.MONTH -> d.startsWith(previousPeriodStart(range, today, zone, weekStart))
+            DateRange.ALL -> true
+        }
+    }
+
+    /** 当期 vs 上期 focus 时段数差值。 */
+    fun periodCountDelta(
+        records: List<Record>, range: DateRange, today: String, zone: ZoneId, weekStart: Int,
+    ): PeriodDelta {
+        val all = focusOnly(records)
+        val current = all.count { inRange(it, range, today, zone) }
+        val previous = all.count { inPreviousPeriod(it, range, today, zone, weekStart) }
+        return PeriodDelta(current, previous)
+    }
+
+    /** 当期 vs 上期 focus 秒数差值（趋势方向用；展示分钟由调用方除 60）。 */
+    fun periodSecDelta(
+        records: List<Record>, range: DateRange, today: String, zone: ZoneId, weekStart: Int,
+    ): PeriodDelta {
+        val all = focusOnly(records)
+        val current = all.filter { inRange(it, range, today, zone) }.sumOf { it.sec }
+        val previous = all.filter { inPreviousPeriod(it, range, today, zone, weekStart) }.sumOf { it.sec }
+        return PeriodDelta(current, previous)
+    }
+
+    /** 本月 vs 上月 focus 时段数差值（年度概览月度行用）；上月 = 同年上一月或上年 12 月。 */
+    fun monthSessionDelta(
+        records: List<Record>, year: Int, month: Int, zone: ZoneId,
+    ): PeriodDelta {
+        val all = focusOnly(records)
+        val curPrefix = "%04d-%02d".format(year, month)
+        val prevDate = LocalDate.of(year, month, 1).minusMonths(1)
+        val prevPrefix = "%04d-%02d".format(prevDate.year, prevDate.monthValue)
+        val current = all.count { recordDate(it, zone).startsWith(curPrefix) }
+        val previous = all.count { recordDate(it, zone).startsWith(prevPrefix) }
+        return PeriodDelta(current, previous)
+    }
+
+    /** 本月 vs 上月 focus 秒数差值（月度专注时间趋势用）。 */
+    fun monthSecDelta(
+        records: List<Record>, year: Int, month: Int, zone: ZoneId,
+    ): PeriodDelta {
+        val all = focusOnly(records)
+        val curPrefix = "%04d-%02d".format(year, month)
+        val prevDate = LocalDate.of(year, month, 1).minusMonths(1)
+        val prevPrefix = "%04d-%02d".format(prevDate.year, prevDate.monthValue)
+        val current = all.filter { recordDate(it, zone).startsWith(curPrefix) }.sumOf { it.sec }
+        val previous = all.filter { recordDate(it, zone).startsWith(prevPrefix) }.sumOf { it.sec }
+        return PeriodDelta(current, previous)
     }
 
     /** 按 kind 汇总；[predicate] 为区间 / 当日过滤条件，屏幕侧不得自行 filter 拼数；不可信时长剔除。 */
@@ -319,6 +412,20 @@ object Repo {
         }
     }
 
+    /** 某月某日的补充明细（年度概览展开行用）。 */
+    data class MonthDayExtra(val iso: String, val sessions: Int, val minutes: Int)
+
+    /** 某自然月内按日聚合的 focus 明细（可信记录）；按 ISO 日期升序。 */
+    fun monthDayExtras(records: List<Record>, year: Int, month: Int, zone: ZoneId): List<MonthDayExtra> {
+        val prefix = "%04d-%02d".format(year, month)
+        val focus = records.filter { it.kind == Record.KIND_FOCUS && plausible(it) }
+        val counts = focus.groupingBy { recordDate(it, zone) }.eachCount()
+        val secs = focus.groupingBy { recordDate(it, zone) }.fold(0) { acc, r -> acc + r.sec }
+        return counts.keys.sorted()
+            .filter { it.startsWith(prefix) }
+            .map { MonthDayExtra(it, counts[it] ?: 0, (secs[it] ?: 0) / 60) }
+    }
+
     /** 月度补充统计：每月 focus 时段数 + 活跃天数；分钟数仍由 [yearMonths] 聚合。纯函数，不读时钟。 */
     fun monthExtras(records: List<Record>, year: Int, zone: ZoneId): List<MonthExtra> {
         val sessions = IntArray(12)
@@ -353,13 +460,14 @@ object Repo {
         zone: ZoneId,
     ): List<DayBucket> {
         val byDay = records
-            .filter { it.kind == Record.KIND_FOCUS }
+            .filter { it.kind == Record.KIND_FOCUS && plausible(it) }
             .groupingBy { recordDate(it, zone) }
             .eachCount()
         fun bucket(iso: String) = DayBucket(iso, byDay[iso] ?: 0)
         return when (range) {
-            DateRange.WEEK -> (0..6).map { bucket(shiftDay(today, -it, zone)) }
-            DateRange.LAST_10 -> (0..9).map { bucket(shiftDay(today, -it, zone)) }
+            // 顺序与 MONTH 一致：最旧一天在左、今天在右。
+            DateRange.WEEK -> (0..6).map { offset -> bucket(shiftDay(today, -(6 - offset), zone)) }
+            DateRange.LAST_10 -> (0..9).map { offset -> bucket(shiftDay(today, -(9 - offset), zone)) }
             DateRange.MONTH -> {
                 val prefix = today.substring(0, 7)
                 (1..daysInMonth(today)).map { d ->
@@ -422,8 +530,8 @@ object Repo {
             .mapValues { e -> e.value.sumOf { it.sec } }
         fun bucket(iso: String) = DayBucket(iso, if (iso > today) 0 else (secByDay[iso] ?: 0) / 60)
         return when (range) {
-            DateRange.WEEK -> (0..6).map { bucket(shiftDay(today, -it, zone)) }
-            DateRange.LAST_10 -> (0..9).map { bucket(shiftDay(today, -it, zone)) }
+            DateRange.WEEK -> (0..6).map { offset -> bucket(shiftDay(today, -(6 - offset), zone)) }
+            DateRange.LAST_10 -> (0..9).map { offset -> bucket(shiftDay(today, -(9 - offset), zone)) }
             DateRange.MONTH -> {
                 val prefix = today.substring(0, 7)
                 (1..daysInMonth(today)).map { d -> bucket(String.format(Locale.ROOT, "%s-%02d", prefix, d)) }
@@ -441,13 +549,16 @@ object Repo {
         DateRange.ALL -> today
     }
 
-    /** 今日时间轴胶囊（休息 / 读书同样入轴）。 */
+    /** 今日时间轴胶囊（休息 / 读书同样入轴）；不可信时长剔除；跨午夜记录 endMin 顺延到次日。 */
     fun timelineToday(records: List<Record>, today: String, zone: ZoneId): List<TimelineSegment> =
-        records.filter { recordDate(it, zone) == today }.map { r ->
+        records.filter { plausible(it) && recordDate(it, zone) == today }.map { r ->
             val startMin = minuteOfDay(r.startMs, zone)
+            var endMin = minuteOfDay(r.endMs, zone)
+            // 跨午夜：endMin 回绕到当天清晨（如 1410 → 30），顺延 24h 避免画出 20dp 切片。
+            if (endMin <= startMin) endMin += 1440
             TimelineSegment(
                 startMin = startMin,
-                endMin = minuteOfDay(r.endMs, zone),
+                endMin = endMin,
                 sec = r.sec,
                 top = timelineTop(startMin),
                 height = timelineHeight(r.sec),
@@ -456,18 +567,18 @@ object Repo {
             )
         }
 
-    /** 指定年度 12 个月的专注分钟合计，下标 0 = 一月。 */
+    /** 指定年度 12 个月的专注分钟合计，下标 0 = 一月；先汇总秒数再整除 60，避免逐条截断丢分钟。 */
     fun yearMonths(records: List<Record>, year: Int, zone: ZoneId): List<Int> {
-        val buckets = IntArray(12)
+        val secByMonth = IntArray(12)
         records.forEach { r ->
-            if (r.kind != Record.KIND_FOCUS) return@forEach
+            if (r.kind != Record.KIND_FOCUS || !plausible(r)) return@forEach
             val d = recordDate(r, zone)
             val y = d.substring(0, 4).toIntOrNull() ?: return@forEach
             if (y != year) return@forEach
             val m = d.substring(5, 7).toIntOrNull() ?: return@forEach
-            if (m in 1..12) buckets[m - 1] += r.sec / 60
+            if (m in 1..12) secByMonth[m - 1] += r.sec
         }
-        return buckets.toList()
+        return secByMonth.map { it / 60 }
     }
 
     /** 计时器 mm:ss，与语言无关；核心侧唯一格式化出口（Locale.ROOT，防非 ASCII 数字方言）。 */

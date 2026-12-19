@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocalPalette
+import com.focus.app.core.AccentColors
 import com.focus.app.core.Palette
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.BottomSheetHost
@@ -183,11 +184,14 @@ private fun StepButton(label: Int, palette: Palette, onClick: () -> Unit) {
 internal fun ThemeSheet(st: AppState, onClose: () -> Unit) {
     SettingsSheet(onClose, R.string.set_appearance) {
         Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            Palette.HEXES.chunked(3).forEachIndexed { row, rowColors ->
+            AccentColors.ONBOARDING_SWATCHES.chunked(3).forEachIndexed { row, rowColors ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    rowColors.forEachIndexed { col, _ ->
+                    rowColors.forEachIndexed { col, color ->
                         val i = row * 3 + col
-                        ThemeSwatch(st.themeIndex == i, Palette.THEMES[i].accent) { st.setTheme(i) }
+                        ThemeSwatch(
+                            AccentColors.ofHex(color.hex) == st.themeIndex,
+                            color.palette.accent,
+                        ) { st.setTheme(color) }
                     }
                 }
             }

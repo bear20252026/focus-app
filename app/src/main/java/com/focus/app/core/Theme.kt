@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 /** 外观模式：与强调色两维正交（ThemeMode × AccentColor）。 */
 enum class ThemeMode { LIGHT, DARK, AUTO }
 
-/** 强调色分组：季节性 3 / 默认 9（含黑白单色）/ 柔和 7，共 19 色。 */
+/** 强调色分组：季节性 3 / 默认 10（含石墨 / 银灰中性色）/ 柔和 7，共 20 色。 */
 enum class AccentGroup { SEASONAL, DEFAULT, SOFT }
 
 data class AccentColor(val hex: String, val group: AccentGroup) {
@@ -13,6 +13,10 @@ data class AccentColor(val hex: String, val group: AccentGroup) {
 }
 
 object AccentColors {
+    /**
+     * 全量强调色表（唯一来源）。索引 3 固定为默认蓝 #55A5F8；旧 v1 色表中的
+     * 纯黑 / 纯白在浅 / 深底上不可见，已分别替换为石墨与银灰中性色；#EC6865 已恢复。
+     */
     val ALL: List<AccentColor> = listOf(
         AccentColor("#F2994A", AccentGroup.SEASONAL),
         AccentColor("#5BC0BE", AccentGroup.SEASONAL),
@@ -21,11 +25,12 @@ object AccentColors {
         AccentColor("#7E17ED", AccentGroup.DEFAULT),
         AccentColor("#BC36E2", AccentGroup.DEFAULT),
         AccentColor("#E0406A", AccentGroup.DEFAULT),
+        AccentColor("#EC6865", AccentGroup.DEFAULT),
         AccentColor("#EC8E43", AccentGroup.DEFAULT),
         AccentColor("#F2BB4B", AccentGroup.DEFAULT),
         AccentColor("#78B855", AccentGroup.DEFAULT),
-        AccentColor("#000000", AccentGroup.DEFAULT),
-        AccentColor("#FFFFFF", AccentGroup.DEFAULT),
+        AccentColor("#1F2430", AccentGroup.DEFAULT),
+        AccentColor("#DDE1E7", AccentGroup.DEFAULT),
         AccentColor("#7FB5F2", AccentGroup.SOFT),
         AccentColor("#6B70F6", AccentGroup.SOFT),
         AccentColor("#E56196", AccentGroup.SOFT),
@@ -34,7 +39,45 @@ object AccentColors {
         AccentColor("#86C7A8", AccentGroup.SOFT),
         AccentColor("#F5C27A", AccentGroup.SOFT),
     )
-    fun ofHex(hex: String): Int = ALL.indexOfFirst { it.hex.equals(hex, true) }.let { if (it >= 0) it else 3 }
+
+    /** 默认强调色（首启 / 未知 hex 回退）：#55A5F8，位于 [ALL] 索引 3。 */
+    val DEFAULT: AccentColor get() = ALL[3]
+
+    /**
+     * Onboarding / 设置页展示的精选 12 色：按 hex 从 [ALL] 派生，绝不按原始旧索引对位。
+     * 顺序与旧 v1 色表一致，便于老用户识别；缺失项自动跳过。
+     */
+    val ONBOARDING_SWATCHES: List<AccentColor> get() = LEGACY_HEXES.mapNotNull { hex ->
+        ALL.firstOrNull { it.hex.equals(hex, true) }
+    }
+
+    /** 旧 v1 色表（12 色）顺序；仅用于旧 `theme` 整数索引迁移，不再作为 UI 取色源。 */
+    internal val LEGACY_HEXES: List<String> = listOf(
+        "#55A5F8", "#7E17ED", "#BC36E2", "#E0406A", "#EC6865", "#EC8E43",
+        "#F2BB4B", "#78B855", "#000000", "#7FB5F2", "#6B70F6", "#E56196",
+    )
+
+    /** 旧裸色 → 新表归一化映射（不可见黑白替换为可见中性色）。 */
+    private val LEGACY_HEX_FIXUPS: Map<String, String> = mapOf(
+        "#FFFFFF" to "#DDE1E7",
+        "#000000" to "#1F2430",
+    )
+
+    /** 旧存储 hex 归一化：大小写 + 黑白替换；未命中返回 null。 */
+    fun normalizeLegacyHex(raw: String?): String? {
+        val v = raw?.trim().orEmpty()
+        if (v.isEmpty()) return null
+        val upper = v.uppercase()
+        return LEGACY_HEX_FIXUPS[upper] ?: upper
+    }
+
+    /** hex → 全量表索引；未知 / 损坏回退默认色索引 3。 */
+    fun ofHex(hex: String): Int = ALL.indexOfFirst { it.hex.equals(hex, true) }.let {
+        if (it >= 0) it else 3
+    }
+
+    /** hex → [AccentColor]；未知回退 [DEFAULT]。 */
+    fun forHex(hex: String): AccentColor = ALL[ofHex(hex)]
 }
 
 /** 深色底/卡片等中性色（设计稿实测 #1E1E1E 底、#242424 卡）。 */

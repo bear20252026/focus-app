@@ -30,17 +30,17 @@ class ActivityRangeBarsTest {
     }
 
     @Test
-    fun last10_exactlyTenBars_todayFirstWindow() {
+    fun last10_exactlyTenBars_oldestFirstWindow() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
         val st = AppState(clock)
         st.addRecord(Record("a", 300, 310, 600, "2026-12-16"))
 
         val buckets = st.dailyBuckets(DateRange.LAST_10)
         assertEquals(10, buckets.size)
-        assertEquals(1, buckets[0].count)
-        assertEquals("2026-12-16", buckets[0].iso)
-        assertEquals("2026-12-07", buckets[9].iso)
-        assertEquals(0, buckets[1].count)
+        assertEquals("2026-12-07", buckets[0].iso)
+        assertEquals("2026-12-16", buckets[9].iso)
+        assertEquals(1, buckets[9].count)
+        assertEquals(0, buckets[0].count)
     }
 
     @Test
@@ -67,7 +67,7 @@ class ActivityRangeBarsTest {
     }
 
     @Test
-    fun week_sevenBars_todayFirst() {
+    fun week_sevenBars_oldestFirst() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
         val st = AppState(clock)
         st.addRecord(Record("x", 700, 725, 1500, "2026-12-16"))
@@ -75,9 +75,10 @@ class ActivityRangeBarsTest {
 
         val buckets = st.dailyBuckets(DateRange.WEEK)
         assertEquals(7, buckets.size)
-        assertEquals(1, buckets[0].count)
-        assertEquals(1, buckets[1].count)
-        assertEquals("2026-12-10", buckets[6].iso)
+        assertEquals("2026-12-10", buckets[0].iso)
+        assertEquals("2026-12-16", buckets[6].iso)
+        assertEquals(1, buckets[5].count)
+        assertEquals(1, buckets[6].count)
     }
 
     @Test
@@ -88,7 +89,7 @@ class ActivityRangeBarsTest {
         st.addRecord(Record("r", 300, 310, 600, "2026-12-16").copy(kind = Record.KIND_READING))
 
         val buckets = st.dailyBuckets(DateRange.LAST_10)
-        assertEquals(0, buckets[0].count)
+        assertEquals(0, buckets[9].count)
         assertEquals(0, st.rangeStats(DateRange.LAST_10).sessions)
     }
 
