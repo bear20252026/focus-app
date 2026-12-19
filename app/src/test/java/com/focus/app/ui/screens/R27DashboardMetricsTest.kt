@@ -17,19 +17,20 @@ class R27DashboardMetricsTest {
         assertTrue(DashboardMetrics.TITLE_LINE_SP >= DashboardMetrics.TITLE_SP)
     }
 
-    @Test fun quote_typography_matches_design_scale() {
-        assertEquals(16.5f, DashboardMetrics.QUOTE_BODY_SP, 0.01f)
-        assertEquals(27f, DashboardMetrics.QUOTE_BODY_LINE_SP, 0.01f)
-        assertTrue("max lines 3..4", DashboardMetrics.QUOTE_BODY_MAX_LINES in 3..4)
-        assertEquals(108f, DashboardMetrics.QUOTE_MARK_SP, 0.01f)
-        assertEquals(13.5f, DashboardMetrics.QUOTE_BYLINE_SP, 0.01f)
+    @Test fun quote_typography_matches_compact_footer_scale() {
+        // R30 P1：引言收为紧凑 editorial 页脚卡——14sp 正文、最多 2 行、36sp 引号、12sp 署名。
+        assertEquals(14f, DashboardMetrics.QUOTE_BODY_SP, 0.01f)
+        assertEquals(20f, DashboardMetrics.QUOTE_BODY_LINE_SP, 0.01f)
+        assertEquals(2, DashboardMetrics.QUOTE_BODY_MAX_LINES)
+        assertEquals(36f, DashboardMetrics.QUOTE_MARK_SP, 0.01f)
+        assertEquals(12f, DashboardMetrics.QUOTE_BYLINE_SP, 0.01f)
     }
 
-    @Test fun quote_side_margin_wider_than_card_grid() {
-        // 页面内容列 20dp + 引言额外 16dp = 每侧 36dp（设计稿 108px/3）
+    @Test fun quote_side_margin_matches_card_grid() {
+        // 页脚卡内额外侧边距 8dp，与卡片网格对齐（不再占用首屏 40% 视口）。
         val totalMargin = 20f + DashboardMetrics.QUOTE_SIDE_EXTRA_DP
-        assertEquals(36f, totalMargin, 0.01f)
-        assertTrue(totalMargin >= 30f)
+        assertEquals(28f, totalMargin, 0.01f)
+        assertTrue(totalMargin >= 24f)
     }
 
     @Test fun weekday_and_ring_shrunk_to_design_weight() {

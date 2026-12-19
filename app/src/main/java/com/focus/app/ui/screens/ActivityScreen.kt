@@ -54,9 +54,9 @@ internal fun ActivityScreen(
                 )),
         ) {
             // 按「按天（Goal/Summary/时间线/周/时段/专注时长）」与「累计（Recent/任务活动）」
-            // 两组归类呈现；组内保持用户配置的原始相对顺序。
-            val dayKeys = st.actOrder.filter { it in DayCardKeys }
-            val periodKeys = st.actOrder.filter { it !in DayCardKeys }
+            // 两组归类呈现；组内保持用户配置的原始相对顺序。除累计组外其余键均归按天组。
+            val dayKeys = st.actOrder.filter { it !in PeriodCardKeys }
+            val periodKeys = st.actOrder.filter { it in PeriodCardKeys }
             if (dayKeys.isNotEmpty()) {
                 GroupHeading(stringResource(R.string.act_group_day))
                 dayKeys.forEachIndexed { index, key ->
@@ -77,8 +77,8 @@ internal fun ActivityScreen(
     }
 }
 
-/** 按天卡片键（其余 recent / task 归入累计组）。 */
-private val DayCardKeys = setOf("goal", "summary", "week", "slots", "focusTime")
+/** 累计（跨周期）卡片键；其余 goal / summary / timeline / week / slots / focusTime 均为按天卡片。 */
+internal val PeriodCardKeys = setOf("recent", "task")
 
 /** 组标题：小字号 sub 色，上下留间距。 */
 @Composable
