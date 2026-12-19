@@ -177,6 +177,15 @@ DEP_WHITELIST = {
     # §1.1 已登记产品级依赖（液态玻璃）；Compose 1.13+ / compileSdk 37+
     "io.github.kyant0:backdrop",
     "io.github.kyant0:shapes",
+    # 核心库脱糖：minSdk 24/25 无系统 java.time 实现，必须把 desugar_jdk_libs 编译进 D8 兼容层
+    "com.android.tools:desugar_jdk_libs",
+    # androidTest 仪器化测试框架（androidx.test / espresso / Compose ui-test）
+    "androidx.test.ext:junit",
+    "androidx.test:runner",
+    "androidx.test:rules",
+    "androidx.test:core",
+    "androidx.test.espresso:espresso-core",
+    "androidx.compose.ui:ui-test-junit4",
 }
 
 # 禁止出现的依赖坐标关键词

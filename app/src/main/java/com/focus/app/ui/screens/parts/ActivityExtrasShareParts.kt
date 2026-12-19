@@ -411,7 +411,7 @@ internal fun decideShareImageTarget(sdkInt: Int, hasLegacyStoragePermission: Boo
 internal fun shareFileProviderAuthority(ctx: Context): String = "${ctx.packageName}.fileprovider"
 
 /** 把 PNG 写入 MediaStore 并返回 content URI；文件名带页号便于 CI 取证；失败返回 null。 */
-private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int): String? {
+internal fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int): String? {
     bmp ?: return null
     cleanupOldShareImages(ctx)
     val resolver = ctx.contentResolver

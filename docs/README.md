@@ -1,30 +1,42 @@
 # Focus · Android 原生版（Kotlin + Jetpack Compose）
 
-把已验收的 HTML 原型 `focus-app.html` 重写为可被 Android Studio 直接打开的原生工程，**中英双语**，按 `docs/DEV_SPEC.md` 的规范与文件所有权并行开发。
+把已验收的 HTML 原型 `focus-app.html` 重写为原生 Android 工程，**中英双语**，按 `docs/DEV_SPEC.md` 的规范与文件所有权并行开发。
 
-> **诚实声明（先读这条）**：本工程**没有在本机编译过**。开发环境无 Android SDK / Gradle / kotlinc，所有结论来自静态自检（签名一致、import 齐全、跨文件 API 对齐、无 `!!`、资源键对齐）与自动化闸门 `tools/spec_lint.py`。首次在 Android Studio 打开时请预期还需要一轮编译期修错。
+**产品方向（已定版）**：保留并 elevate **Apple 风格的 Liquid Glass 视觉**（iOS 26 美学），用原生 Kotlin + Jetpack Compose 实现（`io.github.kyant0:backdrop:2.0.2`），不替换为 Material 3 风格。玻璃层只落在浮动功能层（底栏 tab pill、搜索 orb、计时 capsule、顶栏图标胶囊、popover、渐进模糊标题）；内容卡片保持干净、克制的纯色面，让玻璃在其后真实折射 / 模糊。
 
 ---
 
 ## 1. 怎么跑起来
 
-1. 用 Android Studio（Koala 及以上，需 **JDK 17**）`File → Open` 选择本 `FocusApp` 目录。
-2. 本工程**没有附带 `gradlew` 与 `gradle-wrapper.jar`**（生成二进制需要 Gradle 本体）。两种做法任选：
-   - 让 Android Studio 自动同步，它会按 `gradle/wrapper/gradle-wrapper.properties`（Gradle 8.7）补齐；
-   - 或在装有 Gradle 的机器上先执行 `gradle wrapper --gradle-version 8.7`，之后即可 `./gradlew assembleDebug`。
-3. 直接 Run `app` 即可。`minSdk 24 / targetSdk 34`。
+1. 用 Android Studio（Koala 及以上，需 **JDK 17**）`File → Open` 选择本仓库根目录。
+2. Gradle 由 wrapper 锁定：`gradle/wrapper/gradle-wrapper.properties` = **Gradle 9.9.3**；`./gradlew assembleDebug` 即可构建（wrapper 脚本已入库）。
+3. 直接 Run `app` 即可。
 4. 跑规范闸门（不需要 Android SDK）：
    ```bash
-   cd FocusApp
-   python3 tools/spec_lint.py          # 中文报告
-   python3 tools/spec_lint.py --json   # 机器可读
+   python3 tools/spec_lint.py          # 中文报告；存在 FAIL 时退出码 1（CI 阻断）
+   python3 tools/spec_lint.py --json    # 机器可读
+   python3 -m unittest discover -s tools/tests
    ```
+
+### 构建基线
+
+| 项 | 值 |
+|---|---|
+| AGP | 9.5.3 |
+| Kotlin / Compose plugin | 2.5.0 |
+| Gradle | 9.9.3（wrapper） |
+| compileSdk | 37（minor 2） |
+| targetSdk | 36 |
+| minSdk | 24 |
+| versionCode / versionName | 10 / 1.9（最终收口；`app/build.gradle.kts` 默认值由发布流程统一更新） |
+| 主源码 Kotlin | 95 个（`app/src/main/java`） |
+| 测试源码 Kotlin | 85 个 JVM 单测 + 3 个 androidTest 仪器化测试 |
 
 ---
 
-## 2. 工程结构（一文件一主人，主源码 48 个 Kotlin 文件；测试源码 25 个另计）
+## 2. 工程结构（一文件一主人）
 
-> 下表为早期快照，行数与文件清单以 `git ls-files 'app/src/main/java/**/*.kt'` 实测为准；完整归属表见 `DEV_SPEC §8.1`。
+> 行数与文件清单以 `git ls-files 'app/src/main/java/**/*.kt'` 实测为准；完整归属表见 `DEV_SPEC §8.1`。
 
 | 文件 | 职责 |
 |---|---|
@@ -33,9 +45,10 @@
 | `core/State.kt` | 唯一状态容器 `AppState`、数据模型、持久化、**唯一计时引擎** |
 | `core/Nav.kt` | `Route` / `TaskKind` / 导航栈与返回语义 |
 | `core/LocaleHelper.kt` | `Lang`、locale 包装、日期/星期/时长格式化 |
+| `core/TimerService.kt` | 计时前台服务：常驻 Chronometer 通知、相位完成提醒、STICKY 重建 |
+| `core/NotifyBuilder.kt` | 通知纯描述模型（渠道 / 优先级 / 倒计时 / 模板插值） |
 | `ui/common/Atoms.kt` | `Card / CircleBtn / SquareBtn / Pill / SectionHead / Chevron / PressableRow` |
-| `ui/common/Icons.kt` | 45 个 `Ico.*` 图标 API |
-| `ui/common/Glyphs.kt` | 图标 path 数据拆分 |
+| `ui/common/Icons.kt` | 统一 SF-like stroke 图标 API |
 | `ui/shell/AppShell.kt` | 屏幕分发、滚动归属、tab/push 转场、`BackHandler` |
 | `ui/shell/BottomCluster.kt` | 底部导航 + 计时胶囊 + **合并动效唯一实现** |
 | `ui/shell/TimerSheet.kt` | 全屏计时面板、下拉关闭 |
@@ -51,22 +64,40 @@
 
 ---
 
-## 3. 本轮已实现
+## 3. CI 流水线（GitHub Actions）
 
-- **引导**：12 色主题选择（选中即全局联动）、应用图标选择、完成态落 Dashboard；完成后持久化，第二次启动直接进主界面。
-- **仪表板**：用户/网格双入口、固定引语卡、活动概要（大号时段数 + FOCUS/休息统计）、8:00–20:00 真实时间线（条目按 `startMin` 与秒数映射高度）。
-- **任务**：四张彩色统计卡（今日/即将到期/全部/已完成）、已删除入口、FAB；5 个子页（全部/今日/即将到期/已完成/已删除）各自的标题、副标题、排序项、空态；排序浮层与删除确认共用同一浮层容器。
-- **活动**：190dp 进度环（跟随主题）、周柱状图（真实相对高度 + 零值弱化）、7 天日期条（真实日期）、区间摘要、纵轴刻度、任务活动卡、时间线、底部双胶囊。
-- **设置**：分组列表、推广卡、**语言三选一（跟随系统/中文/English，切换后 `recreate()` 立即整体刷新）**。
-- **外壳**：tab 切换 220ms 入场（alpha 0.35→1 + translateY 8→0）、push 转场、`BackHandler` 按栈回退、`navigationBars` insets 消费。
-- **底部合并动效**：滚动超过 56dp，胶囊与导航条由**同一条** 420ms 曲线同步插值（start/end/bottom/height 四个量），反向滚动完全可逆；收起态为 86/92/64 的胶囊 + 64×64 白圆导航，只留当前 tab 图标。
-- **计时**：单点引擎（`delay(200)`，按「开始时间戳 + 总时长」重算），暂停冻结、切模式复位、延长分钟、阶段切换、全屏面板下拉关闭。
+| Workflow | 职责 |
+|---|---|
+| `build.yml` | 静态闸门（theme/path/spec/color/icon/launcher 资产 + tools 单测）→ JVM 单测 → 打 debug + release APK → 打印字节数并按预算阈值校验；独立 `android-test` job 在 API 34 模拟器上跑 `connectedDebugAndroidTest`。`spec_lint.py` 的 **FAIL 阻断 CI**，WARN 为历史积压暂不阻断。 |
+| `crash-check.yml` | 真模拟器冷启矩阵（API 34 / 30 / 26 / 24）：断言前台包、crash buffer 为空、无 FATAL EXCEPTION、首帧非纯色。 |
+| `shots.yml` | API 34 模拟器出图：`auto` / `static` 双玻璃档位 × **Light / Dark 双主题**；关键屏幕滚动过内容后截取。按 `shots/<theme>/manifest.tsv` 统计有效率，任一主题 **<90% 即失败**；漂移出 App 时按前台包断言恢复 / 冷启。 |
+| `release.yml` | 手动触发：R8 混淆 + 签名校验 + 产物归档；`versionName` 动态读取 `app/build.gradle.kts`；release 包在 API 34 模拟器上做冷启冒烟（前台包 / crash buffer / 首帧）。 |
+
+跨 workflow 复用 build 产物时，按 workflow 文件名 `build.yml` 动态解析最近一次成功 run，不硬编码 numeric workflow id。
+
+### androidTest 覆盖（`app/src/androidTest/`）
+
+- **TimerService**：start/stop 生命周期、API 26+ 渠道注册（状态渠道 LOW / 完成渠道 HIGH）、完成相位文案（Focus → Short break，不多跳相位）、通知文案跟随应用内语言（zh/en）、STOP 动作不走 FGS 兜底。
+- **分享导出**：API 29+ 真实 MediaStore 写入并回写 `IS_PENDING=0`；FileProvider 缓存兜底产出 `content://` URI；无图降级 `text/plain`、有图 `image/png`；旧版存储权限 / 分区存储分支决策按 SDK 档位正确。
+- **基础无障碍**：可点击控件必须有文本或 contentDescription；触摸目标 ≥48dp。
 
 ---
 
-## 4. 现状功能与未绑定项
+## 4. 本轮已实现
 
-按 `DEV_SPEC §8.2` 现状核对：原型中的任务详情 / 编辑页、搜索页、任务各编辑 sheet、添加活动弹层、分享活动弹层、年度概览**均已接线**，路由与源文件见 `DEV_SPEC §8.2` 对照表。
+- **引导**：12 色主题选择（选中即全局联动）、应用图标选择、完成态落 Dashboard；完成后持久化，第二次启动直接进主界面。
+- **仪表板**：用户/网格双入口、固定引语卡、活动概要（大号时段数 + FOCUS/休息统计）、8:00–20:00 真实时间线（条目按 `startMin` 与秒数映射高度）。
+- **任务**：四张彩色统计卡（今日/即将到期/全部/已完成）、已删除入口、FAB；5 个子页各自的标题、副标题、排序项、空态；排序浮层与删除确认共用同一浮层容器。
+- **活动**：190dp 进度环（跟随主题）、周柱状图（真实相对高度 + 零值弱化）、7 天日期条（真实日期）、区间摘要、纵轴刻度、任务活动卡、时间线、底部双胶囊。
+- **设置**：分组列表、**语言三选一（跟随系统/中文/English，切换后 `recreate()` 立即整体刷新）**。
+- **外壳**：tab 切换入场（alpha + translateY）、push 转场、`BackHandler` 按栈回退、edge-to-edge insets 消费。
+- **计时**：单点引擎（按「开始时间戳 + 总时长」重算），暂停冻结、切模式复位、延长分钟、阶段切换、全屏面板下拉关闭。
+
+---
+
+## 5. 现状功能与未绑定项
+
+原型中的任务详情 / 编辑页、搜索页、任务各编辑 sheet、添加活动弹层、分享活动弹层、年度概览**均已接线**，路由与源文件见 `DEV_SPEC §8.2` 对照表。
 
 仍未绑定跳转 / 仅视觉态的条目：
 - 设置页除「语言」与每日目标 / 周起始行之外的分组行（账户、订阅、同步、iCloud、学习、声音、实时活动、智能提醒、隐私、无障碍、关于、评价等原型占位项）；
@@ -76,67 +107,37 @@
 
 ---
 
-## 5. 与原型的有意差异清单
+## 6. 系统合规说明
 
-| # | 差异 | 原因 |
-|---|---|---|
-| 1 | 活动页进度环改为跟随主题（弧 `accent`、轨 `accentLight`、内圈 `card`），原型是固定暖橙 `#F5A83C/#FBE7CE/#FDF8F1` | 验收要求"换主题色后环联动"，固定橙会破坏联动 |
-| 2 | 不实现原型的假状态栏（时间/信号/电量）与手机外壳、侧键 | 那是设计稿的展示容器；Android 用真实系统状态栏 |
-| 3 | 计时引擎 200ms 轮询 + 时间戳重算，原型是 1000ms 递减 | 后台恢复不丢秒、不多扣，是正确实现 |
-| 4 | 设置页新增「语言」行 | `DEV_SPEC §9.4` 强制项，原型无 |
-| 5 | 设置页保留 iOS 语汇（`App Store`、`iCloud`） | 原型既定文案，未自行改写；建议后续产品确认 |
-| 6 | 仪表板第三个统计格仍是「休息」+ 书图标 | 原型即如此（疑似笔误），照原型实现未擅改 |
-| 7 | 引导页为三步（选色/选图标/完成），无欢迎页；色板是 22 圆角方块不是圆点 | 与 `vOnboarding` 原文一致 |
-| 8 | push 转场只做新屏自下方进入，未保留旧屏淡出层 | 轻量实现，视觉接近但非逐帧等价 |
-| 9 | 计时面板延长仅 5/10/15/20 快捷档，无自定义分钟选择器 | 自定义选择器属编辑类弹层，本轮冻结 |
-| 10 | 活动页「过去 10 天 / 本月」两段只做视觉态 | 数据层只有本周，不伪造区间数据 |
-| 11 | 仪表板「休息分钟」显示 0 | `AppState` 本轮无休息时长字段，不臆造数据 |
-| 12 | 活动页列高 38dp 的工具钮按原型保留（可点区 ≥44dp 由外层保证） | 原型尺寸优先 |
-| 13 | 活动页概要「短暂休息 / 长时间休息」两栏计数为 0 | 核心记录只持久化专注时段，休息相位不落库、无休息计数字段；两栏随 `records` 汇总为 0，后续落库方案见下阶段事项 |
-
----
-
-## 6. 质量闸门与自检结果
-
-`tools/spec_lint.py` 共 21 条规则，覆盖：文件清单与所有权、行数上限、写死颜色/尺寸/动效、组件重复实现、计时器单点、编码红线（`!!`/`GlobalScope`/违禁依赖/material 图标）、依赖白名单与版本、可访问性、`BackHandler`/`navigationBars` 存在性、持久化收口、**中文泄漏**、文案字面量直出、**中英资源键双向一致**、资源键前缀、硬编码日期、`letterSpacing` 收口、语言切换链路。
-
-设计上刻意放宽的三处（否则会误杀正确写法）：
-- `tween(Motion.pressMs, easing = Motion.press)` 这类**取令牌**的写法放行，只有写死数字才判违规；
-- `Type.letterSpacing(st.lang)` 允许调用，只封禁 ui 层直接给 `letterSpacing` 赋值；
-- 一屏专用的一次性品牌色允许以文件顶部 `private val` 命名常量声明（`§3.2b`），但函数体内仍不许出现色值字面量。
-
-仍存在的 WARN 主要是一屏专用的间距/字号字面量（未全量令牌化），以及装饰性 `Canvas` 的描述槽——已按 `§3.2b` 与可访问性约定逐条记录在 `docs/LINT_BASELINE.md` 的人工验收清单里。
+- **前台服务（specialUse / pomodoro-timer）**：`TimerService` 声明 `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`，用途 subtype = `pomodoro-timer`。前台服务承载常驻倒计时通知（系统原生 Chronometer 渲染剩余时长），相位到点发高优先级提醒；后台 / 锁屏下计时仍需准确。通知刷新节奏为 5 秒一轮，剩余时长由时间戳模型重算，不做每秒自减。
+- **备份与数据归属**：`android:allowBackup="false"` 禁止 adb / 云端自动备份，避免部分备份恢复出不一致的计时 / 任务状态。后续计划提供**用户显式触发的 JSON 导出 / 导入**备份流程（见 §7）。
 
 ---
 
 ## 7. 下阶段事项（按优先级）
 
-1. ~~首次编译修复~~：CI `Build APK` 已跑通，`:app:testDebugUnitTest` 全绿；后续如在带 SDK 环境复现编译/API 细节错误，按报错逐条修。
-2. 把屏内一屏专用字号/间距统一上提为命名常量（`§3.2b`），消掉剩余尺寸类 WARN。
-3. 为 `tween` 的逐项错峰延迟补 `Motion.staggerMs` 令牌（活动页柱图目前写死 45ms）。
-4. 补 `LocaleHelper` 的星期短称（`EEE`），活动页日期条英文更紧凑。
-5. 设置各子页、设置页「外观」12 色选择入口（与引导页选色共用同一套实现，不许出现第二个主题选择器）。
-6. 正式版替换 iOS 语汇，并确认「休息/阅读」统计格语义。
+1. 把屏内一屏专用字号 / 间距统一上提为命名常量，消掉剩余尺寸类 WARN。
+2. 字体减重：移除打包的静态 TTF，改用系统 / 可下载字体（APK 体积目标 debug ≤ ~8MB）。
+3. 数据备份：用户显式触发的 JSON 导出 / 导入流程（配合 `allowBackup=false`）。
+4. 设置各子页、设置页「外观」12 色选择入口（与引导页选色共用同一套实现，不许出现第二个主题选择器）。
+5. 正式版替换残留 iOS 语汇，并确认「休息 / 阅读」统计格语义。
+6. 资源清理：自适应图标重做完成后，复核 `ic_onb_*.png` 与 launcher 图标是否仍有冗余副本（删除前 grep 引用）。
 
 ---
 
 ## 8. 下载与安装（真机反馈）
 
-最新 debug APK 发布在 GitHub Release：
-
-- 发布页：<https://github.com/bear20252026/focus-app/releases/latest>
-- 当前版本：`versionCode = 3`，`versionName = 1.2`（v1.2）。
+最新 debug APK 由 CI `Build APK` workflow 产物提供；release 包由 `Release` workflow 归档。
 
 **安装步骤**
 
-1. 用**系统浏览器**（Chrome / 系统自带浏览器）打开上面的 Release 链接；**不要**在微信、QQ 等 App 的内置预览里直接点安装。
-2. 在浏览器下载通知，或文件管理 → `Downloads` 目录里找到刚下载的 APK，点按安装。
-3. 若提示「该应用无访问权限 / has no access」：用「分享 → 包安装器」打开，或回到浏览器的下载管理列表里点开该文件重试。
+1. 用**系统浏览器**（Chrome / 系统自带浏览器）下载；**不要**在微信、QQ 等 App 的内置预览里直接点安装。
+2. 在浏览器下载通知，或文件管理 → `Downloads` 里找到刚下载的 APK，点按安装。
 
 **覆盖安装与卸载说明**
 
-- 自 v1.2 起 debug 签名固定为本仓库 `keystore/focus-debug.jks`，**同签名**覆盖安装无需卸载旧包。
-- v1.1 及更早的旧包使用的是临时 debug key，与 v1.2 签名不一致；**首次升级到 v1.2 时仍可能需要先卸载一次旧包**再安装。卸载会清除本机计时与任务记录，请先确认已不需要保留。
+- debug 签名固定为本仓库 `keystore/focus-debug.jks`，**同签名**覆盖安装无需卸载旧包。
+- 卸载会清除本机计时与任务记录，升级前请确认已不需要保留。
 
 **校验包签名**
 
@@ -155,5 +156,6 @@ keytool -printcert -jarfile app-debug.apk | grep -A1 SHA256
 - `docs/DEV_SPEC.md` —— 开发规范（技术栈、令牌、状态、组件清单、红线、范围冻结、双语、职责归属）
 - `docs/CONTRACT.md` —— 基础层接口契约（冻结 v1，含全部签名与 40 条公共字符串键）
 - `docs/PROTOTYPE_MAP.md` —— 原型的精确数值地图（行号级溯源，含双语文案键表）
-- `docs/LINT_BASELINE.md` —— 闸门规则说明、基线结果、人工验收清单（16 项）
+- `docs/LINT_BASELINE.md` —— 闸门规则说明、基线结果、人工验收清单
+- `docs/evidence/r30_ci.md` —— R30 CI 闸门 / 截图 / 发布流水线实跑证据记录
 - `docs/README.md` —— 本文

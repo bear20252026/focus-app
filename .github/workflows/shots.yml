@@ -82,14 +82,14 @@ jobs:
         run: |
           set -e
           mkdir -p app/build/outputs/apk/debug
-          # 解析同 commit 上最近一次成功的 Build APK run（workflow_id 452003429）；
-          # 用 python3 解析 JSON，避免 jq 字符串引号在 shell 里被转义吞掉。
-          RUN_ID="$(gh api "repos/$REPO/actions/runs?per_page=30" --jq '.workflow_runs' | python3 -c '
+          # 按 workflow 文件名 build.yml 动态解析同 commit 上最近一次成功的 Build APK run，
+          # 不再硬编码 numeric workflow_id。
+          RUN_ID="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?per_page=30" --jq '.workflow_runs' | python3 -c '
           import json, sys, os
           sha = os.environ["SHA"]
           for r in json.load(sys.stdin):
-              if (r["head_sha"] == sha and r["workflow_id"] == 452003429
-                      and r["status"] == "completed" and r["conclusion"] == "success"):
+              if (r["head_sha"] == sha and r["status"] == "completed"
+                      and r["conclusion"] == "success"):
                   print(r["id"]); break
           ' || true)"
           if [ -n "$RUN_ID" ]; then
@@ -155,14 +155,44 @@ jobs:
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back none -camera-front none -skin 1080x1920
           script: |
+            # 双主题各跑一遍：light（系统亮色）/ dark（系统暗色），输出到 shots/<theme>/。
             bash tools/shots.sh
+            THEME_TAG=dark bash tools/shots.sh
             # R23 热修证据：导出 launcher 图标引用到 shots/icon-dump.txt（随 shots 产物上传）。
             adb shell dumpsys package com.focus.app | grep -iE "icon|enabled|Launcher" > shots/icon-dump.txt 2>&1 || true
+
+      # 覆盖率闸门：解析 shots/<theme>/manifest.tsv，任一主题有效率 <90% 即失败。
+      - name: Shots coverage gate
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys
+          manifests = sorted(glob.glob('shots/*/manifest.tsv'))
+          if not manifests:
+              print("::error::未找到任何 shots manifest.tsv")
+              sys.exit(1)
+          ok = True
+          for m in manifests:
+              theme = os.path.basename(os.path.dirname(m))
+              total = valid = 0
+              for line in open(m, encoding='utf-8', errors='replace'):
+                  parts = line.rstrip('\n').split('\t')
+                  if len(parts) < 5 or parts[0] == '-':
+                      continue
+                  total += 1
+                  if parts[3] == '1' and parts[4] == 'com.focus.app':
+                      valid += 1
+          ratio = valid / total if total else 0
+          pct = ratio * 100
+          print(f"[coverage] {theme}: {valid}/{total} = {pct:.1f}%")
+          if ratio < 0.90:
+              print(f"::error::{theme} 有效率 {pct:.1f}% 低于 90%")
+              ok = False
+          sys.exit(0 if ok else 1)
+          PY
 
       # 图标单入口证据：tools/shots.sh 的 dump_icon_entries() 在 API34 模拟器上
       # 安装 APK 后回捞 Launcher1/2/3 启用态与 LAUNCHER 命中数，写入 shots/icon-dump.txt，
       # 随本步骤一起上传（初始态应仅 Launcher1 生效）。
-      # R25 滚动冒烟证据 shots/scroll-smoke.txt 落在同一目录，随本步骤一并上传。
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

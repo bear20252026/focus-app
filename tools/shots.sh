@@ -38,8 +38,18 @@ APK="${APK:-app/build/outputs/apk/debug/app-debug.apk}"
 PACKAGE="${PACKAGE:-com.focus.app}"
 ACTIVITY="${ACTIVITY:-.MainActivity}"
 SHOTS_OUT="${SHOTS_OUT:-shots}"
-SETTLE="${SETTLE:-1.8}"
-SETTLE_OVERLAY="${SETTLE_OVERLAY:-0.8}"
+# 主题档位：light（系统亮色，默认）/ dark（系统暗色）。输出目录 shots/<THEME_TAG>/，
+# 两套截图各自独立 manifest.tsv，CI 覆盖率闸门逐主题统计。
+THEME_TAG="${THEME_TAG:-light}"
+case "$THEME_TAG" in
+  light|dark) ;;
+  *) echo "[shots] FATAL: 非法 THEME_TAG='$THEME_TAG'（light/dark）"; exit 1 ;;
+esac
+SETTLE="${SETTLE:-1.4}"
+SETTLE_OVERLAY="${SETTLE_OVERLAY:-0.7}"
+# 重型探针（压力二分 / 猴子压测 / 操作风暴 / 设置全量点检 / 滚动冒烟）默认关闭；
+# 仅在 PROBES=1 时纳入主流程。默认路径只跑确定性导航 + 关键屏幕出图，控制 CI 时长。
+PROBES="${PROBES:-0}"
 # 玻璃档位强制覆盖：auto（按系统自选）/ agsl / blur / static。
 GLASS_TIER="${GLASS_TIER:-auto}"
 case "$GLASS_TIER" in
@@ -64,7 +74,7 @@ launch_app() {
   _adb shell am start -W -n "$AM_COMPONENT" "${START_EXTRA[@]}" >/dev/null 2>&1 || true
 }
 
-OUT="$ROOT/$SHOTS_OUT"
+OUT="$ROOT/$SHOTS_OUT/$THEME_TAG"
 UI_DIR="$OUT/ui"
 MANIFEST="$OUT/manifest.tsv"
 DUPLICATES="$OUT/duplicates.txt"
@@ -163,6 +173,14 @@ apply_device_env() {
   wait_device_stable || exit 1
   disable_animations
 
+  # --- 系统暗色 / 亮色：app 主题跟随系统 DarkTheme（isSystemInDarkTheme），
+  # 用 cmd uimode 切换；冷启动前下发，保证首帧即目标主题。 ---
+  if [ "$THEME_TAG" = "dark" ]; then
+    _adb shell cmd uimode night yes 2>/dev/null || true
+  else
+    _adb shell cmd uimode night no 2>/dev/null || true
+  fi
+
   # --- locale：先尝试系统属性置 zh-CN；未生效则脚本侧全部 needle 中英双语兜底 ---
   _adb shell setprop persist.sys.locale zh-CN 2>/dev/null || true
   _adb shell am broadcast -a android.intent.action.LOCALE_CHANGED 2>/dev/null || true
@@ -209,6 +227,7 @@ apply_device_env() {
     fi
     echo "package: $PACKAGE"
     echo "activity: $ACTIVITY"
+    echo "theme: $THEME_TAG"
     echo "glass_tier: $GLASS_TIER"
     echo "glass_extra: ${GLASS_EXTRA:-}"
   } > "$OUT/device.txt"
@@ -469,19 +488,24 @@ fg_pkg() {
     | grep -oE '[a-z0-9_.]+/[a-zA-Z0-9_.$]+' | head -1 | cut -d/ -f1
 }
 
-# 断言前台是本包；不在则 am start 回前台并重试，最多 2 次。返回 0=前台正确。
+# 断言前台是本包；漂移时先 am start 精确拉起，第二次仍漂移则 force-stop 冷启恢复。
+# 返回 0=前台正确；返回 1=恢复后仍不在本包（该步截图不计有效）。
 assert_fg() {
   local tries=0 pkg
   while [ "$tries" -le 2 ]; do
     pkg="$(fg_pkg)"
     if [ "$pkg" = "$PACKAGE" ]; then return 0; fi
-    echo "[shots] WARN: 前台包='$pkg'（期望 $PACKAGE），第 $((tries+1)) 次回前台"
-    launch_app
-    sleep "$SETTLE"
-    dump_xml
+    echo "[shots] WARN: 前台包='$pkg'（期望 $PACKAGE），第 $((tries+1)) 次恢复"
+    if [ "$tries" -ge 1 ]; then
+      cold_restart
+    else
+      launch_app
+      sleep "$SETTLE"
+      dump_xml
+    fi
     tries=$((tries+1))
   done
-  echo "[shots] WARN: 回前台 2 次后仍非 $PACKAGE（fg='$(fg_pkg)'）"
+  echo "[shots] WARN: 恢复后仍非 $PACKAGE（fg='$(fg_pkg)'）"
   return 1
 }
 
@@ -512,9 +536,9 @@ tap_at() {
 }
 
 # 按 text / content-desc 定位并点击；MISS 时打印当前层级全部文案便于诊断。
-# $1=匹配串 $2=重试次数（默认 2）。
+# $1=匹配串 $2=重试次数（默认 1，避免 MISS 重试风暴拖长 CI）。
 tap_node() {
-  local needle="$1" tries="${2:-2}" i bounds x y
+  local needle="$1" tries="${2:-1}" i bounds x y
   for i in $(seq 1 "$tries"); do
     dump_xml
     bounds="$(_py_find_bounds "$needle")"
@@ -3421,15 +3445,16 @@ main() {
 
   capture_tab_sequence
 
-  # ---- R25 P0 证据前置：时序压力二分 / 两条黄金复现 / 猴子压测 / 滚动冒烟 ----
-  # 放在主流程最前段（仪表板↔任务 tab 序列之后、其余 UI 出图之前）：模拟器后段若发生 infra 抖动，
-  # P0 证据也已落盘；每段自带 tap_tab/探针，不依赖后续出图状态。
-  run_ops_storm
-  run_stress_bisect
-  run_golden_repro
-  run_golden_settings
-  run_monkey_fuzz
-  run_scroll_smoke
+  # ---- 重型探针（默认关闭，PROBES=1 才纳入）：压力二分 / 黄金复现 / 猴子压测 / 滚动冒烟 ----
+  # 默认路径只跑确定性导航与关键屏幕出图，避免探针风暴把 job 拖到 75min 超时。
+  if [ "$PROBES" = "1" ]; then
+    run_ops_storm
+    run_stress_bisect
+    run_golden_repro
+    run_golden_settings
+    run_monkey_fuzz
+    run_scroll_smoke
+  fi
 
   # ===== 三、任务总览（四色卡 + 已删除行 + FAB）+ 五子页 =====
   ensure_tab "任务" "Tasks" "今日" "Today"
@@ -3801,8 +3826,10 @@ PYEOF
   STATIC_OK=0
   tap_node2 "关闭" "Close" || true
 
-  # R25：设置页全部入口（时段/外观/语言切换/活动跳转）点检。
-  run_settings_walk
+  # R25：设置页全部入口点检（重型探针，PROBES=1 才跑）。
+  if [ "$PROBES" = "1" ]; then
+    run_settings_walk
+  fi
 
   # ===== 九、年度概览 =====
   ensure_tab "活动" "Activity" "每日目标" "Daily goal"

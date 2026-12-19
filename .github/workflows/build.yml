@@ -16,6 +16,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# APK 体积预算（字节）。字体减重（#9）完成前为过渡阈值，最终由 organizer 收口下调；
+# 阈值可用仓库变量 / 步骤环境覆盖。debug 含未压缩资源与脱糖层，阈值宽于 release。
+env:
+  APK_DEBUG_BUDGET_BYTES: ${{ vars.APK_DEBUG_BUDGET_BYTES || 52428800 }}
+  APK_RELEASE_BUDGET_BYTES: ${{ vars.APK_RELEASE_BUDGET_BYTES || 31457280 }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,9 +51,10 @@ jobs:
         run: python3 tools/theme_lint.py
       - name: Lint icon paths (path_lint)
         run: python3 tools/path_lint.py
-      - name: Static spec lint (warn-only)
-        # spec_lint 当前 FAIL=0，WARN 为历史积压；FAIL/WARN 均暂不阻断，仅留证。
-        run: python3 tools/spec_lint.py || echo "[warn] spec_lint 存在 FAIL/WARN（历史积压），暂不阻断"
+      - name: Static spec lint (FAIL blocks CI)
+        # FAIL 必须阻断 CI（旧版 `|| echo` 会吞掉所有失败）；WARN 为历史积压，暂不阻断。
+        # spec_lint 退出码：存在 FAIL → 1；仅 WARN → 0。
+        run: python3 tools/spec_lint.py
       - name: Color gate (color_gate)
         run: python3 tools/color_gate.py
       - name: Icon gate (icon_gate)
@@ -88,6 +95,31 @@ jobs:
           retention-days: 7
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Assemble release APK (R8, unsigned)
+        # 无生产签名 Secrets 时产出未签名 release 包；此处只验证 R8 编译链路并统计体积。
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+      - name: Print APK sizes and check budget
+        env:
+          DEBUG_BUDGET: ${{ env.APK_DEBUG_BUDGET_BYTES }}
+          RELEASE_BUDGET: ${{ env.APK_RELEASE_BUDGET_BYTES }}
+        run: |
+          set -euo pipefail
+          DEBUG_APK="$(find app/build/outputs/apk/debug -name '*.apk' | head -1)"
+          RELEASE_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -1)"
+          db=$(stat -c %s "$DEBUG_APK")
+          rb=$(stat -c %s "$RELEASE_APK")
+          echo "DEBUG_APK=$DEBUG_APK  bytes=$db  budget=$DEBUG_BUDGET"
+          echo "RELEASE_APK=$RELEASE_APK  bytes=$rb  budget=$RELEASE_BUDGET"
+          echo "DEBUG_APK_MB=$(awk -v b="$db" 'BEGIN{printf "%.2f", b/1048576}')"
+          echo "RELEASE_APK_MB=$(awk -v b="$rb" 'BEGIN{printf "%.2f", b/1048576}')"
+          if [ "$db" -gt "$DEBUG_BUDGET" ]; then
+            echo "::error::debug APK 体积 $db 字节超过预算 $DEBUG_BUDGET（字体减重 #9 收口后下调阈值）"
+            exit 1
+          fi
+          if [ "$rb" -gt "$RELEASE_BUDGET" ]; then
+            echo "::error::release APK 体积 $rb 字节超过预算 $RELEASE_BUDGET"
+            exit 1
+          fi
       - name: Print APK certificate SHA-256
         run: |
           APK="$(find app/build/outputs/apk/debug -name '*.apk' | head -1)"
@@ -104,5 +136,44 @@ jobs:
         with:
           name: focus-app-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+  android-test:
+    name: androidTest (emulator API 34)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Gradle (wrapper-managed)
+        uses: gradle/actions/setup-gradle@v3
+      - name: Make wrapper executable
+        run: chmod +x gradlew
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run instrumented tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-boot-timeout: 900
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Upload androidTest results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-results
+          path: app/build/outputs/androidTest-results/**/*.xml
           if-no-files-found: warn
           retention-days: 14
