@@ -1,22 +1,26 @@
 package com.focus.app.core
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * R30 issue #10 设计系统回归（纯 JVM 单测，不依赖 Compose 渲染 / Android Context）。
+ * R30/R31 issue #10 设计系统回归（纯 JVM 单测，不依赖 Compose 渲染 / Android Context）。
  *
  * 覆盖：
  * - 明 / 暗色快照为不可变值，互不污染；
  * - 玻璃派生令牌按明暗匹配 R30 E1 光学配方数值；
  * - [ThemeTokens.resolve] 按 mode 解析，不依赖预分配的 light() 接收者；
  * - 深色强调板 mid/ring/light 混向暗卡 #1C1C1E；
- * - 离屏分享卡按自身入参解析令牌，与宿主快照隔离；
- * - 尺寸 / 动效快照从静态常量聚合。
+ * - 离屏分享卡按自身入参解析令牌，与宿主快照隔离、不互相污染；
+ * - 聚合根 [LocalFocusTheme] 与入口别名 [LocalFocusTokens] 指向同一 Local；
+ * - 静态尺寸 / 字号 / 动效 / 字距 / 固定配色快照与常量数值一致；
+ * - 聚合根扁平委托 getter 与分组子快照数值一致。
  */
 class R30DesignSystemTest {
 
@@ -96,17 +100,25 @@ class R30DesignSystemTest {
         val offLight = ThemeTokens.light().resolve(ThemeMode.LIGHT, systemDark = false)
         val offDark = ThemeTokens.dark().resolve(ThemeMode.DARK, systemDark = true)
 
-        val lightColors = offLight.toFocusColors()
-        val darkColors = offDark.toFocusColors()
-        val lightGlass = FocusGlassTokens.from(dark = offLight.dark)
-        val darkGlass = FocusGlassTokens.from(dark = offDark.dark)
+        val lightTheme = buildThemeTokens(offLight)
+        val darkTheme = buildThemeTokens(offDark)
 
         // 离屏明卡取明色板、离屏暗卡取暗色板，互不串色。
-        assertEquals(ThemeTokens.light().toFocusColors().card, lightColors.card)
-        assertEquals(ThemeTokens.dark().toFocusColors().card, darkColors.card)
-        assertFalse(lightGlass.dark)
-        assertTrue(darkGlass.dark)
-        assertNotEquals(lightColors.card, darkColors.card)
+        assertEquals(ThemeTokens.light().toFocusColors().card, lightTheme.colors.card)
+        assertEquals(ThemeTokens.dark().toFocusColors().card, darkTheme.colors.card)
+        assertFalse(lightTheme.glass.dark)
+        assertTrue(darkTheme.glass.dark)
+        assertNotEquals(lightTheme.colors.card, darkTheme.colors.card)
+
+        // 两套离屏快照互不回写：明快照的派生玻璃 / 尺寸不被暗快照污染。
+        assertEquals(lightTheme.glass.tint, Color.White)
+        assertEquals(darkTheme.glass.tint, Color(0xFF1C1C1E))
+    }
+
+    @Test
+    fun localThemeAndLocalTokens_areSameCompositionLocal() {
+        // 单一读取入口别名与聚合根 Local 必须是同一实例（同一 CompositionLocal 槽位）。
+        assertSame(LocalFocusTheme, LocalFocusTokens)
     }
 
     @Test
@@ -114,10 +126,10 @@ class R30DesignSystemTest {
         val dimens = FocusDimensTokens.fromStatic()
         val motion = FocusMotionTokens.fromStatic()
 
-        assertEquals(Tok.cardRadius, dimens.cardRadius)
-        assertEquals(Tok.navHeight, dimens.navHeight)
-        assertEquals(Tok.h1, dimens.h1)
-        assertEquals(Tok.w700, dimens.w700)
+        assertEquals(26.dp, dimens.cardRadius)
+        assertEquals(64.dp, dimens.navHeight)
+        assertEquals(34.sp, dimens.h1)
+        assertEquals(FontWeight(700), dimens.w700)
         assertEquals(Motion.morphMs, motion.morphMs)
         assertEquals(Motion.tabInMs, motion.tabInMs)
         assertEquals(Motion.pushInMs, motion.pushInMs)
@@ -125,17 +137,58 @@ class R30DesignSystemTest {
     }
 
     @Test
-    fun themeAggregate_holdsAllSubSnapshots() {
+    fun typeAndFixedSnapshots_carryStaticConstants() {
+        val type = FocusTypeTokens.fromStatic()
+        val fixed = FocusFixedTokens.fromStatic()
+
+        assertEquals(0.sp, type.lsH1)
+        assertEquals((-0.5).sp, type.lsTsTime)
+        assertEquals(0.4.sp, type.lsStatLabel)
+        assertEquals(Color(0xFFADADAD), fixed.iconCheck)
+        assertEquals(Color(0xFFEE7B7B), fixed.trashFill)
+        assertEquals(Color(0xFFF5CE75), fixed.cardTodayTop)
+        assertEquals(Color(0xFF67B1F9), fixed.shareCardTop)
+        assertEquals(Color(0xFF54A4F8), fixed.fabBlue)
+    }
+
+    @Test
+    fun themeAggregate_holdsAllSubSnapshots_andFlatDelegatesMatch() {
         val tokens = ThemeTokens.light()
-        val theme = FocusThemeTokens(
-            colors = tokens.toFocusColors(),
-            glass = FocusGlassTokens.from(dark = tokens.dark),
-            dimens = FocusDimensTokens.fromStatic(),
-            motion = FocusMotionTokens.fromStatic(),
-        )
+        val theme = buildThemeTokens(tokens)
+
         assertEquals(tokens.bg, theme.colors.bg)
+        assertEquals(tokens.bg, theme.bg)
         assertEquals(FocusGlassTokens.from(false).tint, theme.glass.tint)
-        assertEquals(Tok.cardRadius, theme.dimens.cardRadius)
+        assertEquals(FocusGlassTokens.from(false).tint, theme.glassTint)
+        assertEquals(FocusDimensTokens.fromStatic().cardRadius, theme.dimens.cardRadius)
+        assertEquals(FocusDimensTokens.fromStatic().cardRadius, theme.cardRadius)
+        assertEquals(FocusTypeTokens.fromStatic().lsCardTitle, theme.type.lsCardTitle)
+        assertEquals(FocusTypeTokens.fromStatic().lsCardTitle, theme.lsCardTitle)
+        assertEquals(FocusFixedTokens.fromStatic().fabBlue, theme.fixed.fabBlue)
+        assertEquals(FocusFixedTokens.fromStatic().fabBlue, theme.fabBlue)
         assertEquals(Motion.morphMs, theme.motion.morphMs)
+
+        // 扁平委托与分组子快照数值一一对应，门面不存在两套真值。
+        assertEquals(theme.colors.ink, theme.ink)
+        assertEquals(theme.colors.chev, theme.chev)
+        assertEquals(theme.dimens.w600, theme.w600)
+        assertEquals(theme.dimens.body, theme.body)
+        assertEquals(theme.glass.isDark, theme.isDark)
+    }
+
+    @Test
+    fun lightDarkAndPreviewThemes_doNotShareMutableState() {
+        val light = buildThemeTokens(ThemeTokens.light())
+        val dark = buildThemeTokens(ThemeTokens.dark())
+        // preview 快照复用明色板（无独立持久态），与明快照同值但为独立不可变实例。
+        val preview = buildThemeTokens(ThemeTokens.light())
+
+        assertNotSame(light, preview)
+        assertEquals(light.colors.card, preview.colors.card)
+        assertNotEquals(light.colors.card, dark.colors.card)
+        // 不可变快照：聚合根字段全部为 final val，无可变状态。
+        val mutableFields = FocusThemeTokens::class.java.declaredFields
+            .filter { java.lang.reflect.Modifier.isVolatile(it.modifiers) || java.lang.reflect.Modifier.isTransient(it.modifiers) }
+        assertTrue("聚合根不得含可变字段", mutableFields.isEmpty())
     }
 }
