@@ -52,6 +52,9 @@ class R27DashboardMetricsTest {
         assertEquals(62f, BottomClusterMetrics.NAV_HEIGHT_DP, 0.01f)
         assertEquals(62f, BottomClusterMetrics.SEARCH_SIZE_DP, 0.01f)
         assertEquals(92f, BottomClusterMetrics.CAPSULE_BOTTOM_DP, 0.01f)
-        assertEquals(47f, BottomClusterMetrics.CAPSULE_HEIGHT_DP, 0.01f)
+        // R30：展开胶囊 47 → 55dp（54–56 口径），给 24sp 时钟 + 11sp 副文案留呼吸空间。
+        assertEquals(55f, BottomClusterMetrics.CAPSULE_HEIGHT_DP, 0.01f)
+        assertTrue(BottomClusterMetrics.CAPSULE_HEIGHT_DP in 54f..56f)
+        assertTrue(BottomClusterMetrics.CAPSULE_HEIGHT_COMPACT_DP in 54f..58f)
     }
 }
