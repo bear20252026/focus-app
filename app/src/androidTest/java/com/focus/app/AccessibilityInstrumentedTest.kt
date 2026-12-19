@@ -61,10 +61,12 @@ class AccessibilityInstrumentedTest {
         out: MutableList<Node>,
     ) {
         if (node.config.contains(SemanticsActions.OnClick)) {
-            val text = node.config.getOrNull(SemanticsProperties.Text)
-                ?.joinToString { it.text }.orEmpty()
-            val desc = node.config.getOrNull(SemanticsProperties.ContentDescription)
-                ?.joinToString { it.text }.orEmpty()
+            val text = if (node.config.contains(SemanticsProperties.Text)) {
+                node.config[SemanticsProperties.Text].joinToString { it.text }
+            } else ""
+            val desc = if (node.config.contains(SemanticsProperties.ContentDescription)) {
+                node.config[SemanticsProperties.ContentDescription].joinToString { it.text }
+            } else ""
             val label = text.ifBlank { desc }
             out.add(
                 Node(

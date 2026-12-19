@@ -57,7 +57,7 @@ class ShareExportInstrumentedTest {
             null,
         )
         assertNotNull(cursor)
-        cursor.use { c ->
+        cursor!!.use { c ->
             assertTrue("插入的分享图应可查询到", c.moveToFirst())
             val pending = c.getInt(0)
             assertEquals("写完后 IS_PENDING 应回写 0", 0, pending)
