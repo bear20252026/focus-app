@@ -23,7 +23,8 @@ class R27CrossPageLinkageTest {
         val st = state(store)
         val due = isoToMs("2026-12-17", zone)
         val t = st.create("报告", dueMs = due, estMin = 30)
-        st.updateTask(t.id, st.taskById(t.id)!!.copy(segments = 2))
+        val existing = checkNotNull(st.taskById(t.id))
+        st.updateTask(t.id, existing.copy(segments = 2))
         var c = AppSelectors.taskCounts(st.tasks, st.deleted.size, st.today)
         assertEquals(1, c.today)
         assertEquals(1, c.all)
@@ -35,12 +36,12 @@ class R27CrossPageLinkageTest {
         assertEquals(1, c.done)
         assertEquals(1, st.sortedFor(TaskKind.DONE).size)
 
-        st.softDelete(t.id)
+        st.softDeleteTask(t.id)
         c = AppSelectors.taskCounts(st.tasks, st.deleted.size, st.today)
         assertEquals(1, c.deleted)
-        st.restore(t.id)
+        st.restoreTask(t.id)
         assertEquals(0, AppSelectors.taskCounts(st.tasks, st.deleted.size, st.today).deleted)
-        assertEquals("2026-12-17", st.taskById(t.id)!!.due)
+        assertEquals("2026-12-17", checkNotNull(st.taskById(t.id)).due)
     }
 
     @Test fun recordsFlowToDashboardActivityAndShareSelectors() {

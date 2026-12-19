@@ -228,9 +228,6 @@ class TaskRepository(
         persistTasks()
     }
 
-    /** 别名：规范命名。 */
-    fun toggleDone(id: String) = toggleTaskDone(id)
-
     /** 标记完成。 */
     fun complete(id: String) = setDone(id, true)
 
@@ -252,8 +249,6 @@ class TaskRepository(
         persistTasks(); persistDeleted()
     }
 
-    fun softDelete(id: String) = softDeleteTask(id)
-
     /** 从回收站恢复；优先保留被删前快照（含完成态），仅清除 deleted 标记。 */
     fun restoreTask(id: String) {
         val d = _deleted.firstOrNull { it.id == id } ?: return
@@ -264,17 +259,11 @@ class TaskRepository(
         persistTasks(); persistDeleted()
     }
 
-    /** 别名：规范命名。 */
-    fun restore(id: String) = restoreTask(id)
-
     /** 彻底清除回收站条目。 */
     fun purgeTask(id: String) {
         _deleted.removeAll { it.id == id }
         persistDeleted()
     }
-
-    /** 别名：规范命名。 */
-    fun purge(id: String) = purgeTask(id)
 
     fun clearDeleted() {
         _deleted.clear()

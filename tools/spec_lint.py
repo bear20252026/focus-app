@@ -33,12 +33,11 @@ REGISTERED = [
     ("AppStateViewModel.kt", "Foundation"),
     ("MainActivity.kt", "Foundation"),
     ("TimerService.kt", "Foundation"),
-    ("core/ActivityCardEdit.kt", "Foundation"),
     ("core/ActivityDateTitle.kt", "Foundation"),
     ("core/ActivityRepository.kt", "Foundation"),
     ("core/ActivitySession.kt", "Foundation"),
     ("core/AppSelectors.kt", "Foundation"),
-    ("core/AppViewModel.kt", "Foundation"),
+    ("core/FocusContainer.kt", "Foundation"),
     ("core/Clock.kt", "Foundation"),
     ("core/CrashLog.kt", "Foundation"),
     ("core/Data.kt", "Foundation"),
@@ -119,6 +118,7 @@ REGISTERED = [
     ("ui/shell/BottomCluster.kt", "Shell"),
     ("ui/shell/BottomClusterParts.kt", "Shell"),
     ("ui/shell/ShellModel.kt", "Shell"),
+    ("ui/shell/TimerDriver.kt", "Shell"),
     ("ui/shell/TimerSheet.kt", "Shell"),
     ("ui/shell/TopBars.kt", "Shell"),
     ("ui/shell/UiBridge.kt", "Shell"),
@@ -502,11 +502,12 @@ TIMER_WARN_PATTERNS = [
 
 def rule_timer_single():
     rule = "7 计时器单点"
+    timer_drivers = {"core/State.kt", "ui/shell/TimerDriver.kt"}
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        in_state = rel == "core/State.kt"
+        in_driver = rel in timer_drivers
         for lineno, raw in code_lines(path):
-            if not in_state:
+            if not in_driver:
                 for label, rx in TIMER_FAIL_PATTERNS:
                     if rx.search(raw):
                         add(rule, "FAIL", rel, lineno,

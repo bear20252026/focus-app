@@ -1,29 +1,25 @@
 package com.focus.app.core
 
 /**
- * R27：引言轮播的进程级状态（"每次完全退出 App 后重新启动换一句"）。
+ * 引言轮播：按状态容器实例持有轮换状态，避免进程级全局缓存跨 [AppState] 实例泄漏，
+ * 也不在状态容器构造期做磁盘读写（首次读取 `quote` 时才惰性解析）。
  *
  * 语义：
- * - [current] 在一次进程生命周期内只推进 / 读取一次。冷启动（进程首次构造 AppState）时从
- *   [Store] 读出上次展示的下标（键 [KEY]，首启缺省 -1），+1 取模回绕得到本次下标，回写持久化，
- *   并把选中的 [Quote] 缓存在进程级 [cached] 中；
- * - 同一次启动内，无论切 Tab、进出页面、返回、旋转 / Activity recreate、Composable 重组，
- *   都命中同一个 [cached]，绝不更换、也不再写盘；
- * - 只有进程被杀（完全退出）后再次冷启动，[cached] 清空，才会推进到下一条。
+ * - 首次读取时从 [Store] 读出上次下标（键 [KEY]，首启缺省 -1），+1 取模回绕，回写持久化，
+ *   并把选中 [Quote] 缓存在本实例；
+ * - 同一实例内重复读取 / 重组都命中同一缓存，不再写盘；
+ * - 实例销毁（进程退出 / 状态容器释放）后缓存随之释放，不跨实例保留。
  *
- * 不做时间轮换、不在 Composable 内随机；纯 JVM 可测：单测可注入 [MemoryStore] 并调用
- * [resetForTest] 模拟"下一次进程"。
+ * 纯 JVM 可测：单测可注入 [MemoryStore] 并调用 [resetForTest] 模拟同一实例再次冷读。
  */
-object QuoteRotation {
-    /** 持久化键：上一次展示的引言下标（0..99；首启无此键）。 */
-    const val KEY = "quoteIndex"
+class QuoteRotation(private val store: Store) {
 
     @Volatile
     private var cached: Quote? = null
 
-    /** 本次进程展示的引言；首次调用即完成"读取→+1→回写→缓存"。 */
+    /** 本次实例展示的引言；首次调用即完成"读取→+1→回写→缓存"。 */
     @Synchronized
-    fun current(store: Store): Quote {
+    fun current(): Quote {
         cached?.let { return it }
         val next = QuotesEn.nextIndex(store.getInt(KEY, -1))
         store.putInt(KEY, next)
@@ -32,9 +28,14 @@ object QuoteRotation {
         return quote
     }
 
-    /** 仅供单测模拟"进程冷启动"：清空进程级缓存（不清持久化）。 */
+    /** 仅供单测：清空实例缓存（不清持久化），模拟再次冷读。 */
     @Synchronized
     internal fun resetForTest() {
         cached = null
+    }
+
+    companion object {
+        /** 持久化键：上一次展示的引言下标（0..99；首启无此键）。 */
+        const val KEY = "quoteIndex"
     }
 }

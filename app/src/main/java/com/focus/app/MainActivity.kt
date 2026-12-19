@@ -26,6 +26,7 @@ import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.shell.AppShell
+import com.focus.app.ui.shell.TimerDriver
 
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
 class MainActivity : ComponentActivity() {
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
                         else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
                     )
                 }
-                st.TimerDriver()
+                TimerDriver(st)
                 LaunchedEffect(st.timerRunning) {
                     if (st.timerRunning) TimerService.start(this@MainActivity)
                     else TimerService.stop(this@MainActivity)

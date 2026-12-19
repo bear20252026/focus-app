@@ -39,4 +39,13 @@ object AppHolder {
     internal fun publish(s: AppState) {
         mirrored = s
     }
+
+    /**
+     * 状态容器随 ViewModelStore 销毁时释放只读镜像与 Activity 弱引用，
+     * 避免静态持有泄漏已销毁的状态 / 组件。
+     */
+    internal fun clear() {
+        mirrored = null
+        activityRef = null
+    }
 }

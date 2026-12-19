@@ -26,7 +26,7 @@ class StatsSyncTest {
         st.addTask(Task(id = "t1", title = "A", due = st.today))
         assertEquals(1, st.count(TaskKind.TODAY))
         assertEquals(0, st.count(TaskKind.DONE))
-        st.toggleDone("t1")
+        st.toggleTaskDone("t1")
         assertEquals(0, st.count(TaskKind.TODAY))
         assertEquals(1, st.count(TaskKind.DONE))
     }
@@ -35,7 +35,7 @@ class StatsSyncTest {
     fun softDeleteAddsToRecycleBinAndRestoreBringsBack() {
         val st = state()
         st.addTask(Task(id = "t1", title = "A", due = st.today))
-        st.softDelete("t1")
+        st.softDeleteTask("t1")
         assertEquals(1, st.deleted.size)
         assertEquals(1, st.count(TaskKind.DELETED))
         assertFalse(st.tasks.any { it.id == "t1" })
@@ -49,7 +49,7 @@ class StatsSyncTest {
     fun purgeRemovesForever() {
         val st = state()
         st.addTask(Task(id = "t1", title = "A"))
-        st.softDelete("t1")
+        st.softDeleteTask("t1")
         st.purgeTask("t1")
         assertEquals(0, st.deleted.size)
     }

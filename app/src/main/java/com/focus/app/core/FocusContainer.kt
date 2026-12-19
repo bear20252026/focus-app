@@ -5,8 +5,11 @@ package com.focus.app.core
  *
  * 从原 `State.kt` god facade 迁出；[AppState] 门面经各领域 facade 委托到这里，
  * 屏幕内只面向 [AppState]，不直接持有本类。
+ *
+ * 命名说明：本类不是 `androidx.lifecycle.ViewModel`，与根包的 `AppStateViewModel`
+ * （生命周期所有者）区分开，避免混淆。
  */
-internal class AppViewModel(
+internal class FocusContainer(
     store: Store,
     codec: JsonCodec,
     clock: Clock,

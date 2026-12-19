@@ -58,7 +58,7 @@ class R23ReadOnlyViewTest {
     fun deleted_publicHandle_isImmutable() {
         val repo = TaskRepository(MemoryStore(), clock = clock())
         val t = repo.create("A", estMin = 25)
-        repo.softDelete(t.id)
+        repo.softDeleteTask(t.id)
         val view: List<DeletedTask> = repo.deleted
         assertImmutable(
             view,
@@ -81,7 +81,7 @@ class R23ReadOnlyViewTest {
         assertTrue(view.any { it.id == a.id })
         assertTrue(view.any { it.id == b.id })
 
-        repo.softDelete(b.id)
+        repo.softDeleteTask(b.id)
         assertEquals(1, view.size)
         assertFalse(view.any { it.id == b.id })
         assertEquals(1, repo.deleted.size)

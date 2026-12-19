@@ -30,6 +30,9 @@ class AppStateViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         // R25：排空异步落盘队列（写盘已在单线程 IO 队列），再释放引用。
         FileStore.flush()
+        // 释放外壳桥接钩子与进程级只读镜像 / Activity 弱引用，避免静态持有泄漏。
+        state.overlayBridge = null
+        AppHolder.clear()
         super.onCleared()
     }
 }

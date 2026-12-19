@@ -25,7 +25,6 @@ internal class ActivitySession(private val activities: ActivityRepository) {
     fun segmentsToday(): Int = activities.segmentsToday()
     fun minutes(range: DateRange): Int = activities.minutes(range)
     fun weekBars(): List<Int> = activities.weekBars()
-    val week: List<Int> get() = activities.week
     fun alignedWeekBars(): List<DayBucket> = activities.alignedWeekBars()
     fun timelineToday(): List<TimelineSegment> = activities.timelineToday()
     fun yearMonths(year: Int): List<Int> = activities.yearMonths(year)

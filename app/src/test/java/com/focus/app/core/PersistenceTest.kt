@@ -15,7 +15,7 @@ class PersistenceTest {
         val a = AppState(store, c)
         repeat(3) { a.addTask(Task(id = "t$it", title = "任务$it", due = a.today)) }
         a.addTask(Task(id = "del", title = "待删除"))
-        a.softDelete("del")
+        a.softDeleteTask("del")
         a.setTheme(3)
         a.setLang(Lang.EN)
         a.setAppIcon(2)

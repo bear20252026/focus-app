@@ -37,12 +37,12 @@ class InteractionLoopTest {
         val t = st.create("读一章书")
 
         st.complete(t.id)
-        assertTrue(st.taskById(t.id)!!.done)
+        assertTrue(checkNotNull(st.taskById(t.id)).done)
         assertEquals(1, st.count(TaskKind.DONE))
         assertEquals(0, st.count(TaskKind.TODAY))
 
         st.uncomplete(t.id)
-        assertFalse(st.taskById(t.id)!!.done)
+        assertFalse(checkNotNull(st.taskById(t.id)).done)
     }
 
     @Test
@@ -50,7 +50,7 @@ class InteractionLoopTest {
         val st = AppState(clock())
         val t = st.create("待删除")
 
-        st.softDelete(t.id)
+        st.softDeleteTask(t.id)
 
         assertFalse(st.tasks.any { it.id == t.id })
         assertEquals(1, st.deleted.size)
@@ -61,9 +61,9 @@ class InteractionLoopTest {
     fun restoreTask_bringsBackFromBin() {
         val st = AppState(clock())
         val t = st.create("待恢复")
-        st.softDelete(t.id)
+        st.softDeleteTask(t.id)
 
-        st.restore(t.id)
+        st.restoreTask(t.id)
 
         assertTrue(st.tasks.any { it.id == t.id })
         assertEquals(0, st.deleted.size)
@@ -73,9 +73,9 @@ class InteractionLoopTest {
     fun purgeTask_removesFromBinPermanently() {
         val st = AppState(clock())
         val t = st.create("彻底删除")
-        st.softDelete(t.id)
+        st.softDeleteTask(t.id)
 
-        st.purge(t.id)
+        st.purgeTask(t.id)
 
         assertEquals(0, st.deleted.size)
         assertEquals(0, st.tasks.size)

@@ -4,20 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 /**
  * R27 引言库与冷启动轮播单测：
  * 1) 100 句完整、非空、纯英文（不含中日韩字符）；
- * 2) 每次进程冷启动推进一条（+1，99 → 0 回绕），首启从 0 开始；
- * 3) 同一次启动内重复读取 / 重建 AppState / 重复组合均保持同一句，且不再写盘。
+ * 2) 每次冷读推进一条（+1，99 → 0 回绕），首启从 0 开始；
+ * 3) 同一实例内重复读取 / 重组保持同一句且不再写盘；缓存按实例隔离，不跨实例泄漏。
  */
 class R27QuoteRotationTest {
-
-    @Before fun resetProcess() {
-        QuoteRotation.resetForTest()
-    }
 
     // ---------- 素材完整性 ----------
 
@@ -52,78 +47,86 @@ class R27QuoteRotationTest {
         assertEquals(0, QuotesEn.nextIndex(99)) // 第 100 条之后回绕到第 1 条
     }
 
-    // ---------- 冷启动推进 + 持久化 ----------
+    // ---------- 冷读推进 + 持久化 ----------
 
-    @Test fun each_cold_start_advances_once_and_persists() {
+    @Test fun each_cold_read_advances_once_and_persists() {
         val store = MemoryStore()
         assertEquals(-1, store.getInt(QuoteRotation.KEY, -1)) // 尚无索引（-1）
 
-        // 第 1 次启动 → 第 1 条
-        assertSame(QuotesEn.items[0], QuoteRotation.current(store))
+        // 第 1 次冷读 → 第 1 条
+        assertSame(QuotesEn.items[0], QuoteRotation(store).current())
         assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
 
-        // 完全退出后第 2 次启动 → 第 2 条
-        QuoteRotation.resetForTest()
-        assertSame(QuotesEn.items[1], QuoteRotation.current(store))
+        // 新实例（下一次冷启动）→ 第 2 条
+        assertSame(QuotesEn.items[1], QuoteRotation(store).current())
         assertEquals(1, store.getInt(QuoteRotation.KEY, -1))
 
-        // 第 3 次启动 → 第 3 条
-        QuoteRotation.resetForTest()
-        assertSame(QuotesEn.items[2], QuoteRotation.current(store))
+        // 第 3 次冷读 → 第 3 条
+        assertSame(QuotesEn.items[2], QuoteRotation(store).current())
         assertEquals(2, store.getInt(QuoteRotation.KEY, -1))
     }
 
-    @Test fun hundred_cold_starts_cycle_back_to_first() {
+    @Test fun hundred_cold_reads_cycle_back_to_first() {
         val store = MemoryStore()
         val seen = ArrayList<Quote>()
         repeat(100) {
-            QuoteRotation.resetForTest()
-            seen.add(QuoteRotation.current(store))
+            seen.add(QuoteRotation(store).current())
         }
         assertEquals(QuotesEn.items, seen) // 第 1..100 条各出现一次
         assertEquals(99, store.getInt(QuoteRotation.KEY, -1))
 
-        // 第 101 次冷启动：99 → 0 回绕
-        QuoteRotation.resetForTest()
-        assertSame(QuotesEn.items[0], QuoteRotation.current(store))
+        // 第 101 次冷读：99 → 0 回绕
+        assertSame(QuotesEn.items[0], QuoteRotation(store).current())
         assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
     }
 
     @Test fun wrap_from_stored_99_goes_to_0() {
         val store = MemoryStore()
         store.putInt(QuoteRotation.KEY, 99)
-        assertSame(QuotesEn.items[0], QuoteRotation.current(store))
+        assertSame(QuotesEn.items[0], QuoteRotation(store).current())
         assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
     }
 
-    // ---------- 同一次启动内保持不变 ----------
+    // ---------- 同一实例内保持不变 ----------
 
-    @Test fun same_process_keeps_same_quote_on_repeated_reads() {
+    @Test fun same_instance_keeps_same_quote_on_repeated_reads() {
         val store = MemoryStore()
-        val first = QuoteRotation.current(store)
-        repeat(20) { assertSame(first, QuoteRotation.current(store)) }
+        val rotation = QuoteRotation(store)
+        val first = rotation.current()
+        repeat(20) { assertSame(first, rotation.current()) }
         assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
     }
 
-    @Test fun same_process_new_appstate_and_other_stores_do_not_advance() {
+    @Test fun reset_for_test_clears_instance_cache_only() {
         val store = MemoryStore()
-        val first = AppState(store).quote
-        assertSame(QuotesEn.items[0], first)
-        // 同进程内重建 AppState（如 Activity recreate / 重组）仍返回同一句，不推进。
-        repeat(5) { assertSame(first, AppState(store).quote) }
-        assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
-
-        // 同进程即使拿到别的 store，也命中进程缓存，不推进、不污染新 store。
-        val other = MemoryStore()
-        assertSame(first, QuoteRotation.current(other))
-        assertEquals(-1, other.getInt(QuoteRotation.KEY, -1))
-
-        // 下一次冷启动才换成下一条（且与本次不同）。
-        QuoteRotation.resetForTest()
-        val second = AppState(store).quote
-        assertNotEquals(first.text, second.text)
-        assertSame(QuotesEn.items[1], second)
+        val rotation = QuoteRotation(store)
+        val first = rotation.current()
+        rotation.resetForTest()
+        // 清缓存后再次冷读会按持久化下标推进到下一条，缓存不跨实例保留。
+        assertNotEquals(first.text, rotation.current())
         assertEquals(1, store.getInt(QuoteRotation.KEY, -1))
+    }
+
+    @Test fun instances_do_not_share_cache_across_stores() {
+        val store = MemoryStore()
+        val first = QuoteRotation(store).current()
+        assertSame(QuotesEn.items[0], first)
+
+        // 另一 store 独立计数：不命中本实例缓存，也不被污染。
+        val other = MemoryStore()
+        assertSame(QuotesEn.items[0], QuoteRotation(other).current())
+        assertEquals(0, other.getInt(QuoteRotation.KEY, -1))
+        assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
+    }
+
+    @Test fun app_state_quote_memoized_per_instance() {
+        val store = MemoryStore()
+        val state = AppState(store)
+        val first = state.quote
+        assertSame(QuotesEn.items[0], first)
+        // 同一 AppState 实例重复读取仍返回同一句，不再写盘。
+        repeat(5) { assertSame(first, state.quote) }
+        assertEquals(0, store.getInt(QuoteRotation.KEY, -1))
     }
 
     private fun assertSame(expected: Quote, actual: Quote) {

@@ -190,10 +190,6 @@ object Repo {
     /** 今日时间轴胶囊高度：max(24, sec/60/60*56)（原型第 488 行）。 */
     fun timelineHeight(sec: Int): Float = maxOf(24f, sec / 60f / 60f * 56f)
 
-    /** 七日柱图柱高：max(4, v/maxW*88)，maxW = max(1, ...week)（原型第 641–642 行）。 */
-    fun weekBarHeight(value: Int, max: Int): Float =
-        maxOf(4f, value.toFloat() / max.coerceAtLeast(1) * 88f)
-
     /**
      * 记录所属 ISO 日期（由 startMs 按时区显式折算，java.time 口径）。
      * DST 边界（23h/25h 切换日）归属日按偏移后的墙钟日期定；跨午夜记录归起始当天，时间轴未截断到当日；

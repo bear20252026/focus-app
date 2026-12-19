@@ -243,7 +243,6 @@ class ActivityRepository(
 
     /** 近 7 天时段数，下标 0 = 今天；供柱图读取（滚动窗口口径）。 */
     fun weekBars(): List<Int> = Repo.weekBars(_records, today, clock.zone())
-    val week: List<Int> get() = weekBars()
 
     /**
      * 按周起始日对齐的本周 7 根柱：周起始日取自设置仓库同一 Store 键 `weekStart`（0=周日 … 6=周六）。

@@ -127,9 +127,10 @@ class CoreV2Test {
         val t = st.create("写报告", "备注", dueMs = dueMs, slot = "morning", estMin = 30)
         assertEquals(1, st.count(TaskKind.ALL))
         assertEquals(1, st.count(TaskKind.TODAY))
-        assertEquals(st.today, st.taskById(t.id)!!.due)
-        assertEquals("morning", st.taskById(t.id)!!.slot)
-        assertEquals(30, st.taskById(t.id)!!.minutes)
+        val existing = checkNotNull(st.taskById(t.id))
+        assertEquals(st.today, existing.due)
+        assertEquals("morning", existing.slot)
+        assertEquals(30, existing.minutes)
 
         st.complete(t.id)
         assertEquals(0, st.count(TaskKind.TODAY))
@@ -140,18 +141,18 @@ class CoreV2Test {
         assertEquals(0, st.count(TaskKind.DONE))
 
         st.updateTitle(t.id, "写周报")
-        assertEquals("写周报", st.taskById(t.id)!!.title)
+        assertEquals("写周报", checkNotNull(st.taskById(t.id)).title)
 
-        st.softDelete(t.id)
+        st.softDeleteTask(t.id)
         assertEquals(1, st.deleted.size)
         assertFalse(st.tasks.any { it.id == t.id })
 
-        st.restore(t.id)
+        st.restoreTask(t.id)
         assertTrue(st.tasks.any { it.id == t.id })
         assertEquals(0, st.deleted.size)
 
-        st.softDelete(t.id)
-        st.purge(t.id)
+        st.softDeleteTask(t.id)
+        st.purgeTask(t.id)
         assertEquals(0, st.deleted.size)
         assertEquals(0, st.tasks.size)
     }

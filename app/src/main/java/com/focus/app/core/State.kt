@@ -1,9 +1,6 @@
 package com.focus.app.core
 
 import android.content.Context
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
 import java.util.Calendar
 
 /** 当天日期派生信息；屏幕取数只读，不得再自行取系统时间 / 建日历。 */
@@ -72,7 +69,7 @@ class AppState(
             AppState(store, clock, null, KotlinJsonCodec)
     }
 
-    private val vm = AppViewModel(store, codec, clock, initial)
+    private val vm = FocusContainer(store, codec, clock, initial)
     private val settingsFacade = SettingsFacade(vm.settings)
     private val taskSession = TaskSession(vm.tasks)
     private val activitySession = ActivitySession(vm.activities)
@@ -81,11 +78,13 @@ class AppState(
     private val overlay = OverlayFacade()
     private val session = SessionUiState()
 
+    private val quoteRotation = QuoteRotation(store)
+
     /**
-     * R27：本次进程的仪表板引言。进程内唯一一次推进（[QuoteRotation.current] 带进程级缓存）：
-     * 冷启动 +1 并持久化，同一启动内的重组 / 切 Tab / 旋转都返回同一条，不随时间或页面变化。
+     * 本次实例的仪表板引言。首次读取时推进一次并持久化，同一实例内重组 / 切 Tab / 旋转
+     * 都返回同一条；构造期不读盘，跨实例不共享缓存。
      */
-    val quote: Quote = QuoteRotation.current(store)
+    val quote: Quote get() = quoteRotation.current()
 
     // ---------- 时钟派生（每次读取都从时钟现算，跨天自动变） ----------
     val now: Long get() = clock.nowMs()
@@ -98,9 +97,11 @@ class AppState(
     val weekdayIndex: Int get() = calendar.get(Calendar.DAY_OF_WEEK) - 1
 
     val nowDate: DayInfo get() {
-        val cal = calendar
+        // 只读一次系统时间：ms / iso / 日历字段共用同一时间戳，避免跨午夜两次取 now 不一致。
+        val nowMs = now
+        val cal = calendarOf(nowMs, clock.zone())
         return DayInfo(
-            ms = now,
+            ms = nowMs,
             iso = isoDate(cal),
             year = cal.get(Calendar.YEAR),
             month = cal.get(Calendar.MONTH) + 1,
@@ -178,15 +179,11 @@ class AppState(
     fun create(title: String, note: String = "", dueMs: Long? = null, slot: String? = null, estMin: Int = 25): Task =
         taskSession.create(title, note, dueMs, slot, estMin)
     fun toggleTaskDone(id: String) = taskSession.toggleTaskDone(id)
-    fun toggleDone(id: String) = taskSession.toggleDone(id)
     fun complete(id: String) = taskSession.complete(id)
     fun uncomplete(id: String) = taskSession.uncomplete(id)
     fun softDeleteTask(id: String) = taskSession.softDeleteTask(id)
-    fun softDelete(id: String) = taskSession.softDelete(id)
     fun restoreTask(id: String) = taskSession.restoreTask(id)
-    fun restore(id: String) = taskSession.restore(id)
     fun purgeTask(id: String) = taskSession.purgeTask(id)
-    fun purge(id: String) = taskSession.purge(id)
     fun clearDeleted() = taskSession.clearDeleted()
     fun updateTask(id: String, patch: Task) = taskSession.updateTask(id, patch)
     fun updateTitle(id: String, title: String) = taskSession.updateTitle(id, title)
@@ -215,7 +212,6 @@ class AppState(
     fun segmentsToday(): Int = activitySession.segmentsToday()
     fun minutes(range: DateRange): Int = activitySession.minutes(range)
     fun weekBars(): List<Int> = activitySession.weekBars()
-    val week: List<Int> get() = activitySession.week
     /** 按周起始日对齐的本周 7 根柱转发（周起始偏好取自设置仓库）。 */
     fun alignedWeekBars(): List<DayBucket> = activitySession.alignedWeekBars()
     fun timelineToday(): List<TimelineSegment> = activitySession.timelineToday()
@@ -259,12 +255,6 @@ class AppState(
 
     /** 对外脉冲：前台服务在后台也按时间戳模型推进相位（不做自减）。 */
     fun pulse() = timerSession.pulse()
-
-    /** 唯一计时驱动；由 MainActivity 挂载一次，屏幕不得另建循环。 */
-    @Composable
-    fun TimerDriver() {
-        LaunchedEffect(Unit) { while (true) { delay(200); tick() } }
-    }
 
     // ---------- 导航 ----------
     val route: Route get() = navigator.route
