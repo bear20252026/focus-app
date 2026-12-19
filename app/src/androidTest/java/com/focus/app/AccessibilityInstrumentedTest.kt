@@ -65,7 +65,7 @@ class AccessibilityInstrumentedTest {
                 node.config[SemanticsProperties.Text].joinToString { it.text }
             } else ""
             val desc = if (node.config.contains(SemanticsProperties.ContentDescription)) {
-                node.config[SemanticsProperties.ContentDescription].joinToString { it.text }
+                node.config[SemanticsProperties.ContentDescription].joinToString(" ")
             } else ""
             val label = text.ifBlank { desc }
             out.add(
