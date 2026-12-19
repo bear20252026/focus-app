@@ -101,27 +101,37 @@ object Tok {
     var trashFill by mutableStateOf(Color(0xFFEE7B7B)); private set
     var chev by mutableStateOf(Color(0xFFC3C7CD)); private set
 
-    // ---- 液态玻璃 R24（去灰提白：细亮白描边 + 极轻中性外投影；不改主蓝 #55A5F8） ----
+    // ---- 液态玻璃 R30（Apple Liquid Glass 光学配方：真 tint + 背景模糊 + 边缘折射 + 方向高光；
+    // 不再 pre-blur 乳白 washout，也不再用 95% 实心罩盖住 blur） ----
     /** 玻璃描边高光用白（高 alpha 细线，随形状圆角）。 */
     val glassRimWhite = Color.White
-    /** 极轻外投影用中性黑；边缘不堆灰边。 */
+    /** 柔和环境 / 接触阴影用中性黑；边缘不堆灰边。 */
     val glassShadow = Color.Black
-    /** 外投影 alpha：R24 口径 0.05，柔和接地，不压暗玻璃面。 */
-    val glassShadowAlpha = 0.05f
-    /** 常态描边高光 alpha；按压 / 选中由玻璃组件再抬一档。 */
-    val glassRimAlpha = 0.9f
+    /** 外投影半径：16–20dp 柔和接地。 */
+    val glassShadowRadius = 18.dp
+    /** 外投影纵向偏移：6dp。 */
+    val glassShadowY = 6.dp
+    /** 外投影 alpha：浅色 0.08–0.12，深色接触阴影略深。 */
+    val glassShadowAlpha: Float get() = if (isDark) 0.13f else 0.10f
+    /** 常态描边高光 alpha（顶/左亮边）：浅色 0.75–0.90，深色 0.16–0.24（去掉旧 0.9f 刺眼白边）。 */
+    val glassRimAlpha: Float get() = if (isDark) 0.20f else 0.85f
+    /** 描边低光边（底/右）：浅色 0.25–0.35，深色压到极弱内反光。 */
+    val glassRimAlphaLow: Float get() = if (isDark) 0.12f else 0.30f
 
-    // ---- 深色主题派生玻璃令牌（由当前 bg 明度推导，浅色保持原乳白玻璃口径不变） ----
+    // ---- 深色主题派生玻璃令牌（由当前 bg 明度推导） ----
     /** 当前是否深色主题：bg 亮度 < 0.5。 */
     val isDark: Boolean get() = bg.luminance() < 0.5f
-    /** 玻璃罩染色：浅色白罩，深色改为深灰罩，避免深色模式下白药丸与白色文字低对比。 */
-    val glassTint: Color get() = if (isDark) Color(0xFF2E3034) else Color.White
-    /** 乳白玻璃底：浅色 0xF2FFFFFF，深色 0xF22A2C30。 */
-    val glassBase: Color get() = if (isDark) Color(0xF22A2C30) else Color(0xF2FFFFFF)
-    /** 底栏选中片常态底色：浅色灰白，深色半透明白。 */
-    val glassIndicatorRest: Color get() = if (isDark) Color(0x33FFFFFF) else Color(0xDCE4E6EA)
+    /** 玻璃罩染色：浅色 White，深色 obsidian #1C1C1E；alpha 由 [GlassRole] 配方给出。 */
+    val glassTint: Color get() = if (isDark) Color(0xFF1C1C1E) else Color.White
+    /**
+     * 配方基底（保留旧字段名供既有调用点读取）：已是低 alpha 真玻璃 tint，不再是 95% 实心罩；
+     * 近实心中性底在 [GlassSurface] 内部还会再做透明化 / 忽略策略。
+     */
+    val glassBase: Color get() = if (isDark) Color(0x991C1C1E) else Color(0x73FFFFFF)
+    /** 底栏选中片常态底色：浅色半透明白，深色低透明白。 */
+    val glassIndicatorRest: Color get() = if (isDark) Color(0x26FFFFFF) else Color(0x66FFFFFF)
     /** 底栏选中片描边：浅色白高光，深色低透明白。 */
-    val glassIndicatorBorder: Color get() = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f)
+    val glassIndicatorBorder: Color get() = if (isDark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.78f)
     /** 底栏未选中图标/文字：浅色 #6B7280，深色 #A0A2A8。 */
     val navInactive: Color get() = if (isDark) Color(0xFFA0A2A8) else Color(0xFF6B7280)
     /** 底栏切换水光 overlay：浅色纯白，深色低透明避免整片发亮。 */
@@ -187,7 +197,7 @@ object Tok {
     val capExpandedStart = 22.3.dp
     val capExpandedEnd = 22.3.dp
     val capExpandedBottom = 92.dp
-    val capExpandedHeight = 47.dp
+    val capExpandedHeight = 55.dp
     val capCompactStart = 86.dp
     val capCompactEnd = 92.dp
     val capCompactBottom = 14.dp

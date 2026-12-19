@@ -60,6 +60,11 @@ class MainActivity : ComponentActivity() {
         // 熔断判定必须先于任何 Compose 绘制：上次若因玻璃圆角 NaN 崩溃，本次直接跳过采样绘制，
         // 保证「至少能启动」。升级到新版本会自动解除熔断重试。
         GlassConfig.checkPanic(applicationContext)
+        // 玻璃档位 / 采样摘除：进组合前一次性解析 Intent extra 与系统属性（组合期不再 per-mount 读取）。
+        GlassConfig.applyTierFromIntent(intent?.extras)
+        GlassConfig.applyTierFromSystemProperty()
+        GlassConfig.applyBackdropFromIntent(intent?.extras)
+        GlassConfig.applyBackdropFromSystemProperty()
         // 真·边到边：系统状态栏 / 导航栏保留可见，浅底 + 深色图标；不再隐藏系统栏、不再自绘假状态栏。
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
