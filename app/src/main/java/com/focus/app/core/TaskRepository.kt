@@ -57,9 +57,11 @@ class TaskRepository(
 
     private fun objToTask(o: JsonObj): Task? {
         val id = o["id"] as? String ?: return null
+        val title = (o["title"] as? String).orEmpty()
+        if (title.isBlank()) return null
         return Task(
             id = id,
-            title = (o["title"] as? String).orEmpty(),
+            title = title,
             note = (o["note"] as? String).orEmpty(),
             due = o["due"] as? String,
             slot = o["slot"] as? String,
@@ -67,7 +69,7 @@ class TaskRepository(
             minutes = num(o, "minutes", 25),
             done = o["done"] as? Boolean ?: false,
             deleted = o["deleted"] as? Boolean ?: false,
-            color = o["color"] as? String,
+            color = (o["color"] as? String)?.ifEmpty { null },
         )
     }
 
@@ -81,6 +83,18 @@ class TaskRepository(
         val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
         if (v3 != null) {
             v3.forEach { obj -> objToTask(obj)?.let { _tasks.add(it) } }
+            return
+        }
+        if (looksLikeJson(raw)) {
+            // JSON 载荷损坏：先回退 .bak；主备都坏则隔离，绝不用 [] 覆盖写回。
+            val backup = store.getBackupString("tasks")
+            val bakParsed = backup?.let { runCatching { codec.decodeArray(it) }.getOrNull() }
+            if (bakParsed != null) {
+                bakParsed.forEach { obj -> objToTask(obj)?.let { _tasks.add(it) } }
+                return
+            }
+            store.quarantine("tasks")
+            WarnLog.w(TAG, "tasks JSON 主备均损坏，已隔离损坏文件")
             return
         }
         // 旧 v1/v2：`|` 分隔逐行迁移；坏行跳过并记日志，好行保留，整包不清空。
@@ -119,6 +133,17 @@ class TaskRepository(
             v3.forEach { obj -> objToDeleted(obj)?.let { _deleted.add(it) } }
             return
         }
+        if (looksLikeJson(raw)) {
+            val backup = store.getBackupString("deleted")
+            val bakParsed = backup?.let { runCatching { codec.decodeArray(it) }.getOrNull() }
+            if (bakParsed != null) {
+                bakParsed.forEach { obj -> objToDeleted(obj)?.let { _deleted.add(it) } }
+                return
+            }
+            store.quarantine("deleted")
+            WarnLog.w(TAG, "deleted JSON 主备均损坏，已隔离损坏文件")
+            return
+        }
         _deleted.addAll(decodeLinesLenient(raw) { line, _ -> decodeLegacyDeleted(line) })
         persistDeleted()
     }
@@ -127,9 +152,11 @@ class TaskRepository(
     private fun decodeLegacyTask(line: String): Task? {
         val f = line.split("|")
         if (f.size < 7) return null
+        val title = f[1]
+        if (title.isBlank()) return null
         return Task(
             id = f[0],
-            title = f[1],
+            title = title,
             note = f[2],
             due = f[3].ifEmpty { null },
             slot = f.getOrNull(4)?.ifEmpty { null },
@@ -137,7 +164,7 @@ class TaskRepository(
             minutes = f[6].toIntOrNull() ?: 25,
             done = f.getOrNull(7) == "true",
             deleted = f.getOrNull(8) == "true",
-            color = f.getOrNull(9),
+            color = f.getOrNull(9)?.ifEmpty { null },
         )
     }
 
@@ -185,7 +212,8 @@ class TaskRepository(
 
     fun toggleTaskDone(id: String) {
         val i = _tasks.indexOfFirst { it.id == id }
-        if (i >= 0) _tasks[i] = _tasks[i].copy(done = !_tasks[i].done)
+        if (i < 0) return
+        _tasks[i] = _tasks[i].copy(done = !_tasks[i].done)
         persistTasks()
     }
 
@@ -215,11 +243,11 @@ class TaskRepository(
 
     fun softDelete(id: String) = softDeleteTask(id)
 
-    /** 从回收站恢复；优先保留被删前快照。 */
+    /** 从回收站恢复；优先保留被删前快照（含完成态），仅清除 deleted 标记。 */
     fun restoreTask(id: String) {
         val d = _deleted.firstOrNull { it.id == id } ?: return
         _deleted.removeAll { it.id == id }
-        val restored = d.snapshot?.copy(done = false, deleted = false)
+        val restored = d.snapshot?.copy(deleted = false)
             ?: Task(id = d.id, title = d.title)
         if (_tasks.none { it.id == id }) _tasks.add(0, restored)
         persistTasks(); persistDeleted()
@@ -242,10 +270,15 @@ class TaskRepository(
         persistDeleted()
     }
 
-    /** 全量更新任务（详情表单保存）。 */
+    /** 全量更新任务（详情表单保存）。补丁 id 必须与目标一致；找不到 / id 不符不落库。 */
     fun updateTask(id: String, patch: Task) {
         val i = _tasks.indexOfFirst { it.id == id }
-        if (i >= 0) _tasks[i] = patch
+        if (i < 0) return
+        if (patch.id != id) {
+            WarnLog.w(TAG, "updateTask id 不一致：目标=$id 补丁=${patch.id}，拒绝覆盖")
+            return
+        }
+        _tasks[i] = patch
         persistTasks()
     }
 
@@ -276,4 +309,8 @@ class TaskRepository(
     }
 
     private fun newTaskId(): String = UUID.randomUUID().toString()
+
+    private companion object {
+        const val TAG = "TaskRepository"
+    }
 }

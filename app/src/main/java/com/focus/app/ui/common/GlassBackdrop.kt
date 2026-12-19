@@ -1,6 +1,7 @@
 package com.focus.app.ui.common
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.content.pm.PackageInfoCompat
 import com.focus.app.core.PanicFlags
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
@@ -129,18 +130,21 @@ object GlassConfig {
     /**
      * 启动早期调用（早于 setContent）。
      *
-     * 判定依据：上次崩溃栈里出现圆角 NaN（`Corner size in Px can't be negative`）或采样相关帧。
-     * 命中则**当前版本**熔断并把崩溃文件清掉，防止「一开就崩 → 弹窗 → 再崩」的死循环；
-     * 升级到别的 versionCode 后自动解除，给修复后的代码一次机会。
+     * 判定依据：上次崩溃栈命中收窄后的玻璃签名（圆角 NaN `Corner size in Px` / AGSL 异常）。
+     * 命中则**当前版本**熔断；熔断态由 [PanicFlags] 按版本记录，升级到别的 versionCode 后自动解除，
+     * 给修复后的代码一次机会。不再删除崩溃现场文件，避免抢在 [CrashLog] 弹窗前清掉记录。
      *
      * 持久化走 core 的 [PanicFlags]（文件存储，core 所有），ui 层不直接构造第二份 FileStore、
      * 也不直接碰平台偏好设置。键名保持 `glass_panic_disabled` / `glass_panic_version` 不变。
-     * 版本号取已安装 APK 的 `longVersionCode`（清单 versionCode，来自 build.gradle.kts 的 versionCode；
+     * 版本号经 `PackageInfoCompat.getLongVersionCode` 读取（API 24–27 回退整型 versionCode；
      * 本工程未开启 BuildConfig 生成，packageManager 是当前可用的版本号来源）。
      */
     fun checkPanic(ctx: android.content.Context) {
+        // PackageInfoCompat.getLongVersionCode 在 API 24–27 上回退 versionCode 整型，
+        // 避免直读 longVersionCode（API 28 才加入）在旧设备上拿到 0 导致熔断永久不解除。
         val version = runCatching {
-            ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+            val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            PackageInfoCompat.getLongVersionCode(info)
         }.getOrDefault(0L)
         val flags = PanicFlags.fromContext(ctx)
 
@@ -159,11 +163,7 @@ object GlassConfig {
 
         val crashText = runCatching { com.focus.app.core.CrashLog.file(ctx).readText() }.getOrNull()
             ?: return
-        val glassCrash = crashText.contains("Corner size in Px") ||
-            crashText.contains("drawBackdrop") ||
-            crashText.contains("GlassSurface") ||
-            crashText.contains("Glass.kt")
-        if (!glassCrash) return
+        if (!isGlassPanicSignature(crashText)) return
 
         panicDisabled = true
         flags.engage(version)
@@ -172,7 +172,20 @@ object GlassConfig {
             "glass panic engaged: last crash matched glass signature; " +
                 "backdrop disabled until version upgrade (root cause rounded off, panic is fallback only)",
         )
-        runCatching { com.focus.app.core.CrashLog.file(ctx).delete() }
+        // 不删除 last.txt：熔断态已由 PanicFlags 按版本记录；提前删现场会抢在
+        // CrashLog.showLastIfAny() 读取之前清掉记录，真实崩溃反而看不到弹窗。
+    }
+
+    /**
+     * 收窄后的玻璃熔断签名：只认背景自身的圆角 NaN 与 AGSL 着色器异常。
+     * 不再匹配泛化的 `GlassSurface` / `Glass.kt` / `drawBackdrop` 子串——
+     * [GlassSurface] 包裹任意子组合 lambda，子级无关崩溃（空指针、状态错误等）
+     * 不应触发玻璃熔断、更不应清掉崩溃现场。
+     */
+    private fun isGlassPanicSignature(text: String): Boolean {
+        val cornerNan = text.contains("Corner size in Px")
+        val agsl = text.contains("AGSL")
+        return cornerNan || agsl
     }
 }
 

@@ -74,14 +74,14 @@ object KotlinJsonCodec : JsonCodec {
         p.expect('[')
         val out = mutableListOf<JsonObj>()
         p.skipWs()
-        if (p.peek() == ']') { p.next(); return out }
+        if (p.peek() == ']') { p.next(); p.expectEof(); return out }
         while (true) {
             p.skipWs()
             out.add(p.readObject())
             p.skipWs()
             when (p.next()) {
                 ',' -> continue
-                ']' -> return out
+                ']' -> { p.expectEof(); return out }
                 else -> p.fail("期望 ',' 或 ']'")
             }
         }
@@ -90,7 +90,9 @@ object KotlinJsonCodec : JsonCodec {
     override fun decodeObject(text: String): JsonObj {
         val p = Parser(text)
         p.skipWs()
-        return p.readObject()
+        val obj = p.readObject()
+        p.expectEof()
+        return obj
     }
 
     override fun encodeStrings(list: List<String>): String =
@@ -102,14 +104,14 @@ object KotlinJsonCodec : JsonCodec {
         p.expect('[')
         val out = mutableListOf<String>()
         p.skipWs()
-        if (p.peek() == ']') { p.next(); return out }
+        if (p.peek() == ']') { p.next(); p.expectEof(); return out }
         while (true) {
             p.skipWs()
             out.add(p.readString())
             p.skipWs()
             when (p.next()) {
                 ',' -> continue
-                ']' -> return out
+                ']' -> { p.expectEof(); return out }
                 else -> p.fail("期望 ',' 或 ']'")
             }
         }
@@ -128,6 +130,12 @@ object KotlinJsonCodec : JsonCodec {
 
         fun expect(c: Char) {
             if (next() != c) fail("期望 '$c'")
+        }
+
+        /** 根值结束后必须到达 EOF；残留任何字符（含尾逗号 / 垃圾文本）都判损坏。 */
+        fun expectEof() {
+            skipWs()
+            if (pos < text.length) fail("根值后存在尾部垃圾 @$pos")
         }
 
         fun fail(msg: String): Nothing = throw IllegalArgumentException("JSON 解析失败 @$pos: $msg")
@@ -188,9 +196,14 @@ object KotlinJsonCodec : JsonCodec {
             val start = pos
             while (pos < text.length && (text[pos].isDigit() || text[pos] in "-+.eE")) pos++
             val raw = text.substring(start, pos)
+            if (raw == "NaN" || raw == "Infinity" || raw == "-Infinity" || raw == "+Infinity") {
+                fail("非法数字: $raw")
+            }
             val asLong = raw.toLongOrNull()
             if (asLong != null) return asLong
-            return raw.toDoubleOrNull() ?: fail("数字损坏: $raw")
+            val d = raw.toDoubleOrNull() ?: fail("数字损坏: $raw")
+            if (d.isNaN() || d.isInfinite()) fail("非法数字: $raw")
+            return d
         }
 
         fun readString(): String {
@@ -210,7 +223,12 @@ object KotlinJsonCodec : JsonCodec {
                         'b' -> sb.append('\b')
                         'f' -> sb.append('\u000C')
                         'u' -> {
+                            if (pos + 4 > text.length) fail("\\u 转义长度不足")
                             val hex = text.substring(pos, pos + 4)
+                            val isHex = hex.all {
+                                it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
+                            }
+                            if (!isHex) fail("非法 \\u 转义: $hex")
                             pos += 4
                             sb.append(hex.toInt(16).toChar())
                         }

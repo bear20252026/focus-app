@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 
@@ -21,15 +24,17 @@ import java.io.StringWriter
  *  - 切换完成后**恰好只有 1 个 alias 生效**，不留到下次冷启动对账；
  *  - 执行过程中任一步前缀的启用数 ≥ 1，绝不出现「零启用」中间窗口；
  *  - 目标已生效且其余全部禁用时，[apply] 幂等返回，不发任何组件命令。
+ *
+ * 线程模型：所有 PackageManager 读写经进程级单一 [lock] 串行化，执行在 IO 线程；
+ * 快速连点不会并发争抢 alias 启用 / 禁用。已选下标以 [SettingsRepository] 的
+ * `appIcon` 为单一数据源；旧 `icon_switch` SharedPreferences 仅做一次性清理，
+ * 不再作为对账依据。
  */
 object LauncherIcon {
     const val COUNT = 3
 
-    /**
-     * 进程级对象：只使用 applicationContext，不持有 Activity/View，无 Activity 泄漏。
-     * 每次切换起一个一次性 IO 作用域完成落盘 / 回读，不保留常驻 SupervisorJob，
-     * 避免进程内永不取消的生命周期（A-15）。
-     */
+    /** 串行化所有 alias 读写：并发切换排队执行，后写不覆盖先写的组件状态。 */
+    private val lock = Mutex()
 
     /** 一次切换计划中的单步：[index] 为 alias 下标，[enabled] 为目标状态。 */
     data class SwitchStep(val index: Int, val enabled: Boolean)
@@ -120,14 +125,21 @@ object LauncherIcon {
         return listOf(SwitchStep(t, true)) + others.map { SwitchStep(it, false) }
     }
 
-    /** 切换过程的持久化：已选下标。用独立 prefs，避免依赖 Store 生命周期。 */
-    private const val PREFS = "icon_switch"
-    private const val KEY_SELECTED = "selected"
+    /** 切换过程的持久化已退役：旧 `icon_switch` prefs 键仅在首次进入时清理，不再读写。 */
+    private const val LEGACY_PREFS = "icon_switch"
+    private const val LEGACY_KEY_SELECTED = "selected"
+    private const val LEGACY_KEY_STALE = "stale"
 
-    /** 历史遗留：旧版用于记下待下线的旧入口；现仅作日志兜底，不再作为对账依据。 */
-    private const val KEY_STALE = "stale"
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** 一次性清理旧 prefs 遗留键；不读、不写、不作为对账依据。 */
+    private fun retireLegacyPrefs(ctx: Context) {
+        runCatching {
+            ctx.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .remove(LEGACY_KEY_SELECTED)
+                .remove(LEGACY_KEY_STALE)
+                .apply()
+        }
+    }
 
     /** 强制只保留 [target] 生效：先显式 ENABLED 目标，再把其余别名全部显式 DISABLED。
      *  原本是 DEFAULT 的 Launcher1 也必须显式设 DISABLED，才能盖过 Manifest 默认值。 */
@@ -148,6 +160,20 @@ object LauncherIcon {
         }
     }
 
+    /** 执行切换计划：先启用目标，再逐个禁用其余别名。 */
+    private fun applySteps(ctx: Context, target: Int, steps: List<SwitchStep>) {
+        val pm = ctx.packageManager
+        val flags = PackageManager.DONT_KILL_APP
+        steps.forEach { step ->
+            val state = if (step.enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            pm.setComponentEnabledSetting(aliasComponent(ctx, step.index), state, flags)
+        }
+    }
+
     /**
      * 切换到下标 [index] 对应的 alias。
      *
@@ -156,48 +182,39 @@ object LauncherIcon {
      *  ② 先 `ENABLED(target, DONT_KILL_APP)`；
      *  ③ 立即把所有其它 alias 显式 `DISABLED`（含 Manifest DEFAULT 的 Launcher1）；
      *  ④ 回读确认「target 生效 && 其余都不生效」；不满足则短 delay(300) 后重试一轮，
-     *     仍失败则记录异常——**不等待下次冷启动**；
-     *  ⑤ 持久化 selected 下标。
+     *     仍失败则记录诊断文件——**不等待下次冷启动**；
+     *  ⑤ 已选下标不落旧 prefs，单一数据源为 [SettingsRepository] 的 `appIcon`。
      *
-     * 全程 [runCatching] 兜底，异常写入 [CrashLog] 的 last.txt，不向外抛。
+     * 全程在 IO 线程经单一 [lock] 串行化；异常只写独立诊断文件，不进 [CrashLog] 的 last.txt，
+     * 不会在下次启动误弹「应用崩溃」对话框。
      */
     fun apply(context: Context, index: Int) {
         val appCtx = context.applicationContext ?: context
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching {
-                val target = index.coerceIn(0, COUNT - 1)
-                prefs(appCtx).edit().putInt(KEY_SELECTED, target).apply()
+            lock.withLock {
+                runCatching {
+                    retireLegacyPrefs(appCtx)
+                    val target = index.coerceIn(0, COUNT - 1)
+                    val effective = readEffectiveSet(appCtx)
+                    if (effective == setOf(target)) return@withLock
 
-                val effective = readEffectiveSet(appCtx)
-                if (effective == setOf(target)) return@launch
+                    applySteps(appCtx, target, planSwitch(effective, target))
 
-                val steps = planSwitch(effective, target)
-                val pm = appCtx.packageManager
-                val flags = PackageManager.DONT_KILL_APP
-                steps.forEach { step ->
-                    val state = if (step.enabled) {
-                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    } else {
-                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
+                    var verified = readEffectiveSet(appCtx) == setOf(target)
+                    if (!verified) {
+                        delay(300)
+                        forceOnlyTarget(appCtx, target)
+                        verified = readEffectiveSet(appCtx) == setOf(target)
                     }
-                    pm.setComponentEnabledSetting(aliasComponent(appCtx, step.index), state, flags)
-                }
-
-                // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
-                var verified = readEffectiveSet(appCtx) == setOf(target)
-                if (!verified) {
-                    delay(300)
-                    forceOnlyTarget(appCtx, target)
-                    verified = readEffectiveSet(appCtx) == setOf(target)
-                }
-                if (!verified) {
-                    val after = readEffectiveSet(appCtx)
-                    recordFailure(
-                        appCtx,
-                        IllegalStateException("alias $target 切换后生效集合=$after，期望仅 {$target}"),
-                    )
-                }
-            }.onFailure { recordFailure(appCtx, it) }
+                    if (!verified) {
+                        recordDiag(
+                            appCtx,
+                            IllegalStateException("alias $target 切换后生效集合=${readEffectiveSet(appCtx)}，期望仅 {$target}"),
+                        )
+                    }
+                }.onFailure { recordDiag(appCtx, it) }
+            }
         }
     }
 
@@ -223,7 +240,7 @@ object LauncherIcon {
     /**
      * 可测重载：[reader] 回读当前生效集合，[writer] 消费对账计划。
      * 一致路径 [writer] 绝不被调用（测试可注入计数器 fake 断言 0 次写）；
-     * Android 入口只负责读 prefs / 生效集合并薄调用本重载。
+     * Android 入口只负责读生效集合并薄调用本重载。
      */
     internal fun reconcile(
         reader: () -> Set<Int>,
@@ -236,41 +253,44 @@ object LauncherIcon {
     }
 
     /**
-     * 冷启动对账：先比对当前生效集合与 selected——**一致时直接短路返回，不发任何
-     * `PackageManager.setComponentEnabledSetting` 写命令**，避免国产 ROM 冷启动
-     * 被反复组件写操作随机杀掉任务栈；不一致（多余启用 / 缺失 / 遗留双启用）才
-     * 把非 selected 的 alias 强制 DISABLED（显式覆盖 Manifest DEFAULT），不依赖 KEY_STALE。
+     * 冷启动对账：在 IO 线程经单一 [lock] 串行化，**不在主线程做 PackageManager IPC**。
+     * [selected] 直接取自 [SettingsRepository] 的 `appIcon`（单一数据源）；一致时短路返回，
+     * 不发任何 `setComponentEnabledSetting` 写命令；不一致（多余启用 / 缺失 / 遗留双启用）
+     * 才把非 selected 的 alias 强制 DISABLED（显式覆盖 Manifest DEFAULT）。
+     *
+     * 与 [apply] 共用同一把锁，不会出现「异步 apply 与同步 reconcile」争抢 alias 状态的竞态。
      */
-    fun reconcile(activity: android.app.Activity) {
-        val p = prefs(activity)
-        val stored = p.getInt(KEY_SELECTED, -1)
-        val effective = readEffectiveSet(activity)
-        val selected = when {
-            stored in 0 until COUNT -> stored
-            effective.size == 1 -> effective.first()
-            else -> 0
-        }.coerceIn(0, COUNT - 1)
-
-        runCatching {
-            reconcile(
-                reader = { effective },
-                writer = { forceOnlyTarget(activity, selected) },
-                selected = selected,
-            )
-            // 历史 stale 键清理；保留常量仅作日志兜底。
-            p.edit().remove(KEY_STALE).apply()
-        }.onFailure { recordFailure(activity, it) }
+    fun reconcile(ctx: Context, selected: Int) {
+        val appCtx = ctx.applicationContext ?: ctx
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            lock.withLock {
+                runCatching {
+                    retireLegacyPrefs(appCtx)
+                    val target = selected.coerceIn(0, COUNT - 1)
+                    val effective = readEffectiveSet(appCtx)
+                    reconcile(
+                        reader = { effective },
+                        writer = { steps -> applySteps(appCtx, target, steps) },
+                        selected = target,
+                    )
+                }.onFailure { recordDiag(appCtx, it) }
+            }
+        }
     }
 
-    /** 把切换过程中的异常堆栈追加到 CrashLog 的 last.txt（复用其公开 [CrashLog.file] 入口）。 */
-    private fun recordFailure(ctx: Context, t: Throwable) {
+    /**
+     * 独立诊断文件（`crash/icon-switch.txt`）：覆盖写、不追加，避免无限膨胀。
+     * 绝不写入 [CrashLog] 的 last.txt——非致命的图标切换失败不能在下次启动误报崩溃。
+     */
+    private fun recordDiag(ctx: Context, t: Throwable) {
         runCatching {
+            val dir = File(ctx.filesDir, "crash").apply { mkdirs() }
             val sw = StringWriter()
             t.printStackTrace(PrintWriter(sw))
-            CrashLog.file(ctx).appendText(
+            File(dir, "icon-switch.txt").writeText(
                 buildString {
                     appendLine("time=${System.currentTimeMillis()}")
-                    appendLine("where=LauncherIcon.apply")
+                    appendLine("where=LauncherIcon")
                     appendLine(sw.toString())
                 },
             )

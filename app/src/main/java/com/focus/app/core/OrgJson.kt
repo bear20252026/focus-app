@@ -17,10 +17,12 @@ class OrgJsonCodec : JsonCodec {
         else -> this.toString()
     }
 
-    private fun Any?.fromNative(): Any? = when (this) {
-        null -> null
-        is JSONObject -> this.toMap().mapValues { it.value.fromNative() }
-        is JSONArray -> this.toList().map { it.fromNative() }
+    private fun Any?.fromNative(): Any? = when {
+        // JSONObject.NULL 是单例占位，不能按普通对象展开；必须识别为 null，
+        // 否则解码字符串列表时会把 JSON null 变成字面量 "null"。
+        this === JSONObject.NULL -> null
+        this is JSONObject -> this.toMap().mapValues { it.value.fromNative() }
+        this is JSONArray -> this.toList().map { it.fromNative() }
         else -> this
     }
 
@@ -38,17 +40,19 @@ class OrgJsonCodec : JsonCodec {
 
     override fun decodeArray(text: String): List<JsonObj> {
         val arr = JSONArray(text)
-        return arr.toList().map { it.fromNative() as JsonObj }
+        return arr.toList().mapNotNull { item ->
+            (item as? JSONObject)?.let { obj -> obj.fromNative() as? JsonObj }
+        }
     }
 
     override fun decodeObject(text: String): JsonObj {
         val obj = JSONObject(text)
-        return obj.fromNative() as JsonObj
+        return obj.fromNative() as? JsonObj ?: emptyMap()
     }
 
     override fun encodeStrings(list: List<String>): String =
         JSONArray(list).toString()
 
     override fun decodeStrings(text: String): List<String> =
-        JSONArray(text).toList().map { it.toString() }
+        JSONArray(text).toList().mapNotNull { it?.let { v -> v as? String } }
 }

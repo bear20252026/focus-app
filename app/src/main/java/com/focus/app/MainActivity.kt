@@ -70,15 +70,10 @@ class MainActivity : ComponentActivity() {
         val st = vm.state
         AppHolder.publish(st)
         requestNotificationPermissionIfNeeded()
-        // 冷启动对账：apply() 内部先启用目标、再立即禁用其余别名并回读确认；
-        // reconcile() 先比对生效集合，一致时内部短路 0 次 PackageManager 写，
+        // 冷启动对账：reconcile 在 IO 线程经单一锁串行化，不在主线程做 PackageManager IPC；
+        // selected 直接取 settings 的 appIcon（单一数据源）。一致时内部短路 0 次写，
         // 仅在不一致（多余启用 / 缺失 / 遗留双启用）时才把非 selected 别名强制 DISABLED。
-        runCatching {
-            if (LauncherIcon.effectiveSelectedIndex(this) != st.appIcon) {
-                LauncherIcon.apply(this, st.appIcon)
-            }
-            LauncherIcon.reconcile(this)
-        }
+        runCatching { LauncherIcon.reconcile(this, st.appIcon) }
         // 杀进程重启恢复：持久化里计时在跑，则重启前台服务继续后台计时。
         if (st.timerRunning) TimerService.start(this)
         setContent {

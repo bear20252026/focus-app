@@ -73,6 +73,19 @@ class ActivityRepository(
             v3.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { _records.add(it) } }
             return
         }
+        if (looksLikeJson(raw)) {
+            // JSON 载荷解析失败：绝不落回 legacy `|` 解析器（会把整包读空并覆写为 []）。
+            // 先回退 .bak；主备都坏则隔离损坏文件，保留现场供排查，不用空列表覆盖。
+            val backup = store.getBackupString("records")
+            val bakParsed = backup?.let { runCatching { codec.decodeArray(it) }.getOrNull() }
+            if (bakParsed != null) {
+                bakParsed.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { _records.add(it) } }
+                return
+            }
+            store.quarantine("records")
+            WarnLog.w(TAG, "records JSON 主备均损坏，已隔离损坏文件")
+            return
+        }
         // 旧 v1/v2：逐行 `|` 分隔迁移；坏行跳过并记日志，好行保留，整包不清空。
         val zone = clock.zone()
         _records.addAll(decodeLinesLenient(raw) { line, i -> decodeLegacyRecord(line, zone, i) })
@@ -80,7 +93,7 @@ class ActivityRepository(
         store.putString("schema", Repo.SCHEMA_VERSION)
     }
 
-    /** v1：taskId|startMin|endMin|sec|date；v2：7 字段。缺字段给默认值。 */
+    /** v1：taskId|startMin|endMin|sec|date；v2：7 字段。缺字段给默认值；多余字段 / 坏日期拒绝该行。 */
     private fun decodeLegacyRecord(line: String, zone: java.time.ZoneId, index: Int): Record? {
         val f = line.split("|", limit = 8)
         if (f.size == 5) {
@@ -89,14 +102,14 @@ class ActivityRepository(
             val endMin = f[2].toIntOrNull() ?: 0
             val sec = f[3].toIntOrNull() ?: 0
             val date = f[4].ifEmpty { today }
-            val startMs = isoToMs(date, zone) + startMin * 60_000L
-            val endMs = isoToMs(date, zone) + endMin * 60_000L
+            val startMs = runCatching { isoToMs(date, zone) }.getOrNull() ?: return null
+            val endMs = runCatching { isoToMs(date, zone) }.getOrNull() ?: return null
             return Record(
                 id = "v1-$index", kind = Record.KIND_FOCUS, label = null, taskId = taskId,
                 startMs = startMs, endMs = endMs, sec = sec,
             )
         }
-        if (f.size < 7) return null
+        if (f.size != 7) return null
         return Record(
             id = f[0].ifEmpty { "r$index" },
             kind = f[1].ifEmpty { Record.KIND_FOCUS },

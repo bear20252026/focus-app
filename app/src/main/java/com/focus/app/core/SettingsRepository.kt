@@ -115,11 +115,13 @@ class SettingsRepository(
     }
 
     // ---------- 应用图标 ----------
-    private var _appIcon by mutableStateOf(initial?.appIcon ?: store.getInt("appIcon", 0))
+    private var _appIcon by mutableStateOf(
+        initial?.appIcon ?: store.getInt("appIcon", 0).coerceIn(0, LauncherIcon.COUNT - 1),
+    )
     val appIcon: Int get() = _appIcon
     fun setAppIcon(i: Int) {
-        _appIcon = i
-        store.putInt("appIcon", i)
+        _appIcon = i.coerceIn(0, LauncherIcon.COUNT - 1)
+        store.putInt("appIcon", _appIcon)
     }
 
     // ---------- Dashboard 编辑态：顺序 + 显隐（C4 真落库） ----------
@@ -174,7 +176,12 @@ class SettingsRepository(
 
     private fun readActOrder(): List<String> {
         val saved = store.getString("actOrder") ?: return ACT_DEFAULT_CARD_KEYS
-        val parsed = runCatching { codec.decodeStrings(saved) }.getOrDefault(emptyList())
+        val parsed = runCatching { codec.decodeStrings(saved) }.getOrNull()
+            ?: run {
+                // 损坏 JSON（截断 / 坏转义 / 非数组）回退默认序；合法空数组 [] 保持空，不补默认。
+                WarnLog.w(TAG, "actOrder JSON 损坏，回退默认卡片序")
+                return ACT_DEFAULT_CARD_KEYS
+            }
         return parsed.filter { it in ACT_ALL_CARD_KEYS }.distinct()
     }
 
@@ -207,5 +214,6 @@ class SettingsRepository(
     companion object {
         const val DASH_OVERVIEW = "overview"
         const val DASH_TIMELINE = "timeline"
+        private const val TAG = "SettingsRepository"
     }
 }
