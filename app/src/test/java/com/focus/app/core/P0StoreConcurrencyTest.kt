@@ -40,7 +40,7 @@ class P0StoreConcurrencyTest {
         writers.forEach { it.join() }
         readers.forEach { it.join() }
         val last = store.getString("k")
-        assertTrue(last != null && last!!.startsWith("w"))
+        assertTrue(last.orEmpty().startsWith("w"))
     }
 
     @Test
@@ -67,7 +67,7 @@ class P0StoreConcurrencyTest {
         val moved = store.quarantine("k")
         assertTrue(moved != null)
         assertFalse(File(dir, "k").exists())
-        assertTrue(moved!!.name.startsWith("k.corrupt."))
+        assertTrue(moved?.name.orEmpty().startsWith("k.corrupt."))
         assertNull(store.getString("k"))
     }
 
