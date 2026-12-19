@@ -115,7 +115,8 @@ internal fun AllocSheet(
                     onSelect = { segs = it },
                 )
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(Modifier.fillMaxWidth().semantics { testTag = "alloc_planned_minutes" },
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.weight(1f)) {
                         WheelPicker(
                             values = (0..8).map { "$it${stringResource(R.string.sheet_alloc_hour_unit)}" },

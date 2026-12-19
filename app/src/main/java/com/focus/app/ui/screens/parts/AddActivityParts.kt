@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +90,7 @@ internal fun KindRing(kind: String) {
 /** 日期行：标签灰字居左，日期单行右对齐占满弹性宽度，时间在浅灰胶囊内；激活态胶囊文字变蓝。 */
 @Composable
 internal fun DateRow(label: String, lang: Lang, ms: Long, zone: java.time.ZoneId, active: Boolean, chipDescRes: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().semantics { testTag = "add_activity_date" }, verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = Tok.body, color = Tok.sub, maxLines = 1, softWrap = false)
         Text(LocaleHelper.yearMonthDay(lang, ms, zone), fontSize = Tok.body,
             color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
@@ -178,7 +180,8 @@ internal fun TimeWheel(current: Long, zone: java.time.ZoneId, onPick: (Long) -> 
     // 滚轮底板：中档玻璃 + 卡片白底；宽度铺满内容网格，两列等宽、行高 40dp 与居中选中带一致。
     GlassSurface(
         mod = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
-            .a11y(R.string.act_add_wheel_desc),
+            .a11y(R.string.act_add_wheel_desc)
+            .semantics { testTag = "add_time_wheel" },
         shape = RoundedCornerShape(26.dp),
         role = GlassRole.Capsule,
         base = Color.Transparent,
