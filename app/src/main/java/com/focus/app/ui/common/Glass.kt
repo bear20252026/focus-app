@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.focus.app.core.Motion
-import com.focus.app.core.Tok
+import com.focus.app.core.LocalFocusGlass
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorFilter
@@ -199,7 +199,8 @@ internal fun GlassSurface(
     val source = LocalBackdrop.current
     // 唯一收口：百分比 / 圆形状在组合期统一换算成绝对圆角；drawBackdrop 与轮廓半径两处都用它。
     val safeShape = shape.toBackdropSafe()
-    val dark = Tok.isDark
+    val glass = LocalFocusGlass.current
+    val dark = glass.dark
 
     // R30：tint alpha 由纯函数 [glassTintAlpha] 收口（浅 0.38–0.55 / 深 0.50–0.64）。
     val tintAlpha = glassTintAlpha(tier, state, spec, dark)
@@ -216,7 +217,7 @@ internal fun GlassSurface(
     val effTintColor = when {
         tint != Color.White -> tint
         demoted -> base
-        else -> Tok.glassTint
+        else -> glass.tint
     }
     val solidBase = when {
         demoted -> Color.Transparent
@@ -226,8 +227,8 @@ internal fun GlassSurface(
     }
     val ca = chromaticAberration ?: spec.chromaticAberration
 
-    // 方向性高光：浅色顶/左取角色 rimHi，深色取 Tok.glassRimAlpha（0.16–0.24）。
-    val rimAlpha = if (dark) Tok.glassRimAlpha else spec.rimHi
+    // 方向性高光：浅色顶/左取角色 rimHi，深色取玻璃快照 rimAlpha（0.16–0.24）。
+    val rimAlpha = if (dark) glass.rimAlpha else spec.rimHi
     val sheenColor = if (dark) {
         Color.White.copy(alpha = 0.06f)
     } else {
@@ -264,10 +265,10 @@ internal fun GlassSurface(
             // 柔和环境 / 接触投影：半径 16–20dp、y 6dp、alpha 浅 0.08–0.12 / 深略深；不堆暗色内阴影。
             shadow = {
                 Shadow(
-                    radius = Tok.glassShadowRadius,
-                    offset = DpOffset(0.dp, Tok.glassShadowY),
-                    color = Tok.glassShadow,
-                    alpha = Tok.glassShadowAlpha,
+                    radius = glass.shadowRadius,
+                    offset = DpOffset(0.dp, glass.shadowY),
+                    color = glass.shadow,
+                    alpha = glass.shadowAlpha,
                 )
             },
             innerShadow = null,
@@ -323,6 +324,7 @@ internal fun GlassTabIndicator(
 ) {
     val density = LocalDensity.current
     var containerW by remember { mutableStateOf(0) }
+    val glass = LocalFocusGlass.current
 
     val slotW = if (containerW > 0) containerW.toFloat() / count else 0f
     val padFrac = 0.07f
@@ -360,7 +362,7 @@ internal fun GlassTabIndicator(
                         .matchParentSize()
                         .graphicsLayer { alpha = TabJelly.pulseAlpha(pulse()) }
                         .clip(shape)
-                        .background(Tok.glassPulseOverlay),
+                        .background(glass.pulseOverlay),
                 )
             }
         }

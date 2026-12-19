@@ -9,7 +9,11 @@ enum class ThemeMode { LIGHT, DARK, AUTO }
 enum class AccentGroup { SEASONAL, DEFAULT, SOFT }
 
 data class AccentColor(val hex: String, val group: AccentGroup) {
+    /** 兼容门面：浅色混合板（未传 dark 标志时的旧行为，新代码请用 [palette] 显式传 dark）。 */
     val palette: Palette get() = Palette.of(hex)
+
+    /** 按当前明暗标志重建板：深色下 accentMid/Ring/Light 混向暗卡 #1C1C1E。 */
+    fun palette(dark: Boolean): Palette = Palette.of(hex, dark = dark)
 }
 
 object AccentColors {
@@ -157,12 +161,16 @@ data class ThemeTokens(
     }
 }
 
-/** 纯函数解析：mode=light→浅；dark→深；auto 按系统暗色。 */
-fun ThemeTokens.resolve(mode: ThemeMode, systemDark: Boolean): ThemeTokens = when (mode) {
+/** 纯函数解析：mode=light→浅；dark→深；auto 按系统暗色。不预分配接收者 light()。 */
+fun resolveThemeTokens(mode: ThemeMode, systemDark: Boolean): ThemeTokens = when (mode) {
     ThemeMode.LIGHT -> ThemeTokens.light()
     ThemeMode.DARK -> ThemeTokens.dark()
     ThemeMode.AUTO -> if (systemDark) ThemeTokens.dark() else ThemeTokens.light()
 }
+
+/** 兼容扩展：旧调用点仍以 `ThemeTokens.light().resolve(...)` 形式取色；实际解析委托 [resolveThemeTokens]。 */
+fun ThemeTokens.resolve(mode: ThemeMode, systemDark: Boolean): ThemeTokens =
+    resolveThemeTokens(mode, systemDark)
 
 fun ThemeMode.isDark(systemDark: Boolean): Boolean = when (this) {
     ThemeMode.LIGHT -> false

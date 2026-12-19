@@ -5,16 +5,12 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Easing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -96,89 +92,90 @@ val NotoSc = AppSans
 /** 引语卡专用：衬线斜体（原型 Georgia, serif, italic），不要套 AppSans。 */
 val QuoteFamily = FontFamily.Serif
 
-/** 颜色 / 尺寸 / 圆角 / 字号 / 字重 / 字距令牌，唯一视觉数值来源。 */
+/**
+ * 颜色 / 尺寸 / 圆角 / 字号 / 字重 / 字距兼容门面（issue #10 过渡层，PARTIAL）。
+ *
+ * 设计系统真值在 [FocusTheme] 组合期解析为不可变 [FocusColorTokens] / [FocusGlassTokens]，
+ * 经 [LocalFocusColors] / [LocalFocusGlass] 下传给新组件。未迁移到新 CompositionLocal 的旧屏幕
+ * （含 Canvas / drawBehind 等非组合绘制作用域）仍经本门面只读当前主题快照；快照由 [FocusTheme]
+ * 在组合体写入，不提供旧的 `applyTheme` 可变写入口。新代码请直接读 LocalFocus*。
+ */
 object Tok {
-    // ---- 基础色（§3c 设计稿实测，两端 5×5 均值） ----
-    var bg by mutableStateOf(Color(0xFFF7F7FA)); private set
-    var card by mutableStateOf(Color(0xFFFFFFFF)); private set
-    var ink by mutableStateOf(Color(0xFF000000)); private set
-    var sub by mutableStateOf(Color(0xFF87878B)); private set
-    var line by mutableStateOf(Color(0xFFE7E7E8)); private set
-    var stroke by mutableStateOf(Color(0xFFEDEFF2)); private set
-    var chipBg by mutableStateOf(Color(0xFFEBEBEC)); private set
-    var danger by mutableStateOf(Color(0xFFDF433D)); private set
-    var navCircle by mutableStateOf(Color(0xFFFFFFFF)); private set
+    // 兼容过渡层进程快照：由 FocusTheme 在组合期填充；旧绘制作用域无法读取 CompositionLocal，
+    // 故经此只读门面取值。不使用 mutableStateOf / SideEffect，不再暴露全局写方法。
+    internal var snapshotColors: FocusColorTokens = defaultLightColors
+    internal var snapshotGlass: FocusGlassTokens = defaultLightGlass
 
-    // ---- 中性灰阶（相近色归并，禁止各屏自造灰） ----
-    var faint by mutableStateOf(Color(0xFFB4B9C0)); private set
-    var faintStrong by mutableStateOf(Color(0xFFA9AEB6)); private set
-    var muted by mutableStateOf(Color(0xFFC4C8CE)); private set
-    var panel by mutableStateOf(Color(0xFFF3F4F6)); private set
-    var panelDeep by mutableStateOf(Color(0xFFF0F1F4)); private set
-    var up by mutableStateOf(Color(0xFF65C466)); private set
-    var hair by mutableStateOf(Color(0xFFE6E8EC)); private set
+    // ---- 主题中性色（快照由 FocusTheme 按明暗填充；未挂载时回退明色快照） ----
+    val bg: Color get() = snapshotColors.bg
+    val card: Color get() = snapshotColors.card
+    val ink: Color get() = snapshotColors.ink
+    val sub: Color get() = snapshotColors.sub
+    val line: Color get() = snapshotColors.line
+    val stroke: Color get() = snapshotColors.stroke
+    val chipBg: Color get() = snapshotColors.chipBg
+    val danger: Color get() = snapshotColors.danger
+    val navCircle: Color get() = snapshotColors.navCircle
+    val faint: Color get() = snapshotColors.faint
+    val faintStrong: Color get() = snapshotColors.faintStrong
+    val muted: Color get() = snapshotColors.muted
+    val panel: Color get() = snapshotColors.panel
+    val panelDeep: Color get() = snapshotColors.panelDeep
+    val up: Color get() = snapshotColors.up
+    val hair: Color get() = snapshotColors.hair
+    val quoteMark: Color get() = snapshotColors.quoteMark
+    val quoteText: Color get() = snapshotColors.quoteText
+    val chev: Color get() = snapshotColors.chev
+    val goalRing: Color get() = snapshotColors.goalRing
+    val goalTrack: Color get() = snapshotColors.goalTrack
+    val goalInner: Color get() = snapshotColors.goalInner
+    val goalArc: Color get() = snapshotColors.goalArc
+    val goalFill: Color get() = snapshotColors.goalFill
+    val goalNum: Color get() = snapshotColors.goalNum
+    val addSheetBg: Color get() = snapshotColors.addSheetBg
+    val previewTagBg: Color get() = snapshotColors.previewTagBg
+    val weekPillPast: Color get() = snapshotColors.weekPillPast
+    val shareSheetTint: Color get() = snapshotColors.shareSheetTint
+    val sheetHandle: Color get() = snapshotColors.sheetHandle
+    val actCompareTrack: Color get() = snapshotColors.actCompareTrack
 
-    // ---- 引语卡辅助灰（中性灰阶未覆盖的取色点） ----
-    var quoteMark by mutableStateOf(Color(0xFF8E9095)); private set
-    var quoteText by mutableStateOf(Color(0xFF54585E)); private set
+    // 图标专用固定色：仅被遗留死代码（Glyphs.parts）读取，保留明色固定值，不挂主题 Local。
+    val iconCheck: Color = Color(0xFFADADAD)
+    val trashFill: Color = Color(0xFFEE7B7B)
 
-    // ---- 图标专用固定色 ----
-    var iconCheck by mutableStateOf(Color(0xFFADADAD)); private set
-    var trashFill by mutableStateOf(Color(0xFFEE7B7B)); private set
-    var chev by mutableStateOf(Color(0xFFC3C7CD)); private set
-
-    // ---- 液态玻璃 R30（Apple Liquid Glass 光学配方：真 tint + 背景模糊 + 边缘折射 + 方向高光；
-    // 不再 pre-blur 乳白 washout，也不再用 95% 实心罩盖住 blur） ----
+    // ---- 液态玻璃 R30（Apple Liquid Glass 光学配方：真 tint + 背景模糊 + 边缘折射 + 方向高光） ----
     /** 玻璃描边高光用白（高 alpha 细线，随形状圆角）。 */
-    val glassRimWhite = Color.White
+    val glassRimWhite: Color = Color.White
     /** 柔和环境 / 接触阴影用中性黑；边缘不堆灰边。 */
-    val glassShadow = Color.Black
+    val glassShadow: Color = Color.Black
     /** 外投影半径：16–20dp 柔和接地。 */
-    val glassShadowRadius = 18.dp
+    val glassShadowRadius: Dp = 18.dp
     /** 外投影纵向偏移：6dp。 */
-    val glassShadowY = 6.dp
+    val glassShadowY: Dp = 6.dp
     /** 外投影 alpha：浅色 0.08–0.12，深色接触阴影略深。 */
-    val glassShadowAlpha: Float get() = if (isDark) 0.13f else 0.10f
+    val glassShadowAlpha: Float get() = snapshotGlass.shadowAlpha
     /** 常态描边高光 alpha（顶/左亮边）：浅色 0.75–0.90，深色 0.16–0.24（去掉旧 0.9f 刺眼白边）。 */
-    val glassRimAlpha: Float get() = if (isDark) 0.20f else 0.85f
+    val glassRimAlpha: Float get() = snapshotGlass.rimAlpha
     /** 描边低光边（底/右）：浅色 0.25–0.35，深色压到极弱内反光。 */
-    val glassRimAlphaLow: Float get() = if (isDark) 0.12f else 0.30f
+    val glassRimAlphaLow: Float get() = snapshotGlass.rimAlphaLow
 
-    // ---- 深色主题派生玻璃令牌（由当前 bg 明度推导） ----
-    /** 当前是否深色主题：bg 亮度 < 0.5。 */
-    val isDark: Boolean get() = bg.luminance() < 0.5f
+    /** 当前是否深色主题：由玻璃快照的 dark 标志给出。 */
+    val isDark: Boolean get() = snapshotGlass.dark
     /** 玻璃罩染色：浅色 White，深色 obsidian #1C1C1E；alpha 由 [GlassRole] 配方给出。 */
-    val glassTint: Color get() = if (isDark) Color(0xFF1C1C1E) else Color.White
+    val glassTint: Color get() = snapshotGlass.tint
     /**
      * 配方基底（保留旧字段名供既有调用点读取）：已是低 alpha 真玻璃 tint，不再是 95% 实心罩；
      * 近实心中性底在 [GlassSurface] 内部还会再做透明化 / 忽略策略。
      */
-    val glassBase: Color get() = if (isDark) Color(0x991C1C1E) else Color(0x73FFFFFF)
+    val glassBase: Color get() = snapshotGlass.base
     /** 底栏选中片常态底色：浅色半透明白，深色低透明白。 */
-    val glassIndicatorRest: Color get() = if (isDark) Color(0x26FFFFFF) else Color(0x66FFFFFF)
+    val glassIndicatorRest: Color get() = snapshotGlass.indicatorRest
     /** 底栏选中片描边：浅色白高光，深色低透明白。 */
-    val glassIndicatorBorder: Color get() = if (isDark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.78f)
+    val glassIndicatorBorder: Color get() = snapshotGlass.indicatorBorder
     /** 底栏未选中图标/文字：浅色 #6B7280，深色 #A0A2A8。 */
-    val navInactive: Color get() = if (isDark) Color(0xFFA0A2A8) else Color(0xFF6B7280)
+    val navInactive: Color get() = snapshotGlass.navInactive
     /** 底栏切换水光 overlay：浅色纯白，深色低透明避免整片发亮。 */
-    val glassPulseOverlay: Color get() = if (isDark) Color(0x33FFFFFF) else Color.White
-
-    // ---- 每日目标环：原型固定琥珀色，不跟随主题 ----
-    var goalRing by mutableStateOf(Color(0xFFF5A83C)); private set
-    var goalTrack by mutableStateOf(Color(0xFFFBE7CE)); private set
-    var goalInner by mutableStateOf(Color(0xFFFDF8F1)); private set
-    // 真机录屏采样的弧 / 环心填充 / 中心数字色（t22.png 同帧取色）；与原型目标环口径待设计复核。
-    var goalArc by mutableStateOf(Color(0xFFE8823C)); private set
-    var goalFill by mutableStateOf(Color(0xFFFBEADB)); private set
-    var goalNum by mutableStateOf(Color(0xFFE8823C)); private set
-
-    // ---- R28：R27 活动/任务 Sheet 与比较条浅色硬编码迁入主题令牌（light=原 hex，dark 中性深色） ----
-    var addSheetBg by mutableStateOf(Color(0xFFF3F4F6)); private set
-    var previewTagBg by mutableStateOf(Color(0xFFFFE7D1)); private set
-    var weekPillPast by mutableStateOf(Color(0xD9FFFFFF)); private set
-    var shareSheetTint by mutableStateOf(Color(0xFFF4F8FF)); private set
-    var sheetHandle by mutableStateOf(Color(0xFFDDE1E7)); private set
-    var actCompareTrack by mutableStateOf(Color(0xFFDDE3EA)); private set
+    val glassPulseOverlay: Color get() = snapshotGlass.pulseOverlay
 
     // ---- 任务卡四种固定配色（不随主题） ----
     // 极轻 135° 渐变（左上→右下，色停 0f/1f，无中间色）；旧单色字段保留为渐变中点，
@@ -291,23 +288,6 @@ object Tok {
     val lsQuoteMark = (-4).sp
     val lsQuoteBody = 0.1.sp
     val lsStatLabel = 0.4.sp
-    /** 主题切换时把 ThemeTokens 写入动态令牌；界面通过 mutableState 自动刷新。 */
-    fun applyTheme(t: ThemeTokens) {
-        fun s(cur: Color, nv: Color) = if (cur != nv) nv else cur
-        bg = s(bg, t.bg); card = s(card, t.card); ink = s(ink, t.ink); sub = s(sub, t.sub)
-        line = s(line, t.line); stroke = s(stroke, t.stroke); chipBg = s(chipBg, t.chipBg)
-        danger = s(danger, t.danger); navCircle = s(navCircle, t.navCircle); faint = s(faint, t.faint)
-        faintStrong = s(faintStrong, t.faintStrong); muted = s(muted, t.muted); panel = s(panel, t.panel)
-        panelDeep = s(panelDeep, t.panelDeep); up = s(up, t.up); hair = s(hair, t.hair)
-        quoteMark = s(quoteMark, t.quoteMark); quoteText = s(quoteText, t.quoteText)
-        iconCheck = s(iconCheck, t.iconCheck); trashFill = s(trashFill, t.trashFill); chev = s(chev, t.chev)
-        goalRing = s(goalRing, t.goalRing); goalTrack = s(goalTrack, t.goalTrack); goalInner = s(goalInner, t.goalInner)
-        goalArc = s(goalArc, t.goalArc); goalFill = s(goalFill, t.goalFill); goalNum = s(goalNum, t.goalNum)
-        addSheetBg = s(addSheetBg, t.addSheetBg); previewTagBg = s(previewTagBg, t.previewTagBg)
-        weekPillPast = s(weekPillPast, t.weekPillPast); shareSheetTint = s(shareSheetTint, t.shareSheetTint)
-        sheetHandle = s(sheetHandle, t.sheetHandle); actCompareTrack = s(actCompareTrack, t.actCompareTrack)
-    }
-
 }
 
 /** 排版字号/字距辅助；屏幕只准取这里的值，不得自写 letterSpacing。 */
@@ -362,33 +342,62 @@ object Motion {
     const val actRemoveMs = 160
 }
 
-/** 主题挂载：提供 [LocalPalette] 与 MaterialTheme 包装、页面底色；Typography 全部走 [NotoSc]。 */
+/**
+ * 主题挂载：解析明/暗令牌 → 构建不可变 [FocusThemeTokens] → 经各 Local 下传，
+ * 同时提供 [LocalPalette] 与 MaterialTheme 包装。
+ *
+ * 不再写任何全局可变令牌状态：明 / 暗 / 预览 / 离屏分享卡可在各自组合内并存，切换无旧色帧。
+ *
+ * @param palette 强调色板兜底；传入 [accentHex] 时按当前 dark 标志重建暗混色板。
+ * @param accentHex 强调色 hex；非空时深色下 accentMid/Ring/Light 混向暗卡 #1C1C1E。
+ */
 @Composable
 fun FocusTheme(
     palette: Palette,
     mode: ThemeMode = ThemeMode.LIGHT,
     systemDark: Boolean = false,
+    accentHex: String = "",
     content: @Composable () -> Unit,
 ) {
-    val tokens = ThemeTokens.light().resolve(mode, systemDark)
-    // 同步全局令牌：读写均为 Compose state，主题切换时所有读 Tok.* 的页面/Sheet/Canvas 自动换肤。
-    SideEffect { Tok.applyTheme(tokens) }
+    // 纯函数解析：不再先分配一次 light() 接收者再 resolve（issue #10 §1.4）。
+    val tokens = resolveThemeTokens(mode, systemDark)
+    val colors = tokens.toFocusColors()
+    val glass = FocusGlassTokens.from(dark = tokens.dark)
+    val dimens = FocusDimensTokens.fromStatic()
+    val motion = FocusMotionTokens.fromStatic()
+    val theme = FocusThemeTokens(colors, glass, dimens, motion)
+
+    // 兼容过渡层：把不可变快照同步给旧门面 Tok（未迁移屏幕 / 绘制作用域只读）。
+    // 无 mutableStateOf、无 SideEffect；写入发生在内容组合之前，避免旧色帧。
+    Tok.snapshotColors = colors
+    Tok.snapshotGlass = glass
+
+    // 深色下按 dark 标志重建强调色板：mid/ring/light 混向 #1C1C1E；无 hex 时沿用传入板。
+    val resolvedPalette = if (accentHex.isNotEmpty()) Palette.of(accentHex, dark = tokens.dark) else palette
+
     val scheme = if (tokens.dark) {
-        androidx.compose.material3.darkColorScheme(
-            primary = palette.accent, onPrimary = palette.onAccent,
-            primaryContainer = palette.accentDark, onPrimaryContainer = palette.onAccent,
+        darkColorScheme(
+            primary = resolvedPalette.accent, onPrimary = resolvedPalette.onAccent,
+            primaryContainer = resolvedPalette.accentDark, onPrimaryContainer = resolvedPalette.onAccent,
             background = tokens.bg, onBackground = tokens.ink,
             surface = tokens.card, onSurface = tokens.ink, onSurfaceVariant = tokens.sub, outline = tokens.stroke,
         )
     } else {
         lightColorScheme(
-            primary = palette.accent, onPrimary = palette.onAccent,
-            primaryContainer = palette.accentLight, onPrimaryContainer = palette.accent,
-            secondary = palette.accentDark, background = tokens.bg, onBackground = tokens.ink,
+            primary = resolvedPalette.accent, onPrimary = resolvedPalette.onAccent,
+            primaryContainer = resolvedPalette.accentLight, onPrimaryContainer = resolvedPalette.accent,
+            secondary = resolvedPalette.accentDark, background = tokens.bg, onBackground = tokens.ink,
             surface = tokens.card, onSurface = tokens.ink, onSurfaceVariant = tokens.sub, outline = tokens.stroke,
         )
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(
+        LocalFocusColors provides colors,
+        LocalFocusGlass provides glass,
+        LocalFocusDimens provides dimens,
+        LocalFocusMotion provides motion,
+        LocalFocusTheme provides theme,
+        LocalPalette provides resolvedPalette,
+    ) {
         MaterialTheme(colorScheme = scheme, typography = focusTypography(), content = content)
     }
 }

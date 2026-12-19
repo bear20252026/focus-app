@@ -17,9 +17,18 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.focus.app.core.FocusDimensTokens
+import com.focus.app.core.FocusGlassTokens
+import com.focus.app.core.FocusMotionTokens
+import com.focus.app.core.LocalFocusColors
+import com.focus.app.core.LocalFocusDimens
+import com.focus.app.core.LocalFocusGlass
+import com.focus.app.core.LocalFocusMotion
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
 import com.focus.app.core.ThemeMode
+import com.focus.app.core.resolveThemeTokens
+import com.focus.app.core.toFocusColors
 
 internal const val SHARE_BITMAP_W = 1080
 internal const val SHARE_BITMAP_H = 1000
@@ -77,8 +86,8 @@ internal class ShareCaptureHandle internal constructor(
  * 离屏视图挂在宿主 decor 的屏幕外位置（translationX 负值 + 透明），不闪屏、不参与业务布局；
  * 首帧预绘制回调后抓取位图并释放视图；sheet 关闭时经 [ShareCaptureHandle.cancel] 取消未完成抓帧。
  *
- * 主题隔离：离屏组合只提供 [LocalPalette] / 密度，不挂载会触发 `SideEffect { Tok.applyTheme(...) }`
- * 的全局主题写入；卡片读取的 Tok 全局值沿用宿主当前主题。完整 Tok 快照/恢复留给架构 issue #10。
+ * 主题隔离：离屏组合只按入参 [mode] / [systemDark] 解析自己的明/暗令牌快照并经 LocalFocus*
+ * 显式提供，不读取宿主组合的主题，也不写任何全局 Tok 状态；宿主明暗切换不影响离屏卡片取色。
  */
 internal fun exportShareCardBitmap(
     activity: Activity,
@@ -90,15 +99,28 @@ internal fun exportShareCardBitmap(
 ): ShareCaptureHandle {
     val decor = activity.window?.decorView as? ViewGroup
     val density = SHARE_BITMAP_W / ShareMetrics.CARD_WIDTH_DP
+    // 离屏令牌快照：纯函数解析，与宿主当前主题互不影响。
+    val offTokens = resolveThemeTokens(mode, systemDark)
+    val offColors = offTokens.toFocusColors()
+    val offGlass = FocusGlassTokens.from(dark = offTokens.dark)
+    val offDimens = FocusDimensTokens.fromStatic()
+    val offMotion = FocusMotionTokens.fromStatic()
     val view = ComposeView(activity).apply {
         layoutParams = ViewGroup.LayoutParams(SHARE_BITMAP_W, SHARE_BITMAP_H)
         translationX = -(SHARE_BITMAP_W + 200).toFloat()
         alpha = 0f
         setContent {
             CompositionLocalProvider(LocalPalette provides palette) {
-                CompositionLocalProvider(LocalDensity provides Density(density)) {
-                    Box(Modifier.requiredSize(ShareMetrics.CARD_WIDTH_DP.dp, ShareMetrics.CARD_HEIGHT_DP.dp)) {
-                        ShareCardPage(spec, Modifier)
+                CompositionLocalProvider(
+                    LocalFocusColors provides offColors,
+                    LocalFocusGlass provides offGlass,
+                    LocalFocusDimens provides offDimens,
+                    LocalFocusMotion provides offMotion,
+                ) {
+                    CompositionLocalProvider(LocalDensity provides Density(density)) {
+                        Box(Modifier.requiredSize(ShareMetrics.CARD_WIDTH_DP.dp, ShareMetrics.CARD_HEIGHT_DP.dp)) {
+                            ShareCardPage(spec, Modifier)
+                        }
                     }
                 }
             }

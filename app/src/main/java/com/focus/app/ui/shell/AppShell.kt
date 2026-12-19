@@ -54,7 +54,7 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.NavDirection
 import com.focus.app.core.Motion
-import com.focus.app.core.Tok
+import com.focus.app.core.LocalFocusColors
 import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.ScrimDark
 import com.focus.app.ui.common.UiMotion
@@ -171,8 +171,9 @@ internal fun AppShell(
     }
 
     // 采样源只下发给浮层兄弟子树；内容子树不再回读同一个录制层（见下）。
+    val themeBg = LocalFocusColors.current.bg
     CompositionLocalProvider(LocalContext provides localCtx) {
-        Box(Modifier.fillMaxSize().background(Tok.bg)) {
+        Box(Modifier.fillMaxSize().background(themeBg)) {
             // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
             // 保证录进采样层的是缩放后的最终画面，而不是缩放前的原始尺寸。
             // 关键结构：录制子树内不挂任何 `drawBackdrop` 消费者——内容侧玻璃走
