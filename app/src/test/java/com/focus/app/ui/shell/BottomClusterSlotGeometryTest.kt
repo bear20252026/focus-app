@@ -63,8 +63,8 @@ class BottomClusterSlotGeometryTest {
 
     @Test
     fun chromeBottomEff_prefersLargerOfDesignGapAndInset() {
-        // 手势栏 inset 为 0：取设计间距 + 安全间隙。
-        assertEquals(16f, chromeBottomEff(baseDp = 12f, navBarInsetDp = 0f, gapDp = 4f), 0.01f)
+        // 手势栏 inset 为 0：取设计间距（12 大于安全间隙 4）。
+        assertEquals(12f, chromeBottomEff(baseDp = 12f, navBarInsetDp = 0f, gapDp = 4f), 0.01f)
         // 三键导航机：inset + 8dp 间隙更大时抬高，不压系统栏。
         assertEquals(32f, chromeBottomEff(baseDp = 12f, navBarInsetDp = 24f, gapDp = 8f), 0.01f)
         // 展开态胶囊底 92dp 远大于 inset 安全间隙，保持设计位置。
