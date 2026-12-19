@@ -50,8 +50,8 @@ class TimeTransitionTest {
         assertEquals(1, st.count(TaskKind.DUE))
 
         clock.ms = epoch("2027-01-01T00:01:00")
-        assertEquals(0, st.count(TaskKind.TODAY))
-        // a 已逾期（不在「今天 / 即将到期」桶），b 仍为即将到期
+        // R30 #7：TODAY 口径 = 今天到期或已逾期，a 已逾期仍计入 TODAY；b 仍为即将到期。
+        assertEquals(1, st.count(TaskKind.TODAY))
         assertEquals(1, st.count(TaskKind.DUE))
     }
 

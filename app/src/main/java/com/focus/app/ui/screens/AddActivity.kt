@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -96,7 +98,7 @@ internal fun ActivityAddScreen(
     initialOverlay: AddOverlay = AddOverlay.NONE,
     initialKind: String? = null,
     initialDiscard: Boolean = false,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
 ) {
     val palette = LocalPalette.current
 
@@ -152,6 +154,7 @@ internal fun ActivityAddScreen(
             .fillMaxSize()
             .fillMaxWidth()
             .verticalScroll(scroll)
+            .imePadding()
             .padding(
                 // 让出悬浮顶栏（screenPadTop 上留白 + 46dp 钮高），表单位置与改版前一致。
                 top = Tok.screenPadTop + Tok.btnSize,
@@ -184,7 +187,7 @@ internal fun ActivityAddScreen(
                             Box(Modifier.rotate(90f)) { Ico.Next(size = 14.dp, tint = Tok.chev) }
                         }
                     }
-                    Text(stringResource(R.string.common_minutes, defaultMinutes(kind, st)),
+                    Text(stringResource(R.string.common_minutes, actualDurationMinutes(startMs, endMs)),
                         style = tnumStyle,
                         fontSize = Tok.fsSub, color = Tok.sub,
                         modifier = Modifier.padding(top = 4.dp))
@@ -192,10 +195,10 @@ internal fun ActivityAddScreen(
             }
 
             Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DateRow(stringResource(R.string.act_add_start_date), st.lang, startMs,
+                DateRow(stringResource(R.string.act_add_start_date), st.lang, startMs, st.clock.zone(),
                     active = overlay == AddOverlay.WHEEL_START,
                     chipDescRes = R.string.act_add_start_chip_desc) { bridge.addOverlay.value = AddOverlay.WHEEL_START }
-                DateRow(stringResource(R.string.act_add_end_date), st.lang, endMs,
+                DateRow(stringResource(R.string.act_add_end_date), st.lang, endMs, st.clock.zone(),
                     active = overlay == AddOverlay.WHEEL_END,
                     chipDescRes = R.string.act_add_end_chip_desc) { bridge.addOverlay.value = AddOverlay.WHEEL_END }
             }
@@ -204,13 +207,10 @@ internal fun ActivityAddScreen(
         // ---- 时间线 ----
         SectionLabel(stringResource(R.string.act_timeline))
         Card(Modifier.padding(bottom = 14.dp)) {
-            TimelineDraft(startMs, endMs, kind) { deltaX ->
-                val mins = (deltaX / 44f).toInt()
-                if (mins != 0) {
-                    bridge.addStartMs.value += mins * 60_000L
-                    bridge.addEndMs.value += mins * 60_000L
-                    markDirty()
-                }
+            TimelineDraft(startMs, endMs, kind, st.clock.zone()) { minutes ->
+                bridge.addStartMs.value += minutes * 60_000L
+                bridge.addEndMs.value += minutes * 60_000L
+                markDirty()
             }
         }
 
@@ -244,30 +244,54 @@ internal fun ActivityAddScreen(
         SectionLabel(stringResource(R.string.act_add_section_work))
         Card(Modifier.padding(bottom = 14.dp)) {
             workRows.forEachIndexed { index, row ->
-                androidx.compose.foundation.text.BasicTextField(
-                    value = row,
-                    onValueChange = { workRows[index] = it },
-                    textStyle = TextStyle(
-                        fontFamily = NotoSc,
-                        fontSize = Tok.body,
-                        color = Tok.ink,
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    decorationBox = { inner ->
-                        Box {
-                            if (row.isEmpty()) {
-                                Text(stringResource(R.string.act_add_work_hint),
-                                    fontSize = Tok.body, color = Tok.faint)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = row,
+                        onValueChange = {
+                            workRows[index] = it
+                            markDirty()
+                        },
+                        textStyle = TextStyle(
+                            fontFamily = NotoSc,
+                            fontSize = Tok.body,
+                            color = Tok.ink,
+                        ),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            Box {
+                                if (row.isEmpty()) {
+                                    Text(stringResource(R.string.act_add_work_hint),
+                                        fontSize = Tok.body, color = Tok.faint)
+                                }
+                                inner()
                             }
-                            inner()
-                        }
-                    },
-                )
+                        },
+                    )
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape)
+                            .a11y(R.string.act_add_work_remove)
+                            .clickable(interactionSource = remember { MutableInteractionSource() },
+                                indication = null, onClick = {
+                                    if (workRows.size > 1) {
+                                        workRows.removeAt(index)
+                                        markDirty()
+                                    }
+                                }),
+                        contentAlignment = Alignment.Center,
+                    ) { Ico.X(size = 16.dp, tint = Tok.sub) }
+                }
             }
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(44.dp).clip(CircleShape).background(palette.accentLight)
                     .clickable(interactionSource = remember { MutableInteractionSource() },
-                        indication = null) { workRows.add("") },
+                        indication = null) {
+                        workRows.add("")
+                        markDirty()
+                    },
                     contentAlignment = Alignment.Center) {
                     Ico.Plus(size = 22.dp, tint = palette.accent)
                 }
@@ -322,7 +346,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
         // 类型菜单底板：中档玻璃 + 卡片白底（气泡底板档）。
         GlassSurface(
             Modifier
-                .padding(top = 186.dp, end = 14.dp)
+                .padding(top = Tok.screenPadTop + Tok.btnSize + 8.dp, end = 14.dp)
                 .width(200.dp),
             shape = RoundedCornerShape(Tok.cardRadius),
             role = GlassRole.Capsule,
@@ -347,11 +371,12 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
     ) {
         TimeWheel(
             current = if (overlay == AddOverlay.WHEEL_START) startMs else endMs,
+            zone = st.clock.zone(),
             onPick = { picked ->
                 if (overlay == AddOverlay.WHEEL_START) setStart(picked) else setEnd(picked)
                 bridge.addOverlay.value = AddOverlay.NONE
             },
-            modifier = Modifier.padding(top = 296.dp),
+            modifier = Modifier.padding(top = Tok.screenPadTop + Tok.btnSize + 8.dp),
         )
     }
 
@@ -362,7 +387,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
         anchor = Alignment.TopCenter,
     ) {
         GlassSurface(
-            Modifier.padding(top = 186.dp).width(240.dp),
+            Modifier.padding(top = Tok.screenPadTop + Tok.btnSize + 8.dp).width(240.dp),
             shape = RoundedCornerShape(Tok.cardRadius),
             role = GlassRole.Capsule,
             base = Color.Transparent,
@@ -371,11 +396,13 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
             Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MenuOption(stringResource(R.string.act_add_task_clear)) {
                     bridge.addTaskId.value = null
+                    bridge.addDirty.value = true
                     bridge.addOverlay.value = AddOverlay.NONE
                 }
                 tasks.forEach { t ->
                     MenuOption(t.title) {
                         bridge.addTaskId.value = t.id
+                        bridge.addDirty.value = true
                         bridge.addOverlay.value = AddOverlay.NONE
                     }
                 }
@@ -400,6 +427,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
         val barShape = RoundedCornerShape(Tok.cardRadius)
         Row(
             Modifier.fillMaxWidth()
+                .statusBarsPadding()
                 .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH)
                 .shadow(1.dp, barShape, clip = false, ambientColor = SheetShadow.copy(alpha = 0.10f),
                     spotColor = SheetShadow.copy(alpha = 0.06f))

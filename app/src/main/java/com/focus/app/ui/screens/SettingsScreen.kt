@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,11 +77,14 @@ internal fun SettingsScreen(
     st: AppState,
     bridge: UiBridge,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
 ) {
-    val compact by remember(scroll) { derivedStateOf { scroll.value > 56 } }
+    val density = LocalDensity.current
+    val thresholdPx = with(density) { 56.dp.toPx() }
     // R27 最新稿：设置改为底部弹起的全屏二级 Sheet（顶部 40dp 大圆角 + handle + 白圆 ×）。
     // 滚动到顶部时显示左对齐大标题「设置」；向下滚动后标题收进顶栏居中，并出现细分隔线。
+    // 阈值用 dp 按密度换算，避免 raw px 在不同密度下提前/滞后触发导致标题抖动。
+    val compact by remember(scroll, density) { derivedStateOf { scroll.value > thresholdPx } }
     Box(mod.fillMaxSize().background(SettingsSheetScrim)) {
         Column(
             Modifier
@@ -96,18 +100,12 @@ internal fun SettingsScreen(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (compact) 10.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(Tok.card)
-                        .then(Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircleBtn(
-                        onClick = { st.pop() },
-                        mod = Modifier.a11y(R.string.common_close),
-                        size = 52.dp,
-                    ) { Ico.X(tint = Tok.ink) }
-                }
-                if (compact) {
+            CircleBtn(
+                onClick = { st.pop() },
+                mod = Modifier.a11y(R.string.common_close),
+                size = 52.dp,
+            ) { Ico.X(tint = Tok.ink) }
+            if (compact) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.set_title), fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
                     }
@@ -282,6 +280,8 @@ private fun LangRow(st: AppState) {
             fontSize = 17.sp,
             color = Tok.ink,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
         LangSegment(st)
     }

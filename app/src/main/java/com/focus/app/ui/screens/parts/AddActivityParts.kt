@@ -22,9 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -83,10 +86,10 @@ internal fun KindRing(kind: String) {
 
 /** 日期行：标签灰字居左，日期单行右对齐占满弹性宽度，时间在浅灰胶囊内；激活态胶囊文字变蓝。 */
 @Composable
-internal fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, chipDescRes: Int, onClick: () -> Unit) {
+internal fun DateRow(label: String, lang: Lang, ms: Long, zone: java.time.ZoneId, active: Boolean, chipDescRes: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = Tok.body, color = Tok.sub, maxLines = 1, softWrap = false)
-        Text(LocaleHelper.yearMonthDay(lang, ms), fontSize = Tok.body,
+        Text(LocaleHelper.yearMonthDay(lang, ms, zone), fontSize = Tok.body,
             color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
             maxLines = 1, softWrap = false)
         Box(
@@ -96,7 +99,7 @@ internal fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, chipD
                 .a11y(chipDescRes)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
-            Text(clockText(ms), style = tnumStyle, fontSize = Tok.body, fontWeight = Tok.w500,
+            Text(clockText(ms, zone), style = tnumStyle, fontSize = Tok.body, fontWeight = Tok.w500,
                 color = if (active) LocalPalette.current.accent else Tok.ink,
                 maxLines = 1, softWrap = false)
         }
@@ -105,24 +108,36 @@ internal fun DateRow(label: String, lang: Lang, ms: Long, active: Boolean, chipD
 
 /** 时间线草稿：左刻度 + 蓝色时长条 + 左下红点 + 红色细线到底；条可横向拖拽。 */
 @Composable
-internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Float) -> Unit) {
+internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, zone: java.time.ZoneId, onDrag: (Int) -> Unit) {
     val palette = LocalPalette.current
-    val durMin = ((endMs - startMs) / 60_000f).coerceAtLeast(1f)
+    val durMin = actualDurationMinutes(startMs, endMs).toFloat()
     // 条长随时长温和变化：5 分钟 0.64，20 分钟 0.91，25 分钟满幅；避免短条文字溢出。
     val widthFraction = 0.55f + 0.45f * (durMin / 25f).coerceIn(0f, 1f)
+    // 拖拽浮点残差累积：不足一分钟的小位移留在余数里，下次拖拽并入，避免 44px 以下位移被吞掉。
+    var dragRemainder by remember { mutableStateOf(0f) }
+
+    val startHour = zonedAt(startMs, zone).hour
+    val endHour = zonedAt(endMs, zone).hour
+    val midHour = (startHour + endHour) / 2
 
     Column(Modifier.fillMaxWidth().height(300.dp)) {
-        Text(LocaleHelper.hourLabel(11), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
+        Text(LocaleHelper.hourLabel(startHour), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
             modifier = Modifier.padding(start = 4.dp, top = 10.dp))
         Box(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocaleHelper.hourLabel(12), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
+            Text(LocaleHelper.hourLabel(midHour), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
                 modifier = Modifier.width(44.dp))
             Box(Modifier.weight(1f)) {
                 Box(
                     Modifier.fillMaxWidth(widthFraction).height(30.dp)
                         .clip(RoundedCornerShape(14.dp)).background(palette.accent)
-                        .pointerInput(Unit) { detectHorizontalDragGestures { _, dx -> onDrag(dx) } },
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures { _, dx ->
+                                val move = accumulateMinutes(dragRemainder, dx)
+                                dragRemainder = move.remainder
+                                if (move.minutes != 0) onDrag(move.minutes)
+                            }
+                        },
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +145,7 @@ internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Fl
                         modifier = Modifier.padding(start = 12.dp)) {
                         if (kind == Record.KIND_FOCUS) Ico.Lamp(size = 16.dp, tint = Color.White)
                         else Ico.Coffee(size = 15.dp, tint = Color.White)
-                        Text(barLabel(startMs, endMs, durMin.toInt()),
+                        Text(barLabel(startMs, endMs, durMin.toInt(), zone),
                             style = tnumStyle,
                             fontSize = 13.sp, fontWeight = Tok.w500, color = Color.White)
                     }
@@ -145,22 +160,21 @@ internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, onDrag: (Fl
         }
         Box(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocaleHelper.hourLabel(13), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
+            Text(LocaleHelper.hourLabel(endHour), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
                 modifier = Modifier.width(44.dp))
             Box(Modifier.height(1.dp).weight(1f).background(Tok.hair))
         }
     }
 }
 
-/** 双列循环滚轮（小时 0–23 / 分钟 0–59，首尾相接闭环）：选中行铺满浅灰胶囊，上下渐隐变小。 */
+/** 双列循环滚轮（小时 0–23 / 分钟 0–59，首尾相接闭环）：两轮都调整完再点确认，避免摇一轮就关闭。 */
 @Composable
-internal fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val cal = java.util.Calendar.getInstance().apply { timeInMillis = current }
-    val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
-    val minute = cal.get(java.util.Calendar.MINUTE)
+internal fun TimeWheel(current: Long, zone: java.time.ZoneId, onPick: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val initial = zonedAt(current, zone)
+    var hour by remember { mutableStateOf(initial.hour) }
+    var minute by remember { mutableStateOf(initial.minute) }
 
-    // 滚轮底板：中档玻璃 + 卡片白底（气泡底板档）；R25 起宽度铺满内容网格（左右 18dp 与
-    // 「开始/结束时间」行同缘），两列等宽、行高 40dp 与居中选中带一致、上下渐隐遮罩。
+    // 滚轮底板：中档玻璃 + 卡片白底；宽度铺满内容网格，两列等宽、行高 40dp 与居中选中带一致。
     GlassSurface(
         mod = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
             .a11y(R.string.act_add_wheel_desc),
@@ -173,13 +187,22 @@ internal fun TimeWheel(current: Long, onPick: (Long) -> Unit, modifier: Modifier
                 .height(WheelRowH)
                 .clip(RoundedCornerShape(14.dp)).background(Tok.panelDeep),
         )
-        Row(Modifier.fillMaxWidth().height(WheelCardH)) {
-            WheelColumn(Modifier.weight(1f), 24, hour) { h ->
-                cal.set(java.util.Calendar.HOUR_OF_DAY, h); onPick(cal.timeInMillis)
-            }
-            WheelColumn(Modifier.weight(1f), 60, minute) { m ->
-                cal.set(java.util.Calendar.MINUTE, m); onPick(cal.timeInMillis)
-            }
+        Row(Modifier.fillMaxWidth().height(WheelRowH)) {
+            WheelColumn(Modifier.weight(1f), 24, hour) { h -> hour = h }
+            WheelColumn(Modifier.weight(1f), 60, minute) { m -> minute = m }
+        }
+        Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                .clip(RoundedCornerShape(999.dp)).background(LocalPalette.current.accent)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    val picked = initial.withHour(hour).withMinute(minute).withSecond(0)
+                        .toInstant().toEpochMilli()
+                    onPick(picked)
+                }
+                .padding(horizontal = 22.dp, vertical = 8.dp),
+        ) {
+            Text(stringResource(R.string.sheet_ok_desc), fontSize = 15.sp, fontWeight = Tok.w700,
+                color = LocalPalette.current.onAccent)
         }
         // 上下渐隐遮罩：把滚出中间的条目淡出，避免硬边。
         Box(
@@ -289,13 +312,30 @@ internal fun kindName(kind: String): String = when (kind) {
     else -> stringResource(R.string.act_add_kind_focus)
 }
 
-private fun clockText(ms: Long): String {
-    val c = java.util.Calendar.getInstance()
-    c.timeInMillis = ms
-    return "%02d:%02d".format(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+/** 实际时长（分钟）：按真实起止墙钟差计算，不足一分钟按一分钟计；不读默认配置。 */
+internal fun actualDurationMinutes(startMs: Long, endMs: Long): Int =
+    ((endMs - startMs) / 60_000L).coerceAtLeast(1).toInt()
+
+/** 拖拽累积结果：[remainder] 为并入下一次的浮点残差，[minutes] 为本次落袋的整分钟。 */
+internal data class DragMove(val remainder: Float, val minutes: Int)
+
+/** 横向拖拽分钟换算：残差累积，避免 44px 以下小位移被取整吞掉。 */
+internal fun accumulateMinutes(acc: Float, deltaX: Float, pxPerMinute: Float = 44f): DragMove {
+    val total = acc + deltaX
+    val minutes = kotlin.math.floor(total / pxPerMinute).toInt()
+    val remainder = total - minutes * pxPerMinute
+    return DragMove(remainder, minutes)
 }
 
-private fun barLabel(startMs: Long, endMs: Long, durMin: Int): String {
-    val end = if (durMin <= 6) clockText(endMs) else "…"
-    return "${clockText(startMs)}–$end (%02d:00)".format(durMin)
+private fun zonedAt(ms: Long, zone: java.time.ZoneId): java.time.ZonedDateTime =
+    java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), zone)
+
+private fun clockText(ms: Long, zone: java.time.ZoneId): String {
+    val z = zonedAt(ms, zone)
+    return "%02d:%02d".format(z.hour, z.minute)
+}
+
+private fun barLabel(startMs: Long, endMs: Long, durMin: Int, zone: java.time.ZoneId): String {
+    val end = if (durMin <= 6) clockText(endMs, zone) else "…"
+    return "${clockText(startMs, zone)}–$end (%02d:00)".format(durMin)
 }

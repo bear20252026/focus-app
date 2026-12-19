@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +30,7 @@ internal fun ActivityScreen(
     st: AppState,
     bridge: UiBridge,
     mod: Modifier = Modifier,
-    scroll: ScrollState = ScrollState(0),
+    scroll: ScrollState = rememberScrollState(),
     headerHeight: Dp = 0.dp,
 ) {
     val editing = bridge.actEditing.value
@@ -48,12 +49,14 @@ internal fun ActivityScreen(
                 )),
         ) {
             st.actOrder.forEachIndexed { index, key ->
-                if (editing) {
-                    EditableActCard(key, index, st, descLabel = actCardLabelText(key)) {
+                androidx.compose.runtime.key(key) {
+                    if (editing) {
+                        EditableActCard(key, index, st, descLabel = actCardLabelText(key)) {
+                            ActCardByKey(key, st, selectedDay)
+                        }
+                    } else {
                         ActCardByKey(key, st, selectedDay)
                     }
-                } else {
-                    ActCardByKey(key, st, selectedDay)
                 }
             }
             // R27 更正：有真实活动/任务数据时恢复底部两枚大胶囊（共享 / 编辑活动）；空态不显示误导按钮。

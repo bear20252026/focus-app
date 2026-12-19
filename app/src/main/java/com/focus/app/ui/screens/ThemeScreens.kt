@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +58,7 @@ import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
+import androidx.core.graphics.drawable.toBitmap
 
 /** 外观与显示：ThemeMode（浅/深/自动）与 AccentColor 两维独立；显示区绑定真实 FLAG_KEEP_SCREEN_ON。 */
 @Composable
@@ -63,6 +66,10 @@ internal fun AppearanceScreen(st: AppState) {
     val palette = LocalPalette.current
     val ctx = LocalContext.current
     var iconOpen by remember { mutableStateOf(false) }
+    // 关闭「跟随系统」时恢复上一次手动选择的明暗，而不是强制回到浅色。
+    var lastManualMode by remember {
+        mutableStateOf(if (st.themeMode == ThemeMode.AUTO) ThemeMode.LIGHT else st.themeMode)
+    }
     val scroll = rememberScrollState()
     Column(
         Modifier.fillMaxSize().background(Tok.bg).verticalScroll(scroll)
@@ -86,11 +93,17 @@ internal fun AppearanceScreen(st: AppState) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ThemePreviewCard(
                         Modifier.weight(1f), tokens = ThemeTokens.light(), label = stringResource(R.string.set_mode_light),
-                        selected = st.themeMode == ThemeMode.LIGHT, onClick = { st.setThemeMode(ThemeMode.LIGHT) },
+                        selected = st.themeMode == ThemeMode.LIGHT, onClick = {
+                            lastManualMode = ThemeMode.LIGHT
+                            st.setThemeMode(ThemeMode.LIGHT)
+                        },
                     )
                     ThemePreviewCard(
                         Modifier.weight(1f), tokens = ThemeTokens.dark(), label = stringResource(R.string.set_mode_dark),
-                        selected = st.themeMode == ThemeMode.DARK, onClick = { st.setThemeMode(ThemeMode.DARK) },
+                        selected = st.themeMode == ThemeMode.DARK, onClick = {
+                            lastManualMode = ThemeMode.DARK
+                            st.setThemeMode(ThemeMode.DARK)
+                        },
                     )
                 }
                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(1.dp).background(Tok.panel))
@@ -101,7 +114,9 @@ internal fun AppearanceScreen(st: AppState) {
                     )
                     Switch(
                         checked = st.themeMode == ThemeMode.AUTO,
-                        onCheckedChange = { on -> st.setThemeMode(if (on) ThemeMode.AUTO else ThemeMode.LIGHT) },
+                        onCheckedChange = { on ->
+                            st.setThemeMode(if (on) ThemeMode.AUTO else lastManualMode)
+                        },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = palette.accent,
                             checkedThumbColor = palette.onAccent,
@@ -141,27 +156,34 @@ internal fun AppearanceScreen(st: AppState) {
                     ) {
                         repeat(LauncherIcon.COUNT) { idx ->
                             val sel = st.appIcon == idx
+                            val pm = ctx.packageManager
+                            val preview = remember(idx) {
+                                runCatching {
+                                    pm.getActivityIcon(LauncherIcon.aliasComponent(ctx, idx))
+                                        .toBitmap().asImageBitmap()
+                                }.getOrNull()
+                            }
                             Box(
                                 Modifier.size(46.dp).clip(CircleShape)
                                     .background(if (sel) palette.accent else Tok.panel)
                                     .border(2.dp, if (sel) palette.accentDark else Tok.hair, CircleShape)
                                     .clickable { st.setAppIcon(idx); LauncherIcon.apply(ctx, idx) },
                                 contentAlignment = Alignment.Center,
-                            ) { Text((idx + 1).toString(), fontSize = 16.sp, fontWeight = Tok.w700, color = if (sel) palette.onAccent else Tok.ink) }
+                            ) {
+                                if (preview != null) {
+                                    Image(
+                                        bitmap = preview, contentDescription = null,
+                                        modifier = Modifier.size(30.dp).clip(CircleShape),
+                                    )
+                                } else {
+                                    Text((idx + 1).toString(), fontSize = 16.sp, fontWeight = Tok.w700,
+                                        color = if (sel) palette.onAccent else Tok.ink)
+                                }
+                            }
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.panel))
                 }
-                AppearanceRow(
-                    label = stringResource(R.string.set_timer_look),
-                    trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.set_timer_look_value), fontSize = 15.sp, color = Tok.sub)
-                            Chevron()
-                        }
-                    },
-                    onClick = { },
-                )
             }
         }
         SectionHeader(stringResource(R.string.set_display_group))
@@ -282,8 +304,11 @@ private fun RowScope.AccentSwatch(mod: Modifier, hex: String, selected: Boolean,
     val haptics = rememberHaptics()
     val shape = RoundedCornerShape(22.dp)
     val fill = com.focus.app.core.Palette.of(hex).accent
+    val hexBody = hex.removePrefix("#")
+    val isMonochrome = hexBody.equals("FFFFFF", true) || hexBody.equals("000000", true)
     Box(
         mod.aspectRatio1().clip(shape).background(fill)
+            .border(1.5.dp, if (isMonochrome) Tok.line else Tok.hair, shape)
             .then(
                 if (selected) Modifier.border(3.dp, palette.accent, shape)
                     .padding(4.dp).border(2.dp, Tok.card, shape) else Modifier,

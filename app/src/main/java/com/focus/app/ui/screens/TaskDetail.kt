@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,13 +38,17 @@ import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
 import com.focus.app.core.Route
+import com.focus.app.core.Task
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
+import com.focus.app.core.LocaleHelper
 import com.focus.app.core.isoToMs
 import com.focus.app.core.shiftDay
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SheetIconBtn
 import com.focus.app.ui.shell.UiBridge
+import java.util.Locale
 
 /**
  * 任务详情 / 新建草稿（detail-new）。
@@ -58,7 +63,7 @@ internal fun TaskDetail(
     route: Route.Detail,
     bridge: UiBridge,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val palette = LocalPalette.current
     val existing = route.taskId?.let { st.taskById(it) }
@@ -95,10 +100,23 @@ internal fun TaskDetail(
                 ),
             )
         } else {
-            val dueMs = d.due?.let { isoToMs(it, st.clock.zone()) }
-            val created = st.create(title = d.title, note = d.note, dueMs = dueMs, estMin = d.minutes)
-            st.updateTask(created.id, created.copy(segments = d.segments))
+            // 新建只落库一次：直接组装完整 Task 入栈，不再 create 后二次 updateTask。
+            st.addTask(
+                Task(
+                    id = java.util.UUID.randomUUID().toString(),
+                    title = d.title,
+                    note = d.note,
+                    due = d.due,
+                    segments = d.segments,
+                    minutes = d.minutes,
+                ),
+            )
         }
+        st.pop()
+    }
+
+    fun deleteCurrent() {
+        existing?.let { st.softDeleteTask(it.id) }
         st.pop()
     }
 
@@ -128,6 +146,19 @@ internal fun TaskDetail(
             modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp),
         )
         DraftActivityCard(st, existing?.id)
+        if (!isNew) {
+            PressableRow(
+                onClick = { deleteCurrent() },
+                mod = Modifier.fillMaxWidth().padding(top = 18.dp),
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.tasks_delete_task),
+                        color = Tok.danger, fontSize = 16.sp, fontWeight = Tok.w600,
+                    )
+                }
+            }
+        }
     }
 
     if (isNew) {
@@ -221,6 +252,7 @@ private fun DetailHeader(
     lang: Lang,
     onSave: () -> Unit,
 ) {
+    val saveDesc = stringResource(R.string.sheet_ok_desc)
     Row(
         Modifier.fillMaxWidth().padding(bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -241,6 +273,7 @@ private fun DetailHeader(
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(if (canSave) palette.accent else Tok.hair)
+                .semantics { contentDescription = saveDesc }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -353,8 +386,9 @@ private val DetailEnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "J
 @Composable
 private fun dueDayLabel(iso: String, lang: Lang): String {
     val p = iso.split("-")
-    val m = p[1].toIntOrNull() ?: 1
-    val d = p[2].toIntOrNull() ?: 1
-    val zh = lang == Lang.ZH || lang == Lang.SYSTEM
-    return if (zh) stringResource(R.string.detail_due_day, m, d) else "${DetailEnMonths[m - 1]} $d"
+    val m = p.getOrNull(1)?.toIntOrNull() ?: 1
+    val d = p.getOrNull(2)?.toIntOrNull() ?: 1
+    val month = m.coerceIn(1, 12)
+    val zh = LocaleHelper.isZh(lang, Locale.getDefault().language)
+    return if (zh) stringResource(R.string.detail_due_day, month, d) else "${DetailEnMonths[month - 1]} $d"
 }

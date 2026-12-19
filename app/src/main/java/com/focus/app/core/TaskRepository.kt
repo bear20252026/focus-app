@@ -178,9 +178,20 @@ class TaskRepository(
     // ---------- 查询 ----------
     fun taskById(id: String): Task? = _tasks.firstOrNull { it.id == id }
 
-    fun count(kind: TaskKind): Int = Repo.count(_tasks, kind, _deleted.size, today)
+    fun count(kind: TaskKind): Int = when (kind) {
+        TaskKind.DELETED -> _deleted.size
+        TaskKind.TODAY -> filter(TaskKind.TODAY).size
+        else -> Repo.count(_tasks, kind, _deleted.size, today)
+    }
 
-    fun filter(kind: TaskKind): List<Task> = Repo.filter(_tasks, kind, today)
+    /**
+     * 按分类过滤。TODAY 口径 = 今天到期 **或已逾期**（`!done && due <= today`），
+     * 与「Due today or overdue」文案一致；其余分类沿用 [Repo.filter]。
+     */
+    fun filter(kind: TaskKind): List<Task> = when (kind) {
+        TaskKind.TODAY -> _tasks.filter { TaskPredicates.isDueTodayOrOverdue(it, today) }
+        else -> Repo.filter(_tasks, kind, today)
+    }
 
     /** 按分类过滤后再按排序模式出结果；排序规则留在 core，屏幕只读取结果。 */
     fun sortedFor(kind: TaskKind, mode: SortMode): List<Task> = Repo.sort(filter(kind), mode)
@@ -312,5 +323,20 @@ class TaskRepository(
 
     private companion object {
         const val TAG = "TaskRepository"
+    }
+}
+
+/** 任务分类纯谓词（不依赖 Compose / Android，供 JVM 单测锁定）。 */
+object TaskPredicates {
+    /** 今天到期或已逾期：未完成、有到期日，且到期日 <= 今天（ISO 字典序可比）。 */
+    fun isDueTodayOrOverdue(t: Task, today: String): Boolean {
+        val due = t.due ?: return false
+        return !t.done && due <= today
+    }
+
+    /** 已逾期：未完成、到期日早于今天。 */
+    fun isOverdue(t: Task, today: String): Boolean {
+        val due = t.due ?: return false
+        return !t.done && due < today
     }
 }

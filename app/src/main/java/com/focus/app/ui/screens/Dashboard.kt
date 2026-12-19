@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -101,7 +102,7 @@ internal fun DashboardScreen(
     st: AppState,
     bridge: com.focus.app.ui.shell.UiBridge,
     mod: Modifier = Modifier,
-    scroll: ScrollState = ScrollState(0),
+    scroll: ScrollState = rememberScrollState(),
 ) {
     // 编辑态（R18 提升到浮层共享）：顺序 / 显隐由 SettingsRepository 持久化，重启后保持；本地仅做可变镜像。
     val editing by bridge.dashEditing
@@ -239,12 +240,12 @@ private fun EditPanel(
                     enabled = index > 0,
                     desc = stringResource(R.string.dash_edit_up),
                     onClick = { onMove(key, -1) },
-                ) { Ico.Prev(tint = Tok.ink) }
+                ) { Ico.ChevronsUp(tint = Tok.ink) }
                 CompactStep(
                     enabled = index < order.lastIndex,
                     desc = stringResource(R.string.dash_edit_down),
                     onClick = { onMove(key, 1) },
-                ) { Ico.Next(tint = Tok.ink) }
+                ) { Ico.ChevronsDown(tint = Tok.ink) }
                 CompactStep(
                     enabled = true,
                     desc = if (hidden.contains(key))
@@ -270,6 +271,7 @@ private fun CompactStep(
 ) {
     Box(
         Modifier.size(36.dp).clip(CircleShape)
+            .then(if (enabled) Modifier else Modifier.alpha(0.35f))
             .semantics { contentDescription = desc }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -348,11 +350,11 @@ private fun OverviewCard(st: AppState) {
             StatCell(Modifier.weight(1f), { Ico.Lamp(size = icon, tint = Tok.faint) },
                 stringResource(R.string.dash_label_focus), st.minutes(DateRange.TODAY))
             StatCell(Modifier.weight(1f), { Ico.Coffee(size = icon, tint = Tok.faint) },
-                stringResource(R.string.dash_label_break), summary.shortMinutes)
+                stringResource(R.string.timer_phase_short), summary.shortMinutes)
             // R27：设计稿第三列是「休息」+ 长沙发/床图标（长休），不是「读书」+ 书本；
             // 数据取既有字段 summary.longMinutes（Record.KIND_LONG）。
             StatCell(Modifier.weight(1f), { Ico.Sofa(size = icon, tint = Tok.faint) },
-                stringResource(R.string.dash_label_break), summary.longMinutes)
+                stringResource(R.string.timer_phase_long), summary.longMinutes)
         }
     }
 }
@@ -413,12 +415,18 @@ private fun TimelineCard(st: AppState) {
             title = dateHead,
         )
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
-        Box(
-            Modifier.fillMaxWidth()
-                .padding(top = 10.dp, bottom = 10.dp)
-                .height(viewportH)
-                .verticalScroll(rememberScrollState()),
-        ) {
+        if (segs.isEmpty()) {
+            Text(
+                stringResource(R.string.dash_timeline_empty),
+                fontSize = 14.sp, color = Tok.sub,
+                modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
+            )
+        } else {
+            Box(
+                Modifier.fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 10.dp)
+                    .height(viewportH),
+            ) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(contentH)) {
                 val availW = maxWidth - TimelineLayout.GUTTER_DP.dp - 8.dp
                 val laneGap = 4.dp
@@ -463,6 +471,7 @@ private fun TimelineCard(st: AppState) {
                     }
                 }
             }
+        }
         }
     }
 }

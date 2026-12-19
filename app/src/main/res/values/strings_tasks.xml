@@ -38,7 +38,7 @@
     <string name="tasks_sort_name">名称</string>
 
     <!-- 回收站清空确认 -->
-    <string name="tasks_delete_confirm">这将永久删除所有已删除的任务和相关的时间跟踪记录。此操作无法撤销。要继续吗？</string>
+    <string name="tasks_delete_confirm">将永久从回收站移除这些任务；已有的专注与休息记录会保留。此操作无法撤销，要继续吗？</string>
     <string name="tasks_delete_action">删除</string>
 
     <!-- 回收站分组标题 -->
@@ -47,7 +47,14 @@
     <!-- 回收站条目操作：恢复 / 彻底删除 -->
     <string name="tasks_restore">恢复任务</string>
     <string name="tasks_purge">彻底删除</string>
-    <string name="tasks_purge_confirm">将彻底删除该任务及其时间记录，无法撤销。</string>
+    <string name="tasks_purge_confirm">将从回收站彻底移除该任务；已有的时间记录会保留，无法撤销。</string>
+
+    <!-- 撤销 / 空回收站 / 逾期徽标 / 删除入口 -->
+    <string name="tasks_undo">撤销</string>
+    <string name="tasks_empty_trash">回收站为空</string>
+    <string name="tasks_overdue">已逾期</string>
+    <string name="tasks_delete_task">删除任务</string>
+    <string name="detail_activity_new_hint">保存后，将在此显示该任务的专注时段与时长。</string>
 
     <!-- 无障碍描述 -->
     <string name="tasks_fab_desc">新建任务</string>
@@ -105,8 +112,8 @@
     <string name="sheet_alloc_hour_unit">h</string>
     <string name="sheet_alloc_min_unit">min</string>
     <string name="sheet_dur_title">自定义持续时间</string>
-    <string name="sheet_dur_desc1">设定仅适用于此项任务的自定义计时器持续时间。</string>
-    <string name="sheet_dur_desc2">当你在进行该项任务时，计时器会按照此自定义持续时间运行。其他没有设定自定义持续时间的任务，将应用设置中指定的持续时间。</string>
+    <string name="sheet_dur_desc1">设定全局计时器的 Focus 与休息时长；该设置对所有任务生效。</string>
+    <string name="sheet_dur_desc2">此处修改的休息时长会写入全局偏好；未单独设定的任务都使用这一全局时长。</string>
     <string name="sheet_dur_focus">Focus 时段</string>
     <string name="sheet_ok_desc">确认</string>
     <string name="sheet_close_desc">取消</string>

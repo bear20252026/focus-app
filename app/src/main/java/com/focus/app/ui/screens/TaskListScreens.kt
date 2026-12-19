@@ -19,12 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +52,7 @@ import com.focus.app.core.Repo
 import com.focus.app.core.Route
 import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
+import com.focus.app.core.TaskPredicates
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.Chevron
@@ -65,56 +72,130 @@ internal fun TaskListScreen(
     kind: TaskKind,
     bridge: UiBridge,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val config = cfg(kind)
-
-    Column(
-        mod
-            .verticalScroll(scroll)
-            .fillMaxWidth()
-            .padding(
-                // R18：顶栏圆钮已提升到 AppShell 浮层，内容顶部留出 12dp + 46dp 圆钮高度。
-                top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
-                end = Tok.screenPadH, bottom = Tok.screenPadBottom,
-            ),
-    ) {
-        Text(
-            stringResource(config.title), fontSize = Tok.h1, fontWeight = Tok.w800,
-            color = Tok.ink,
-            modifier = Modifier.padding(top = 12.dp, bottom = if (config.sub != null) 7.dp else 18.dp),
-        )
-        if (config.sub != null) {
-            Text(stringResource(config.sub), fontSize = Tok.fsSub, color = Tok.sub,
-                modifier = Modifier.padding(bottom = 16.dp))
+    val today = st.today
+    // 刚软删的条目：短时间内提供撤销胶囊；恢复后即从回收站取回。
+    var pendingTrash by remember { mutableStateOf<com.focus.app.core.DeletedTask?>(null) }
+    LaunchedEffect(pendingTrash) {
+        if (pendingTrash != null) {
+            kotlinx.coroutines.delay(2600)
+            pendingTrash = null
         }
+    }
 
+    Box(mod.fillMaxSize()) {
         if (config.trash) {
-            if (st.deleted.isNotEmpty()) {
-                Text(stringResource(R.string.tasks_group_today), fontSize = Tok.body,
-                    fontWeight = Tok.w600, color = Tok.sub,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
-            }
-            st.deleted.forEach { d ->
-                DeletedRow(
-                    title = d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
-                    onClick = { bridge.actionFor.value = d },
-                )
+            LazyColumn(
+                Modifier.fillMaxWidth().padding(
+                    top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
+                    end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Text(
+                        stringResource(config.title), fontSize = Tok.h1, fontWeight = Tok.w800,
+                        color = Tok.ink,
+                        modifier = Modifier.padding(top = 12.dp, bottom = if (config.sub != null) 7.dp else 18.dp),
+                    )
+                    if (config.sub != null) {
+                        Text(stringResource(config.sub), fontSize = Tok.fsSub, color = Tok.sub,
+                            modifier = Modifier.padding(bottom = 16.dp))
+                    }
+                }
+                if (st.deleted.isEmpty()) {
+                    item { EmptyState(emptyIcon(kind), stringResource(R.string.tasks_empty_trash)) }
+                } else {
+                    var lastLabel: String? = null
+                    items(st.deleted, key = { it.id }) { d ->
+                        val label = d.whenLabel.ifBlank { stringResource(R.string.tasks_group_today) }
+                        if (label != lastLabel) {
+                            Text(
+                                label, fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.sub,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 12.dp),
+                            )
+                            lastLabel = label
+                        }
+                        DeletedRow(
+                            title = d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                            onClick = { bridge.actionFor.value = d },
+                        )
+                    }
+                }
             }
         } else {
-            // 分组（今天 / 即将到期 / 已完成）一律由 core 按当前时钟重算，屏幕不写 due 比较。
-            val sorted = st.sortedFor(kind)
-            sorted.forEach { t ->
-                TaskRow(
-                    title = t.title.ifEmpty { stringResource(R.string.tasks_untitled) },
-                    muted = t.title.isEmpty(),
-                    done = t.done,
-                    onToggleDone = { st.toggleTaskDone(t.id) },
-                    onOpen = { st.push(Route.Detail(t.id, false)) },
+            Column(
+                Modifier
+                    .verticalScroll(scroll)
+                    .fillMaxWidth()
+                    .padding(
+                        // R18：顶栏圆钮已提升到 AppShell 浮层，内容顶部留出 12dp + 46dp 圆钮高度。
+                        top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
+                        end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                    ),
+            ) {
+                Text(
+                    stringResource(config.title), fontSize = Tok.h1, fontWeight = Tok.w800,
+                    color = Tok.ink,
+                    modifier = Modifier.padding(top = 12.dp, bottom = if (config.sub != null) 7.dp else 18.dp),
                 )
+                if (config.sub != null) {
+                    Text(stringResource(config.sub), fontSize = Tok.fsSub, color = Tok.sub,
+                        modifier = Modifier.padding(bottom = 16.dp))
+                }
+
+                // 分组（今天 / 即将到期 / 已完成）一律由 core 按当前时钟重算，屏幕不写 due 比较。
+                val sorted = st.sortedFor(kind)
+                sorted.forEach { t ->
+                    TaskRow(
+                        title = t.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                        muted = t.title.isEmpty(),
+                        done = t.done,
+                        overdue = TaskPredicates.isOverdue(t, today),
+                        onToggleDone = { st.toggleTaskDone(t.id) },
+                        onOpen = { st.push(Route.Detail(t.id, false)) },
+                        onDelete = {
+                            st.softDeleteTask(t.id)
+                            pendingTrash = st.deleted.firstOrNull { it.id == t.id }
+                        },
+                    )
+                }
+                if (sorted.isEmpty() && config.empty != null) {
+                    EmptyState(emptyIcon(kind), stringResource(config.empty))
+                }
             }
-            if (sorted.isEmpty() && config.empty != null) {
-                EmptyState(emptyIcon(kind), stringResource(config.empty))
+        }
+
+        pendingTrash?.let { trashed ->
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = Tok.screenPadBottom)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Tok.card)
+                    .border(1.dp, Tok.hair, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    trashed.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                    Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 15.sp, color = Tok.ink,
+                )
+                Box(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            st.restoreTask(trashed.id)
+                            pendingTrash = null
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(stringResource(R.string.tasks_undo), fontSize = 15.sp, fontWeight = Tok.w700,
+                        color = LocalPalette.current.accent)
+                }
             }
         }
     }
@@ -135,7 +216,7 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
         SortSheet(st, kind) { bridge.showSort.value = false }
     }
     PopOverlay(
-        visible = bridge.showDeleteConfirm.value,
+        visible = bridge.showDeleteConfirm.value && st.deleted.isNotEmpty(),
         onDismiss = { bridge.showDeleteConfirm.value = false },
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
@@ -146,6 +227,14 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.tasks_delete_action), color = Tok.danger, fontWeight = Tok.w600)
+                }
+            }
+            PressableRow(
+                onClick = { bridge.showDeleteConfirm.value = false },
+                mod = Modifier.fillMaxWidth().padding(top = 4.dp),
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.sheet_close_desc), color = Tok.ink, fontWeight = Tok.w600)
                 }
             }
         }
@@ -275,14 +364,16 @@ private fun SortItem(label: String, checked: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 普通任务行：整行进详情；左侧圆点单独切换完成态（不触发行跳转）。 */
+/** 普通任务行：整行进详情；左侧圆点单独切换完成态；右侧垃圾桶软删（可撤销）。 */
 @Composable
 private fun TaskRow(
     title: String,
     muted: Boolean,
     done: Boolean,
+    overdue: Boolean,
     onToggleDone: () -> Unit,
     onOpen: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val rowHaptics = rememberHaptics()
@@ -300,11 +391,26 @@ private fun TaskRow(
         ) {
             if (done) Ico.Check(size = 14.dp, tint = palette.onAccent)
         }
-        Text(
-            title, Modifier.weight(1f).padding(start = 14.dp),
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-            color = if (muted) Tok.sub else Tok.ink, fontSize = Tok.body, fontWeight = Tok.w600,
-        )
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(
+                title,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = if (muted) Tok.sub else Tok.ink, fontSize = Tok.body, fontWeight = Tok.w600,
+            )
+            if (overdue) {
+                Text(
+                    stringResource(R.string.tasks_overdue),
+                    fontSize = 12.sp, color = Tok.danger,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .a11y(R.string.tasks_delete_task)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDelete),
+            contentAlignment = Alignment.Center,
+        ) { Ico.Trash(size = 18.dp, tint = Tok.sub) }
         Chevron()
     }
 }
