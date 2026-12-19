@@ -16,14 +16,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.R
+import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** 当前主题色板，六项由 [Palette.of] 从主题色推导，界面不得自行算色。 */
@@ -32,21 +32,49 @@ data class Palette(
     val accentRing: Color, val accentLight: Color, val onAccent: Color, val accentShadow: Color,
 ) {
     companion object {
-        /** 算法照原型 hex2rgb / mixHex / applyTheme：dark 混黑 0.18，其余混白 0.72/0.80/0.90。 */
-        fun of(hex: String): Palette {
+        /**
+         * WCAG 相对亮度（sRGB → 线性空间）。用于替代旧 YIQ 0.62 阈值选 onAccent 墨色。
+         */
+        fun relativeLuminance(r: Int, g: Int, b: Int): Double {
+            fun lin(c: Int): Double {
+                val v = c / 255.0
+                return if (v <= 0.03928) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
+            }
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+        }
+
+        /** WCAG 对比度比值（两端相对亮度 + 0.05 归一化）。 */
+        fun contrastRatio(l1: Double, l2: Double): Double {
+            val hi = max(l1, l2)
+            val lo = if (l1 > l2) l2 else l1
+            return (hi + 0.05) / (lo + 0.05)
+        }
+
+        /**
+         * 算法照原型 hex2rgb / mixHex / applyTheme：accentDark 混黑 0.18；
+         * accentMid / Ring / Light 混向目标表面——浅色主题混白(255)，深色主题混向暗卡 #1C1C1E，
+         * 不再一律向白(255) 抬升。onAccent 用 WCAG 相对亮度在白墨 / 深墨(#141414) 间取对比度更高者。
+         */
+        fun of(hex: String, dark: Boolean = false): Palette {
             val h = hex.removePrefix("#")
             val r = h.substring(0, 2).toInt(16)
             val g = h.substring(2, 4).toInt(16)
             val b = h.substring(4, 6).toInt(16)
+            // 深色暗卡表面 #1C1C1E；浅色白 255。
+            val tr = if (dark) 0x1C else 255
+            val tg = if (dark) 0x1C else 255
+            val tb = if (dark) 0x1E else 255
             fun mix(v: Int, t: Double, target: Int) = (v + (target - v) * t).roundToInt()
-            val lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-            val on = if (lum > 0.62) Color(0xFF141414) else Color.White
+            val lum = relativeLuminance(r, g, b)
+            val whiteLum = 1.0
+            val darkLum = relativeLuminance(0x14, 0x14, 0x14)
+            val on = if (contrastRatio(lum, darkLum) >= contrastRatio(lum, whiteLum)) Color(0xFF141414) else Color.White
             return Palette(
                 accent = Color(r, g, b),
                 accentDark = Color(mix(r, 0.18, 0), mix(g, 0.18, 0), mix(b, 0.18, 0)),
-                accentMid = Color(mix(r, 0.72, 255), mix(g, 0.72, 255), mix(b, 0.72, 255)),
-                accentRing = Color(mix(r, 0.80, 255), mix(g, 0.80, 255), mix(b, 0.80, 255)),
-                accentLight = Color(mix(r, 0.90, 255), mix(g, 0.90, 255), mix(b, 0.90, 255)),
+                accentMid = Color(mix(r, 0.72, tr), mix(g, 0.72, tg), mix(b, 0.72, tb)),
+                accentRing = Color(mix(r, 0.80, tr), mix(g, 0.80, tg), mix(b, 0.80, tb)),
+                accentLight = Color(mix(r, 0.90, tr), mix(g, 0.90, tg), mix(b, 0.90, tb)),
                 onAccent = on, accentShadow = Color(r, g, b).copy(alpha = 0.35f),
             )
         }
@@ -57,17 +85,15 @@ data class Palette(
 val LocalPalette = staticCompositionLocalOf<Palette> { error("Palette not provided via FocusTheme") }
 
 /**
- * Noto Sans SC 静态实例（res/font 下 400/500/700/900 四档）。
- * 全 app 默认字体走本族，禁止落回系统默认 sans；引语卡例外，用 [QuoteFamily]。
+ * App 正文字体族：系统 sans + 系统 CJK 回退（离线安全，不再打包静态 TTF）。
+ * 400/500/600/700/800 五档字重由系统族就近映射；引语卡例外，用 [QuoteFamily]。
  */
-val NotoSc = FontFamily(
-    Font(R.font.noto_sans_sc_regular, FontWeight.Normal),
-    Font(R.font.noto_sans_sc_medium, FontWeight.Medium),
-    Font(R.font.noto_sans_sc_bold, FontWeight.Bold),
-    Font(R.font.noto_sans_sc_black, FontWeight.Black),
-)
+val AppSans = FontFamily.Default
 
-/** 引语卡专用：衬线斜体（原型 Georgia, serif, italic），不要套 Noto Sans SC。 */
+/** 兼容别名：旧调用点引用 `NotoSc`，保留指向系统族，语义等同 [AppSans]。 */
+val NotoSc = AppSans
+
+/** 引语卡专用：衬线斜体（原型 Georgia, serif, italic），不要套 AppSans。 */
 val QuoteFamily = FontFamily.Serif
 
 /** 颜色 / 尺寸 / 圆角 / 字号 / 字重 / 字距令牌，唯一视觉数值来源。 */
@@ -227,7 +253,8 @@ object Tok {
     val fsSub = 14.sp
     val capsuleTime = 24.sp
     val dayTtl = 30.sp
-    val setTtl = 40.sp
+    /** 顶栏英雄标题：与 [h1] 对齐（旧值 40sp 偏大），统一各屏标题字号。 */
+    val setTtl = 34.sp
     val tsTime = 58.sp
     val tsTitle = 28.sp
     val scNum = 25.sp
@@ -248,17 +275,19 @@ object Tok {
     val w400 = FontWeight(400)
 
     // ---- 字距（原型 CSS letter-spacing，px=sp） ----
-    val lsH1 = (-1.0).sp
-    val lsH2 = (-0.3).sp
-    val lsCardTitle = (-0.2).sp
-    val lsDayTtl = (-0.8).sp
-    val lsSetTtl = (-1.2).sp
-    val lsTsTime = (-2.4).sp
-    val lsScNum = (-0.6).sp
-    val lsPromo = (-0.4).sp
-    val lsTsTitle = (-0.6).sp
+    // CJK 标题/正文一律 0.sp（旧全局 -1.0/-1.2sp 会挤紧中文字形）；
+    // 仅拉丁计时数字 / 统计数值保留轻微紧排，配合等宽数字 tnum。
+    val lsH1 = 0.sp
+    val lsH2 = 0.sp
+    val lsCardTitle = 0.sp
+    val lsDayTtl = 0.sp
+    val lsSetTtl = 0.sp
+    val lsTsTime = (-0.5).sp
+    val lsScNum = (-0.3).sp
+    val lsPromo = 0.sp
+    val lsTsTitle = 0.sp
     // ---- 既有角色补齐：计时数字 / 引语 / 统计标签 ----
-    val lsClock = (-0.5).sp
+    val lsClock = (-0.3).sp
     val lsQuoteMark = (-4).sp
     val lsQuoteBody = 0.1.sp
     val lsStatLabel = 0.4.sp
@@ -364,21 +393,21 @@ fun FocusTheme(
     }
 }
 
-/** 整套 Material 排版角色映射到原型 CSS 字号 / 字重 / 字距；字体族固定 [NotoSc]。 */
+/** 整套 Material 排版角色映射到原型 CSS 字号 / 字重 / 字距；字体族固定 [AppSans]。 */
 internal fun focusTypography(): Typography = Typography(
-    displayLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.h1, lineHeight = 43.2.sp, letterSpacing = Tok.lsH1),
-    displayMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.onbH1),
-    displaySmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.dayTtl, letterSpacing = Tok.lsDayTtl),
-    headlineLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Black, fontSize = Tok.tsTitle, letterSpacing = Tok.lsTsTitle),
-    headlineMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Bold, fontSize = Tok.h2, letterSpacing = Tok.lsH2),
-    headlineSmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Bold, fontSize = Tok.dHeadTitle, letterSpacing = Tok.lsCardTitle),
-    titleLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Bold, fontSize = Tok.cardTitle, letterSpacing = Tok.lsCardTitle),
-    titleMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Medium, fontSize = 17.sp),
-    titleSmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.SemiBold, fontSize = Tok.taskTtl),
-    bodyLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Normal, fontSize = Tok.body),
-    bodyMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Normal, fontSize = Tok.fsSub),
-    bodySmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Normal, fontSize = 12.sp),
-    labelLarge = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
-    labelMedium = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Medium, fontSize = 14.5.sp),
-    labelSmall = TextStyle(fontFamily = NotoSc, fontWeight = FontWeight.Medium, fontSize = 11.sp),
+    displayLarge = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.ExtraBold, fontSize = Tok.h1, lineHeight = 43.2.sp, letterSpacing = Tok.lsH1),
+    displayMedium = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.ExtraBold, fontSize = Tok.onbH1),
+    displaySmall = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Bold, fontSize = Tok.dayTtl, letterSpacing = Tok.lsDayTtl),
+    headlineLarge = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Bold, fontSize = Tok.tsTitle, letterSpacing = Tok.lsTsTitle),
+    headlineMedium = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Bold, fontSize = Tok.h2, letterSpacing = Tok.lsH2),
+    headlineSmall = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.SemiBold, fontSize = Tok.dHeadTitle, letterSpacing = Tok.lsCardTitle),
+    titleLarge = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.SemiBold, fontSize = Tok.cardTitle, letterSpacing = Tok.lsCardTitle),
+    titleMedium = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Medium, fontSize = 17.sp),
+    titleSmall = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.SemiBold, fontSize = Tok.taskTtl),
+    bodyLarge = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Normal, fontSize = Tok.body),
+    bodyMedium = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Normal, fontSize = Tok.fsSub),
+    bodySmall = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Normal, fontSize = 12.sp),
+    labelLarge = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
+    labelMedium = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp),
+    labelSmall = TextStyle(fontFamily = AppSans, fontWeight = FontWeight.Medium, fontSize = 11.sp),
 )

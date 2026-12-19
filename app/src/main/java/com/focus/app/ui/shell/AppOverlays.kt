@@ -148,8 +148,6 @@ internal object TaskFabMetrics {
     const val SCALE_FROM = 0.35f
     const val SPRING_DAMPING = 0.62f
     const val SPRING_STIFFNESS = 260f
-    const val TOGGLE_BG_ARGB = 0xFFF1F2F4L
-    const val X_ARGB = 0xFF8E9095L
     const val ALL_ICON_ARGB = 0xFFF0A35AL
     const val DUE_ICON_ARGB = 0xFFC24DE0L
     const val TODAY_ICON_ARGB = 0xFFF1C04CL
@@ -297,7 +295,7 @@ internal fun TaskFabCluster(st: AppState) {
                             .size(TaskFabMetrics.FAB_SIZE_DP.dp)
                             .shadow(5.dp, CircleShape)
                             .clip(CircleShape)
-                            .background(Color(TaskFabMetrics.TOGGLE_BG_ARGB))
+                            .background(Tok.panel)
                             .border(1.dp, Tok.hair, CircleShape)
                             .semantics { contentDescription = collapseDesc }
                             .clickable(
@@ -309,7 +307,7 @@ internal fun TaskFabCluster(st: AppState) {
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Ico.X(size = 30.dp, tint = Color(TaskFabMetrics.X_ARGB))
+                        Ico.X(size = 30.dp, tint = Tok.sub)
                     }
                 }
             }

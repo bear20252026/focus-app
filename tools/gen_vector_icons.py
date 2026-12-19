@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
 """把 Glyphs.kt 的 42 个自绘图标几何生成 res/drawable ic_*.xml Vector Drawable。
 
-几何（pathData / 线宽 / 圆角帽接 / 透明度）逐条照抄 Glyphs.parts；颜色分三类：
-  - None        运行时随调用方 tint（XML 内放占位黑，渲染层用 ColorFilter.tint 上色）
-  - "white"     固定 #FFFFFFFF
-  - "check"     固定 Tok.iconCheck #FFADADAD
-  - "trash"     固定 Tok.trashFill #FFEE7B7B
-
-混合图标（Tasks / Book）拆成两层：主层（动态 tint）+ `_fx` 固定层叠加。
+几何（pathData / 线宽 / 圆角帽接 / 透明度）逐条照抄 Glyphs.parts。
+R30 起全部去烘焙色：XML 内统一占位黑 #FF000000，渲染层 ColorFilter.tint 上色，
+所有图标（含 CheckCircle / TrashFill / Tasks / Book）均为可 tint 的动态层。
 本脚本只产出 XML 与映射清单；Kotlin 侧的 resId 映射见 Glyphs.kt。
 """
 import json
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,9 +15,9 @@ DRAW = ROOT / "app" / "src" / "main" / "res" / "drawable"
 PLACEHOLDER = "#FF000000"
 COLORS = {
     None: PLACEHOLDER,
-    "white": "#FFFFFFFF",
-    "check": "#FFADADAD",
-    "trash": "#FFEE7B7B",
+    "white": PLACEHOLDER,
+    "check": PLACEHOLDER,
+    "trash": PLACEHOLDER,
 }
 
 
@@ -154,7 +149,10 @@ ICONS = {
         ("stroke", D("M16.5 16.5l4 4"), 2.2, 1.0, None),
     ],
     "X": [("stroke", D("M6 6l12 12M18 6 6 18"), 2.4, 1.0, None)],
-    "XCircle": [("stroke", D("M6 6l12 12M18 6 6 18"), 2.0, 1.0, None)],
+    "XCircle": [
+        ("stroke", C(12, 12, 8.8), 2.0, 1.0, None),
+        ("stroke", D("M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"), 2.0, 1.0, None),
+    ],
     "Home": [("fill", D("M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.6v-6h-4.8v6H5a1 1 0 0 1-1-1z"), 1.0, None)],
     # Tasks：主层动态（圆 + 三条横线），固定层白色对勾叠加。
     "Tasks": {
@@ -260,7 +258,8 @@ def part_xml(part, indent="        "):
     attrs = [
         f'android:pathData="{dstr(d)}"',
         f'android:strokeColor="{COLORS[color]}"',
-        f'android:strokeWidth="{num(width)}"',
+        # 统一 2.0dp 描边（1.9–2.0 区间），源 spec 内历史线宽不再下传。
+        'android:strokeWidth="2"',
         'android:strokeLineCap="round"',
         'android:strokeLineJoin="round"',
     ]
@@ -290,11 +289,10 @@ def main():
         if isinstance(spec, dict):
             main_f = write_vector(name, spec["main"])
             fx_f = write_vector(name, spec["fx"], suffix="_fx")
-            mapping[name] = {"layers": [main_f, fx_f], "kind": "mixed"}
+            mapping[name] = {"layers": [main_f, fx_f], "kind": "dynamic"}
         else:
-            fixed = all(p[-1] is not None for p in spec)
             f = write_vector(name, spec)
-            mapping[name] = {"layers": [f], "kind": "fixed" if fixed else "dynamic"}
+            mapping[name] = {"layers": [f], "kind": "dynamic"}
     (ROOT / "tools" / "icon_vector_map.json").write_text(
         json.dumps(mapping, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"generated {len(mapping)} icons -> {DRAW}")

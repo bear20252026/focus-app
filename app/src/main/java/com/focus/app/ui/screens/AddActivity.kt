@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -255,6 +256,7 @@ internal fun ActivityAddScreen(
                             workRows[index] = it
                             markDirty()
                         },
+                        cursorBrush = SolidColor(palette.accent),
                         textStyle = TextStyle(
                             fontFamily = NotoSc,
                             fontSize = Tok.body,

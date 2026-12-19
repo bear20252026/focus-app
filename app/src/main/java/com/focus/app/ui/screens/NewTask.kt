@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -61,9 +62,11 @@ internal fun DraftField(
         color = Tok.sub,
         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
+    val palette = LocalPalette.current
     androidx.compose.foundation.text.BasicTextField(
         value = value,
         onValueChange = onChange,
+        cursorBrush = SolidColor(palette.accent),
         textStyle = TextStyle(
             fontFamily = NotoSc,
             fontSize = 16.sp,

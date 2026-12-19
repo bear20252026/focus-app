@@ -140,7 +140,7 @@ internal fun CircleBtn(
 @Composable
 internal fun Pill(
     mod: Modifier = Modifier,
-    bg: Color = Color.White,
+    bg: Color = Tok.chipBg,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {

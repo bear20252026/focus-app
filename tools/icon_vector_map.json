@@ -69,7 +69,7 @@
     "layers": [
       "ic_check_circle.xml"
     ],
-    "kind": "fixed"
+    "kind": "dynamic"
   },
   "Check": {
     "layers": [
@@ -87,7 +87,7 @@
     "layers": [
       "ic_trash_fill.xml"
     ],
-    "kind": "fixed"
+    "kind": "dynamic"
   },
   "Prev": {
     "layers": [
@@ -142,7 +142,7 @@
       "ic_tasks.xml",
       "ic_tasks_fx.xml"
     ],
-    "kind": "mixed"
+    "kind": "dynamic"
   },
   "Sort": {
     "layers": [
@@ -167,7 +167,7 @@
       "ic_book.xml",
       "ic_book_fx.xml"
     ],
-    "kind": "mixed"
+    "kind": "dynamic"
   },
   "Hourglass": {
     "layers": [

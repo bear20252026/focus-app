@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.LocalPalette
 import com.focus.app.core.NotoSc
 import com.focus.app.core.RecordResult
 import com.focus.app.core.Tok
@@ -85,10 +87,12 @@ private fun FormField(
     placeholder: String,
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
+    val palette = LocalPalette.current
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
+        cursorBrush = SolidColor(palette.accent),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         textStyle = TextStyle(
             fontSize = 16.sp, color = Tok.ink, fontFamily = NotoSc,
