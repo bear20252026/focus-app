@@ -155,26 +155,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           emulator-boot-timeout: 900
-          script: |
-            set -x
-            APK="${RELEASE_APK_PATH:-$(find app/build/outputs/apk/release -name '*.apk' | head -1)}"
-            echo "smoke install $APK"
-            if [ -z "$APK" ] || [ ! -f "$APK" ]; then
-              echo "::error::未找到 release APK（路径 $APK）"
-              exit 1
-            fi
-            adb install -r "$APK"
-            adb logcat -c || true
-            adb shell am start -W -n com.focus.app/.MainActivity | tee /tmp/release-start.txt
-            grep -q "Status: ok" /tmp/release-start.txt
-            sleep 8
-            adb shell pidof com.focus.app
-            mkdir -p ci-artifacts
-            adb exec-out screencap -p > ci-artifacts/first-frame-api34.png
-            adb logcat -d -b crash > ci-artifacts/crash-api34.txt
-            adb logcat -d '*:E' > ci-artifacts/errors-api34.txt
-            set +x
-            API_LEVEL=34 python3 tools/ci_crash_check.py
+          script: bash tools/release_smoke.sh
 
       - name: Upload release APK
         if: always()
