@@ -28,14 +28,15 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.Tok
 import com.focus.app.core.LocalPalette
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.BottomSheetHost
+import com.focus.app.ui.common.FocusSheetScaffold
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetIconBtn
 import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.a11y
+import com.focus.app.ui.screens.parts.ActivityAddSheet
+import com.focus.app.ui.screens.parts.ActivityShareSheet
+import com.focus.app.ui.screens.parts.YearOverviewScreen
 
 /**
  * 活动扩展两块（独立文件，不改 ActivityScreen.kt / ActivityParts.kt；按功能拆分，行为等价）：
@@ -52,7 +53,8 @@ import com.focus.app.ui.common.a11y
  */
 
 /** 弹层骨架：B3 跟手下拉 + fling/位移关闭 + spring 回弹 + 下层微缩；遮罩点按关闭。
- *  R27：分享 Sheet 传入 minHeight（页顶约屏高 35–36%）与 glow（顶部白底柔和蓝/暖光晕）。 */
+ *  R27：分享 Sheet 传入 minHeight（页顶约屏高 35–36%）与 glow（顶部白底柔和蓝/暖光晕）。
+ *  实现见 [FocusSheetScaffold]。 */
 @Composable
 internal fun SheetScaffold(
     onClose: () -> Unit,
@@ -60,94 +62,13 @@ internal fun SheetScaffold(
     glow: Boolean = false,
     glass: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) {
-    val accent = LocalPalette.current.accent
-    BottomSheetHost(onClose = onClose) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-        ) {
-            if (glass) {
-                // R27 分享 Sheet：半透明磨砂玻璃背板（采样活动页内容模糊 + 轻蓝白罩 + 顶部柔光），
-                // 采样走外壳 LocalBackdrop 录制层，不每帧重录；圆角裁切；高度≥minHeight 贴近设计稿。
-                val shape = RoundedCornerShape(Tok.sheetRadius)
-                GlassSurface(
-                    mod = Modifier.fillMaxWidth().heightIn(min = minHeight),
-                    shape = shape,
-                    role = GlassRole.Bar,
-                    tint = Tok.shareSheetTint,
-                    base = Color.Transparent,
-                ) {
-                    if (glow) {
-                        Box(
-                            Modifier.matchParentSize().background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        Tok.cardTodayTop.copy(alpha = 0.16f),
-                                        accent.copy(alpha = 0.08f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(500f, 260f),
-                                    radius = 900f,
-                                ),
-                            ),
-                        )
-                    }
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.width(36.dp).height(5.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Tok.line),
-                            )
-                        }
-                        content()
-                    }
-                }
-            } else Column(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = minHeight)
-                    .shadow(
-                        elevation = Tok.sheetShadowElevation,
-                        shape = RoundedCornerShape(Tok.sheetRadius),
-                        clip = false,
-                        ambientColor = SheetShadow.copy(alpha = 0.26f),
-                        spotColor = SheetShadow.copy(alpha = 0.08f),
-                    )
-                    .clip(RoundedCornerShape(Tok.sheetRadius))
-                    .then(
-                        if (glow) Modifier.drawBehind {
-                            drawRect(color = Tok.card.copy(alpha = 0.97f))
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        Tok.cardTodayTop.copy(alpha = 0.20f),
-                                        accent.copy(alpha = 0.08f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(size.width / 2f, size.height * 0.16f),
-                                    radius = size.width * 0.62f,
-                                ),
-                            )
-                        } else Modifier.background(Tok.card),
-                    ),
-            ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        // 顶部把手：浅色圆角条。
-                        Box(
-                            Modifier.width(36.dp).height(5.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Tok.line),
-                        )
-                    }
-                    content()
-                }
-            }
-        }
-    }
-}
+) = FocusSheetScaffold(
+    onClose = onClose,
+    minHeight = minHeight,
+    glow = glow,
+    glass = glass,
+    content = content,
+)
 
 @Composable
 internal fun SheetHeadRow(title: String, onClose: () -> Unit) {

@@ -1,6 +1,5 @@
 package com.focus.app.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -23,10 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,10 +55,12 @@ import com.focus.app.core.minuteOfDay
 import com.focus.app.core.TimelineSegment
 import com.focus.app.R
 import com.focus.app.ui.common.Card
+import com.focus.app.ui.common.GoalRing
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.Pill
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.WeekdayFamily
+import com.focus.app.ui.common.clockMinOfDay
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.weekdayRes
 
@@ -324,27 +321,20 @@ private fun OverviewCard(st: AppState) {
         // 注意：size 必须保持 1:1 正方形（padding 放外层）——若把不对称纵向 padding 写在
         // size 之后，内容区变成非正方形，matchParentSize 的内圆会被 CircleShape 裁成椭圆
         //（R24 CI 出图 04-dashboard 暴露）。
-        Box(
-            Modifier.padding(top = 2.dp, bottom = 6.dp).size(DashboardMetrics.RING_DP.dp)
+        // 暖橙色空心进度圆环：外圈目标轨 + 暖橙弧描边，内圆纯白不填橙饼，中心橙色时段数。
+        GoalRing(
+            progress = goalPct,
+            modifier = Modifier.padding(top = 2.dp, bottom = 6.dp).size(DashboardMetrics.RING_DP.dp)
                 .align(Alignment.CenterHorizontally),
-            contentAlignment = Alignment.Center,
+            trackColor = Tok.goalTrack,
+            arcColor = Tok.goalArc,
+            strokeDp = DashboardMetrics.RING_STROKE_DP,
+            innerPadDp = 11f,
         ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val stroke = DashboardMetrics.RING_STROKE_DP.dp.toPx()
-                val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
-                val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
-                val style = Stroke(stroke, cap = StrokeCap.Round)
-                drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                if (goalPct > 0f) drawArc(Tok.goalArc, -90f, goalPct * 360f, false, topLeft, arcSize, style = style)
-            }
-            // 内圆纯白：半径 = 88/2 - 11 = 33dp，露完整 10dp 空心环（描边居中在外圈轨道上）。
-            Box(Modifier.matchParentSize().padding(11.dp).clip(CircleShape).background(Tok.card),
-                contentAlignment = Alignment.Center) {
-                Text(
-                    st.segmentsToday().toString(), style = tnumStyle,
-                    fontSize = DashboardMetrics.RING_NUM_SP.sp, fontWeight = Tok.w700, color = Tok.goalNum,
-                )
-            }
+            Text(
+                st.segmentsToday().toString(), style = tnumStyle,
+                fontSize = DashboardMetrics.RING_NUM_SP.sp, fontWeight = Tok.w700, color = Tok.goalNum,
+            )
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -459,7 +449,7 @@ private fun TimelineCard(st: AppState) {
                             .offset(y = lineY).background(Tok.line),
                     )
                     Text(
-                        clockMin(t),
+                        clockMinOfDay(t),
                         style = tnumStyle,
                         fontSize = 13.sp, color = Tok.faint,
                         modifier = Modifier.offset(y = (lineY - 9.dp).coerceAtLeast(0.dp)),
@@ -505,13 +495,10 @@ private fun recordDuration(sec: Int): String {
     }
 }
 
-/** 分钟数 → HH:MM（与语言无关，core 时钟格式化出口）。 */
-private fun clockMin(min: Int): String = "%02d:%02d".format(min / 60, min % 60)
-
 /** 胶囊文案：起止时刻（时长），起止与时长均来自 core 记录段。 */
 @Composable
 private fun pillLabel(seg: TimelineSegment): String {
-    val range = stringResource(R.string.dash_pill_range, clockMin(seg.startMin), clockMin(seg.endMin))
+    val range = stringResource(R.string.dash_pill_range, clockMinOfDay(seg.startMin), clockMinOfDay(seg.endMin))
     val dur = recordDuration(seg.sec)
     return stringResource(R.string.dash_pill_label, range, dur)
 }

@@ -6,10 +6,7 @@ import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -49,9 +46,10 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
+import com.focus.app.ui.common.FocusSegmentedControl
+import com.focus.app.ui.common.SegmentedVariant
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
@@ -60,6 +58,9 @@ import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.shell.SetSheet
 import com.focus.app.ui.shell.UiBridge
+import com.focus.app.ui.screens.parts.SessionSheet
+import com.focus.app.ui.screens.parts.SettingsSheet
+import com.focus.app.ui.screens.parts.ThemeSheet
 
 // 原型 L759/L760 通知底色（一次性品牌色，不进 Tok）
 private val BrandRed = Color(0xFFE8474C)
@@ -289,33 +290,12 @@ private fun LangRow(st: AppState) {
 
 @Composable
 private fun LangSegment(st: AppState) {
-    val palette = LocalPalette.current
-    val segHaptics = rememberHaptics()
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Tok.chipBg).padding(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        langOptions.forEach { option ->
-            val selected = st.lang == option.lang
-            val interaction = remember { MutableInteractionSource() }
-            Box(
-                Modifier.clip(RoundedCornerShape(50))
-                    .background(if (selected) palette.accent else Color.Transparent)
-                    .clickable(interactionSource = interaction, indication = null) {
-                        segHaptics.tick()
-                        st.setLang(option.lang)
-                        // 语言随 st.lang 在 Compose 树内即时重包（AppShell localCtx）；
-                        // 不再走失效的 as? Activity recreate 分支（B-12）。
-                    }
-                    .padding(horizontal = 9.dp, vertical = 9.dp),
-            ) {
-                Text(stringResource(option.label), fontSize = 12.sp,
-                    fontWeight = if (selected) Tok.w700 else Tok.w400,
-                    color = if (selected) palette.onAccent else Tok.sub)
-            }
-        }
-    }
+    FocusSegmentedControl(
+        options = langOptions.map { stringResource(it.label) },
+        selected = langOptions.indexOfFirst { it.lang == st.lang },
+        onSelect = { st.setLang(langOptions[it].lang) },
+        variant = SegmentedVariant.AccentFill,
+    )
 }
 
 @Composable
