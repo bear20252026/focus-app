@@ -47,7 +47,8 @@ object AccentColors {
      * Onboarding / 设置页展示的精选 12 色：按 hex 从 [ALL] 派生，绝不按原始旧索引对位。
      * 顺序与旧 v1 色表一致，便于老用户识别；缺失项自动跳过。
      */
-    val ONBOARDING_SWATCHES: List<AccentColor> get() = LEGACY_HEXES.mapNotNull { hex ->
+    val ONBOARDING_SWATCHES: List<AccentColor> get() = LEGACY_HEXES.mapNotNull { raw ->
+        val hex = normalizeLegacyHex(raw) ?: raw
         ALL.firstOrNull { it.hex.equals(hex, true) }
     }
 
