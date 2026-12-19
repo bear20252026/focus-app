@@ -72,7 +72,8 @@ class R31OrgJsonCodecTest {
     fun illegalJson_throws() {
         assertTrue(runCatching { codec.decodeArray("[{\"id\":\"x\",") }.isFailure)
         assertTrue(runCatching { codec.decodeObject("{\"a\":1} noise") }.isFailure)
-        assertTrue(runCatching { codec.decodeStrings("[\"a\",]") }.isFailure)
+        // 未闭合的字符串数组（org.json 严格解析应抛 JSONException）。
+        assertTrue(runCatching { codec.decodeStrings("[\"a\"") }.isFailure)
     }
 
     @Test

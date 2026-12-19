@@ -319,8 +319,8 @@ internal fun actualDurationMinutes(startMs: Long, endMs: Long): Int =
 
 // ---------------- R31 #7-2 起止日期/时间纯逻辑（JVM 可测） ----------------
 
-/** 结束是否不早于开始（墙钟毫秒比较）。 */
-internal fun scheduleEndsAfterStart(startMs: Long, endMs: Long): Boolean = endMs >= startMs
+/** 结束是否晚于开始（墙钟毫秒比较；相等视为无时长，不合法）。 */
+internal fun scheduleEndsAfterStart(startMs: Long, endMs: Long): Boolean = endMs > startMs
 
 /**
  * 校正结束时间：结束倒挂 / 相等时推到开始 + [minGapMs]（默认 1 分钟）；
