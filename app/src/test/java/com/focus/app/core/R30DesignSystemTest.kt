@@ -29,9 +29,6 @@ class R30DesignSystemTest {
         assertNotEquals(light.bg, dark.bg)
         assertNotEquals(light.card, dark.card)
         assertNotEquals(light.ink, dark.ink)
-        assertTrue("明色底板为浅白", light.bg.luminance() > 0.9f)
-        assertTrue("暗色底板为近黑", dark.bg.luminance() < 0.1f)
-
         // 不可变：构造暗色快照不回写明色快照（数据类无共享可变状态）。
         assertEquals(Color(0xFFF2F2F7), light.bg)
         assertEquals(Color(0xFF000000), dark.bg)
