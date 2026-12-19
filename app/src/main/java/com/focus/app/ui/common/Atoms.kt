@@ -33,7 +33,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -207,7 +209,7 @@ internal fun PressableRow(
             .clip(RoundedCornerShape(16.dp))
             .background(bg)
             .semantics {
-                role = androidx.compose.ui.semantics.Role.Button
+                role = Role.Button
                 if (desc != null) contentDescription = desc
             }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

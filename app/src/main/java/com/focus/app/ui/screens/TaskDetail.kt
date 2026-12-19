@@ -259,7 +259,7 @@ internal fun TaskDetail(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         stringResource(R.string.tasks_discard_title),
-                        fontSize = Tok.h3, fontWeight = Tok.w700, color = Tok.ink,
+                        fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink,
                     )
                     Text(
                         stringResource(R.string.tasks_discard_body),
