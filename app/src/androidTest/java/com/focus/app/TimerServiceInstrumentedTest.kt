@@ -92,7 +92,7 @@ class TimerServiceInstrumentedTest {
         assertNotNull(zh); assertNotNull(en)
         assertEquals("短暂休息", zh.getString(R.string.timer_phase_short))
         assertEquals("Short Break", en.getString(R.string.timer_phase_short))
-        assertEquals("Focus", zh.getString(R.string.timer_phase_focus))
+        assertEquals("专注", zh.getString(R.string.timer_phase_focus))
         assertEquals("Focus", en.getString(R.string.timer_phase_focus))
     }
 
