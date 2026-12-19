@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import com.focus.app.core.CrashLog
 import com.focus.app.core.FileStore
 import com.focus.app.core.FocusTheme
+import com.focus.app.core.AccentColors
 import com.focus.app.core.isDark
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
@@ -91,7 +92,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val sysDark = isSystemInDarkTheme()
             val dark = st.themeMode.isDark(sysDark)
-            FocusTheme(st.palette, st.themeMode, sysDark) {
+            FocusTheme(
+                st.palette,
+                st.themeMode,
+                sysDark,
+                accentHex = AccentColors.ALL[st.themeIndex].hex,
+            ) {
                 val view = LocalView.current
                 LaunchedEffect(dark, st.preventSleep) {
                     val win = (view.context as? Activity)?.window
