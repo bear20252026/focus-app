@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import android.Manifest
 import android.app.Activity
@@ -70,6 +70,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
 import java.io.File
+import com.focus.app.ui.screens.SheetScaffold
+import com.focus.app.ui.screens.SheetHeadRow
+import com.focus.app.ui.screens.dayInfoAt
+import com.focus.app.ui.screens.ShareCaptureHandle
+import com.focus.app.ui.screens.exportShareCardBitmap
+import com.focus.app.ui.screens.findActivity
 
 /**
  * 分享弹层与出图 / 落库 / 分享意图逻辑（R27 按设计稿重排）。

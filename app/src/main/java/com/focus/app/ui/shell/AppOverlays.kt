@@ -50,12 +50,13 @@ import com.focus.app.core.ActSheet
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.common.NonModalOverlay
 import com.focus.app.ui.screens.AddActivityPopups
-import com.focus.app.ui.screens.ActivityAddCardSheet
-import com.focus.app.ui.screens.ActivityAddSheet
-import com.focus.app.ui.screens.ActivityShareSheet
+import com.focus.app.ui.screens.parts.ActivityAddCardSheet
+import com.focus.app.ui.screens.parts.ActivityAddSheet
+import com.focus.app.ui.screens.parts.ActivityShareSheet
 import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.screens.SettingsPopups
 import com.focus.app.ui.screens.TaskListPopups
+import com.focus.app.ui.screens.parts.ActivityHeaderBand
 
 /**
  * 浮层容器（自 [AppShell.kt] 拆出，行为不变）：所有不随内容滚动的控件集中在此，
@@ -85,7 +86,7 @@ internal fun GlassOverlayLayer(
         // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
         // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
         if (st.route is Route.Activity) {
-            com.focus.app.ui.screens.ActivityHeaderBand(st, bridge, onHeight = onActivityHeaderHeight)
+            ActivityHeaderBand(st, bridge, onHeight = onActivityHeaderHeight)
         }
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。

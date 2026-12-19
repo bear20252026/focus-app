@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,17 +7,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -25,8 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,10 +43,8 @@ import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.FocusWheelPicker
 import com.focus.app.ui.common.a11y
-import com.focus.app.ui.common.rememberHaptics
-import kotlinx.coroutines.launch
-import com.focus.app.ui.common.WheelCycle
 import com.focus.app.ui.common.tnumStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
@@ -223,53 +214,23 @@ private val WheelFadeH = 46.dp
 /**
  * 单列循环滚轮：列表 = 真实值重复 WheelCycle.LOOPS 圈，索引经 WheelCycle 映射回 0 until count；
  * 居中项 = firstVisibleItemIndex（contentPadding 上下对称）；点击任意项动画居中；停止后回写真实值。
+ * 实现见 [FocusWheelPicker]（无居中灰底带、远项淡化）。
  */
 @Composable
-private fun WheelColumn(modifier: Modifier = Modifier, count: Int, current: Int, onPick: (Int) -> Unit) {
-    val total = WheelCycle.total(count)
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = WheelCycle.anchor(count, current))
-    val wheelHaptics = rememberHaptics()
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(current) {
-        if (WheelCycle.valueAt(state.firstVisibleItemIndex, count) != current) {
-            state.scrollToItem(WheelCycle.anchor(count, current))
-        }
-    }
-    LaunchedEffect(state.isScrollInProgress) {
-        if (!state.isScrollInProgress) {
-            val v = WheelCycle.valueAt(state.firstVisibleItemIndex, count)
-            if (v != current) {
-                wheelHaptics.tick()
-                onPick(v)
-            }
-        }
-    }
-    LazyColumn(
-        modifier, state = state,
-        flingBehavior = rememberSnapFlingBehavior(state),
-        contentPadding = PaddingValues(vertical = (WheelCardH - WheelRowH) / 2),
-    ) {
-        items(total) { i ->
-            val v = WheelCycle.valueAt(i, count)
-            val center = state.firstVisibleItemIndex
-            val dist = kotlin.math.abs(i - center)
-            Box(
-                Modifier.fillMaxWidth().height(WheelRowH)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                        scope.launch { state.animateScrollToItem(i) }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "%02d".format(v), style = tnumStyle, fontSize = 20.sp,
-                    color = if (dist == 0) Tok.ink else Tok.faint,
-                    fontWeight = if (dist == 0) Tok.w600 else Tok.w400,
-                    modifier = Modifier.alpha(when (dist) { 0 -> 1f; 1 -> 0.55f; else -> 0.3f }),
-                )
-            }
-        }
-    }
-}
+private fun WheelColumn(modifier: Modifier = Modifier, count: Int, current: Int, onPick: (Int) -> Unit) =
+    FocusWheelPicker(
+        values = (0 until count).map { "%02d".format(it) },
+        current = current,
+        onSelect = onPick,
+        modifier = modifier,
+        cyclic = true,
+        wheelHeightDp = WheelCardH.value,
+        itemHeightDp = WheelRowH.value,
+        itemPadDp = (WheelCardH - WheelRowH).value / 2f,
+        centerBand = false,
+        dimFarItems = true,
+        fontSizeSp = 20f,
+    )
 
 @Composable
 internal fun MenuOption(label: String, onClick: () -> Unit) {

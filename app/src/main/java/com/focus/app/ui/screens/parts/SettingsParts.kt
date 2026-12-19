@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +39,7 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.AccentColors
 import com.focus.app.core.Palette
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.AccentSwatch
 import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.SheetHead
@@ -212,17 +213,10 @@ internal fun ThemeSheet(st: AppState, onClose: () -> Unit) {
 
 @Composable
 private fun RowScope.ThemeSwatch(selected: Boolean, color: Color, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val swatchHaptics = rememberHaptics()
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier.weight(1f).size(64.dp).clip(shape).background(color)
-            .then(if (selected) Modifier.border(6.dp, palette.accentDark, shape)
-                .border(3.dp, Tok.card, shape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, onClick = {
-                swatchHaptics.tick()
-                onClick()
-            }),
+    AccentSwatch(
+        modifier = Modifier.weight(1f).size(64.dp),
+        fill = color,
+        selected = selected,
+        onClick = onClick,
     )
 }

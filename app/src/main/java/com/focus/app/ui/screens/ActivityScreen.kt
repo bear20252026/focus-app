@@ -21,6 +21,10 @@ import com.focus.app.core.DayInfo
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Tok
 import com.focus.app.ui.shell.UiBridge
+import com.focus.app.ui.screens.parts.ActCardByKey
+import com.focus.app.ui.screens.parts.ActivityFooterActions
+import com.focus.app.ui.screens.parts.ActivityHeaderBand
+import com.focus.app.ui.screens.parts.EditableActCard
 /**
  * 活动页内容区：独立滚动卡片列。固定前景 Header（顶栏行 + 大标题 + 正序日期条 + 渐变羽化）
  * 已在 R23 #5 提升到外壳 [AppShell] 的 GlassOverlayLayer 浮层（见 [ActivityHeaderBand]），

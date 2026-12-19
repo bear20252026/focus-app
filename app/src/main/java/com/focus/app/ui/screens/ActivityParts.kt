@@ -3,7 +3,6 @@ package com.focus.app.ui.screens
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,11 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -65,11 +60,13 @@ import com.focus.app.core.DesignDimens
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
+import com.focus.app.ui.common.GoalRing
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.enterFloat
+import com.focus.app.ui.common.clockMinOfDay
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.common.weekdayRes
@@ -227,29 +224,20 @@ internal fun GoalCard(st: AppState, day: DayInfo = st.nowDate) {
         val pct = minOf(1f, dayCount.toFloat() / st.goal.coerceAtLeast(1))
         val anim by animateFloatAsState(pct, tween(Motion.tabInMs, easing = Motion.tabIn))
         Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(ActivityMetrics.RING_DP.dp)
-                    .semantics { contentDescription = ringDesc },
+            GoalRing(
+                progress = anim,
+                modifier = Modifier.size(ActivityMetrics.RING_DP.dp),
+                trackColor = trackColor,
+                arcColor = arcColor,
+                strokeDp = ActivityMetrics.RING_STROKE_DP,
+                innerPadDp = ActivityMetrics.RING_INNER_PAD_DP,
+                ringDescription = ringDesc,
             ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = ActivityMetrics.RING_STROKE_DP.dp.toPx()
-                    val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
-                    val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
-                    val style = Stroke(stroke, cap = StrokeCap.Round)
-                    drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (anim > 0f) drawArc(arcColor, -90f, anim * 360f, false, topLeft, arcSize, style = style)
-                }
-                Box(
-                    Modifier.matchParentSize().padding(ActivityMetrics.RING_INNER_PAD_DP.dp)
-                        .clip(CircleShape).background(Tok.card),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        dayCount.toString(), style = tnumStyle,
-                        fontSize = ActivityMetrics.RING_NUM_SP.sp,
-                        fontWeight = Tok.w700, color = numColor,
-                    )
-                }
+                Text(
+                    dayCount.toString(), style = tnumStyle,
+                    fontSize = ActivityMetrics.RING_NUM_SP.sp,
+                    fontWeight = Tok.w700, color = numColor,
+                )
             }
         }
     }
@@ -380,7 +368,7 @@ private fun TimelineRow(seg: TimelineSegment) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(kindLabel(seg), fontSize = 17.sp, fontWeight = Tok.w600, color = palette.accent,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.act_time_range, clockMin(seg.startMin), clockMin(seg.endMin)),
+                Text(stringResource(R.string.act_time_range, clockMinOfDay(seg.startMin), clockMinOfDay(seg.endMin)),
                     style = tnumStyle, fontSize = Tok.fsSub, color = Tok.sub)
             }
             Text(durationText(LocalContext.current, seg.sec), style = tnumStyle, fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
@@ -422,4 +410,3 @@ internal fun AllTrailing(st: AppState) {
     }
 }
 
-private fun clockMin(min: Int): String = "%02d:%02d".format(min / 60, min % 60)

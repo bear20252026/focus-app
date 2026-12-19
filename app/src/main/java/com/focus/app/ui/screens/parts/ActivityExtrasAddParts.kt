@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,6 +28,8 @@ import com.focus.app.core.NotoSc
 import com.focus.app.core.RecordResult
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.PillBtn
+import com.focus.app.ui.screens.SheetScaffold
+import com.focus.app.ui.screens.SheetHeadRow
 
 /**
  * 添加活动弹层（从 [ActivityExtras.kt] 机械拆分，行为等价）。

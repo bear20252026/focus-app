@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,13 +50,13 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.ThemeMode
 import com.focus.app.core.ThemeTokens
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.AccentSwatch
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.a11y
-import com.focus.app.ui.common.rememberHaptics
 import androidx.core.graphics.drawable.toBitmap
 
 /** 外观与显示：ThemeMode（浅/深/自动）与 AccentColor 两维独立；显示区绑定真实 FLAG_KEEP_SCREEN_ON。 */
@@ -286,7 +285,7 @@ internal fun AccentScreen(st: AppState) {
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     rowItems.forEach { item ->
-                        AccentSwatch(
+                        ThemeAccentSwatch(
                             Modifier.weight(1f), hex = item.value.hex, selected = st.themeIndex == item.index,
                             onClick = { st.setTheme(item.index) },
                         )
@@ -299,27 +298,30 @@ internal fun AccentScreen(st: AppState) {
 }
 
 @Composable
-private fun RowScope.AccentSwatch(mod: Modifier, hex: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.ThemeAccentSwatch(mod: Modifier, hex: String, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val haptics = rememberHaptics()
-    val shape = RoundedCornerShape(22.dp)
     val fill = com.focus.app.core.Palette.of(hex).accent
     val hexBody = hex.removePrefix("#")
     val isMonochrome = hexBody.equals("FFFFFF", true) || hexBody.equals("000000", true)
-    Box(
-        mod.aspectRatio1().clip(shape).background(fill)
-            .border(1.5.dp, if (isMonochrome) Tok.line else Tok.hair, shape)
-            .then(
-                if (selected) Modifier.border(3.dp, palette.accent, shape)
-                    .padding(4.dp).border(2.dp, Tok.card, shape) else Modifier,
-            )
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                haptics.tick(); onClick()
-            }
-            .semantics { contentDescription = hex },
-        contentAlignment = Alignment.Center,
+    AccentSwatch(
+        modifier = mod.aspectRatio1(),
+        fill = fill,
+        selected = selected,
+        onClick = onClick,
+        swatchDescription = hex,
+        selectedRingColor = palette.accent,
+        selectedRingWidth = 3f,
+        innerPaddingDp = 4f,
+        innerRingWidth = 2f,
+        baseBorderWidth = 1.5f,
+        baseBorderColor = if (isMonochrome) Tok.line else Tok.hair,
     ) {
-        if (selected) Ico.Check(size = 26.dp, tint = if (hex.removePrefix("#").equals("FFFFFF", true)) Tok.ink else palette.onAccent)
+        if (selected) {
+            Ico.Check(
+                size = 26.dp,
+                tint = if (hexBody.equals("FFFFFF", true)) Tok.ink else palette.onAccent,
+            )
+        }
     }
 }
 

@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.focus.app.ui.screens.parts.needsLegacyStoragePermission
+import com.focus.app.ui.screens.parts.ShareImageTarget
+import com.focus.app.ui.screens.parts.decideShareImageTarget
 
 /** R29 P1-01：旧版存储权限门控与落库降级决策纯函数单测。 */
 class R29ShareCompatLogicTest {

@@ -54,6 +54,7 @@ import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.AccentSwatch
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
@@ -234,17 +235,13 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
 
 @Composable
 private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier.weight(1f).aspectRatio(1f).clip(shape).background(color)
-            .then(
-                if (selected) Modifier.border(6.dp, palette.accentDark, shape)
-                    .border(3.dp, Tok.card, shape) else Modifier,
-            )
-            .semantics { contentDescription = desc }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    AccentSwatch(
+        modifier = Modifier.weight(1f).aspectRatio(1f),
+        fill = color,
+        selected = selected,
+        onClick = onClick,
+        swatchDescription = desc,
+        haptics = false,
     )
 }
 

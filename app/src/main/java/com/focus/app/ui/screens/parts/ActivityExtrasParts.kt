@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -43,6 +42,7 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.GoalRing
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.tnumStyle
 
@@ -183,15 +183,13 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
             maxLines = 1,
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(ShareMetrics.PROGRESS_RING_DP.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 14.dp.toPx()
-                    val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
-                    val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
-                    val style = Stroke(stroke, cap = StrokeCap.Round)
-                    drawArc(goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (pct > 0f) drawArc(goalArc, -90f, pct * 360f, false, topLeft, arcSize, style = style)
-                }
+            GoalRing(
+                progress = pct,
+                modifier = Modifier.size(ShareMetrics.PROGRESS_RING_DP.dp),
+                trackColor = Tok.goalTrack,
+                arcColor = Tok.goalArc,
+                strokeDp = 14f,
+            ) {
                 Text(
                     spec.sessions.toString(), style = tnumStyle, fontSize = 44.sp,
                     fontWeight = Tok.w700, color = Tok.goalNum,
