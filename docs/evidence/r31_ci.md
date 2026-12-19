@@ -30,6 +30,10 @@
   - 分享降级 FileProvider：authority 必须为 `<package>.fileprovider`、非导出、授予 URI 权限（否则 `persistShareImageToCache` 的 content:// URI 无法被接收方读取）。
   - TimerService：已注册、非导出、前台类型 `specialUse`。
 
+### 2.2b CI 判定工具（测试层，未改产品代码）
+
+- `tools/ci_crash_check.py`：crash buffer / errors 判定按 `Process:` 包名过滤，只认 `com.focus.app` 崩溃；系统 PermissionController 等进程的 FATAL 记为 warn 噪声，不再误判本应用崩溃。
+
 ### 2.3 文档
 
 - `docs/README.md`：文件数 / 版本基线核对刷新（主源码 96、JVM 单测 91、androidTest 4），注明 R31 收口升 11 / 2.0；补 Manifest 契约与重试 wrapper 说明。
@@ -77,7 +81,23 @@
 
 ### 3.4 分支 Build（r31/ci-docs）
 
-- 待回填：push 后 Build run 链接与结论（含新增 Manifest 契约 androidTest 2 例是否通过）。
+- run **50533646696**（branch @ `bfd83f07`）：https://github.com/bear20252026/focus-app/actions/runs/50533646696
+- 结论：**success**（`build` job 与 `androidTest (emulator API 34)` job 均 success）。
+  - 单测：`UNIT_TEST_SUMMARY files=89 tests=483 failures=0 errors=0 skipped=0`；spec_lint FAIL 0。
+  - APK 体积：debug 15,737,595 bytes（15.01 MiB）、release unsigned 2,514,057 bytes（2.40 MiB），均在预算内。
+  - androidTest：**11 例，0 失败 / 0 错误 / 0 跳过**（既有 9 例 + 新增 Manifest 契约 2 例，见 §4）。
+  - 重试 wrapper 实跑：testDebugUnitTest / assembleDebug / assembleRelease 均 attempt 1/3 一次通过（未触发重试）。
+- 备注：首推 `e15df2e` 的 Build 50532813373 失败于 androidTest 编译——新测试漏导入 `assertTrue`（编译错误，非运行失败）；`bfd83f07` 补导入后复跑转绿。
+- 复跑 run **50534781723**（branch @ `78c9df6`）：https://github.com/bear20252026/focus-app/actions/runs/50534781723 ，**success**（build + androidTest 双 job），androidTest **11 例 0 失败**。
+
+### 3.5 分支 crash-check（r31/ci-docs）
+
+- run **50532813481**（@ `e15df2e`）：API 24 / 26 / 30 / 34 **全部 success**。
+- run **50533646692**（@ `bfd83f07`）：**API 34 failure**，API 24 / 26 / 30 success。
+  - 根因（job 155925535943 日志）：崩溃块 `Process: com.google.android.permissioncontroller, PID: 834`，`java.lang.NullPointerException` 于系统 PermissionController 的 `SmartUpdateMediatorLiveData` / `UserSensitiveFlagsUtils` 协程；**不是本应用进程崩溃**——本应用 CrashLog 落盘文件为空，无 `com.focus.app` 的 FATAL。
+  - 性质：API 34 模拟器系统权限组件噪声污染共享 crash buffer；与本分支重试 wrapper / 产品代码无关（兜底 assembleDebug 未触发，APK 复用 build 产物）。同基线 APK 在 main 50508866119 与分支 50532813481 均四档全绿，佐证为偶发系统噪声。
+  - 修复（`78c9df6`，`tools/ci_crash_check.py`，测试层工具）：crash buffer / errors 判定按 `Process:` 包名过滤，只认 `com.focus.app` 崩溃；无 `Process:` 行的旧格式块保守判为本应用，避免漏报。本地用合成 artifacts 验证：纯系统崩溃 → 过滤为 warn/PASS 路径；本应用崩溃 → 仍 FAIL。
+  - 修复后复跑：run **50534781756**（@ `78c9df6`）：https://github.com/bear20252026/focus-app/actions/runs/50534781756 ，**API 24 / 26 / 30 / 34 全部 success**；API 34 判定 `crash buffer 为空`、`无本应用 FATAL EXCEPTION`、`无 CrashLog 落盘`，**RESULT: PASS**。
 
 ## 4. androidTest 审核结论（基线 2e72687，API 34 模拟器）
 
@@ -86,6 +106,7 @@
   - `ShareExportInstrumentedTest`（4）：API 29+ MediaStore 写入并回写 `IS_PENDING=0`、FileProvider 缓存兜底 content:// URI、无图 `text/plain` / 有图 `image/png`、旧版存储权限与分区存储分支决策。
   - `AccessibilityInstrumentedTest`（1）：可点击控件文本 / contentDescription 齐全、触摸目标 ≥48dp（排除系统权限弹层包）。
 - 本线新增 `ManifestContractInstrumentedTest`（2）：FileProvider authority / 导出 / URI 权限、TimerService 注册 / 非导出 / specialUse 前台类型。
+- 分支 Build 50533646696 实跑：androidTest 合计 **11 例，0 失败 / 0 错误 / 0 跳过**。
 - API 档位口径：androidTest job 只在 **API 34** 模拟器跑；**API 24 / 26 / 30 / 34** 冷启矩阵由 crash-check.yml 覆盖（见 §3.2）。
 - 说明：R31 新功能（plannedMinutes、日期选择器、WeekStrip、Undo）的 testTag / 无障碍断言由 C 线 `r31/ux-features` 在产品代码侧补；本线不越界改 `app/src/main`。
 
@@ -106,8 +127,9 @@
 
 ## 7. 未完成 / 风险 / PARTIAL
 
-1. **重试 wrapper 未经长跑实跑**：仅 `bash -n` 语法校验 + stub 分支验证；真实 Gradle 瞬时失败重试路径需在后续 CI 运行中观察（分支 Build 结果见 §3.4 回填）。
-2. attempt 1 static 失败的原始 job 日志已被 GitHub 最新 attempt 覆盖，API 不可回溯；瞬时根因为初步日志判断 + 重跑即绿佐证，未能逐行复核报错指纹。
-3. 探针盲点（`dashboard-recent-bars` / `add-kind-menu` / `add-wheel-*` / `add-discard`）未在本轮修复：属产品交互 / 导航可达性问题，归 R31 功能线或后续轮次处理。
-4. Release 真机签名 secrets 仍未配置；本轮未新跑 release.yml（基线 release 结论见 `r30_ci.md` §3.4）。
-5. 本线不改版本号；versionCode 11 / versionName 2.0 由 organizer 在 R31 集成收口时统一更新。
+1. **重试 wrapper 的重试路径未经长跑实跑**：`bash -n` + stub 三分支验证通过；分支 Build 50533646696 上各 gradle 任务均 attempt 1/3 一次通过，未触发重试。真实瞬时失败 → 自动退避重试的链路需后续 CI 观察。
+2. **crash-check 包名过滤修复已复跑确认**：`78c9df6` 的 `ci_crash_check.py` 过滤逻辑本地合成 artifacts 验证通过；复跑 run 50534781756 四档全绿，API 34 RESULT: PASS。
+3. attempt 1 static 失败的原始 job 日志已被 GitHub 最新 attempt 覆盖，API 不可回溯；瞬时根因为初步日志判断 + 重跑即绿佐证，未能逐行复核报错指纹。
+4. 探针盲点（`dashboard-recent-bars` / `add-kind-menu` / `add-wheel-*` / `add-discard`）未在本轮修复：属产品交互 / 导航可达性问题，归 R31 功能线或后续轮次处理。
+5. Release 真机签名 secrets 仍未配置；本轮未新跑 release.yml（基线 release 结论见 `r30_ci.md` §3.4）。
+6. 本线不改版本号；versionCode 11 / versionName 2.0 由 organizer 在 R31 集成收口时统一更新。
