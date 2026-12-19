@@ -104,13 +104,15 @@ internal class UiBridge : OverlayBridge {
 
     /**
      * 是否存在任一已展开的浮层：与 [dismissTopmost] 同一套判定，供 core `canGoBack()` 读取。
-     * 气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿任一非关闭态即返回 true；
-     * `addKind / addDirty / addStartMs / addEndMs` 是添加活动表单的草稿态，不计作浮层。
+     * 气泡 / sheet / 滚轮 / 确认胶囊 / 页内编辑态任一非关闭态即返回 true；
+     * `draft` 是详情表单草稿（页内输入态，不是浮层），不计作浮层——详情页单次 Back 应弹栈，
+     * 不能先把草稿擦空；`addKind / addDirty / addStartMs / addEndMs` 同理是表单草稿态。
      */
     override fun hasOverlay(): Boolean = when {
         actMenuOpen.value -> true
         actAddSheetOpen.value -> true
         actEditing.value -> true
+        dashEditing.value -> true
         actSheet.value != ActSheet.NONE -> true
         discardAsked.value -> true
         addOverlay.value != AddOverlay.NONE -> true
@@ -119,13 +121,12 @@ internal class UiBridge : OverlayBridge {
         showSort.value -> true
         showDeleteConfirm.value -> true
         actionFor.value != null -> true
-        draft.value != null -> true
         else -> false
     }
 
     /**
      * 按层级收起当前最外层浮层：丢弃确认胶囊 → 类型菜单 / 时间滚轮 → 详情 / 设置 sheet →
-     * 任务气泡 → 详情草稿（末位清残留草稿，避免下次详情回填旧稿）。
+     * 任务气泡 → 页内编辑态。`draft` 表单草稿不在此链：Back 直接弹栈，草稿随路由复位清理。
      *
      * 系统返回键 / 边缘拖拽最终都收敛到这条链：先收最上层浮层，浮层全关后才回退路由弹栈。
      * 策略与手势解耦：这里只改桥接态，不碰路由。
@@ -136,6 +137,7 @@ internal class UiBridge : OverlayBridge {
         actMenuOpen.value -> { actMenuOpen.value = false; true }
         actAddSheetOpen.value -> { actAddSheetOpen.value = false; true }
         actEditing.value -> { actEditing.value = false; true }
+        dashEditing.value -> { dashEditing.value = false; true }
         actSheet.value != ActSheet.NONE -> { actSheet.value = ActSheet.NONE; true }
         discardAsked.value -> { discardAsked.value = false; true }
         addOverlay.value != AddOverlay.NONE -> { addOverlay.value = AddOverlay.NONE; true }
@@ -144,7 +146,6 @@ internal class UiBridge : OverlayBridge {
         showSort.value -> { showSort.value = false; true }
         showDeleteConfirm.value -> { showDeleteConfirm.value = false; true }
         actionFor.value != null -> { actionFor.value = null; true }
-        draft.value != null -> { draft.value = null; true }
         else -> false
     }
 
@@ -157,10 +158,13 @@ internal class UiBridge : OverlayBridge {
     /**
      * 路由切换后清空残留弹层态——本地 `remember` 原本随出屏销毁，
      * 外壳持有后需要在这里等价复位。
+     *
+     * 注意：[actSelectedMs] 是活动页选中日期（跨页保留态，如进 ActivityShare / 从
+     * YearOverview 返回后仍要落在原日期），不属于瞬态 sheet，复位时不清空；
+     * 瞬态 sheet / 气泡 / 草稿态在此收口。
      */
     fun reset() {
         dashEditing.value = false
-        actSelectedMs.value = null
         showSort.value = false
         showDeleteConfirm.value = false
         actionFor.value = null

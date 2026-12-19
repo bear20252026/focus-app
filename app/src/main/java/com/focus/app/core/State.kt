@@ -284,6 +284,9 @@ class AppState(
 
     fun pop() = navigator.pop()
 
+    /** 最近一次导航方向（PUSH / POP / TAB），外壳转场据此选推入 / 退回 / 切页签。 */
+    val navDirection: NavDirection get() = navigator.direction
+
     // ---------- 会话 UI 态 ----------
     fun sortFor(kind: TaskKind): SortMode = session.sortFor(kind)
     fun setSort(kind: TaskKind, mode: SortMode) = session.setSort(kind, mode)

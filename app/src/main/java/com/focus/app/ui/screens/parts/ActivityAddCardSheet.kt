@@ -52,7 +52,7 @@ private val PreviewTagFg = Color(0xFFE07A2E)
 
 @Composable
 internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () -> Unit) {
-    BottomSheetHost(onClose = onClose, panelShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)) {
+    BottomSheetHost(onClose = onClose) {
         Column(
             Modifier
                 .fillMaxWidth()

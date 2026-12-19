@@ -2,6 +2,7 @@ package com.focus.app.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,8 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +40,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.focus.app.core.NotoSc
-import com.focus.app.core.Tok
 import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
@@ -76,6 +76,18 @@ internal object UiMotion {
     // B4 Tab 液态滑块。
     const val tabDampingRatio = 0.76f
     const val tabStiffness = 350f
+
+    // ---- 统一弹簧词汇（P1 #8 收口）----
+    // 页面转场推入 / 退回；面板回弹；气泡从锚点绽放。core/Tokens.kt 的 Motion 归 E 线，
+    // 本对象是 ui 层唯一弹簧规格出口，散落在各屏的 inline spring(...) 应改引用这里。
+    /** 页面 PUSH 转场弹簧。 */
+    val navPush: SpringSpec<Float> = spring(dampingRatio = pushDampingRatio, stiffness = pushStiffness)
+    /** 页面 POP 转场弹簧（退回略柔和，避免回弹过冲）。 */
+    val navPop: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 340f)
+    /** 底部面板 / 计时页回弹弹簧。 */
+    val sheetSpring: SpringSpec<Float> = spring(dampingRatio = sheetReboundDamping, stiffness = sheetReboundStiffness)
+    /** 气泡菜单绽放弹簧。 */
+    val bubbleSpring: SpringSpec<Float> = spring(dampingRatio = bubbleDampingRatio, stiffness = bubbleStiffness)
 }
 
 // -----------------------------------------------------------------------------
@@ -192,43 +204,29 @@ internal fun BubbleOverlay(
                     },
             )
         }
+        // 锚点原点随对齐方式：右上(1,0) / 上中(0.5,0) / 左上(0,0)，保证从触发侧展开。
+        val origin = when (anchor) {
+            Alignment.TopCenter -> TransformOrigin(0.5f, 0f)
+            Alignment.TopStart -> TransformOrigin(0f, 0f)
+            else -> TransformOrigin(1f, 0f)
+        }
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(anchor),
-            enter = fadeIn(spring(
-                dampingRatio = UiMotion.bubbleDampingRatio,
-                stiffness = UiMotion.bubbleStiffness,
-            )) + scaleIn(
+            // transformOrigin 挂在 scaleIn/scaleOut 上：缩放围绕锚点进行，
+            // 菜单从触发图标处绽放，而不是从屏幕中心缩放。
+            enter = fadeIn(UiMotion.bubbleSpring) + scaleIn(
                 initialScale = UiMotion.bubbleFromScale,
-                animationSpec = spring(
-                    dampingRatio = UiMotion.bubbleDampingRatio,
-                    stiffness = UiMotion.bubbleStiffness,
-                ),
+                animationSpec = UiMotion.bubbleSpring,
+                transformOrigin = origin,
             ),
-            exit = fadeOut(spring(
-                dampingRatio = UiMotion.bubbleDampingRatio,
-                stiffness = UiMotion.bubbleStiffness,
-            )) + scaleOut(
+            exit = fadeOut(UiMotion.bubbleSpring) + scaleOut(
                 targetScale = UiMotion.bubbleFromScale,
-                animationSpec = spring(
-                    dampingRatio = UiMotion.bubbleDampingRatio,
-                    stiffness = UiMotion.bubbleStiffness,
-                ),
+                animationSpec = UiMotion.bubbleSpring,
+                transformOrigin = origin,
             ),
         ) {
-            // 锚点原点随对齐方式：右上(1,0) / 上中(0.5,0) / 左上(0,0)，保证从触发侧展开。
-            val origin = when (anchor) {
-                Alignment.TopCenter -> TransformOrigin(0.5f, 0f)
-                Alignment.TopStart -> TransformOrigin(0f, 0f)
-                else -> TransformOrigin(1f, 0f)
-            }
-            Box(
-                Modifier.graphicsLayer {
-                    transformOrigin = origin
-                },
-            ) {
-                Column(content = panel)
-            }
+            Column(content = panel)
         }
     }
 }
@@ -238,43 +236,40 @@ internal fun BubbleOverlay(
 // -----------------------------------------------------------------------------
 
 /**
- * 底部弹层宿主，计时面板 / 分享 / 添加活动 / 任务设置 sheet 复用。
+ * 底部弹层宿主，分享 / 添加活动 / 任务设置 sheet 复用。
  *
- * - 竖直拖动 1:1 跟手（`offsetY` 实时跟随，不等松手才动）；
+ * - 竖直拖动 1:1 跟手（`offsetY` 同步累积，不等松手才动）；
  * - 松手判定：速度 > 1200 dp/s 或位移 > 面板高度 40% → 关闭；否则 spring 回弹到 0（禁止 `dragY = 0` 硬跳）；
- * - 打开期间下层整体由 1.0 微缩到 [UiMotion.backdropScaleClosed]，关闭反向；
- * - 遮罩点按关闭。
+ * - 入场面板从底部弹簧滑入；背景内容的压缩由外壳内容层负责（iOS 呈现：下层屏幕缩到
+ *   0.94–0.96 + 顶部圆角），宿主自身不再缩放 sheet（避免两侧留缝）；
+ * - 遮罩点按关闭；避让手势条与键盘。
  */
 @Composable
 internal fun BottomSheetHost(
     onClose: () -> Unit,
     scrim: Color = BubbleScrim,
-    panelShape: RoundedCornerShape = RoundedCornerShape(Tok.sheetRadius),
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
-    val offsetY = remember { Animatable(0f) }
+    // 跟手偏移同步累积；rebound 仅在松手回弹时驱动弹簧。
+    val offsetY = remember { mutableFloatStateOf(0f) }
+    val rebound = remember { Animatable(0f) }
     var panelHeightPx by remember { mutableStateOf(1f) }
-    // 下层微缩进度：1=未压下，backdropScaleClosed=压下。
-    val backdrop = remember { Animatable(1f) }
-
+    // 入场：面板从底部偏移一屏高度弹簧滑入。
+    val enter = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        backdrop.animateTo(UiMotion.backdropScaleClosed, spring(
-            dampingRatio = UiMotion.sheetReboundDamping,
-            stiffness = UiMotion.sheetReboundStiffness,
-        ))
+        enter.snapTo(1f)
+        enter.animateTo(0f, UiMotion.sheetSpring)
     }
 
     val sheetDragState = rememberDraggableState { delta ->
-        scope.launch {
-            offsetY.snapTo((offsetY.value + delta).coerceAtLeast(0f))
-        }
+        offsetY.floatValue = (offsetY.floatValue + delta).coerceAtLeast(0f)
     }
 
-    // R27 IME：底部 Sheet 统一抬到键盘上缘（imePadding），输入框/保存钮不被键盘遮挡。
+    // R27 IME：底部 Sheet 统一抬到键盘上缘（imePadding）；navigationBarsPadding 避让手势条。
     Box(modifier.fillMaxSize().imePadding()) {
         // 遮罩：点按关闭。
         Box(
@@ -290,11 +285,11 @@ internal fun BottomSheetHost(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .onGloballyPositioned { panelHeightPx = it.size.height.toFloat().coerceAtLeast(1f) }
                 .graphicsLayer {
-                    translationY = offsetY.value
-                    scaleX = backdrop.value
-                    scaleY = backdrop.value
+                    val dragY = if (rebound.isRunning) rebound.value else offsetY.floatValue
+                    translationY = dragY + enter.value * panelHeightPx
                 }
                 .draggable(
                     state = sheetDragState,
@@ -303,17 +298,17 @@ internal fun BottomSheetHost(
                         // onDragStopped 的 velocity 单位 px/s；除以 density（px/dp）得 dp/s，再比阈值。
                         val velocityDp = velocityPx / density.density
                         val commit = ExitDecision.commitSheet(
-                            offsetY.value, panelHeightPx, UiMotion.sheetCloseHeightFraction,
+                            offsetY.floatValue, panelHeightPx, UiMotion.sheetCloseHeightFraction,
                             velocityDp, UiMotion.sheetCloseVelocityDp,
                         )
                         if (commit) {
+                            offsetY.floatValue = 0f
+                            scope.launch { rebound.snapTo(0f) }
                             onClose()
                         } else {
                             scope.launch {
-                                offsetY.animateTo(0f, spring(
-                                    dampingRatio = UiMotion.sheetReboundDamping,
-                                    stiffness = UiMotion.sheetReboundStiffness,
-                                ))
+                                rebound.snapTo(offsetY.floatValue)
+                                rebound.animateTo(0f, UiMotion.sheetSpring)
                             }
                         }
                     },

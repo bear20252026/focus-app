@@ -22,6 +22,7 @@ class UiBridgeResetTest {
 
     /** 把桥接所有弹层字段置成「已展开 / 非默认」的脏状态。 */
     private fun seedOpen(bridge: UiBridge) {
+        bridge.dashEditing.value = true
         bridge.actSelectedMs.value = 1_700_000_000_000L
         bridge.showSort.value = true
         bridge.showDeleteConfirm.value = true
@@ -50,8 +51,9 @@ class UiBridgeResetTest {
 
         bridge.reset()
 
-        // B-26：活动页选中日期随路由切换复位，不留脏选中态。
-        assertNull("活动页选中日期必须复位", bridge.actSelectedMs.value)
+        // 活动页选中日期是跨页保留态（进分享页 / 从年概览返回仍落在原日期），reset 不清空。
+        assertEquals(1_700_000_000_000L, bridge.actSelectedMs.value)
+        assertFalse("仪表板编辑态必须复位", bridge.dashEditing.value)
         // 任务子页（TaskList）
         assertFalse("排序浮层必须复位", bridge.showSort.value)
         assertFalse("清空回收站确认浮层必须复位", bridge.showDeleteConfirm.value)

@@ -14,6 +14,7 @@ import com.focus.app.ui.screens.AddOverlay
 import com.focus.app.ui.screens.TaskDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -301,24 +302,26 @@ class RouteExitMatrixTest {
     // 4b. 详情草稿（bridge.draft）退出链：与 detailSub 同生命周期复位
     // ------------------------------------------------------------------
 
-    /** draft 与 detailSub 同开同收：收起详情 sheet 时一并清掉残留草稿，hasOverlay 随之为 false。 */
+    /**
+     * draft 是详情表单草稿（页内输入态，不是浮层）：单次 Back 不得把草稿擦空，
+     * 草稿不计入 hasOverlay，也不在 dismissTopmost 链里；它随路由复位由 reset() 清理。
+     */
     @Test
-    fun bridgeDraft_dismissTopmost_clearsDraftAndHasOverlay() {
+    fun bridgeDraft_notOverlay_backKeepsDraft() {
         val bridge = UiBridge()
         assertFalse(bridge.hasOverlay())
 
-        bridge.detailSub.value = "due"
         bridge.draft.value = TaskDraft(title = "回填", note = "", due = null, segments = 1, minutes = 25)
-        assertTrue("详情草稿 / 弹层打开时应计入浮层", bridge.hasOverlay())
+        assertFalse("详情草稿不是浮层，不应计入 hasOverlay", bridge.hasOverlay())
+        assertFalse("草稿不在 dismissTopmost 链上", bridge.dismissTopmost())
+        assertNotNull("单次 Back 不应擦除草稿", bridge.draft.value)
 
-        // 先收 detailSub。
+        // detailSub 才是浮层：打开计入，收起即清零。
+        bridge.detailSub.value = "due"
+        assertTrue(bridge.hasOverlay())
         assertTrue(bridge.dismissTopmost())
         assertNull(bridge.detailSub.value)
-
-        // 末位清 draft。
-        assertTrue(bridge.dismissTopmost())
-        assertNull(bridge.draft.value)
-        assertFalse("草稿清完后不应再计入浮层", bridge.hasOverlay())
+        assertFalse(bridge.hasOverlay())
     }
 
     // ------------------------------------------------------------------

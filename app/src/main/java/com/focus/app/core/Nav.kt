@@ -27,6 +27,12 @@ sealed interface Route {
 /** 活动页弹层状态：无 / 添加活动 / 分享活动。 */
 enum class ActSheet { NONE, ADD, SHARE }
 
+/**
+ * 导航转场方向：外壳 [AnimatedContent] 据此选择推入 / 退回 / 切 Tab 三种转场，
+ * 避免把 pop 误判成正向 push（父层从右侧滑入）。
+ */
+enum class NavDirection { PUSH, POP, TAB }
+
 /** 底部三个 tab；其余路由（子页 / 设置 / 搜索 / 引导 / 详情）不属于 tab。 */
 enum class Tab { DASHBOARD, TASKS, ACTIVITY }
 

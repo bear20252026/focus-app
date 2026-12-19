@@ -9,6 +9,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -27,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +50,7 @@ import com.focus.app.core.ActSheet
 import com.focus.app.core.RecordResult
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
+import com.focus.app.core.NavDirection
 import com.focus.app.core.Motion
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.ExitDecision
@@ -122,7 +126,7 @@ internal fun AppShell(
     val hideCluster = route is Route.Onboarding || route is Route.Settings ||
         route is Route.Search || route is Route.Detail || route is Route.YearOverview ||
         route is Route.Appearance || route is Route.Accent ||
-        route is Route.ActivityAdd
+        route is Route.ActivityAdd || route is Route.ActivityShare
 
     // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
     val ctx = LocalContext.current
@@ -236,15 +240,16 @@ private fun ScreenContentLayer(
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val edgePx = with(density) { UiMotion.edgeZone.toPx() }
     var widthPx by remember { mutableStateOf(1) }
-    val dragX = remember { Animatable(0f) }
 
-    // B1 推入弹簧：新页 100%→0%，旧页 0→-25%；damping 0.92 / stiffness 360。
-    val pushSpec = spring<Float>(
-        dampingRatio = UiMotion.pushDampingRatio,
-        stiffness = UiMotion.pushStiffness,
-    )
+    // 跟手位移：dragOffset 由拖拽事件同步累积（非每事件 launch 竞态）；rebound 只在
+    // 松手回弹 / 复位时驱动 Animatable 弹簧动画。
+    val dragOffset = remember { mutableFloatStateOf(0f) }
+    val rebound = remember { Animatable(0f) }
 
-    LaunchedEffect(route) { dragX.snapTo(0f) }
+    LaunchedEffect(route) {
+        dragOffset.floatValue = 0f
+        rebound.snapTo(0f)
+    }
 
     Box(
         Modifier
@@ -254,23 +259,26 @@ private fun ScreenContentLayer(
         AnimatedContent(
             targetState = route,
             transitionSpec = {
-                if (st.prevRoute != null) {
-                    slideInHorizontally(
-                        spring(
-                            dampingRatio = UiMotion.pushDampingRatio,
-                            stiffness = UiMotion.pushStiffness,
-                        ),
-                        { widthPx },
+                when (st.navDirection) {
+                    // PUSH：新进 +100%→0，旧页 0→-25% + 轻微 scrim。
+                    NavDirection.PUSH -> slideInHorizontally(
+                        UiMotion.navPush, { widthPx },
                     ) + fadeIn(tween(0)) togetherWith
                         slideOutHorizontally(
-                            spring(
-                                dampingRatio = UiMotion.pushDampingRatio,
-                                stiffness = UiMotion.pushStiffness,
-                            ),
-                            { -widthPx / 4 },
+                            UiMotion.navPush, { -widthPx / 4 },
                         ) + fadeOut(tween(0))
-                } else {
-                    fadeIn(tween(Motion.tabInMs)) togetherWith fadeOut(tween(Motion.tabInMs))
+                    // POP：旧页 0→+100% 退出，父层 -25%→0 归位。
+                    NavDirection.POP -> slideInHorizontally(
+                        UiMotion.navPop, { -widthPx / 4 },
+                    ) + fadeIn(tween(0)) togetherWith
+                        slideOutHorizontally(
+                            UiMotion.navPop, { widthPx },
+                        ) + fadeOut(tween(0))
+                    // TAB：180–220ms 利落 cross-fade + 微缩放。
+                    NavDirection.TAB -> fadeIn(tween(Motion.tabInMs)) +
+                        scaleIn(initialScale = 0.98f, animationSpec = tween(Motion.tabInMs)) togetherWith
+                        fadeOut(tween(Motion.tabInMs)) +
+                        scaleOut(targetScale = 0.98f, animationSpec = tween(Motion.tabInMs))
                 }
             },
             label = "route-transition",
@@ -309,7 +317,7 @@ private fun ScreenContentLayer(
                             } else Modifier,
                         )
                         .graphicsLayer {
-                            translationX = dragX.value
+                            translationX = if (rebound.isRunning) rebound.value else dragOffset.floatValue
                         },
                 ) {
                     when (current) {
@@ -338,8 +346,11 @@ private fun ScreenContentLayer(
         }
 
         // 左缘跟手返回：手势罩收窄为左缘 24dp 窄条（UiMotion.edgeZone），仅窄条内起手；
-        // 窄条之外的区域不再被水平手势拦截。水平位移 1:1 跟手；
+        // 窄条之外的区域不再被水平手势拦截。水平位移 1:1 跟手，只平移顶层屏幕露出父层；
         // 松手判定：位移 > 屏宽 30% 或速度 > 800dp/s 关闭，未达阈值 spring 回弹。
+        // 位移在拖拽事件里同步累积到 dragOffset（不再每事件 scope.launch 写 Animatable 竞态）；
+        // 提交 / 取消两条路径都用弹簧复位 dragOffset——即使本次手势只是关闭 overlay（路由未变，
+        // LaunchedEffect(route) 不触发），屏幕也不会永久偏移。
         // 速度取自 draggable 的 onDragStopped(velocity: Float)，单位 px/s；
         // velocityDp = velocityPx / density.density（px/dp）换算成 dp/s，与 closeVelocityDp 比较。
         // 收栈动作经 OnBackPressedDispatcher 派发：由 BackHandler 按 canGoBack 决定收栈，
@@ -348,9 +359,8 @@ private fun ScreenContentLayer(
             var inEdge by remember { mutableStateOf(false) }
             val edgeDragState = rememberDraggableState { delta ->
                 if (!inEdge) return@rememberDraggableState
-                scope.launch {
-                    dragX.snapTo((dragX.value + delta).coerceIn(0f, widthPx.toFloat()))
-                }
+                dragOffset.floatValue = (dragOffset.floatValue + delta)
+                    .coerceIn(0f, widthPx.toFloat())
             }
             Box(
                 Modifier
@@ -365,13 +375,18 @@ private fun ScreenContentLayer(
                             if (!inEdge) return@draggable
                             val velocityDp = velocityPx / density.density
                             val commit = ExitDecision.commitHorizontal(
-                                dragX.value, widthPx.toFloat(), UiMotion.closeWidthFraction,
+                                dragOffset.floatValue, widthPx.toFloat(), UiMotion.closeWidthFraction,
                                 velocityDp, UiMotion.closeVelocityDp,
                             )
                             if (commit) {
+                                dragOffset.floatValue = 0f
+                                scope.launch { rebound.snapTo(0f) }
                                 backDispatcher?.onBackPressed() ?: st.pop()
                             } else {
-                                scope.launch { dragX.animateTo(0f, pushSpec) }
+                                scope.launch {
+                                    rebound.snapTo(dragOffset.floatValue)
+                                    rebound.animateTo(0f, UiMotion.navPush)
+                                }
                             }
                         },
                     ),
