@@ -231,7 +231,7 @@ internal fun GoalCard(st: AppState, day: DayInfo = st.nowDate) {
                 arcColor = arcColor,
                 strokeDp = ActivityMetrics.RING_STROKE_DP,
                 innerPadDp = ActivityMetrics.RING_INNER_PAD_DP,
-                contentDescription = ringDesc,
+                ringDescription = ringDesc,
             ) {
                 Text(
                     dayCount.toString(), style = tnumStyle,

@@ -39,7 +39,7 @@ import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.shell.UiBridge
-import com.focus.app.ui.screens.ActCardLabels.actCardLabelText
+import com.focus.app.ui.screens.actCardLabelText
 
 /**
  * R27 活动页「添加卡片」二级 Sheet：编辑态右上 + 打开。

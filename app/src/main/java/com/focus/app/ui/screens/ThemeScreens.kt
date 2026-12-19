@@ -308,7 +308,7 @@ private fun RowScope.ThemeAccentSwatch(mod: Modifier, hex: String, selected: Boo
         fill = fill,
         selected = selected,
         onClick = onClick,
-        contentDescription = hex,
+        swatchDescription = hex,
         selectedRingColor = palette.accent,
         selectedRingWidth = 3f,
         innerPaddingDp = 4f,

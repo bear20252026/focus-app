@@ -28,7 +28,7 @@ import com.focus.app.core.Tok
  * @param fill 色块填充色。
  * @param selected 是否选中。
  * @param onClick 点选回调。
- * @param contentDescription 非空时挂语义节点。
+ * @param swatchDescription 非空时挂语义节点。
  * @param haptics 点选是否轻震动。
  * @param selectedRingColor 外环色。
  * @param selectedRingWidth 外环宽（dp）。
@@ -45,7 +45,7 @@ internal fun AccentSwatch(
     fill: Color,
     selected: Boolean,
     onClick: () -> Unit,
-    contentDescription: String? = null,
+    swatchDescription: String? = null,
     haptics: Boolean = true,
     selectedRingColor: Color = LocalPalette.current.accentDark,
     selectedRingWidth: Float = 6f,
@@ -80,8 +80,8 @@ internal fun AccentSwatch(
                 },
             )
             .then(
-                if (contentDescription != null) {
-                    Modifier.semantics { contentDescription = contentDescription }
+                if (swatchDescription != null) {
+                    Modifier.semantics { contentDescription = swatchDescription }
                 } else {
                     Modifier
                 },

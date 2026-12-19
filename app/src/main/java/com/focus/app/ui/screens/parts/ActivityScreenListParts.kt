@@ -75,15 +75,15 @@ import com.focus.app.ui.shell.UiBridge
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
-import com.focus.app.ui.screens.ActivityParts.ActivityTimelineCard
-import com.focus.app.ui.screens.ActivityParts.AllTrailing
-import com.focus.app.ui.screens.ActivityParts.GoalCard
-import com.focus.app.ui.screens.ActivityParts.SummaryCard
-import com.focus.app.ui.screens.ActivityParts.sessionMinLine
-import com.focus.app.ui.screens.ActivityParts.chartAxisTicks
-import com.focus.app.ui.screens.ActivityParts.barWidthMode
-import com.focus.app.ui.screens.ActivityParts.barLabelVisible
-import com.focus.app.ui.screens.ActivityParts.weekdayAt
+import com.focus.app.ui.screens.ActivityTimelineCard
+import com.focus.app.ui.screens.AllTrailing
+import com.focus.app.ui.screens.GoalCard
+import com.focus.app.ui.screens.SummaryCard
+import com.focus.app.ui.screens.sessionMinLine
+import com.focus.app.ui.screens.chartAxisTicks
+import com.focus.app.ui.screens.barWidthMode
+import com.focus.app.ui.screens.barLabelVisible
+import com.focus.app.ui.screens.weekdayAt
 /** 活动页底部大胶囊：蓝实心「共享」+ 浅蓝底蓝字「编辑活动」（上方分隔线，位于卡片之后、底栏之上）。 */
 @Composable
 internal fun ActivityFooterActions(st: AppState, bridge: UiBridge) {

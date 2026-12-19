@@ -29,6 +29,7 @@ import com.focus.app.core.Palette
 import com.focus.app.core.ThemeMode
 import com.focus.app.core.resolveThemeTokens
 import com.focus.app.core.toFocusColors
+import com.focus.app.ui.screens.parts.ShareCardPage
 import com.focus.app.ui.screens.parts.ShareCardSpec
 import com.focus.app.ui.screens.parts.ShareMetrics
 

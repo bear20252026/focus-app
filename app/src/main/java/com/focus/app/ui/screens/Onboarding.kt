@@ -238,7 +238,7 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
         fill = color,
         selected = selected,
         onClick = onClick,
-        contentDescription = desc,
+        swatchDescription = desc,
         haptics = false,
     )
 }

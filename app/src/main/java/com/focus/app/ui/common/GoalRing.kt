@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
@@ -31,7 +30,7 @@ import com.focus.app.core.Tok
  * @param strokeDp 描边宽度（dp）。
  * @param innerPadDp 内圆留白边距（dp）；0f 表示不画内圆，中心内容直接落在环内。
  * @param innerColor 内圆填充色（仅 [innerPadDp] > 0f 时生效）。
- * @param contentDescription 非空时挂到圆环语义节点。
+ * @param ringDescription 非空时挂到圆环语义节点。
  * @param centerContent 中心槽位（数字 / 图标等）。
  */
 @Composable
@@ -43,13 +42,13 @@ internal fun GoalRing(
     strokeDp: Float,
     innerPadDp: Float = 0f,
     innerColor: Color = Tok.card,
-    contentDescription: String? = null,
+    ringDescription: String? = null,
     centerContent: @Composable () -> Unit = {},
 ) {
     Box(
         modifier.then(
-            if (contentDescription != null) {
-                Modifier.semantics { contentDescription = contentDescription }
+            if (ringDescription != null) {
+                Modifier.semantics { contentDescription = ringDescription }
             } else {
                 Modifier
             }
