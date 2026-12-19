@@ -113,7 +113,7 @@
     <string name="act_year_empty">No focus records this year yet</string>
     <string name="act_share_quote">One focus session at a time — momentum is building.</string>
     <string name="act_share_progress">%1$d done, %2$d to go — momentum is building!</string>
-    <string name="act_share_date_fmt">✦ %1$s</string>
+    <string name="act_share_date_fmt">%1$s</string>
     <string name="act_share_hour_unit">h</string>
     <string name="act_share_min_unit">min</string>
     <string name="act_share_hint">Ready to start today\'s focus journey!</string>

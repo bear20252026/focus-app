@@ -17,9 +17,10 @@
 
     <!-- 活动概要 -->
     <string name="dash_overview">活动概要</string>
-    <string name="dash_label_focus">FOCUS</string>
+    <string name="dash_label_focus">专注</string>
     <string name="dash_label_break">休息</string>
-    <string name="dash_timeline_empty">今天还没有记录，先开始一个 Focus 时段吧</string>
+    <string name="dash_timeline_empty">今天还没有记录，先开始一个专注时段吧</string>
+    <string name="dash_empty_cta">开始第一个专注时段</string>
     <string name="dash_label_reading">读书</string>
     <string name="dash_unit_min">分钟</string>
     <string name="dash_week_sun">星期日</string>

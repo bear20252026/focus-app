@@ -86,6 +86,14 @@
     <string name="detail_stat_seg_val">%1$d sessions</string>
     <string name="detail_stat_min_val">%1$d min</string>
 
+    <!-- Detail quick actions / discard confirmation -->
+    <string name="tasks_mark_done">Mark done</string>
+    <string name="tasks_start_focus">Start focus</string>
+    <string name="tasks_discard_title">Discard changes?</string>
+    <string name="tasks_discard_body">Unsaved changes will be lost.</string>
+    <string name="tasks_discard_action">Discard</string>
+    <string name="tasks_keep_editing">Keep editing</string>
+
     <!-- Search screen -->
     <string name="search_filter_all">All</string>
     <string name="search_filter_open">Active</string>

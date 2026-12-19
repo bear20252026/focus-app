@@ -51,6 +51,7 @@ import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LsRole
+import com.focus.app.core.LocaleHelper
 import com.focus.app.core.QuoteFamily
 import com.focus.app.core.Tok
 import com.focus.app.core.Type
@@ -60,6 +61,7 @@ import com.focus.app.core.TimelineSegment
 import com.focus.app.R
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.Pill
 import com.focus.app.ui.common.SectionHead
 import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.tnumStyle
@@ -75,14 +77,14 @@ import com.focus.app.ui.common.weekdayRes
 object DashboardMetrics {
     const val TITLE_SP = 30f
     const val TITLE_LINE_SP = 34f
-    const val QUOTE_MARK_SP = 108f
-    const val QUOTE_MARK_LINE_SP = 28f
-    const val QUOTE_BODY_SP = 16.5f
-    const val QUOTE_BODY_LINE_SP = 27f
-    const val QUOTE_BODY_MAX_LINES = 4
-    const val QUOTE_SIDE_EXTRA_DP = 16f
-    const val QUOTE_BYLINE_SP = 13.5f
-    const val QUOTE_BYLINE_LINE_SP = 19f
+    const val QUOTE_MARK_SP = 36f
+    const val QUOTE_MARK_LINE_SP = 18f
+    const val QUOTE_BODY_SP = 14f
+    const val QUOTE_BODY_LINE_SP = 20f
+    const val QUOTE_BODY_MAX_LINES = 2
+    const val QUOTE_SIDE_EXTRA_DP = 8f
+    const val QUOTE_BYLINE_SP = 12f
+    const val QUOTE_BYLINE_LINE_SP = 16f
     const val WEEKDAY_SP = 24f
     const val WEEKDAY_LINE_SP = 26f
     const val RING_DP = 88f
@@ -146,13 +148,15 @@ internal fun DashboardScreen(
                 },
             )
         }
-        QuoteBlock(st.quote)
+        // 首屏视觉中心：今日 Focus 概要 hero 卡（进度环 / 时段数 / 专注·短休·长休 breakdown）。
         order.forEach { key ->
             when (DashModule.byKey(key)) {
                 DashModule.OVERVIEW -> if (!hidden.contains(key)) OverviewCard(st)
                 DashModule.TIMELINE -> if (!hidden.contains(key)) TimelineCard(st)
             }
         }
+        // 引言收为紧凑 editorial 页脚卡，不占首屏 40% 视口。
+        QuoteBlock(st.quote)
     }
 }
 
@@ -166,48 +170,48 @@ private enum class DashModule(val key: String, val labelRes: Int) {
     }
 }
 
-/** 引语区（VIDEO_FACTS §7 / R27 设计稿比例）：无卡片包裹，直接落在 Tok.bg 浅灰底上；
- *  大实心灰衬线引号 + 缩一档的衬线斜体居中正文（左右更宽边距，最多 4 行）+ 右对齐小字署名。
- *  R27：正文 / 署名取自本次进程选定的 [quote]（[AppState.quote]，冷启动轮播）；字符串已由
- *  QuotesEn 静态初始化折行拼好，这里不做任何解析或重建，换行交给 Text 自动换行。 */
+/** 引语页脚（紧凑 editorial 卡）：收在概要 / 时间线之后，最多 2 行斜体正文 + 小字署名，
+ *  不再占首屏 40% 视口。正文 / 署名取自本次进程选定的 [quote]（冷启动轮播）。 */
 @Composable
 private fun QuoteBlock(quote: com.focus.app.core.Quote) {
     val side = DashboardMetrics.QUOTE_SIDE_EXTRA_DP.dp
-    Column(
-        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 0.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.dash_quote_mark),
-            fontFamily = QuoteFamily,
-            fontSize = DashboardMetrics.QUOTE_MARK_SP.sp,
-            lineHeight = DashboardMetrics.QUOTE_MARK_LINE_SP.sp,
-            letterSpacing = Type.spacing(LsRole.QuoteMark),
-            color = Tok.quoteMark,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            quote.text,
-            fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
-            fontSize = DashboardMetrics.QUOTE_BODY_SP.sp,
-            lineHeight = DashboardMetrics.QUOTE_BODY_LINE_SP.sp,
-            letterSpacing = Type.spacing(LsRole.QuoteBody),
-            color = Tok.quoteText, textAlign = TextAlign.Center,
-            maxLines = DashboardMetrics.QUOTE_BODY_MAX_LINES,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
-        )
-        Text(
-            quote.byline,
-            fontFamily = QuoteFamily,
-            fontSize = DashboardMetrics.QUOTE_BYLINE_SP.sp,
-            lineHeight = DashboardMetrics.QUOTE_BYLINE_LINE_SP.sp,
-            color = Tok.sub,
-            textAlign = TextAlign.End, maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
-        )
+    Card(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.dash_quote_mark),
+                fontFamily = QuoteFamily,
+                fontSize = DashboardMetrics.QUOTE_MARK_SP.sp,
+                lineHeight = DashboardMetrics.QUOTE_MARK_LINE_SP.sp,
+                letterSpacing = Type.spacing(LsRole.QuoteMark),
+                color = Tok.quoteMark,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                quote.text,
+                fontFamily = QuoteFamily, fontStyle = FontStyle.Italic,
+                fontSize = DashboardMetrics.QUOTE_BODY_SP.sp,
+                lineHeight = DashboardMetrics.QUOTE_BODY_LINE_SP.sp,
+                letterSpacing = Type.spacing(LsRole.QuoteBody),
+                color = Tok.quoteText, textAlign = TextAlign.Center,
+                maxLines = DashboardMetrics.QUOTE_BODY_MAX_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
+            )
+            Text(
+                quote.byline,
+                fontFamily = QuoteFamily,
+                fontSize = DashboardMetrics.QUOTE_BYLINE_SP.sp,
+                lineHeight = DashboardMetrics.QUOTE_BYLINE_LINE_SP.sp,
+                color = Tok.sub,
+                textAlign = TextAlign.End, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
+            )
+        }
     }
 }
 
@@ -393,11 +397,7 @@ private fun RowScope.StatCell(
 @Composable
 private fun TimelineCard(st: AppState) {
     val palette = LocalPalette.current
-    val day = st.nowDate
-    val dateHead = stringResource(
-        R.string.dash_date_full,
-        day.year, day.month, day.dayOfMonth,
-    )
+    val dateHead = LocaleHelper.yearMonthDay(st.lang, st.nowDate.ms, st.clock.zone())
     val segs = st.timelineToday()
     val nowMin = minuteOfDay(st.now, st.clock.zone())
     val win = TimelineLayout.windowFor(
@@ -416,11 +416,28 @@ private fun TimelineCard(st: AppState) {
         )
         Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
         if (segs.isEmpty()) {
-            Text(
-                stringResource(R.string.dash_timeline_empty),
-                fontSize = 14.sp, color = Tok.sub,
-                modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
-            )
+            Column(
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    stringResource(R.string.dash_timeline_empty),
+                    fontSize = 14.sp, color = Tok.sub, textAlign = TextAlign.Center,
+                )
+                val palette = LocalPalette.current
+                Pill(
+                    Modifier.padding(top = 2.dp),
+                    bg = palette.accent,
+                    onClick = { st.openTimer() },
+                ) {
+                    Text(
+                        stringResource(R.string.dash_empty_cta),
+                        fontSize = 15.sp, fontWeight = Tok.w600, color = palette.onAccent,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         } else {
             Box(
                 Modifier.fillMaxWidth()

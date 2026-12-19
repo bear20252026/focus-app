@@ -4,6 +4,7 @@
     <string name="onb_title_color">选择你的颜色</string>
     <string name="onb_next">下一步</string>
     <string name="onb_skip">跳过</string>
+    <string name="onb_back">返回</string>
     <string name="onb_color_desc">颜色选项</string>
 
     <!-- 引导页：选应用图标 -->

@@ -20,6 +20,7 @@
     <string name="dash_label_focus">FOCUS</string>
     <string name="dash_label_break">Break</string>
     <string name="dash_timeline_empty">No records yet today — start a Focus session</string>
+    <string name="dash_empty_cta">Start your first focus session</string>
     <string name="dash_label_reading">Reading</string>
     <string name="dash_unit_min">min</string>
     <string name="dash_week_sun">Sunday</string>

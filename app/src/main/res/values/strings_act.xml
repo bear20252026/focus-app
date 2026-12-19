@@ -33,7 +33,7 @@
 
     <!-- 概要卡 -->
     <string name="act_summary">概要</string>
-    <string name="act_stat_focus_session">Focus 时段</string>
+    <string name="act_stat_focus_session">专注时段</string>
     <string name="act_stat_focus_time">专注时间</string>
 
     <!-- 近期活动卡：分段 / 区间摘要 -->
@@ -51,7 +51,7 @@
     <!-- 时间线卡 -->
     <string name="act_timeline">时间线</string>
     <string name="act_timeline_empty">暂无活动记录</string>
-    <string name="act_focus_session_label">⤴ Focus 时段</string>
+    <string name="act_focus_session_label">专注时段</string>
     <string name="act_duration_fmt">%1$d 分钟 %2$d 秒</string>
     <string name="act_time_range">%1$s – %2$s</string>
     <string name="act_trend_up">⌃</string>
@@ -75,10 +75,10 @@
     <string name="act_add_page_title">添加</string>
     <string name="act_add_section_period">该时段</string>
     <string name="act_add_section_work">工作内容</string>
-    <string name="act_add_kind_focus">Focus</string>
+    <string name="act_add_kind_focus">专注</string>
     <string name="act_add_kind_short">休息</string>
     <string name="act_add_kind_long">长时间休息</string>
-    <string name="act_add_opt_focus">Focus 时段</string>
+    <string name="act_add_opt_focus">专注时段</string>
     <string name="act_add_opt_short">短暂休息</string>
     <string name="act_add_opt_long">长时间休息</string>
     <string name="act_add_start_date">开始日期</string>
@@ -105,13 +105,13 @@
     <string name="act_add_save">保存</string>
     <string name="act_share_title">分享活动</string>
     <string name="act_share_share">共享</string>
-    <string name="act_share_summary">%1$s：%2$d 个 Focus 时段 · %3$s；%4$d 个读书活动 · %5$s</string>
+    <string name="act_share_summary">%1$s：%2$d 个专注时段 · %3$s；%4$d 个读书活动 · %5$s</string>
     <string name="act_year_title">%1$d年</string>
     <string name="act_active_days">活跃 %1$d 天</string>
     <string name="act_year_empty">本年度还没有专注记录</string>
     <string name="act_share_quote">一次一个专注时段，动力正在积聚。</string>
     <string name="act_share_progress">已完成%1$d个，还剩%2$d个！正在积聚动力。</string>
-    <string name="act_share_date_fmt">✦ %1$s</string>
+    <string name="act_share_date_fmt">%1$s</string>
     <string name="act_share_hour_unit">小时</string>
     <string name="act_share_min_unit">分钟</string>
     <string name="act_share_hint">准备开始今天的专注之旅！</string>

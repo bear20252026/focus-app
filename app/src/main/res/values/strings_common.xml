@@ -10,7 +10,7 @@
     <string name="timer_dots_desc">计时器更多选项</string>
     <string name="timer_title">计时器</string>
     <string name="timer_sub_next">下一时段：%1$s</string>
-    <string name="timer_phase_focus">Focus</string>
+    <string name="timer_phase_focus">专注</string>
     <string name="timer_phase_break">休息</string>
     <string name="timer_phase_short">短暂休息</string>
     <string name="timer_phase_long">长时间休息</string>

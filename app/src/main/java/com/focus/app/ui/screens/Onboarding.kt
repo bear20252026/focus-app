@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,24 +34,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.RowScope
-import android.content.Context
-import android.view.Gravity
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Toast
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.AccentColors
@@ -57,8 +54,11 @@ import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Route
 import com.focus.app.core.Tok
+import com.focus.app.ui.common.GlassRole
+import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.Pill
+import kotlinx.coroutines.delay
 
 /** 引导页：三步——选主题色 / 选应用图标 / 完成态；可前进或跳过，完成后持久化标记并进仪表板。 */
 @Composable
@@ -67,6 +67,15 @@ internal fun OnboardingScreen(
     mod: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
 ) {
+    // 应用图标切换成功的 in-app 玻璃胶囊提示（替代已废弃的 Toast.setView()）。
+    var toastIcon by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(toastIcon) {
+        if (toastIcon != null) {
+            delay(1800)
+            toastIcon = null
+        }
+    }
+
     Box(modifier = mod.fillMaxSize().background(Tok.card)) {
         OnbDeco(Modifier.fillMaxWidth().height(230.dp))
         Column(
@@ -77,17 +86,56 @@ internal fun OnboardingScreen(
         ) {
             when (st.onboardStep) {
                 0 -> ColorStep(st, scroll)
-                1 -> IconStep(st, scroll)
+                1 -> IconStep(st, scroll) { toastIcon = it }
                 else -> DoneStep(st)
             }
         }
-        if (st.onboardStep < 2) {
+        // 顶部导航行：左上 Back（步骤 1–2）、右上干净玻璃胶囊 Skip。
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (st.onboardStep < 2) {
+                BackButton { st.setOnboardStep(st.onboardStep - 1) }
+            } else {
+                Box(Modifier.size(48.dp))
+            }
+            SkipButton { finishOnboarding(st) }
+        }
+        // in-app 胶囊提示：固定在顶部导航行下方，不依赖系统 Toast。
+        toastIcon?.let { icon ->
             Box(
-                Modifier.align(Alignment.TopEnd)
-                    // 落到波浪主带（底边约 127dp）下方的白区，避免压在蓝波浪上看不清。
-                    .padding(top = 140.dp, end = 26.dp),
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp),
             ) {
-                SkipButton { finishOnboarding(st) }
+                GlassSurface(
+                    shape = RoundedCornerShape(999.dp),
+                    role = GlassRole.Capsule,
+                    base = Tok.card,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(onboardingPreviewRes(icon)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Text(
+                            stringResource(R.string.app_icon_switched),
+                            fontSize = 15.sp, color = Tok.ink,
+                        )
+                    }
+                }
             }
         }
     }
@@ -110,50 +158,12 @@ internal fun launcherIconStem(index: Int): String =
 /**
  * 下标 → 引导页预览用纯位图 drawable。
  * Compose painterResource 不支持 adaptive-icon XML（API26+ 下 mipmap-anydpi-v26
- * 会覆盖同名 PNG，解析即抛 IllegalArgumentException），预览一律走 drawable-nodpi 位图。
+ * 会覆盖同名 PNG，解析即 IllegalArgumentException），预览一律走 drawable-nodpi 位图。
  */
 internal fun onboardingPreviewRes(index: Int): Int = when (index.coerceIn(0, 2)) {
     0 -> R.drawable.ic_onb_1
     1 -> R.drawable.ic_onb_2
     else -> R.drawable.ic_onb_3
-}
-
-/**
- * 切换成功提示：自绘 Toast View，左侧带我方应用图标。
- * 不走系统默认文字 Toast——后者在部分 ROM 上回退展示系统安卓机器人占位图标。
- */
-private fun showSwitchToast(context: Context, index: Int) {
-    val density = context.resources.displayMetrics.density
-    val iconSize = (24 * density).toInt()
-    val row = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setBackgroundResource(R.drawable.toast_bg)
-        val padH = (16 * density).toInt()
-        val padV = (12 * density).toInt()
-        setPadding(padH, padV, padH, padV)
-        addView(ImageView(context).apply {
-            setImageResource(onboardingPreviewRes(index))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
-        })
-        addView(TextView(context).apply {
-            text = context.getString(R.string.app_icon_switched)
-            setTextColor(Tok.sub.toArgb())
-            textSize = 15f
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
-            lp.marginStart = (10 * density).toInt()
-            layoutParams = lp
-        })
-    }
-    Toast(context).apply {
-        setView(row)
-        duration = Toast.LENGTH_SHORT
-        show()
-    }
 }
 
 /** 顶部波浪装饰：accent 主波 + accentMid 副波，纯装饰，不引图片资源。 */
@@ -189,6 +199,8 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
             verticalArrangement = Arrangement.spacedBy(26.dp),
         ) {
             StepTitle(stringResource(R.string.onb_title_color))
+            MiniColorPreview(chosen?.let { AccentColors.ONBOARDING_SWATCHES[it].palette.accent }
+                ?: LocalPalette.current.accent)
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(26.dp),
@@ -236,7 +248,11 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
 
 /** 步骤 1：三枚应用图标候选，选中写入全局 appIcon 并即时切换桌面图标。 */
 @Composable
-private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
+private fun IconStep(
+    st: AppState,
+    scroll: androidx.compose.foundation.ScrollState,
+    onSwitchToast: (Int) -> Unit,
+) {
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
     val context = LocalContext.current
     // 本步内是否已主动选择；未选择时「下一步」保持灰色禁用且不可点。
@@ -244,6 +260,7 @@ private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollSta
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             StepTitle(stringResource(R.string.onb_title_icon))
+            MiniIconPreview(chosen)
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
@@ -254,7 +271,7 @@ private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollSta
                         chosen = i
                         st.setAppIcon(i)
                         LauncherIcon.apply(context, i)
-                        showSwitchToast(context, i)
+                        onSwitchToast(i)
                     }) { AppIcon(i) }
                 }
             }
@@ -281,6 +298,7 @@ private fun IconStep(st: AppState, scroll: androidx.compose.foundation.ScrollSta
 /**
  * 图标候选白圆角方卡（squircle）：卡内居中一枚正圆图标；卡片白底、轻描边与浅阴影。
  * 选中态 = 卡边换成 accentDark 描边（不放大、不打勾）。
+ * 阴影先于 clip 绘制（clip=false），圆角不会把投影裁掉。
  */
 @Composable
 private fun RowScope.IconCard(
@@ -293,6 +311,7 @@ private fun RowScope.IconCard(
         Modifier
             .weight(1f)
             .aspectRatio(1f)
+            .shadow(8.dp, cardShape, clip = false, ambientColor = Tok.line, spotColor = Tok.line)
             .clip(cardShape)
             .background(Tok.card)
             .border(
@@ -300,7 +319,6 @@ private fun RowScope.IconCard(
                 if (selected) palette.accentDark else Tok.stroke,
                 cardShape,
             )
-            .shadow(8.dp, cardShape, ambientColor = Tok.line, spotColor = Tok.line)
             .semantics { contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -360,6 +378,57 @@ private fun StepTitle(text: String) {
     )
 }
 
+/** 颜色步迷你预览：随所选 accent 联动的专注时段小卡。 */
+@Composable
+private fun MiniColorPreview(accent: Color) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier
+                .size(width = 168.dp, height = 84.dp)
+                .shadow(6.dp, RoundedCornerShape(22.dp), clip = false)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Tok.card)
+                .border(1.dp, Tok.hair, RoundedCornerShape(22.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(accent),
+                    contentAlignment = Alignment.Center,
+                ) { Ico.Lamp(size = 18.dp, tint = Color.White) }
+                Column {
+                    Text(stringResource(R.string.timer_focus), fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink)
+                    Text(stringResource(R.string.set_preview_time), fontSize = 13.sp, color = Tok.sub)
+                }
+            }
+        }
+    }
+}
+
+/** 图标步迷你预览：随所选图标候选联动的桌面图标小卡。 */
+@Composable
+private fun MiniIconPreview(chosen: Int?) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier
+                .size(width = 104.dp, height = 104.dp)
+                .shadow(6.dp, RoundedCornerShape(26.dp), clip = false)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Tok.card)
+                .border(1.dp, Tok.hair, RoundedCornerShape(26.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(chosen ?: 0)
+        }
+    }
+}
+
 /** 分页点：3 段，当前段 accent，其余浅灰；几何对齐计时器相位点。 */
 @Composable
 private fun OnbDots(step: Int) {
@@ -378,32 +447,59 @@ private fun OnbDots(step: Int) {
     }
 }
 
-/** 右上角跳过：不强制走完三步，直接落持久化标记进仪表板。 */
+/** 顶部返回钮：48dp 热区，语义 Button。 */
+@Composable
+private fun BackButton(onClick: () -> Unit) {
+    val desc = stringResource(R.string.onb_back)
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .semantics { role = Role.Button; contentDescription = desc }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Ico.Prev(tint = Tok.ink) }
+}
+
+/** 右上跳过：干净玻璃胶囊，48dp 热区，不压在波浪主色带上。 */
 @Composable
 private fun SkipButton(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val desc = stringResource(R.string.onb_skip)
-    Text(
-        desc,
-        fontSize = 15.sp, fontWeight = Tok.w500, color = Tok.sub,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
+    Box(
+        Modifier
             .clip(RoundedCornerShape(999.dp))
-            .semantics { contentDescription = desc }
+            .background(Tok.card)
+            .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
+            .semantics { role = Role.Button; contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            desc,
+            fontSize = 15.sp, fontWeight = Tok.w500, color = Tok.sub,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
-/** 主胶囊按钮：可选态 accent 底、onAccent 字；禁用态浅灰底 + 灰字且不可点。高 62、999 圆角。 */
+/** 主胶囊按钮：可选态 accent 底、onAccent 字；禁用态浅灰底 + 灰字且不可点、去彩色投影。高 62、999 圆角。 */
 @Composable
 private fun OnbPill(text: String, mod: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val bg = if (enabled) palette.accent else Tok.panelDeep
     val fg = if (enabled) palette.onAccent else Tok.faintStrong
+    val shape = RoundedCornerShape(50)
     Pill(
-        mod.fillMaxWidth().height(62.dp)
-            .shadow(10.dp, RoundedCornerShape(50), ambientColor = palette.accentShadow, spotColor = palette.accentShadow),
+        mod
+            .fillMaxWidth()
+            .height(62.dp)
+            .then(
+                if (enabled) Modifier.shadow(
+                    10.dp, shape, clip = false,
+                    ambientColor = palette.accentShadow, spotColor = palette.accentShadow,
+                ) else Modifier,
+            ),
         bg = bg,
         onClick = if (enabled) onClick else null,
     ) {
