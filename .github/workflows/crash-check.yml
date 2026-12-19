@@ -77,8 +77,8 @@ jobs:
             gh run download "$RUN_ID" -n focus-app-debug -D app/build/outputs/apk/debug/ || true
           fi
           if ! find app/build/outputs/apk/debug -name '*.apk' | grep -q .; then
-            echo "未取到跨 workflow 产物；兜底本地 ./gradlew :app:assembleDebug"
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            echo "未取到跨 workflow 产物；兜底本地 bash tools/gradlew_retry.sh :app:assembleDebug"
+            bash tools/gradlew_retry.sh :app:assembleDebug --no-daemon --stacktrace
           fi
           find app/build/outputs/apk/debug -name '*.apk'
 

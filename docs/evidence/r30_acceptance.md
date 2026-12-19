@@ -15,7 +15,7 @@
 | Debug APK | 15,737,595 bytes；md5 `ec6a3590fb614bbf589fe626e0f23fc7`；sha256 `180173208965a23ab784cc33ab46b8983bb72533bb4e8bcc5d41bc9967165d14`；二进制 Manifest 解析：package `com.focus.app`，versionCode **10**，versionName **1.9** |
 | Release APK（R8，测试签名） | 2,522,249 bytes；sha256 `1e153678e245089ef357af0fd44e20b00266644a35dce8532db3bca07f292085`；artifact `focus-app-release-1.9`（1,939,428 bytes 压缩后） |
 | 冷启冒烟备注 | am start `Status: ok` 但 `Activity` 为系统 permissioncontroller 授权页（Android 13+ 首次通知权限由系统弹层接管），随后 `pidof com.focus.app` 非空、crash/errors 无 FATAL |
-| 截图证据 | emulator-shots 主分支 run 50507193738 结果见 §11（产出 artifact `emulator-shots-*`：auto/static × light/dark）；真机不可用，全部截图为 API34 模拟器实拍 |
+| 截图证据 | emulator-shots 主分支 run 50508866144 双档双主题全部 100.0%（auto/static × light/dark，详见 §11 与 `r31_ci.md` §3.3）；真机不可用，全部截图为 API34 模拟器实拍 |
 
 > 注：main 上第一次 Release run 50507203497 失败于 smoke step 的多行 `script:` 被 android-emulator-runner 按行拆成多条 `sh -c`（`if ... fi` 被截断报 `end of file unexpected`）。根因修复：将冒烟脚本收进 `tools/release_smoke.sh`，workflow 只写 `script: bash tools/release_smoke.sh`（commit `95bc42a`），在 r30/integrate 复跑 run 50507868781 全绿；该 commit 随后并入 main。
 
@@ -114,4 +114,4 @@ $ sha256sum FocusApp-debug-r30.apk
 3. #7 小项：AllocSheet 未拆独立 plannedMinutes、AddActivity 无日历日期选择器、两处 ScrollState(0)。
 4. #5/#6 小项：OrgJsonCodec 无 JVM 运行时单测、onStop 主线程 flush 仅日志、ShareCardPage 旧 Tok 读取进程快照。
 5. Release 真机签名 secrets 未配置，本次以 `use_test_keystore=true` 的测试证书（CN=Focus Test）验证 R8/签名/冷启链路；正式发布需配置 release keystore secrets。
-6. emulator-shots 主分支 run 50507193738 实跑结论见下（最终回填）。
+6. emulator-shots 主分支最终结论（run **50508866144**，main @ 2e72687，attempt 2 success）：auto light 30/30=100.0%、auto dark 30/30=100.0%、static light 32/32=100.0%、static dark 30/30=100.0%；crash-buffer 空、无 FATAL EXCEPTION、duplicates.txt 为空。attempt 1 static 为 Gradle 插件 / 仓库瞬时解析失败（非代码问题），rerun-failed-jobs 后转绿。明细与 artifact 见 `r31_ci.md` §3.3 与 `r30_ci.md` §3.3。

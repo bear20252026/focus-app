@@ -115,7 +115,7 @@ jobs:
       - name: Assemble release APK (R8 minify)
         run: |
           source "${{ steps.signing.outputs.signing_dir }}/signing.env"
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          bash tools/gradlew_retry.sh :app:assembleRelease --no-daemon --stacktrace
 
       - name: Verify signature and print digests
         id: verify

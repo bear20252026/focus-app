@@ -65,10 +65,21 @@
 
 ### 3.3 emulator-shots（shots.yml）
 
-- main run 50507193738：https://github.com/bear20252026/focus-app/actions/runs/50507193738
-- 结构：2 job（glass=static / glass=auto）× 主题 light / dark；覆盖率闸门任一主题 <90% 失败。
-- 截止本文最后一次提交时仍在运行（历史基线：light/static 27/30=90.0%；dark 及 auto 由本次实跑补齐）。最终产物为 artifact `emulator-shots-*`，截图目录 `shots/<theme>/`。
-- 诚实标注：**主分支最终 shots 覆盖率在本文提交时尚未落定（in_progress）**；若后续 run 失败/超时，此条为 PARTIAL，非虚报 DONE。
+- main run **50508866144**（main @ 2e72687）：https://github.com/bear20252026/focus-app/actions/runs/50508866144
+- 结构：2 job（glass=auto / glass=static）× 主题 light / dark；覆盖率闸门任一主题 <90% 失败。
+- 首次（attempt 1）static job 因 Gradle 解析 `org.jetbrains.kotlin.plugin.compose:2.5.0` 插件 / 仓库瞬时失败而红（非代码失败）；auto success。已 `rerun-failed-jobs` 只重跑 static，**attempt 2 双 job 均 success，run 结论 success**。
+- 最终覆盖率（闸门口径，排除 zoom 放大帧与序列行）：
+
+  | 档位 | 主题 | 有效 / 总数 | 百分比 |
+  |---|---|---|---|
+  | auto | light | 30 / 30 | 100.0% |
+  | auto | dark | 30 / 30 | 100.0% |
+  | static | light | 32 / 32 | 100.0% |
+  | static | dark | 30 / 30 | 100.0% |
+
+- Artifact：`emulator-shots-auto`（id 17320116594，12,335,459 bytes）、`emulator-shots-static`（id 17326888824，12,029,261 bytes），截图目录 `shots/<theme>/`。
+- 崩溃 / 漂移：crash-buffer 四档为空，无 FATAL EXCEPTION / AndroidRuntime；duplicates.txt 为空（md5 复现帧仅静态页豁免组）。FATAL.txt 残留探针导航未达节点留痕（auto light/dark 各 4、static light 3、static dark 4），非崩溃。
+- 补充：更早的 main run 50507193738 已被取消（cancelled），结论以本次 50508866144 为准。
 
 ### 3.4 Release（release.yml，use_test_keystore=true）
 
