@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 前台计时服务；Android 14+ 声明 specialUse 用途类型。 -->
+    <!-- 前台计时服务；Android 14+ 声明 specialUse 用途类型。
+         Play Store 用途说明：pomodoro-timer —— 前台服务承载常驻倒计时通知（系统原生
+         Chronometer 渲染剩余时长），相位到点发高优先级提醒；计时在后台 / 锁屏下仍需
+         保持准确，不依赖每 5s 唤醒轮询。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- API 33+ 运行期通知权限；低版本安装即授予。 -->
@@ -19,6 +22,8 @@
         </intent>
     </queries>
 
+    <!-- allowBackup=false：禁止 adb/云端自动备份，避免部分备份恢复出不一致的计时/任务状态。
+         后续计划提供用户显式触发的 JSON 导出 / 导入备份流程（见 docs/README.md §7）。 -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher_1"
