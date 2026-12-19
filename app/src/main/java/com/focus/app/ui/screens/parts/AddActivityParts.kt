@@ -316,6 +316,40 @@ internal fun kindName(kind: String): String = when (kind) {
 internal fun actualDurationMinutes(startMs: Long, endMs: Long): Int =
     ((endMs - startMs) / 60_000L).coerceAtLeast(1).toInt()
 
+// ---------------- R31 #7-2 起止日期/时间纯逻辑（JVM 可测） ----------------
+
+/** 结束是否不早于开始（墙钟毫秒比较）。 */
+internal fun scheduleEndsAfterStart(startMs: Long, endMs: Long): Boolean = endMs >= startMs
+
+/**
+ * 校正结束时间：结束倒挂 / 相等时推到开始 + [minGapMs]（默认 1 分钟）；
+ * 否则原样返回。纯毫秒运算，不读时钟、不读系统日历。
+ */
+internal fun normalizedEndMs(startMs: Long, endMs: Long, minGapMs: Long = 60_000L): Long =
+    if (endMs <= startMs) startMs + minGapMs else endMs
+
+/** 跨天判定：起止在 [zone] 下归属的本地日期不同。 */
+internal fun scheduleCrossDay(startMs: Long, endMs: Long, zone: java.time.ZoneId): Boolean =
+    localDateIso(startMs, zone) != localDateIso(endMs, zone)
+
+/** 把给定 ISO 日期与小时/分钟合成毫秒；越界时分秒按合法区间钳制。 */
+internal fun combineDateAndTime(iso: String, hour: Int, minute: Int, zone: java.time.ZoneId): Long {
+    val day = java.time.LocalDate.parse(iso)
+    val h = hour.coerceIn(0, 23)
+    val m = minute.coerceIn(0, 59)
+    return day.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+}
+
+/**
+ * 保留 [ms] 的当天时分，把日期替换为 [iso]（跨时区 / DST 由 atZone 归一）。
+ * 供日期选择器改日不改点的场景使用；纯 java.time 推算。
+ */
+internal fun replaceDateKeepTime(ms: Long, iso: String, zone: java.time.ZoneId): Long {
+    val z = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), zone)
+    val day = java.time.LocalDate.parse(iso)
+    return z.with(day.atTime(z.hour, z.minute)).toInstant().toEpochMilli()
+}
+
 /** 拖拽累积结果：[remainder] 为并入下一次的浮点残差，[minutes] 为本次落袋的整分钟。 */
 internal data class DragMove(val remainder: Float, val minutes: Int)
 
