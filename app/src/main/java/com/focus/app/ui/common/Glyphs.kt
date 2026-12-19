@@ -78,6 +78,13 @@ internal fun Glyph(size: Dp, tint: Color, spec: GlyphSpec, desc: String? = null)
 
 /** 图标名 → Vector Drawable 图层映射（几何见对应 res/drawable/ic_*.xml）。 */
 internal object GlyphRes {
+
+    /** 方向性图标：其 Vector Drawable 已声明 `autoMirrored="true"`，RTL 下由系统水平镜像。 */
+    internal val rtlMirroredGlyphs: Set<String> = setOf("Prev", "Next", "SkipPrev", "SkipNext")
+
+    /** 该图标名是否随布局方向镜像（供单测 / 审计对齐资源声明）。 */
+    internal fun isRtlMirroredGlyph(name: String): Boolean = name in rtlMirroredGlyphs
+
     val map: Map<String, GlyphSpec> = mapOf(
         "User" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_user, false))),
         "Grid" to GlyphSpec(listOf(GlyphLayer(R.drawable.ic_grid, false))),
