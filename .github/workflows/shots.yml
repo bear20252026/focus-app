@@ -156,8 +156,9 @@ jobs:
             -camera-back none -camera-front none -skin 1080x1920
           script: |
             # 双主题各跑一遍：light（系统亮色）/ dark（系统暗色），输出到 shots/<theme>/。
-            bash tools/shots.sh
-            THEME_TAG=dark bash tools/shots.sh
+            # 单主题失败不中断另一遍；最终由下方覆盖率闸门统一判定。
+            bash tools/shots.sh || true
+            THEME_TAG=dark bash tools/shots.sh || true
             # R23 热修证据：导出 launcher 图标引用到 shots/icon-dump.txt（随 shots 产物上传）。
             adb shell dumpsys package com.focus.app | grep -iE "icon|enabled|Launcher" > shots/icon-dump.txt 2>&1 || true
 
@@ -178,15 +179,19 @@ jobs:
                   parts = line.rstrip('\n').split('\t')
                   if len(parts) < 5 or parts[0] == '-':
                       continue
+                  # zoom-* 放大帧不参与命中率分母（路径字段在第 7 列，索引 6）。
+                  path = parts[6] if len(parts) > 6 else ''
+                  if 'zoom' in path:
+                      continue
                   total += 1
                   if parts[3] == '1' and parts[4] == 'com.focus.app':
                       valid += 1
-          ratio = valid / total if total else 0
-          pct = ratio * 100
-          print(f"[coverage] {theme}: {valid}/{total} = {pct:.1f}%")
-          if ratio < 0.90:
-              print(f"::error::{theme} 有效率 {pct:.1f}% 低于 90%")
-              ok = False
+              ratio = valid / total if total else 0
+              pct = ratio * 100
+              print(f"[coverage] {theme}: {valid}/{total} = {pct:.1f}%")
+              if ratio < 0.90:
+                  print(f"::error::{theme} 有效率 {pct:.1f}% 低于 90%")
+                  ok = False
           sys.exit(0 if ok else 1)
           PY
 

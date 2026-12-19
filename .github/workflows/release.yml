@@ -118,10 +118,12 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Verify signature and print digests
+        id: verify
         run: |
           set -euo pipefail
           APK="$(find app/build/outputs/apk/release -name '*.apk' | head -1)"
           echo "APK=$APK"
+          echo "RELEASE_APK_PATH=$(realpath "$APK")" >> "$GITHUB_ENV"
           ls -l "$APK"
           echo "--- APK size (bytes) ---"
           stat -c %s "$APK"
@@ -155,8 +157,12 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             set -x
-            APK="$(find app/build/outputs/apk/release -name '*.apk' | head -1)"
+            APK="${RELEASE_APK_PATH:-$(find app/build/outputs/apk/release -name '*.apk' | head -1)}"
             echo "smoke install $APK"
+            if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+              echo "::error::未找到 release APK（路径 $APK）"
+              exit 1
+            fi
             adb install -r "$APK"
             adb logcat -c || true
             adb shell am start -W -n com.focus.app/.MainActivity | tee /tmp/release-start.txt

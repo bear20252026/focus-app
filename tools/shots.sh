@@ -3572,16 +3572,16 @@ main() {
   ensure_tab "活动" "Activity" "每日目标" "Daily goal"
   tap_node2_recover "分享" "Share" || true
   if assert_screen "分享活动" "Share activity"; then
-    shot "share-quote" "全新的开始" "A fresh start"
+    shot "share-quote" "一次一个专注时段" "One focus session"
 
     pager_step() {
       local before after try
       before="$(current_md5)"
       # 横向翻页：落点压在分享卡片区中段（不在头部把手/底部共享钮上），宽幅 85%→15%，
-      # 时长 400ms 保证 Compose Pager 识别为 fling；前后帧 md5 相同则在卡片区另一高度重试一次。
+      # 时长 220ms 保证 Compose Pager 识别为 fling；前后帧 md5 相同则在卡片区另一高度重试一次。
       for try in 1 2; do
         local y=$(( PHYS_H * (58 + 6 * try) / 100 ))
-        swipe_px "$((PHYS_W*85/100))" "$y" "$((PHYS_W*15/100))" "$y" 400
+        swipe_px "$((PHYS_W*85/100))" "$y" "$((PHYS_W*15/100))" "$y" 220
         after="$(current_md5)"
         dump_xml
         if ! _py_has "$STATE_XML" "分享活动" "Share activity"; then
@@ -3595,9 +3595,9 @@ main() {
     }
 
     pager_step
-    shot "share-ring" "今天" "Today"
+    shot "share-ring" "Focus 时段" "Focus session"
     pager_step
-    shot "share-progress" "准备开始今天的专注之旅" "Ready to start today's focus journey"
+    shot "share-progress" "已完成" "momentum"
     pager_step
     shot "share-month" "专注时间" "Focus time"
     guard_back "分享活动" "Share activity" || true
@@ -3909,9 +3909,10 @@ PYEOF
   column -t -s $'\t' "$MANIFEST" || true
 
   # ---- 汇总：有效图数 / 期望图数；低于 90% 才非零退出 ----
+  # zoom-* 放大帧是同一屏的局部证据，不参与命中率分母（其有效性以前台包正确 + 裁剪产出为准）。
   local valid expect_n
-  expect_n="$STEP_TOTAL"
-  valid="$(awk -F'\t' '$4==1 && $5=="'$PACKAGE'" {n++} END{print n+0}' "$MANIFEST")"
+  expect_n="$(awk -F'\t' '$7 !~ /zoom/ && $1 != "-" {n++} END{print n+0}' "$MANIFEST")"
+  valid="$(awk -F'\t' '$4==1 && $5=="'$PACKAGE'" && $7 !~ /zoom/ {n++} END{print n+0}' "$MANIFEST")"
   echo "[shots] 有效图 $valid / 期望 $expect_n"
   if [ "$expect_n" -gt 0 ]; then
     local ratio

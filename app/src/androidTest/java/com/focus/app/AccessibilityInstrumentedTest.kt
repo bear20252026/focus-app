@@ -45,11 +45,14 @@ class AccessibilityInstrumentedTest {
             .parse(out.toString("UTF-8").byteInputStream())
 
         val density = ctx.resources.displayMetrics.density
+        val pkg = ctx.packageName
         val missing = mutableListOf<String>()
         val small = mutableListOf<String>()
         val nodes = doc.getElementsByTagName("node")
         for (i in 0 until nodes.length) {
             val n = nodes.item(i) as Element
+            // 只统计本应用节点；系统权限弹层（permissioncontroller 等）不纳入应用 a11y 断言。
+            if (n.getAttribute("package") != pkg) continue
             if (n.getAttribute("clickable") != "true") continue
             val text = n.getAttribute("text")
             val desc = n.getAttribute("content-desc")
