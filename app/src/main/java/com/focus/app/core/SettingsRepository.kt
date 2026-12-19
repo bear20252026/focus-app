@@ -39,7 +39,7 @@ class SettingsRepository(
 
     /** 把任意旧存储值归一化为 [AccentColors.ALL] 内合法 hex；损坏回退默认色。 */
     private fun resolveHex(savedHex: String?, legacyIdx: Int): String {
-        normalizeLegacyHex(savedHex)?.let { normalized ->
+        AccentColors.normalizeLegacyHex(savedHex)?.let { normalized ->
             if (AccentColors.ALL.any { it.hex.equals(normalized, true) }) return normalized.uppercase()
         }
         val legacy = AccentColors.normalizeLegacyHex(legacyIndexHex(legacyIdx))
