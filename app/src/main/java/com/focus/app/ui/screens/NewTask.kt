@@ -38,6 +38,7 @@ import com.focus.app.ui.common.tnumStyle
  *
  * @param segments 分配的 Focus 时段数（原型 segs）
  * @param minutes  预估 Focus 时长（原型 min，分钟）
+ * @param plannedMinutes 计划总投入分钟（AllocSheet Time 模式直编，独立于 segments/minutes）
  */
 internal data class TaskDraft(
     val title: String,
@@ -45,6 +46,7 @@ internal data class TaskDraft(
     val due: String?,
     val segments: Int,
     val minutes: Int,
+    val plannedMinutes: Int = 0,
 )
 
 /** 表单字段：副标题（.flabel）+ 白色圆角输入框（.field，圆角 22、padding 16/18、16sp）。 */

@@ -40,6 +40,7 @@ import com.focus.app.core.AppState
 import com.focus.app.core.Lang
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
+import com.focus.app.core.Repo
 import com.focus.app.core.Route
 import com.focus.app.core.Task
 import com.focus.app.core.Tok
@@ -79,16 +80,16 @@ internal fun TaskDetail(
                 com.focus.app.core.TasksFab.seedDue(st.today, route.dueSeed, st.clock.zone())
             } else null
             bridge.draft.value = existing?.let {
-                TaskDraft(it.title, it.note, it.due, it.segments, it.minutes)
-            } ?: TaskDraft("", "", seedDue, 0, 25)
+                TaskDraft(it.title, it.note, it.due, it.segments, it.minutes, it.plannedMinutes)
+            } ?: TaskDraft("", "", seedDue, 0, 25, 0)
         }
     }
-    val draft = bridge.draft.value ?: TaskDraft("", "", null, 0, 25)
+    val draft = bridge.draft.value ?: TaskDraft("", "", null, 0, 25, 0)
     val canSave = draft.title.trim().isNotEmpty()
     // 新建草稿有未保存更改时，关闭先弹「放弃更改」确认。
     var confirmDiscard by remember(route.taskId) { mutableStateOf(false) }
     val draftDirty = draft.title.isNotBlank() || draft.note.isNotBlank() ||
-        draft.due != null || draft.segments != 0 || draft.minutes != 25
+        draft.due != null || draft.segments != 0 || draft.minutes != 25 || draft.plannedMinutes != 0
 
     fun updateDraft(transform: (TaskDraft) -> TaskDraft) {
         bridge.draft.value = transform(draft)
@@ -105,6 +106,7 @@ internal fun TaskDetail(
                     due = d.due,
                     segments = d.segments,
                     minutes = d.minutes,
+                    plannedMinutes = Repo.clampPlannedMinutes(d.plannedMinutes),
                 ),
             )
         } else {
@@ -117,6 +119,7 @@ internal fun TaskDetail(
                     due = d.due,
                     segments = d.segments,
                     minutes = d.minutes,
+                    plannedMinutes = Repo.clampPlannedMinutes(d.plannedMinutes),
                 ),
             )
         }
@@ -415,12 +418,12 @@ private fun DetailChips(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DraftChip(
-                label = if (draft.segments > 0) {
-                    stringResource(R.string.detail_stat_seg_val, draft.segments)
-                } else {
-                    stringResource(R.string.detail_chip_alloc)
+                label = when {
+                    draft.plannedMinutes > 0 -> stringResource(R.string.common_minutes, draft.plannedMinutes)
+                    draft.segments > 0 -> stringResource(R.string.detail_stat_seg_val, draft.segments)
+                    else -> stringResource(R.string.detail_chip_alloc)
                 },
-                active = draft.segments > 0,
+                active = draft.plannedMinutes > 0 || draft.segments > 0,
                 icon = { Ico.Pie(size = 18.dp, tint = palette.accent) },
                 onClick = { bridge.detailSub.value = "alloc" },
             )
@@ -451,7 +454,9 @@ internal fun DetailPopups(st: AppState, bridge: UiBridge) {
         )
         "alloc" -> AllocSheet(
             currentSegs = draft.segments,
-            onPick = { bridge.draft.value = draft.copy(segments = it) },
+            currentPlannedMin = draft.plannedMinutes,
+            onPickSegs = { bridge.draft.value = draft.copy(segments = it) },
+            onPickPlanned = { bridge.draft.value = draft.copy(plannedMinutes = it) },
             onDismiss = { bridge.detailSub.value = null },
         )
         "dur" -> DurSheet(

@@ -47,6 +47,7 @@ class TaskRepository(
         "slot" to t.slot,
         "segments" to t.segments,
         "minutes" to t.minutes,
+        "plannedMinutes" to t.plannedMinutes,
         "done" to t.done,
         "deleted" to t.deleted,
         "color" to t.color,
@@ -59,14 +60,23 @@ class TaskRepository(
         val id = o["id"] as? String ?: return null
         val title = (o["title"] as? String).orEmpty()
         if (title.isBlank()) return null
+        val segments = num(o, "segments", 0)
+        val minutes = num(o, "minutes", 25)
+        // 旧载荷缺 plannedMinutes：按 segments × minutes 迁移；存在字段时钳制原始值。
+        val planned = if (o.containsKey("plannedMinutes")) {
+            Repo.clampPlannedMinutes(num(o, "plannedMinutes", 0))
+        } else {
+            Repo.legacyPlannedMinutes(segments, minutes)
+        }
         return Task(
             id = id,
             title = title,
             note = (o["note"] as? String).orEmpty(),
             due = o["due"] as? String,
             slot = o["slot"] as? String,
-            segments = num(o, "segments", 0),
-            minutes = num(o, "minutes", 25),
+            segments = segments,
+            minutes = minutes,
+            plannedMinutes = planned,
             done = o["done"] as? Boolean ?: false,
             deleted = o["deleted"] as? Boolean ?: false,
             color = (o["color"] as? String)?.ifEmpty { null },
@@ -154,14 +164,17 @@ class TaskRepository(
         if (f.size < 7) return null
         val title = f[1]
         if (title.isBlank()) return null
+        val segments = f[5].toIntOrNull() ?: 0
+        val minutes = f[6].toIntOrNull() ?: 25
         return Task(
             id = f[0],
             title = title,
             note = f[2],
             due = f[3].ifEmpty { null },
             slot = f.getOrNull(4)?.ifEmpty { null },
-            segments = f[5].toIntOrNull() ?: 0,
-            minutes = f[6].toIntOrNull() ?: 25,
+            segments = segments,
+            minutes = minutes,
+            plannedMinutes = Repo.legacyPlannedMinutes(segments, minutes),
             done = f.getOrNull(7) == "true",
             deleted = f.getOrNull(8) == "true",
             color = f.getOrNull(9)?.ifEmpty { null },

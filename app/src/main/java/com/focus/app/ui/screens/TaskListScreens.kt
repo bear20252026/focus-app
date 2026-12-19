@@ -457,6 +457,14 @@ private fun TaskRow(
                         )
                     }
                 }
+                if (task.plannedMinutes > 0) {
+                    TaskChip {
+                        Text(
+                            stringResource(R.string.common_minutes, task.plannedMinutes),
+                            fontSize = 12.sp, color = Tok.sub,
+                        )
+                    }
+                }
                 if (overdue) {
                     Text(
                         stringResource(R.string.tasks_overdue),
