@@ -15,7 +15,7 @@
 | Debug APK | 15,737,595 bytes；md5 `ec6a3590fb614bbf589fe626e0f23fc7`；sha256 `180173208965a23ab784cc33ab46b8983bb72533bb4e8bcc5d41bc9967165d14`；二进制 Manifest 解析：package `com.focus.app`，versionCode **10**，versionName **1.9** |
 | Release APK（R8，测试签名） | 2,522,249 bytes；sha256 `1e153678e245089ef357af0fd44e20b00266644a35dce8532db3bca07f292085`；artifact `focus-app-release-1.9`（1,939,428 bytes 压缩后） |
 | 冷启冒烟备注 | am start `Status: ok` 但 `Activity` 为系统 permissioncontroller 授权页（Android 13+ 首次通知权限由系统弹层接管），随后 `pidof com.focus.app` 非空、crash/errors 无 FATAL |
-| 截图证据 | emulator-shots 主分支 run 50507193738 结果见 §11（产出 artifact `emulator-shots-*`：auto/static × light/dark）；真机不可用，全部截图为 API34 模拟器实拍 |
+| 截图证据 | emulator-shots 主分支 run 50508866144 双档双主题全部 100.0%（auto/static × light/dark，详见 §11 与 `r31_ci.md` §3.3）；真机不可用，全部截图为 API34 模拟器实拍 |
 
 > 注：main 上第一次 Release run 50507203497 失败于 smoke step 的多行 `script:` 被 android-emulator-runner 按行拆成多条 `sh -c`（`if ... fi` 被截断报 `end of file unexpected`）。根因修复：将冒烟脚本收进 `tools/release_smoke.sh`，workflow 只写 `script: bash tools/release_smoke.sh`（commit `95bc42a`），在 r30/integrate 复跑 run 50507868781 全绿；该 commit 随后并入 main。
 
@@ -57,12 +57,12 @@
 - J 线 `r30/p2-cleanup` commit `aef89fe`，run 50502307436 success（476 tests）：删 `ActivityCardEdit.kt` 及测试、`Repo.weekBarHeight`；保留并注明 AppSelectors.kt/PrefsStore/formatMinutes/Task.deleted；删重复别名并迁移；`AppViewModel.kt`→`FocusContainer.kt`；`TimerDriver` 移到 `ui/shell/TimerDriver.kt`（AppShell 零改动）；QuoteRotation 实例隔离+惰性+nowDate 单次取时；onCleared 清理；NowDateDerivationTest 2 例。
 - **PARTIAL 剩余**：①约 40 个屏幕/parts/shell 文件、约 700 处 `Tok.*` 仍经兼容门面（非组合绘制作用域 Canvas/drawBehind 无法读 CompositionLocal，故 Tok 保留为只读快照持有者）；②重复尺寸/色常量残留：`BottomClusterMetrics.NAV_HEIGHT_DP=62`、`DesignDimens.CARD_RADIUS_DP=22/NAV_HEIGHT_DP=54`、`TabJelly`/`AppOverlays` 局部色；③高重复组件抽取 GoalRing/FocusSegmentedControl/FocusSheetScaffold 未做；④`ShareCardPage` 旧 Tok 读取仍解析进程快照；⑤J 线的 parts 包名对齐 / Data.kt 拆分、LocalContext/AppHolder hack 收敛未做（映射见 `r30-issue10-J-report.md`）。
 
-## 7. #11 [P2] CI / 静态闸门 / androidTest / 文档 — **DONE（CI 流水线）/ PARTIAL（shots 主分支结论待最终确认）**
+## 7. #11 [P2] CI / 静态闸门 / androidTest / 文档 — **DONE（CI 流水线 + shots 主分支结论已回填，见 §11）**
 
 - K 线 `r30/p2-ci-tests-docs` 提交链 `50ba653`→…→`d66f601`（branch run 50503519787 success）。
 - build.yml：spec_lint FAIL 阻断（白名单补 desugar_jdk_libs / androidx test / espresso / Compose ui-test；本地 spec_lint 现 FAIL 0 exit 0）；打印 APK 体积并设预算（debug 50MB / release 30MB，可 repo vars 覆盖）；新增 API34 `connectedDebugAndroidTest` job。crash-check/shots 动态解析 build.yml run。shots.yml 双主题 light/dark、覆盖率闸门任一主题 <90% 失败（历史基线 light/static 27/30=90.0%）。release.yml 动态读 versionName、R8+签名+API34 冷启 smoke。tools/shots.sh 修复 onboarding 选色/Next、Skip 兜底、PROBES=0、assert_fg 冷启恢复、THEME_TAG、文案 needle、pager fling 220ms。新增 androidTest 9 用例（TimerService / ShareExport / Accessibility）。docs/README.md 刷新。
 - 实跑：main Build **success**（build + androidTest 双 job success，9 用例通过）；main crash-check **success**；release smoke 修复后 **success**；main emulator-shots 见 §11。
-- **PARTIAL**：`r30_ci.md` 原为骨架，本篇已回填 main 实测值；emulator-shots 最终双主题覆盖率以 §11 为准。
+- **回填**：`r30_ci.md` 骨架已补 main 实测值；emulator-shots 主分支最终结论见 §11（run 50508866144，双档双主题均 100.0%）。
 
 ## 8. #12 [Directive] 总路线图 — 波次执行记录
 
@@ -114,4 +114,4 @@ $ sha256sum FocusApp-debug-r30.apk
 3. #7 小项：AllocSheet 未拆独立 plannedMinutes、AddActivity 无日历日期选择器、两处 ScrollState(0)。
 4. #5/#6 小项：OrgJsonCodec 无 JVM 运行时单测、onStop 主线程 flush 仅日志、ShareCardPage 旧 Tok 读取进程快照。
 5. Release 真机签名 secrets 未配置，本次以 `use_test_keystore=true` 的测试证书（CN=Focus Test）验证 R8/签名/冷启链路；正式发布需配置 release keystore secrets。
-6. emulator-shots 主分支 run 50507193738 实跑结论见下（最终回填）。
+6. emulator-shots 主分支最终结论（run **50508866144**，main @ 2e72687，attempt 2 success）：auto light 30/30=100.0%、auto dark 30/30=100.0%、static light 32/32=100.0%、static dark 30/30=100.0%；crash-buffer 空、无 FATAL EXCEPTION、duplicates.txt 为空。attempt 1 static 为 Gradle 插件 / 仓库瞬时解析失败（非代码问题），rerun-failed-jobs 后转绿。明细与 artifact 见 `r31_ci.md` §3.3 与 `r30_ci.md` §3.3。

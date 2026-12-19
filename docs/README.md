@@ -28,9 +28,9 @@
 | compileSdk | 37（minor 2） |
 | targetSdk | 36 |
 | minSdk | 24 |
-| versionCode / versionName | 10 / 1.9（最终收口；`app/build.gradle.kts` 默认值由发布流程统一更新） |
-| 主源码 Kotlin | 95 个（`app/src/main/java`） |
-| 测试源码 Kotlin | 85 个 JVM 单测 + 3 个 androidTest 仪器化测试 |
+| versionCode / versionName | 10 / 1.9（基线 `2e72687`；R31 集成收口由 organizer 统一升 **11 / 2.0**，本分支不改版本号） |
+| 主源码 Kotlin | 96 个（`app/src/main/java`） |
+| 测试源码 Kotlin | 91 个 JVM 单测 + 4 个 androidTest 仪器化测试 |
 
 ---
 
@@ -80,6 +80,9 @@
 - **TimerService**：start/stop 生命周期、API 26+ 渠道注册（状态渠道 LOW / 完成渠道 HIGH）、完成相位文案（Focus → Short break，不多跳相位）、通知文案跟随应用内语言（zh/en）、STOP 动作不走 FGS 兜底。
 - **分享导出**：API 29+ 真实 MediaStore 写入并回写 `IS_PENDING=0`；FileProvider 缓存兜底产出 `content://` URI；无图降级 `text/plain`、有图 `image/png`；旧版存储权限 / 分区存储分支决策按 SDK 档位正确。
 - **基础无障碍**：可点击控件必须有文本或 contentDescription；触摸目标 ≥48dp。
+- **Manifest 组件契约**：分享降级 FileProvider 以 `<package>.fileprovider` 为 authority、非导出且授予 URI 权限；TimerService 已注册、非导出、前台类型 specialUse。
+
+> 说明：androidTest 在 build.yml 的 API 34 模拟器 job 运行；API 24 / 26 / 30 / 34 冷启矩阵由 crash-check.yml 覆盖。CI 上 `./gradlew` 调用统一经 `tools/gradlew_retry.sh` 有限重试（仅网络 / 仓库解析类瞬时失败重试，最多 3 次，退避 10/30s）。
 
 ---
 
@@ -158,4 +161,5 @@ keytool -printcert -jarfile app-debug.apk | grep -A1 SHA256
 - `docs/PROTOTYPE_MAP.md` —— 原型的精确数值地图（行号级溯源，含双语文案键表）
 - `docs/LINT_BASELINE.md` —— 闸门规则说明、基线结果、人工验收清单
 - `docs/evidence/r30_ci.md` —— R30 CI 闸门 / 截图 / 发布流水线实跑证据记录
+- `docs/evidence/r31_ci.md` —— R31 CI 设计（Gradle 瞬时失败重试 wrapper）与实跑记录
 - `docs/README.md` —— 本文
