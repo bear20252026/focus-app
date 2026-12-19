@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -241,15 +243,29 @@ internal fun PillBtn(
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        GlassSurface(
-            shape = RoundedCornerShape(999.dp),
-            role = GlassRole.Capsule,
-            base = bg,
-            state = if (pressed && enabled) GlassState.Pressed else GlassState.Idle,
-        ) {
-            Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                Text(text, fontSize = 18.sp, fontWeight = Tok.w600, color = fg)
-            }
+        // 实心 CTA：干净 elevation + 顶部高光渐变，不再包 GlassSurface 浪费 backdrop 采样。
+        Box(
+            Modifier.matchParentSize().clip(RoundedCornerShape(50))
+                .shadow(
+                    elevation = 8.dp,
+                    shape = RoundedCornerShape(50),
+                    clip = false,
+                    ambientColor = palette.accentShadow,
+                    spotColor = palette.accentShadow,
+                )
+                .background(bg),
+        )
+        Box(
+            Modifier.matchParentSize().clip(RoundedCornerShape(50)).background(
+                Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                    start = Offset(0f, 0f),
+                    end = Offset.Infinite,
+                ),
+            ),
+        )
+        Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+            Text(text, fontSize = 18.sp, fontWeight = Tok.w600, color = fg)
         }
     }
 }

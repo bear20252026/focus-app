@@ -47,19 +47,33 @@ object GlassConfig {
     const val PROP_BACKDROP_KEY = "focus.glass.backdrop"
 
     /**
+     * 纯函数：解析档位字符串。取值 agsl / blur / static（大小写不敏感）；
+     * `auto` / 空 / `null` 解除强制（返回 null）；无法识别的值保持 [current] 不动。
+     */
+    fun parseTier(raw: String?, current: GlassTier?): GlassTier? = when (raw?.trim()?.lowercase()) {
+        "agsl" -> GlassTier.AGSL
+        "blur" -> GlassTier.BLUR
+        "static" -> GlassTier.STATIC
+        "auto", "", "null" -> null
+        else -> current
+    }
+
+    /**
+     * 纯函数：解析采样摘除字符串。`off` 禁用，`on` 恢复；其余保持 [current] 不动。
+     */
+    fun parseBackdrop(raw: String?, current: Boolean): Boolean = when (raw?.trim()?.lowercase()) {
+        "off" -> true
+        "on" -> false
+        else -> current
+    }
+
+    /**
      * 从 JVM 系统属性（回退环境变量）解析档位并覆盖 [forceTier]。
-     * 取值 agsl / blur / static（大小写不敏感）；`auto` / 空 / `null` 解除强制；
-     * 无法识别的值保持现状不动。返回解析后实际生效的强制档位（null = 按系统自选）。
+     * 返回解析后实际生效的强制档位（null = 按系统自选）。
      */
     fun applyTierFromSystemProperty(prop: String = PROP_TIER_KEY): GlassTier? {
-        val raw = (System.getProperty(prop) ?: System.getenv(prop))?.trim()?.lowercase()
-        forceTier = when (raw) {
-            "agsl" -> GlassTier.AGSL
-            "blur" -> GlassTier.BLUR
-            "static" -> GlassTier.STATIC
-            "auto", "", "null" -> null
-            else -> forceTier
-        }
+        val raw = System.getProperty(prop) ?: System.getenv(prop)
+        forceTier = parseTier(raw, forceTier)
         return forceTier
     }
 
@@ -68,14 +82,7 @@ object GlassConfig {
      * 未带 extra 时保持现状；取值规则同 [applyTierFromSystemProperty]。
      */
     fun applyTierFromIntent(extras: android.os.Bundle?) {
-        val raw = extras?.getString(EXTRA_TIER)?.trim()?.lowercase() ?: return
-        forceTier = when (raw) {
-            "agsl" -> GlassTier.AGSL
-            "blur" -> GlassTier.BLUR
-            "static" -> GlassTier.STATIC
-            "auto" -> null
-            else -> forceTier
-        }
+        forceTier = parseTier(extras?.getString(EXTRA_TIER), forceTier)
     }
 
     /** 反射读 Android 系统属性 `android.os.SystemProperties`；读不到回退 JVM 属性 / 环境变量。 */
@@ -92,11 +99,7 @@ object GlassConfig {
     fun applyBackdropFromSystemProperty(prop: String = PROP_BACKDROP_KEY): Boolean {
         val raw = readSystemProperty(prop)?.trim()?.lowercase() ?: return backdropDisabled
         // 未设置（空 / null）不得覆盖 Intent 通道已置位的状态；只有显式 on 才恢复。
-        backdropDisabled = when (raw) {
-            "off" -> true
-            "on" -> false
-            else -> backdropDisabled
-        }
+        backdropDisabled = parseBackdrop(raw, backdropDisabled)
         return backdropDisabled
     }
 
@@ -105,12 +108,7 @@ object GlassConfig {
      * 未带 extra 时保持现状；`off` 禁用，`on` 恢复，其余保持现状。
      */
     fun applyBackdropFromIntent(extras: android.os.Bundle?) {
-        val raw = extras?.getString(EXTRA_BACKDROP)?.trim()?.lowercase() ?: return
-        backdropDisabled = when (raw) {
-            "off" -> true
-            "on" -> false
-            else -> backdropDisabled
-        }
+        backdropDisabled = parseBackdrop(extras?.getString(EXTRA_BACKDROP), backdropDisabled)
     }
 
     fun resetShaderCount() {
