@@ -66,16 +66,16 @@ import com.focus.app.ui.screens.OnboardingScreen
 import com.focus.app.ui.screens.DashboardScreen
 import com.focus.app.ui.screens.TasksOverviewScreen
 import com.focus.app.ui.screens.ActivityScreen
-import com.focus.app.ui.screens.ActivityHeaderBand
+import com.focus.app.ui.screens.parts.ActivityHeaderBand
 import com.focus.app.ui.screens.TaskListScreen
 import com.focus.app.ui.screens.SettingsScreen
 import com.focus.app.ui.screens.AppearanceScreen
 import com.focus.app.ui.screens.AccentScreen
 import com.focus.app.ui.screens.SearchScreen
 import com.focus.app.ui.screens.TaskDetail
-import com.focus.app.ui.screens.YearOverviewScreen
+import com.focus.app.ui.screens.parts.YearOverviewScreen
 import com.focus.app.ui.screens.ActivityAddScreen
-import com.focus.app.ui.screens.ActivityShareSheet
+import com.focus.app.ui.screens.parts.ActivityShareSheet
 
 /**
  * 唯一屏幕容器（双层架构）：

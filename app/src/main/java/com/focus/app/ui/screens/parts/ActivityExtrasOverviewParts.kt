@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +42,7 @@ import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.tnumStyle
 import com.focus.app.ui.shell.UiBridge
+import com.focus.app.ui.screens.ActivityParts.dayInfoAt
 
 /**
  * 年度概览（R27 按设计稿重做，R30 修正：渲染全年 12 个月，可折叠 / 可滚动）。

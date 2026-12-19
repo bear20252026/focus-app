@@ -40,7 +40,7 @@ import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.a11y
-import com.focus.app.ui.screens.SaveCheckBtn
+import com.focus.app.ui.screens.parts.SaveCheckBtn
 import com.focus.app.ui.screens.stickyBarConfig
 
 /**

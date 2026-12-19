@@ -74,6 +74,15 @@ import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.a11y
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.screens.parts.DateRow
+import com.focus.app.ui.screens.parts.KindRing
+import com.focus.app.ui.screens.parts.MenuOption
+import com.focus.app.ui.screens.parts.SectionLabel
+import com.focus.app.ui.screens.parts.TimeWheel
+import com.focus.app.ui.screens.parts.TimelineDraft
+import com.focus.app.ui.screens.parts.actualDurationMinutes
+import com.focus.app.ui.screens.parts.defaultMinutes
+import com.focus.app.ui.screens.parts.kindName
 
 /** 添加活动页浮层状态：无 / 类型菜单 / 开始滚轮 / 结束滚轮 / 关联任务选择。 */
 internal enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END, TASK_MENU }

@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

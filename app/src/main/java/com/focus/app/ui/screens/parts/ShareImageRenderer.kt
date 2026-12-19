@@ -29,6 +29,8 @@ import com.focus.app.core.Palette
 import com.focus.app.core.ThemeMode
 import com.focus.app.core.resolveThemeTokens
 import com.focus.app.core.toFocusColors
+import com.focus.app.ui.screens.parts.ShareCardSpec
+import com.focus.app.ui.screens.parts.ShareMetrics
 
 internal const val SHARE_BITMAP_W = 1080
 internal const val SHARE_BITMAP_H = 1000

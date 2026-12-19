@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.screens.parts
 
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
@@ -64,6 +64,7 @@ import com.focus.app.core.isoToMs
 import com.focus.app.core.isoWeekdayIndex
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
+import com.focus.app.ui.common.FocusSegmentedControl
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.PressableRow
 import com.focus.app.ui.common.SectionHead
@@ -74,6 +75,15 @@ import com.focus.app.ui.shell.UiBridge
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
+import com.focus.app.ui.screens.ActivityParts.ActivityTimelineCard
+import com.focus.app.ui.screens.ActivityParts.AllTrailing
+import com.focus.app.ui.screens.ActivityParts.GoalCard
+import com.focus.app.ui.screens.ActivityParts.SummaryCard
+import com.focus.app.ui.screens.ActivityParts.sessionMinLine
+import com.focus.app.ui.screens.ActivityParts.chartAxisTicks
+import com.focus.app.ui.screens.ActivityParts.barWidthMode
+import com.focus.app.ui.screens.ActivityParts.barLabelVisible
+import com.focus.app.ui.screens.ActivityParts.weekdayAt
 /** 活动页底部大胶囊：蓝实心「共享」+ 浅蓝底蓝字「编辑活动」（上方分隔线，位于卡片之后、底栏之上）。 */
 @Composable
 internal fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
@@ -331,36 +341,25 @@ private fun barLabel(range: DateRange, base: DayInfo, iso: String, index: Int, c
     else -> stringResource(weekdayRes(WeekdayFamily.Act, weekdayAt(base, count - 1 - index)))
 }
 
-/** 三段区间控件：选中态真实切换，图表 / 汇总 / 区间文案随 [range] 一起更新。 */
+/** 三段区间控件：选中态真实切换，图表 / 汇总 / 区间文案随 [range] 一起更新；实现见 [FocusSegmentedControl]。 */
 @Composable
 private fun SegRow(st: AppState, selected: DateRange, onSelect: (DateRange) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(999.dp))
-        .background(Tok.panelDeep).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        SegBtn(stringResource(R.string.act_range_week), selected == DateRange.WEEK) { onSelect(DateRange.WEEK) }
-        SegBtn(stringResource(R.string.act_range_10d), selected == DateRange.LAST_10) { onSelect(DateRange.LAST_10) }
-        SegBtn(stringResource(R.string.act_range_month), selected == DateRange.MONTH) { onSelect(DateRange.MONTH) }
-    }
-}
-
-@Composable
-private fun RowScope.SegBtn(label: String, selected: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
-        .then(if (selected) Modifier.shadow(1.dp, RoundedCornerShape(999.dp)).background(Tok.card) else Modifier)
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center) {
-        Text(label, fontSize = 15.sp, fontWeight = if (selected) Tok.w600 else Tok.w400,
-            color = if (selected) Tok.ink else Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** 纵轴刻度：goal(3) → 0 四档，垂直均匀分布，底留 28dp 对齐柱底。 */
-@Composable
-private fun AxisCol(goal: Int) {
-    Column(Modifier.width(14.dp).height(120.dp).padding(top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.SpaceBetween) {
-        repeat(goal + 1) { i -> Text((goal - i).toString(), style = tnumStyle, fontSize = 11.sp, color = Tok.muted) }
-    }
+    val options = listOf(DateRange.WEEK, DateRange.LAST_10, DateRange.MONTH)
+    val labels = listOf(
+        stringResource(R.string.act_range_week),
+        stringResource(R.string.act_range_10d),
+        stringResource(R.string.act_range_month),
+    )
+    FocusSegmentedControl(
+        options = labels,
+        selected = options.indexOf(selected).coerceAtLeast(0),
+        onSelect = { onSelect(options[it]) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        haptics = false,
+        maxLines = 2,
+        unselectedContentColor = Tok.sub,
+        spacingDp = 2f,
+    )
 }
 
 /** 任务活动卡：关联任务名 + 汇总副行；无专注记录时走空态。 */

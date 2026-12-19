@@ -50,12 +50,13 @@ import com.focus.app.core.ActSheet
 import com.focus.app.ui.common.HintBar
 import com.focus.app.ui.common.NonModalOverlay
 import com.focus.app.ui.screens.AddActivityPopups
-import com.focus.app.ui.screens.ActivityAddCardSheet
-import com.focus.app.ui.screens.ActivityAddSheet
-import com.focus.app.ui.screens.ActivityShareSheet
+import com.focus.app.ui.screens.parts.ActivityAddCardSheet
+import com.focus.app.ui.screens.parts.ActivityAddSheet
+import com.focus.app.ui.screens.parts.ActivityShareSheet
 import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.screens.SettingsPopups
 import com.focus.app.ui.screens.TaskListPopups
+import com.focus.app.ui.screens.parts.ActivityHeaderBand
 
 /**
  * 浮层容器（自 [AppShell.kt] 拆出，行为不变）：所有不随内容滚动的控件集中在此，

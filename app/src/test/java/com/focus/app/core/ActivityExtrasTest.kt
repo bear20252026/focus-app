@@ -1,8 +1,8 @@
 package com.focus.app.core
 
 import android.content.Intent
-import com.focus.app.ui.screens.buildShareSpec
-import com.focus.app.ui.screens.monthExtras
+import com.focus.app.ui.screens.parts.buildShareSpec
+import com.focus.app.ui.screens.parts.monthExtras
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
