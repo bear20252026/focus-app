@@ -38,7 +38,7 @@
     <string name="tasks_sort_name">Name</string>
 
     <!-- Trash clear confirmation -->
-    <string name="tasks_delete_confirm">Permanently delete all deleted tasks and their time tracking records. This action cannot be undone. Continue?</string>
+    <string name="tasks_delete_confirm">Permanently remove these tasks from the trash. Existing focus and break records are kept. This cannot be undone. Continue?</string>
     <string name="tasks_delete_action">Delete</string>
 
     <!-- Trash group header -->
@@ -47,7 +47,14 @@
     <!-- Trash entry actions: restore / purge -->
     <string name="tasks_restore">Restore task</string>
     <string name="tasks_purge">Delete permanently</string>
-    <string name="tasks_purge_confirm">This permanently deletes the task and its time records. This cannot be undone.</string>
+    <string name="tasks_purge_confirm">This permanently removes the task from the trash; existing time records are kept. This cannot be undone.</string>
+
+    <!-- Undo / empty trash / overdue badge / delete entry -->
+    <string name="tasks_undo">Undo</string>
+    <string name="tasks_empty_trash">Trash is empty</string>
+    <string name="tasks_overdue">Overdue</string>
+    <string name="tasks_delete_task">Delete task</string>
+    <string name="detail_activity_new_hint">After saving, focus sessions and time for this task will appear here.</string>
 
     <!-- Accessibility descriptions -->
     <string name="tasks_fab_desc">New task</string>
@@ -105,8 +112,8 @@
     <string name="sheet_alloc_hour_unit">h</string>
     <string name="sheet_alloc_min_unit">min</string>
     <string name="sheet_dur_title">Custom duration</string>
-    <string name="sheet_dur_desc1">Set a custom timer duration that applies only to this task.</string>
-    <string name="sheet_dur_desc2">When working on this task, the timer runs for this custom duration. Tasks without a custom duration use the duration specified in Settings.</string>
+    <string name="sheet_dur_desc1">Set the global Focus and break durations used by the timer; this applies to all tasks.</string>
+    <string name="sheet_dur_desc2">Break changes here are written to the global preference. Tasks without a custom value use this global duration.</string>
     <string name="sheet_dur_focus">Focus session</string>
     <string name="sheet_ok_desc">Confirm</string>
     <string name="sheet_close_desc">Cancel</string>

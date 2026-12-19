@@ -262,8 +262,7 @@ internal fun SummaryCard(st: AppState, day: DayInfo = st.nowDate) {
     val summary = st.summaryOf(day)
     Card(Modifier.padding(bottom = 14.dp)) {
         // R27：图标由饼图改为设计稿蓝色剪贴板。
-        SectionHead(icon = { Ico.Clipboard(size = 20.dp, tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_summary),
-            trailing = { Chevron(color = Tok.faint, size = 14.dp) })
+        SectionHead(icon = { Ico.Clipboard(size = 20.dp, tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_summary))
         // 对比前一日真实记录：增→绿双上箭头，降→红双下箭头，持平→灰等号。
         val prev = st.summaryOf(dayInfoAt(day.ms - DAY_MS, st.clock.zone()))
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {

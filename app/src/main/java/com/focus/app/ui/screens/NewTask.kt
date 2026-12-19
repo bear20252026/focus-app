@@ -122,7 +122,31 @@ internal fun DraftChip(
  */
 @Composable
 internal fun DraftActivityCard(st: AppState, taskId: String?) {
-    val records = if (taskId == null) emptyList() else st.records.filter { it.taskId == taskId }
+    // 新建草稿尚无任务：不展示「0 时段 / 0 分钟」假统计，给真实空态说明。
+    if (taskId == null) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Tok.card)
+                .padding(18.dp),
+        ) {
+            Text(
+                stringResourceTitle(),
+                fontSize = 17.sp,
+                fontWeight = Tok.w700,
+                color = Tok.ink,
+            )
+            Text(
+                stringResource(R.string.detail_activity_new_hint),
+                fontSize = 14.sp,
+                color = Tok.sub,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+        return
+    }
+    val records = st.records.filter { it.taskId == taskId }
     val segCount = records.size
     val focusMin = records.sumOf { it.sec } / 60
     Column(

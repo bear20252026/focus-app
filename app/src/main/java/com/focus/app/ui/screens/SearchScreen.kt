@@ -1,5 +1,6 @@
 package com.focus.app.ui.screens
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +52,15 @@ import java.util.Locale
 
 
 /**
+ * 搜索页暂存态：从 TaskDetail 返回后保留 query / 筛选，避免每次进搜索都重置。
+ * 进程内持有；不写入持久化存储。
+ */
+internal object SearchScreenState {
+    val query = androidx.compose.runtime.mutableStateOf("")
+    val filter = androidx.compose.runtime.mutableStateOf(SearchFilter.FILTER_ALL)
+}
+
+/**
  * 共用搜索页（底部放大镜独立路由，全主 Tab 同一入口；单一数据源 [AppState] 派生）：
  * - 顶部「最近编辑」小标题 + 任务白色圆角卡（左侧可点完成圆、标题、紫色到期日胶囊、右 chevron）；
  * - 输入过滤时显示 全部/未完成/已完成 分段；无匹配显示「没有匹配的任务」；
@@ -60,22 +73,24 @@ import java.util.Locale
 internal fun SearchScreen(
     st: AppState,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val palette = LocalPalette.current
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(SearchFilter.FILTER_ALL) }
+    var query by SearchScreenState.query
+    var filter by SearchScreenState.filter
 
     val q = query.trim()
     // 全量任务过滤；纯逻辑下沉 [SearchFilter]，UI 只渲染结果。
     val filtered = SearchFilter.filter(st.tasks, q, filter)
     val filterEnabled = SearchFilter.filterEnabled(q)
+    val filterActive = filter != SearchFilter.FILTER_ALL
 
     Box(mod.fillMaxSize().imeOrNavBottomPadding()) {
         LazyColumn(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = 120.dp),
+            Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(
+                top = 12.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = 20.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (q.isNotEmpty()) {
@@ -134,7 +149,7 @@ internal fun SearchScreen(
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(if (filterEnabled) Tok.card else Tok.panelDeep)
-                    .border(1.dp, Tok.line, CircleShape)
+                    .border(1.dp, if (filterActive) palette.accent else Tok.line, CircleShape)
                     .a11y(R.string.search_view_desc)
                     .then(
                         if (filterEnabled) {
@@ -147,8 +162,8 @@ internal fun SearchScreen(
                         },
                     ),
                 contentAlignment = Alignment.Center,
-            ) { Ico.Tasks(size = 22.dp, tint = palette.accent) }
-            SearchInputBar(query = query, onQueryChange = { query = it }, mod = Modifier.weight(1f))
+            ) { Ico.Tasks(size = 22.dp, tint = if (filterActive) palette.accent else Tok.ink) }
+            SearchInputBar(query = query, onQueryChange = { query = it }, onClear = { query = "" }, mod = Modifier.weight(1f))
             Box(
                 Modifier
                     .size(52.dp)
@@ -233,19 +248,23 @@ private fun searchDueLabel(st: AppState, iso: String): String {
             val p = iso.split("-")
             val m = p.getOrNull(1)?.toIntOrNull() ?: 1
             val d = p.getOrNull(2)?.toIntOrNull() ?: 1
+            val month = m.coerceIn(1, 12)
             val zh = LocaleHelper.isZh(st.lang, Locale.getDefault().language)
-            if (zh) stringResource(R.string.detail_due_day, m, d) else "${SearchEnMonths[m - 1]} $d"
+            if (zh) stringResource(R.string.detail_due_day, month, d) else "${SearchEnMonths[month - 1]} $d"
         }
     }
 }
 
-/** 底部搜索输入框：白底描边胶囊、放大镜 + 占位，内部直接可输入。 */
+/** 底部搜索输入框：白底描边胶囊、放大镜 + 占位，内部直接可输入；有内容时显示清除 ×。 */
 @Composable
 private fun SearchInputBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
     mod: Modifier = Modifier,
 ) {
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Row(
         mod
             .height(52.dp)
@@ -262,7 +281,10 @@ private fun SearchInputBar(
             onValueChange = onQueryChange,
             textStyle = TextStyle(fontSize = 16.sp, color = Tok.ink),
             singleLine = true,
-            modifier = Modifier.weight(1f),
+            keyboardOptions = androidx.compose.ui.text.input.KeyboardOptions(
+                imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+            ),
+            modifier = Modifier.weight(1f).focusRequester(focusRequester),
             decorationBox = { inner ->
                 Box {
                     if (query.isEmpty()) {
@@ -272,5 +294,12 @@ private fun SearchInputBar(
                 }
             },
         )
+        if (query.isNotEmpty()) {
+            Box(
+                Modifier.size(24.dp).clip(CircleShape)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) { Ico.X(size = 16.dp, tint = Tok.sub) }
+        }
     }
 }

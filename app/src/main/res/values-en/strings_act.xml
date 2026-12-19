@@ -87,6 +87,7 @@
     <string name="act_add_end_date">End date</string>
     <string name="act_add_discard">Discard changes</string>
     <string name="act_add_work_hint">What are you focusing on (optional)</string>
+    <string name="act_add_work_remove">Remove this work note</string>
     <string name="act_add_section_task">Linked task</string>
     <string name="act_add_task_hint">Select a task to link (optional)</string>
     <string name="act_add_task_clear">No linked task</string>
