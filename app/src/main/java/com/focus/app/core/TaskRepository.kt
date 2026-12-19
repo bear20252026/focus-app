@@ -341,4 +341,7 @@ object TaskPredicates {
         val due = t.due ?: return false
         return !t.done && due < today
     }
+
+    /** 是否应在完成后提供撤销：仅「未完成 → 完成」可撤销；取消完成不弹撤销。 */
+    fun shouldOfferDoneUndo(wasDone: Boolean): Boolean = !wasDone
 }
