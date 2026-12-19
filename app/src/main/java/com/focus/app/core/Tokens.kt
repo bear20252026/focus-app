@@ -36,7 +36,7 @@ data class Palette(
                 val v = c / 255.0
                 return if (v <= 0.03928) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
             }
-            return 0.2126 * lin(r) + 0.587 * lin(g) + 0.0722 * lin(b)
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
         }
 
         /** WCAG 对比度比值（两端相对亮度 + 0.05 归一化）。 */
