@@ -185,7 +185,7 @@ DEP_WHITELIST = {
     "androidx.test:rules",
     "androidx.test:core",
     "androidx.test.espresso:espresso-core",
-    "androidx.compose.ui:ui-test-junit4",
+    "androidx.test.uiautomator:uiautomator",
 }
 
 # 禁止出现的依赖坐标关键词
