@@ -37,6 +37,7 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -261,6 +263,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                     .width(ShareMetrics.CARD_WIDTH_DP.dp)
                     .height(ShareMetrics.BUTTON_HEIGHT_DP.dp)
                     .scale(if (sharePressed) Motion.pressScale else 1f)
+                    .alpha(if (exporting) 0.6f else 1f)
                     .clip(RoundedCornerShape(50))
                     .background(LocalPalette.current.accent)
                     .semantics { contentDescription = shareExportDesc }
@@ -292,10 +295,18 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                     }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    stringResource(R.string.act_share_share),
-                    fontSize = 17.sp, fontWeight = Tok.w600, color = Color.White,
-                )
+                if (exporting) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(26.dp),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.act_share_share),
+                        fontSize = 17.sp, fontWeight = Tok.w600, color = Color.White,
+                    )
+                }
             }
         }
     }
@@ -304,12 +315,16 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
 /** 分享文案：所选日 focus 时段 / 专注分钟 + 读书活动次数 / 分钟，全部来自 core 汇总；日期取自所选日。 */
 private fun shareText(st: AppState, ctx: Context, day: com.focus.app.core.DayInfo, dateText: String): String {
     val d = st.summaryOf(day)
+    val sessionNoun = ctx.resources.getQuantityString(R.plurals.act_share_session, d.focus.count)
+    val activityNoun = ctx.resources.getQuantityString(R.plurals.act_share_activity, d.reading.count)
     return ctx.getString(
         R.string.act_share_summary,
         dateText,
         d.focus.count,
+        sessionNoun,
         LocaleHelper.durationMin(ctx, d.focusMinutes),
         d.reading.count,
+        activityNoun,
         LocaleHelper.durationMin(ctx, d.readingMinutes),
     )
 }

@@ -105,7 +105,15 @@
     <string name="act_add_save">保存</string>
     <string name="act_share_title">分享活动</string>
     <string name="act_share_share">共享</string>
-    <string name="act_share_summary">%1$s：%2$d 个专注时段 · %3$s；%4$d 个读书活动 · %5$s</string>
+    <string name="act_share_summary">%1$s：%2$d%3$s · %4$s；%5$d%6$s · %7$s</string>
+    <plurals name="act_share_session">
+        <item quantity="one">个专注时段</item>
+        <item quantity="other">个专注时段</item>
+    </plurals>
+    <plurals name="act_share_activity">
+        <item quantity="one">个读书活动</item>
+        <item quantity="other">个读书活动</item>
+    </plurals>
     <string name="act_year_title">%1$d年</string>
     <plurals name="act_active_days">
         <item quantity="one">活跃 %1$d 天</item>
