@@ -290,12 +290,10 @@ class RouteExitMatrixTest {
         assertTrue(bridge.dismissTopmost())
         assertNull(bridge.actionFor.value)
 
-        // ⑧ 末位清残留详情草稿，避免下次详情回填旧稿。
-        assertTrue(bridge.dismissTopmost())
-        assertNull(bridge.draft.value)
-
-        // 全关后再收：无可收浮层，返回 false（调用方回退路由弹栈）。
+        // ⑧ 详情草稿不是浮层：dismissTopmost 链不擦草稿（由 reset() 随路由清理），
+        // 浮层全关后返回 false（调用方回退路由弹栈）。
         assertFalse(bridge.dismissTopmost())
+        assertNotNull(bridge.draft.value)
     }
 
     // ------------------------------------------------------------------
