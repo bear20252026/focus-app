@@ -382,6 +382,8 @@ class TimerController(
         } ?: return
         _phaseIndex = snap.phaseIndex.coerceIn(0, phases().size - 1)
         _totalSec = snap.totalSec.coerceAtLeast(1)
+        // 先恢复绑定任务，供死亡期间跑完的补记记录携带 taskId 并 bump 段数。
+        _taskId = snap.taskId
         // R19-P1：快照一致性归一 + 与墙钟对账。
         var running = snap.running
         var since = snap.runningSinceMs
@@ -412,7 +414,6 @@ class TimerController(
         _elapsedBeforePauseMs = elapsed
         _runningSinceMs = since
         _running = running
-        _taskId = snap.taskId
         lastReportedSec = currentLeftSec()
         persistTimer()
     }

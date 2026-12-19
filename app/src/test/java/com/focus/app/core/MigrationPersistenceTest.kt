@@ -131,6 +131,7 @@ class MigrationPersistenceTest {
     fun pauseResumeAccumulatesWithoutReset() {
         val c = FixedClock(epoch("2026-12-13T10:00:00"))
         val st = AppState(c)
+        st.setPhase(0) // break 5 分钟 = 300s
         st.toggleTimer()
         c.ms += 120_000L
         st.toggleTimer() // 暂停，累计 120s
