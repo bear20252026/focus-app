@@ -226,7 +226,6 @@ internal fun PillBtn(
 ) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     val scale = if (enabled) pressScale(interaction, Motion.pressScale) else 1f
     val bg = when {
         !enabled -> Tok.panelDeep
