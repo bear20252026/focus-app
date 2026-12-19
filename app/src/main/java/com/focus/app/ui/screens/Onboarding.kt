@@ -65,7 +65,7 @@ import kotlinx.coroutines.delay
 internal fun OnboardingScreen(
     st: AppState,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.ScrollState(0),
+    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
 ) {
     // 应用图标切换成功的 in-app 玻璃胶囊提示（替代已废弃的 Toast.setView()）。
     var toastIcon by remember { mutableStateOf<Int?>(null) }
