@@ -353,7 +353,7 @@ internal fun GlassTabIndicator(
                     shape = shape,
                     role = GlassRole.TabIndicator,
                     chromaticAberration = caActive,
-                )
+                ) {}
                 // 水光脉冲：切换瞬间白色 overlay 快速提亮，~360ms 回落；只改 alpha，无重组。
                 Box(
                     Modifier
