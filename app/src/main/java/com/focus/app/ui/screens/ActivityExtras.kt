@@ -62,6 +62,9 @@ internal fun SheetScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val accent = LocalPalette.current.accent
+    // 绘制作用域（drawBehind 非组合态）无法读 CompositionLocal，所需色值在组合期捕获。
+    val cardColor = Tok.card
+    val cardTodayTop = Tok.cardTodayTop
     BottomSheetHost(onClose = onClose) {
         Column(
             Modifier
@@ -118,11 +121,11 @@ internal fun SheetScaffold(
                     .clip(RoundedCornerShape(Tok.sheetRadius))
                     .then(
                         if (glow) Modifier.drawBehind {
-                            drawRect(color = Tok.card.copy(alpha = 0.97f))
+                            drawRect(color = cardColor.copy(alpha = 0.97f))
                             drawRect(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        Tok.cardTodayTop.copy(alpha = 0.20f),
+                                        cardTodayTop.copy(alpha = 0.20f),
                                         accent.copy(alpha = 0.08f),
                                         Color.Transparent,
                                     ),
@@ -130,7 +133,7 @@ internal fun SheetScaffold(
                                     radius = size.width * 0.62f,
                                 ),
                             )
-                        } else Modifier.background(Tok.card),
+                        } else Modifier.background(cardColor),
                     ),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {

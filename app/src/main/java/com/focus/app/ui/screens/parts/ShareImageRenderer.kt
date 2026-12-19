@@ -17,18 +17,16 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.focus.app.core.FocusDimensTokens
-import com.focus.app.core.FocusGlassTokens
-import com.focus.app.core.FocusMotionTokens
+import com.focus.app.core.buildThemeTokens
 import com.focus.app.core.LocalFocusColors
 import com.focus.app.core.LocalFocusDimens
 import com.focus.app.core.LocalFocusGlass
 import com.focus.app.core.LocalFocusMotion
+import com.focus.app.core.LocalFocusTheme
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.Palette
 import com.focus.app.core.ThemeMode
 import com.focus.app.core.resolveThemeTokens
-import com.focus.app.core.toFocusColors
 
 internal const val SHARE_BITMAP_W = 1080
 internal const val SHARE_BITMAP_H = 1000
@@ -99,12 +97,10 @@ internal fun exportShareCardBitmap(
 ): ShareCaptureHandle {
     val decor = activity.window?.decorView as? ViewGroup
     val density = SHARE_BITMAP_W / ShareMetrics.CARD_WIDTH_DP
-    // 离屏令牌快照：纯函数解析，与宿主当前主题互不影响。
+    // 离屏令牌快照：纯函数解析，与宿主当前主题互不影响。聚合根与子 Local 一并提供，
+    // 使离屏组合内的 Tok 门面读自身快照，不读宿主、也不写全局。
     val offTokens = resolveThemeTokens(mode, systemDark)
-    val offColors = offTokens.toFocusColors()
-    val offGlass = FocusGlassTokens.from(dark = offTokens.dark)
-    val offDimens = FocusDimensTokens.fromStatic()
-    val offMotion = FocusMotionTokens.fromStatic()
+    val offTheme = buildThemeTokens(offTokens)
     val view = ComposeView(activity).apply {
         layoutParams = ViewGroup.LayoutParams(SHARE_BITMAP_W, SHARE_BITMAP_H)
         translationX = -(SHARE_BITMAP_W + 200).toFloat()
@@ -112,10 +108,11 @@ internal fun exportShareCardBitmap(
         setContent {
             CompositionLocalProvider(LocalPalette provides palette) {
                 CompositionLocalProvider(
-                    LocalFocusColors provides offColors,
-                    LocalFocusGlass provides offGlass,
-                    LocalFocusDimens provides offDimens,
-                    LocalFocusMotion provides offMotion,
+                    LocalFocusTheme provides offTheme,
+                    LocalFocusColors provides offTheme.colors,
+                    LocalFocusGlass provides offTheme.glass,
+                    LocalFocusDimens provides offTheme.dimens,
+                    LocalFocusMotion provides offTheme.motion,
                 ) {
                     CompositionLocalProvider(LocalDensity provides Density(density)) {
                         Box(Modifier.requiredSize(ShareMetrics.CARD_WIDTH_DP.dp, ShareMetrics.CARD_HEIGHT_DP.dp)) {
