@@ -102,8 +102,8 @@ val QuoteFamily = FontFamily.Serif
  *   必须显式传入快照参数，不得经全局可变变量兜底。
  */
 internal val Tok: FocusThemeTokens
-    @get:Composable
-    @get:ReadOnlyComposable
+    @Composable
+    @ReadOnlyComposable
     get() = LocalFocusTheme.current
 
 /** 排版字号/字距辅助；屏幕只准取这里的值，不得自写 letterSpacing。 */

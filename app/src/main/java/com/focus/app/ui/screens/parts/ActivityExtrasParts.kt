@@ -173,6 +173,9 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
     val safeGoal = spec.goal.coerceAtLeast(1)
     val pct = minOf(1f, spec.sessions.toFloat() / safeGoal)
     val remaining = (safeGoal - spec.sessions).coerceAtLeast(0)
+    // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
+    val goalTrack = Tok.goalTrack
+    val goalArc = Tok.goalArc
     ShareWhiteCard(modifier) {
         Text(
             spec.dateText,
@@ -186,8 +189,8 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
                     val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                     val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                     val style = Stroke(stroke, cap = StrokeCap.Round)
-                    drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (pct > 0f) drawArc(Tok.goalArc, -90f, pct * 360f, false, topLeft, arcSize, style = style)
+                    drawArc(goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
+                    if (pct > 0f) drawArc(goalArc, -90f, pct * 360f, false, topLeft, arcSize, style = style)
                 }
                 Text(
                     spec.sessions.toString(), style = tnumStyle, fontSize = 44.sp,

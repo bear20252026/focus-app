@@ -170,8 +170,10 @@ internal fun onboardingPreviewRes(index: Int): Int = when (index.coerceIn(0, 2))
 @Composable
 private fun OnbDeco(mod: Modifier = Modifier) {
     val palette = LocalPalette.current
+    // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
+    val cardColor = Tok.card
     Canvas(mod) {
-        drawRect(Tok.card)
+        drawRect(cardColor)
         val xs = size.width / 390f
         val ys = size.height / 240f
         val main = Path().apply {

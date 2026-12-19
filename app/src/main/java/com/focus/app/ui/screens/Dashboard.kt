@@ -287,6 +287,9 @@ private fun CompactStep(
 @Composable
 private fun OverviewCard(st: AppState) {
     val palette = LocalPalette.current
+    // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
+    val goalTrack = Tok.goalTrack
+    val goalArc = Tok.goalArc
     val summary = st.rangeSummary(DateRange.TODAY)
     Card(
         Modifier.padding(bottom = 12.dp),
@@ -334,8 +337,8 @@ private fun OverviewCard(st: AppState) {
                 val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                 val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                 val style = Stroke(stroke, cap = StrokeCap.Round)
-                drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                if (goalPct > 0f) drawArc(Tok.goalArc, -90f, goalPct * 360f, false, topLeft, arcSize, style = style)
+                drawArc(goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
+                if (goalPct > 0f) drawArc(goalArc, -90f, goalPct * 360f, false, topLeft, arcSize, style = style)
             }
             // 内圆纯白：半径 = 88/2 - 11 = 33dp，露完整 10dp 空心环（描边居中在外圈轨道上）。
             Box(Modifier.matchParentSize().padding(11.dp).clip(CircleShape).background(Tok.card),
