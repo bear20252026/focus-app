@@ -25,17 +25,18 @@ class GlassConfigParseTest {
     }
 
     @Test
-    fun tier_autoBlankNull_clearsForce() {
+    fun tier_autoBlankLiteralNull_clearsForce() {
         assertNull(GlassConfig.parseTier("auto", GlassTier.AGSL))
         assertNull(GlassConfig.parseTier("", GlassTier.AGSL))
-        assertNull(GlassConfig.parseTier(null, GlassTier.AGSL))
         assertNull(GlassConfig.parseTier("null", GlassTier.AGSL))
     }
 
     @Test
-    fun tier_unknown_keepsCurrent() {
+    fun tier_unknownOrAbsent_keepsCurrent() {
         assertEquals(GlassTier.AGSL, GlassConfig.parseTier("xyz", GlassTier.AGSL))
         assertEquals(GlassTier.BLUR, GlassConfig.parseTier("??", GlassTier.BLUR))
+        // 缺省（raw = null）不覆盖既有强制档位。
+        assertEquals(GlassTier.AGSL, GlassConfig.parseTier(null, GlassTier.AGSL))
     }
 
     @Test
