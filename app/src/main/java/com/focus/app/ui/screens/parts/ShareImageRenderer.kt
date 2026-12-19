@@ -106,7 +106,10 @@ internal fun exportShareCardBitmap(
     }
 
     var captured = false
-    fun captureNow(handle: ShareCaptureHandle) {
+    // 句柄先以可空占位，监听 / 回调闭包捕获该引用；构造完成后再赋值，避免前向引用。
+    var handle: ShareCaptureHandle? = null
+
+    fun captureNow() {
         if (captured) return
         captured = true
         val bmp = runCatching {
@@ -119,30 +122,31 @@ internal fun exportShareCardBitmap(
                 view.draw(Canvas(it))
             }
         }.onFailure { Log.e("ActivityShare", "capture failed", it) }.getOrNull()
-        handle.complete(bmp)
+        handle?.complete(bmp)
     }
 
     val listener = object : ViewTreeObserver.OnPreDrawListener {
         override fun onPreDraw(): Boolean {
             view.viewTreeObserver.removeOnPreDrawListener(this)
             if (activity.isFinishing || activity.isDestroyed) {
-                handle.complete(null)
+                handle?.complete(null)
                 return false
             }
-            captureNow(handle)
+            captureNow()
             false
         }
     }
-    val timeoutRunnable = Runnable { captureNow(handle) }
-    val handle = ShareCaptureHandle(view, decor, listener, timeoutRunnable, onDone)
+    val timeoutRunnable = Runnable { captureNow() }
+    handle = ShareCaptureHandle(view, decor, listener, timeoutRunnable, onDone)
 
+    val boundHandle = requireNotNull(handle)
     if (decor == null) {
-        handle.complete(null)
-        return handle
+        boundHandle.complete(null)
+        return boundHandle
     }
     decor.addView(view)
     view.viewTreeObserver.addOnPreDrawListener(listener)
     // 兜底：预绘制监听因离屏视图 quirks 未触发时，短延迟后抓一次；句柄取消时一并移除回调。
     decor.postDelayed(timeoutRunnable, 420L)
-    return handle
+    return boundHandle
 }
