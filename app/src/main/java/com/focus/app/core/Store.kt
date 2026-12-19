@@ -89,7 +89,7 @@ class FileStore internal constructor(
             mem[target.absolutePath]?.let { return it }
             val disk = runCatching { if (target.exists()) target.readText() else null }
                 .getOrNull()
-                ?.takeIf { it.isNotEmpty() }
+                ?.takeIf { it.isNotBlank() }
             if (disk != null) {
                 mem[target.absolutePath] = disk
                 return disk
@@ -129,7 +129,7 @@ class FileStore internal constructor(
     override fun getBackupString(key: String): String? {
         val bak = backupOf(key)
         if (!bak.exists()) return null
-        return runCatching { bak.readText() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return runCatching { bak.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     override fun quarantine(key: String): File? {

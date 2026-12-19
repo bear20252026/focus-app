@@ -61,7 +61,7 @@ class P0StoreConcurrencyTest {
     fun quarantine_movesCorruptFileAndClearsMemoryMirror() {
         val dir = tempDir()
         val store = FileStore(dir, MemoryStore(), asyncWrites = false)
-        store.putString("k", "{broken")
+        store.putString("k", "{broken}")
         assertEquals("{broken}", store.getString("k"))
 
         val moved = store.quarantine("k")

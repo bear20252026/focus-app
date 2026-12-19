@@ -101,8 +101,8 @@ class P0CorruptJsonRestoreTest {
     @Test
     fun deleted_primaryAndBackupBothCorrupt_quarantinesAndLeavesEmpty() {
         val store = MemoryStore()
-        store.putString("deleted", "@@@")
-        store.putBackupString("deleted", "###")
+        store.putString("deleted", "{broken")
+        store.putBackupString("deleted", "[[[")
 
         val repo = TaskRepository(store, clock = clock())
         assertEquals(0, repo.deleted.size)
