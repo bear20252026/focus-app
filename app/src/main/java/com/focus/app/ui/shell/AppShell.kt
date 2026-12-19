@@ -130,15 +130,6 @@ internal fun AppShell(
 
     // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
     val ctx = LocalContext.current
-    // 出图通道：启动 Intent extra `glass_tier`（agsl/blur/static）强制玻璃档位；未带 extra 不动。
-    // 采样摘除通道：`glass_backdrop=off` extra / `focus.glass.backdrop=off` 系统属性；
-    // 该开关只影响 backdrop 录制 / 采样与玻璃绘制，不改尺寸、间距、动画、颜色与布局。
-    remember {
-        val extras = (ctx as? android.app.Activity)?.intent?.extras
-        GlassConfig.applyTierFromIntent(extras)
-        GlassConfig.applyBackdropFromIntent(extras)
-        GlassConfig.applyBackdropFromSystemProperty()
-    }
     val localCtx = remember(ctx, st.lang) { LocaleHelper.wrap(ctx, st.lang) }
 
     // 计时面板打开时，内容层由 1.0 微缩到 backdropScaleClosed（纯视觉层，不改架构）；关闭反向。
