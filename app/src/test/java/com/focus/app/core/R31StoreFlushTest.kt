@@ -54,4 +54,22 @@ class R31StoreFlushTest {
         assertTrue(settled)
         assertEquals("newest", target.readText())
     }
+
+    @Test
+    fun concurrentWrites_thenSyncFlush_diskHoldsLatest() {
+        val dir = tempDir()
+        val store = FileStore(dir, MemoryStore(), asyncWrites = true)
+        val writers = (1..6).map { w ->
+            kotlin.concurrent.thread { repeat(80) { store.putString("k", "w$w-$it") } }
+        }
+        writers.forEach { it.join() }
+        // 同步排空：不等待主线程 latch 之外的队列残留。
+        FileStore.flush(2000L)
+
+        val target = File(dir, "k")
+        assertTrue(target.exists())
+        val onDisk = target.readText()
+        assertTrue(onDisk.startsWith("w"))
+        assertEquals(onDisk, store.getString("k"))
+    }
 }

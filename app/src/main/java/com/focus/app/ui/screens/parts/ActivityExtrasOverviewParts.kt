@@ -117,7 +117,9 @@ internal fun YearOverviewScreen(
                             color = LocalPalette.current.accent,
                         )
                         Text(
-                            stringResource(R.string.act_active_days, extra.activeDays),
+                            ctx.resources.getQuantityString(
+                                R.plurals.act_active_days, extra.activeDays, extra.activeDays,
+                            ),
                             style = tnumStyle, fontSize = 13.sp, color = Tok.sub,
                             modifier = Modifier.padding(top = 2.dp),
                         )

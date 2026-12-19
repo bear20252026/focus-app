@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.DesignDimens
+import com.focus.app.core.LocalFocusColors
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
@@ -170,13 +171,14 @@ internal fun LampRingShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
 /** 第 3 页：白卡 + 黑日期 + 橙色目标进度环 + 完成/剩余文案。 */
 @Composable
 internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifier) {
+    val colors = LocalFocusColors.current
     val safeGoal = spec.goal.coerceAtLeast(1)
     val pct = minOf(1f, spec.sessions.toFloat() / safeGoal)
     val remaining = (safeGoal - spec.sessions).coerceAtLeast(0)
     ShareWhiteCard(modifier) {
         Text(
             spec.dateText,
-            fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink,
+            fontSize = 20.sp, fontWeight = Tok.w700, color = colors.ink,
             maxLines = 1,
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -186,18 +188,18 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
                     val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                     val topLeft = Offset((size.width - arcSize.width) / 2f, (size.height - arcSize.height) / 2f)
                     val style = Stroke(stroke, cap = StrokeCap.Round)
-                    drawArc(Tok.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
-                    if (pct > 0f) drawArc(Tok.goalArc, -90f, pct * 360f, false, topLeft, arcSize, style = style)
+                    drawArc(colors.goalTrack, 0f, 360f, false, topLeft, arcSize, style = style)
+                    if (pct > 0f) drawArc(colors.goalArc, -90f, pct * 360f, false, topLeft, arcSize, style = style)
                 }
                 Text(
                     spec.sessions.toString(), style = tnumStyle, fontSize = 44.sp,
-                    fontWeight = Tok.w700, color = Tok.goalNum,
+                    fontWeight = Tok.w700, color = colors.goalNum,
                 )
             }
         }
         Text(
             stringResource(R.string.act_share_progress, spec.sessions, remaining),
-            fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink,
+            fontSize = 15.sp, fontWeight = Tok.w600, color = colors.ink,
             textAlign = TextAlign.Start,
             maxLines = 2,
             modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
@@ -209,10 +211,11 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
 @Composable
 internal fun MonthReportCard(spec: ShareCardSpec, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
+    val colors = LocalFocusColors.current
     ShareLightCard(modifier) {
         Text(
             stringResource(R.string.act_month_report_title, spec.year, spec.month),
-            fontSize = 22.sp, fontWeight = Tok.w700, color = Tok.ink,
+            fontSize = 22.sp, fontWeight = Tok.w700, color = colors.ink,
             maxLines = 1,
         )
         ReportStatRow(
@@ -232,22 +235,23 @@ internal fun MonthReportCard(spec: ShareCardSpec, modifier: Modifier = Modifier)
 
 @Composable
 private fun ReportStatRow(label: String, value: String, delta: Repo.PeriodDelta? = null, modifier: Modifier = Modifier) {
+    val colors = LocalFocusColors.current
     Column(
         modifier
             .fillMaxWidth()
             .height(ShareMetrics.SUB_CARD_HEIGHT_DP.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Tok.card)
+            .background(colors.card)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(label, fontSize = 13.sp, color = Tok.sub, maxLines = 1)
+        Text(label, fontSize = 13.sp, color = colors.sub, maxLines = 1)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (delta != null && delta.hasBaseline) TrendBadge(delta.trend)
             Text(
                 value,
                 style = tnumStyle,
-                fontSize = 25.sp, fontWeight = Tok.w700, color = Tok.ink,
+                fontSize = 25.sp, fontWeight = Tok.w700, color = colors.ink,
                 maxLines = 1,
                 modifier = Modifier.padding(start = if (delta != null && delta.hasBaseline) 10.dp else 0.dp),
             )
@@ -279,13 +283,14 @@ private fun ShareBlueCard(modifier: Modifier = Modifier, content: @Composable Co
 /** 白底分享卡（页 3）：纯白大卡 + 轻投影。 */
 @Composable
 private fun ShareWhiteCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalFocusColors.current
     val shape = RoundedCornerShape(ShareMetrics.CARD_RADIUS_DP.dp)
     Column(
         modifier
             .fillMaxSize()
             .shadow(10.dp, shape, clip = false, ambientColor = Tok.glassShadow.copy(alpha = 0.12f), spotColor = Tok.glassShadow.copy(alpha = 0.06f))
             .clip(shape)
-            .background(Tok.card)
+            .background(colors.card)
             .padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.Start,
         content = content,
@@ -295,13 +300,14 @@ private fun ShareWhiteCard(modifier: Modifier = Modifier, content: @Composable C
 /** 白/浅灰大卡（页 4）：淡灰底托住两枚白子卡。 */
 @Composable
 private fun ShareLightCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalFocusColors.current
     val shape = RoundedCornerShape(ShareMetrics.CARD_RADIUS_DP.dp)
     Column(
         modifier
             .fillMaxSize()
             .shadow(10.dp, shape, clip = false, ambientColor = Tok.glassShadow.copy(alpha = 0.10f), spotColor = Tok.glassShadow.copy(alpha = 0.05f))
             .clip(shape)
-            .background(Tok.bg)
+            .background(colors.bg)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.Start,
         content = content,
