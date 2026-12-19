@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens.parts
+package com.focus.app.ui.screens
 
 import org.junit.Test
 import com.focus.app.core.epoch

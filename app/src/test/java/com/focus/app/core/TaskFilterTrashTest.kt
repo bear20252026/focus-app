@@ -58,7 +58,7 @@ class TaskFilterTrashTest {
         assertTrue("软删后不在活动列表", st.tasks.none { it.id == t.id })
         assertEquals(1, st.count(TaskKind.DELETED))
         val trashed = st.deleted.first()
-        assertEquals("回收站快照保留 done", true, trashed.done)
+        assertEquals("回收站快照保留 done", true, trashed.snapshot?.done)
 
         st.restoreTask(t.id)
         val restored = checkNotNull(st.taskById(t.id))
