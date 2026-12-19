@@ -2,14 +2,15 @@
 """
 桌面图标资源断言门禁（与 LauncherIcon / Manifest 对齐）。
 
-R23 起不再使用 adaptive-icon（mipmap-anydpi-v26 XML）：adaptive 只裁剪中央
-66.7% 安全区，会把前景白边裁光；全部回退到各密度桶内的整图位图 PNG。
+R30 起恢复 adaptive-icon：API≥26 走 mipmap-anydpi-v26 三层 XML
+（background / foreground / monochrome）；API<26 仍用各密度桶整图位图 PNG 兜底。
 
 核对内容：
   - 位图：5 个密度桶（mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi）下的
-    ic_launcher_{1,2,3}.png 与 ic_launcher_{1,2,3}_round.png；
+    ic_launcher_{1,2,3}.png 与 ic_launcher_{1,2,3}_round.png（旧版兼容）；
+  - 自适应：mipmap-anydpi-v26 下对应 XML 三层齐全；
   - Manifest：application 与 MainActivity 显式声明的 icon / roundIcon，
-    以及三个 activity-alias 的 icon / roundIcon 引用都能解析到已有位图。
+    以及三个 activity-alias 的 icon / roundIcon 引用都能解析到已有资源。
 
 退出码：0 全部存在；1 有缺失、别名数量不符或引用无法解析。
 """
@@ -50,6 +51,10 @@ def resource_exists(ref: str) -> bool:
     if not m:
         return False
     stem = m.group(1)
+    # API≥26：mipmap-anydpi-v26 自适应 XML（background/foreground/monochrome）；
+    # API<26：各密度桶位图 PNG 兜底。两者任一存在即解析成功。
+    if (RES / "mipmap-anydpi-v26" / f"{stem}.xml").is_file():
+        return True
     return any(
         (RES / f"mipmap-{d}").glob(f"{stem}.png") for d in BITMAP_DENSITIES
     )

@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
@@ -269,6 +270,7 @@ private fun SearchInputBar(
     mod: Modifier = Modifier,
 ) {
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val palette = LocalPalette.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Row(
         mod
@@ -284,6 +286,7 @@ private fun SearchInputBar(
         androidx.compose.foundation.text.BasicTextField(
             value = query,
             onValueChange = onQueryChange,
+            cursorBrush = SolidColor(palette.accent),
             textStyle = TextStyle(fontSize = 16.sp, color = Tok.ink),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

@@ -50,6 +50,7 @@ import com.focus.app.core.Tok
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.Ico
+import com.focus.app.ui.common.ScrimDark
 import com.focus.app.ui.common.SheetShadow
 import com.focus.app.ui.common.UiMotion
 import com.focus.app.ui.common.rememberHaptics
@@ -106,7 +107,7 @@ internal fun TimerSheet(st: AppState) {
         Box(
             Modifier
                 .matchParentSize()
-                .background(Color.Black.copy(alpha = 0.32f * scrim.value))
+                .background(ScrimDark.copy(alpha = 0.32f * scrim.value))
                 .pointerInput(Unit) { detectTapGestures { st.closeTimer() } },
         )
 
@@ -272,7 +273,7 @@ internal fun TimerSheet(st: AppState) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.24f))
+                    .background(ScrimDark.copy(alpha = 0.24f))
                     .pointerInput(Unit) { detectTapGestures { customOpen = false } },
             )
             CustomExtendCard(

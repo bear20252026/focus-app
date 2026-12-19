@@ -15,9 +15,9 @@ class R27ThemeTest {
         val dark = ThemeTokens.light().resolve(ThemeMode.DARK, false)
         assertFalse(light.dark)
         assertTrue(dark.dark)
-        assertEquals(Color(0xFFF7F7FA), light.bg)
-        assertEquals(Color(0xFF1E1E1E), dark.bg)
-        assertEquals(Color(0xFF242424), dark.card)
+        assertEquals(Color(0xFFF2F2F7), light.bg)
+        assertEquals(Color(0xFF000000), dark.bg)
+        assertEquals(Color(0xFF1C1C1E), dark.card)
         assertEquals(Color(0xFFF2F2F4), dark.ink)
         // 自动模式跟随系统
         assertTrue(ThemeTokens.light().resolve(ThemeMode.AUTO, true).dark)

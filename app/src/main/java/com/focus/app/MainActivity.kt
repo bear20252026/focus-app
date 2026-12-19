@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -65,14 +66,20 @@ class MainActivity : ComponentActivity() {
         GlassConfig.applyTierFromSystemProperty()
         GlassConfig.applyBackdropFromIntent(intent?.extras)
         GlassConfig.applyBackdropFromSystemProperty()
-        // 真·边到边：系统状态栏 / 导航栏保留可见，浅底 + 深色图标；不再隐藏系统栏、不再自绘假状态栏。
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-        )
         // 状态容器由 ViewModel 持有；此处取同一实例，并在 setContent 之前尽早发布到只读镜像，
         // 保证前台服务（含由 START_STICKY 重建的服务）随时可读，不会拿到静默的 null。
         val st = vm.state
+        // 冷启首帧前按已保存 themeMode + 系统暗色解析栏图标明暗，避免深色主题首帧白闪。
+        val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val coldDark = st.themeMode.isDark(sysDark)
+        // 真·边到边：系统状态栏 / 导航栏保留可见；不再隐藏系统栏、不再自绘假状态栏。
+        enableEdgeToEdge(
+            statusBarStyle = if (coldDark) SystemBarStyle.dark(Color.TRANSPARENT)
+            else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = if (coldDark) SystemBarStyle.dark(Color.TRANSPARENT)
+            else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         AppHolder.publish(st)
         requestNotificationPermissionIfNeeded()
         // 冷启动对账：reconcile 在 IO 线程经单一锁串行化，不在主线程做 PackageManager IPC；
