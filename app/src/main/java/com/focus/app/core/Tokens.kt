@@ -101,9 +101,10 @@ val QuoteFamily = FontFamily.Serif
  * - 非组合作用域（Canvas / drawBehind / ViewModel / 纯函数 / 静态常量）无法读取本 getter，
  *   必须显式传入快照参数，不得经全局可变变量兜底。
  */
-@Composable
-@ReadOnlyComposable
-val Tok: FocusThemeTokens get() = LocalFocusTheme.current
+internal val Tok: FocusThemeTokens
+    @get:Composable
+    @get:ReadOnlyComposable
+    get() = LocalFocusTheme.current
 
 /** 排版字号/字距辅助；屏幕只准取这里的值，不得自写 letterSpacing。 */
 object Type {
