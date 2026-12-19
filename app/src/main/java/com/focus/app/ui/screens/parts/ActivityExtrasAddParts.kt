@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.NotoSc
+import com.focus.app.core.RecordResult
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.PillBtn
 
@@ -56,8 +57,12 @@ internal fun ActivityAddSheet(st: AppState, onClose: () -> Unit) {
         PillBtn(
             text = stringResource(R.string.act_add_save),
             onClick = {
-                st.addReadingActivity(name, mins)
-                onClose()
+                val result = st.addReadingActivity(name, mins)
+                // 闸门放行才关闭弹层；被拒（非法 / 重叠等）留在页内并经提示条反馈原因，不静默关闭。
+                when (result) {
+                    is RecordResult.Accepted -> onClose()
+                    is RecordResult.Rejected -> st.showHint(result.reason)
+                }
             },
             mod = Modifier.padding(top = 22.dp),
             enabled = canSave,

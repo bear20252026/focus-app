@@ -10,7 +10,8 @@ internal class ActivitySession(private val activities: ActivityRepository) {
 
     fun addRecord(r: Record) = activities.addRecord(r)
     fun monthExtras(year: Int): List<MonthExtra> = activities.monthExtras(year)
-    fun addReadingActivity(label: String, minutes: Int) = activities.addReadingActivity(label, minutes)
+    fun addReadingActivity(label: String, minutes: Int): RecordResult =
+        activities.addReadingActivity(label, minutes)
     fun addManualRecord(
         kind: String,
         startMs: Long,

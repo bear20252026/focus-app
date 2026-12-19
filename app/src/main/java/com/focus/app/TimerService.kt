@@ -13,8 +13,10 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.focus.app.core.AppState
+import com.focus.app.core.LocaleHelper
 import com.focus.app.core.NotifyBuilder
 import com.focus.app.core.NotificationSpec
+import com.focus.app.core.PhaseCompletion
 import com.focus.app.core.ServiceDecision
 import com.focus.app.core.ServiceDecisionKind
 import com.focus.app.core.ServicePolicy
@@ -42,7 +44,6 @@ class TimerService : Service() {
     // 避免跨线程读写 AppState 可观察状态；持久化仍由 FileStore 的 @Synchronized 兜底互斥。
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var refreshJob: kotlinx.coroutines.Job? = null
-    private var lastPhase: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -71,7 +72,6 @@ class TimerService : Service() {
         }
 
         if (decision.kind == ServiceDecisionKind.TICK && st != null) {
-            lastPhase = st.timerPhase
             // 重复 start：先取消旧 job 再赋新 job，任意时刻只保留一个刷新循环。
             refreshJob?.cancel()
             refreshJob = scope.launch {
@@ -109,12 +109,9 @@ class TimerService : Service() {
     private fun refresh() {
         val st = AppHolder.state ?: run { stopSelf(); return }
         st.pulse()
-        // 相位变化：无论跨几段（ServicePolicy.crossedPhases），只合并一条完成通知，
-        // 展示当前相位，不逐段补发中间相位（口径见 ServicePolicy KDoc）。
-        if (ServicePolicy.shouldPostFinish(lastPhase, st.timerPhase)) {
-            postFinishNotification(st)
-            lastPhase = st.timerPhase
-        }
+        // 完成通知只消费控制器抛出的自然完成事件：手动 prev/next/setPhase/reset 不产生事件。
+        val completion = st.pollCompletion()
+        if (completion != null) postFinishNotification(st, completion)
         if (!st.timerRunning) {
             stopSelf()
             return
@@ -122,27 +119,32 @@ class TimerService : Service() {
         notifyManager().notify(NOTIF_ID, buildNotification(statusSpec(st)))
     }
 
+    /** 按应用语言包装的上下文：通知文案跟随应用内语言，而不是系统区域。 */
+    private fun themedCtx(st: AppState): Context = LocaleHelper.wrap(this, st.lang)
+
     // ---------- 通知构造 ----------
 
     private fun statusSpec(st: AppState): NotificationSpec {
+        val ctx = themedCtx(st)
         val kind = st.phaseKind(st.timerPhase)
         val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
+        val endEpochMs = st.now + st.timerLeftSec * 1000L
         return NotifyBuilder.status(
-            phaseLabel = getString(phaseRes(kind)),
-            nextLabel = getString(phaseRes(nextKind)),
-            nextTextTemplate = getString(R.string.timer_sub_next),
+            phaseLabel = ctx.getString(phaseRes(kind)),
+            nextLabel = ctx.getString(phaseRes(nextKind)),
+            nextTextTemplate = ctx.getString(R.string.timer_sub_next),
             leftSec = st.timerLeftSec,
+            endEpochMs = endEpochMs,
         )
     }
 
-    private fun finishSpec(st: AppState): NotificationSpec {
-        val kind = st.phaseKind(st.timerPhase)
-        val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
+    private fun finishSpec(st: AppState, completion: PhaseCompletion): NotificationSpec {
+        val ctx = themedCtx(st)
         return NotifyBuilder.finish(
-            phaseLabel = getString(phaseRes(kind)),
-            nextLabel = getString(phaseRes(nextKind)),
-            titleTemplate = getString(R.string.timer_finish_title),
-            bodyTemplate = getString(R.string.timer_finish_body),
+            phaseLabel = ctx.getString(phaseRes(completion.completedKind)),
+            nextLabel = ctx.getString(phaseRes(completion.nextKind)),
+            titleTemplate = ctx.getString(R.string.timer_finish_title),
+            bodyTemplate = ctx.getString(R.string.timer_finish_body),
         )
     }
 
@@ -155,18 +157,23 @@ class TimerService : Service() {
             .setOngoing(spec.ongoing)
             .setOnlyAlertOnce(spec.onlyAlertOnce)
             .setAutoCancel(spec.autoCancel)
-        spec.contentInfo?.let { builder.setContentInfo(it) }
+        spec.subText?.let { builder.setSubText(it) }
+        if (spec.usesChronometer) {
+            builder.setUsesChronometer(true)
+            builder.setChronometerCountDown(spec.chronometerCountDown)
+            spec.whenMs?.let { builder.setWhen(it) }
+        }
         spec.priority?.let { builder.setPriority(it) }
         spec.category?.let { builder.setCategory(it) }
         if (spec.opensApp) builder.setContentIntent(openAppPendingIntent())
         return builder.build()
     }
 
-    private fun postFinishNotification(st: AppState) {
+    private fun postFinishNotification(st: AppState, completion: PhaseCompletion) {
         // R29 P1-03：通知开关由设置仓真实持久化；关闭时不再发相位完成提醒弹窗。
         // 常驻状态通知属前台服务前台化必需，仍按 FGS 要求保留（见 docs/evidence/r29_entry_fixes.md）。
         if (!st.notifications) return
-        notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(st)))
+        notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(st, completion)))
     }
 
     private fun openAppPendingIntent(): PendingIntent {

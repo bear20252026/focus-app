@@ -13,15 +13,15 @@ class TimerEngineTest {
     fun phaseAdvancesAutomaticallyAndKeepsRunning() {
         val c = clock()
         val st = AppState(c)
-        assertEquals(0, st.timerPhase)
-        assertEquals(300, st.timerTotalSec) // break 5 分钟
+        assertEquals(1, st.timerPhase) // 新装默认 Focus
+        assertEquals(25 * 60, st.timerTotalSec)
         st.toggleTimer()
         assertTrue(st.timerRunning)
 
-        c.ms += 300_000L // 一个相位跑完
+        c.ms += 25 * 60_000L // 一个 focus 相位跑完
         st.tick()
-        assertEquals(1, st.timerPhase)
-        assertEquals(25 * 60, st.timerTotalSec)
+        assertEquals(2, st.timerPhase) // 进入短休
+        assertEquals(300, st.timerTotalSec)
         assertTrue(st.timerRunning) // 运行态自动进入下一相位并继续跑
     }
 
@@ -41,6 +41,7 @@ class TimerEngineTest {
     fun pauseFreezesElapsedAndResumeContinues() {
         val c = clock()
         val st = AppState(c)
+        st.setPhase(0) // break 5 分钟 = 300s
         st.toggleTimer()
         c.ms += 120_000L
         st.toggleTimer() // 暂停
@@ -57,6 +58,7 @@ class TimerEngineTest {
     @Test
     fun addMinutesExtendsAndCustomDurationResets() {
         val st = AppState(clock())
+        st.setPhase(0) // break 5 分钟 = 300s
         st.addMinutes(10)
         assertEquals(300 + 600, st.timerTotalSec)
         st.setCustomDuration(45)
@@ -82,13 +84,13 @@ class TimerEngineTest {
 
     @Test
     fun nextPrevCyclePhases() {
-        val st = AppState(clock())
-        st.next()
-        assertEquals(1, st.timerPhase)
+        val st = AppState(clock()) // 默认 phase 1（focus）
         st.next()
         assertEquals(2, st.timerPhase)
+        st.next()
+        assertEquals(3, st.timerPhase)
         st.prev()
-        assertEquals(1, st.timerPhase)
+        assertEquals(2, st.timerPhase)
     }
 
     @Test

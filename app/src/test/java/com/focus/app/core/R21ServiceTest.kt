@@ -34,7 +34,7 @@ class R21ServiceTest {
         assertEquals(NotifyBuilder.CHANNEL_STATUS, spec.channel)
         assertEquals("Focus", spec.title)
         assertEquals("计时器", spec.text)
-        assertNull(spec.contentInfo)
+        assertNull(spec.subText)
         assertTrue(spec.ongoing)
         assertTrue(spec.onlyAlertOnce)
         assertFalse(spec.autoCancel)
@@ -56,7 +56,7 @@ class R21ServiceTest {
         assertEquals(NotifyBuilder.CHANNEL_STATUS, spec.channel)
         assertEquals("专注", spec.title)
         assertEquals("下一时段：短暂休息", spec.text)
-        assertEquals("01:05", spec.contentInfo)
+        assertEquals("01:05", spec.subText)
         assertTrue(spec.ongoing)
         assertTrue(spec.onlyAlertOnce)
         assertTrue(spec.opensApp)
@@ -67,11 +67,11 @@ class R21ServiceTest {
     fun statusNotification_clockHandlesZeroAndNegativeLeft() {
         assertEquals(
             "00:00",
-            NotifyBuilder.status("专注", "休息", "下一时段：%1\$s", 0).contentInfo,
+            NotifyBuilder.status("专注", "休息", "下一时段：%1\$s", 0).subText,
         )
         assertEquals(
             "00:00",
-            NotifyBuilder.status("专注", "休息", "下一时段：%1\$s", -12).contentInfo,
+            NotifyBuilder.status("专注", "休息", "下一时段：%1\$s", -12).subText,
         )
     }
 

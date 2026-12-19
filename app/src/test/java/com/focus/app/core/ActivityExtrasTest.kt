@@ -78,7 +78,7 @@ class ActivityExtrasTest {
 
         val noImage = buildShareSpec("hello", null)
         assertEquals(Intent.ACTION_SEND, noImage.action)
-        assertEquals("image/png", noImage.mimeType)
+        assertEquals("text/plain", noImage.mimeType)
         assertNull(noImage.stream)
         assertEquals("hello", noImage.text)
     }
