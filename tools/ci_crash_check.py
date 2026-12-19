@@ -2,17 +2,24 @@
 """CI 冷启判定：只认真实日志，不认"应该没问题"。
 
 输入（ci-artifacts 目录）：crash-apiN.txt / errors-apiN.txt / crashlog-apiN.txt / first-frame-apiN.png
-判定：
-  1. crash buffer 非空 → FAIL（系统级崩溃缓冲，任何 FATAL/ANR 都会进这里）
-  2. errors 日志里出现 FATAL EXCEPTION → FAIL
+判定（只认 Process: 为本应用包名 com.focus.app 的崩溃；系统进程崩溃按包名过滤）：
+  1. crash buffer 存在本应用崩溃块 → FAIL
+  2. errors 日志里出现本应用 FATAL EXCEPTION → FAIL
   3. CrashLog.kt 落盘文件存在（本 App 上次真崩过）→ FAIL
   4. 首帧截图全白/全黑（标准差过低）→ FAIL（进程活着但没画出东西）
 """
 import os
+import re
 import sys
 
 BASE = "ci-artifacts"
 api = os.environ.get("API_LEVEL", "")
+APP_PKG = "com.focus.app"
+
+# 系统进程（如 API 34 模拟器上的 com.google.android.permissioncontroller）会在共享
+# crash buffer / errors 日志里写自己的 FATAL EXCEPTION，与本应用无关。判定只认
+# Process: 为本应用包名的崩溃；无 Process 行的旧格式块保守判为本应用，避免漏报。
+_PROCESS_RE = re.compile(r"Process:\s*([^\s,]+)")
 
 
 def read(path):
@@ -20,6 +27,38 @@ def read(path):
         return ""
     with open(path, errors="replace") as f:
         return f.read()
+
+
+def _process_of(block):
+    m = _PROCESS_RE.search(block)
+    return m.group(1) if m else None
+
+
+def block_belongs_to_app(block):
+    proc = _process_of(block)
+    return proc is None or proc == APP_PKG
+
+
+def app_crash_blocks(text):
+    blocks = [b for b in re.split(r"-+ beginning of crash", text) if b.strip()]
+    return [b for b in blocks if block_belongs_to_app(b)]
+
+
+def app_fatal_lines(text):
+    lines = text.splitlines()
+    out = []
+    for i, ln in enumerate(lines):
+        if "FATAL EXCEPTION" not in ln:
+            continue
+        proc = None
+        for j in range(i + 1, min(i + 7, len(lines))):
+            m = _PROCESS_RE.search(lines[j])
+            if m:
+                proc = m.group(1)
+                break
+        if proc is None or proc == APP_PKG:
+            out.append(ln)
+    return out
 
 
 def main():
@@ -30,22 +69,26 @@ def main():
     frame = os.path.join(BASE, f"first-frame-api{api}.png")
 
     c = read(crash)
-    if c.strip():
-        print("::error::crash buffer 非空 —— 系统记录了崩溃")
-        print(c[:2000])
+    app_blocks = app_crash_blocks(c)
+    if app_blocks:
+        print("::error::crash buffer 存在本应用崩溃记录")
+        for b in app_blocks[:3]:
+            print(b[:1500])
         ok = False
+    elif c.strip():
+        print(f"[warn] crash buffer 仅含系统进程崩溃（已按包名过滤，api{api}）")
     else:
         print(f"[ok] crash buffer (api{api}) 为空")
 
     e = read(errors)
-    fatal = [ln for ln in e.splitlines() if "FATAL EXCEPTION" in ln]
+    fatal = app_fatal_lines(e)
     if fatal:
-        print("::error::发现 FATAL EXCEPTION")
+        print("::error::发现本应用 FATAL EXCEPTION")
         for ln in fatal[:10]:
             print(ln)
         ok = False
     else:
-        print(f"[ok] errors 日志无 FATAL EXCEPTION（共 {len(e.splitlines())} 行系统噪声）")
+        print(f"[ok] errors 日志无本应用 FATAL EXCEPTION（共 {len(e.splitlines())} 行系统噪声）")
 
     cl = read(crashlog)
     if "No such file" in cl or "last.txt" in cl or not cl.strip():
