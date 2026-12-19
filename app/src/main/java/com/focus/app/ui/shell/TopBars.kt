@@ -62,7 +62,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
     // R25：滚过阈值只在布尔翻转那一刻重组（原先每帧滚动都整块重组 → 掉帧发涩）。
     val compact: Boolean by remember(scroll) {
-        derivedStateOf { stickyVisible(scroll.value, thresholdPx) }
+        derivedStateOf { stickyVisible(scroll.value, thresholdPx.toInt()) }
     }
     // R30：与 StickyTopBar 在同一阈值平滑 crossfade——浮层随 compact 淡出、吸顶栏淡入，
     // 不再硬切留空隙 / 闪烁；过渡期间两侧都保持挂载。
@@ -194,7 +194,7 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
     // R25：滚过阈值只在布尔翻转那一刻重组（原先每帧滚动都整块重组 → 掉帧发涩）。
     val compact: Boolean by remember(scroll) {
-        derivedStateOf { stickyVisible(scroll.value, thresholdPx) }
+        derivedStateOf { stickyVisible(scroll.value, thresholdPx.toInt()) }
     }
 
     // 过渡：spring（已吸收的动效建议），透明度 + 上移 12dp 滑入，对齐原型 translateY(-12px)。

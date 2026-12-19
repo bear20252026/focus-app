@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
@@ -200,11 +201,12 @@ internal fun CompactNavButton(
 ) {
     val palette = LocalPalette.current
     val iconTint = palette.accent
+    val label = stringResource(labelRes)
     Box(
         Modifier
             .semantics {
                 this.testTag = testTag
-                contentDescription = stringResource(labelRes)
+                contentDescription = label
             }
             .clip(CircleShape)
             .clickable(onClick = onClick)
@@ -295,11 +297,12 @@ internal fun TabMenuRow(
     val interaction = remember { MutableInteractionSource() }
     val inactiveTint = Tok.navInactive
     val iconTint = if (active) palette.accent else inactiveTint
+    val label = stringResource(labelRes)
     Row(
         Modifier
             .semantics {
                 this.testTag = testTag
-                contentDescription = stringResource(labelRes)
+                contentDescription = label
             }
             .clip(RoundedCornerShape(16.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = {
