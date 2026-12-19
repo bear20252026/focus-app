@@ -133,7 +133,7 @@ internal fun exportShareCardBitmap(
                 return false
             }
             captureNow()
-            false
+            return false
         }
     }
     val timeoutRunnable = Runnable { captureNow() }
