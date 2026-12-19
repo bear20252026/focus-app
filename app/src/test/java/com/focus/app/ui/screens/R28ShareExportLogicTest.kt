@@ -10,6 +10,9 @@ import com.focus.app.ui.screens.parts.shareImageDisplayName
 import com.focus.app.ui.screens.parts.isShareImageName
 import com.focus.app.ui.screens.parts.shareImageDeleteIndices
 import com.focus.app.ui.screens.parts.usesScopedMediaStore
+import com.focus.app.ui.screens.parts.SHARE_SELECTION
+import com.focus.app.ui.screens.parts.SHARE_SELECTION_ARG
+import com.focus.app.ui.screens.parts.SHARE_RELATIVE_PATH
 
 /** R28 分享导出纯逻辑单测：命名 / LIKE selection / 保留最新 12 张 / API 29 门控 / 四页规格。 */
 class R28ShareExportLogicTest {
