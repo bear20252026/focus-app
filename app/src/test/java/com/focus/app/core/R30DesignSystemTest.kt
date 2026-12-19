@@ -2,9 +2,12 @@ package com.focus.app.core
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -173,7 +176,7 @@ class R30DesignSystemTest {
         assertEquals(theme.colors.chev, theme.chev)
         assertEquals(theme.dimens.w600, theme.w600)
         assertEquals(theme.dimens.body, theme.body)
-        assertEquals(theme.glass.isDark, theme.isDark)
+        assertEquals(theme.glass.dark, theme.isDark)
     }
 
     @Test
