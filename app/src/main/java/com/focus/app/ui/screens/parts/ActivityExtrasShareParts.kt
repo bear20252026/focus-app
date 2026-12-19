@@ -104,9 +104,11 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
         }
         cnt to (sec / 60)
     }
-    val textSummary = shareText(st, ctx, day)
+    val textSummary = shareText(st, ctx, day, dateText)
     val pagerState = rememberPagerState(pageCount = { 4 })
     var exporting by remember { mutableStateOf(false) }
+    // 离屏抓帧句柄：sheet 关闭时取消未完成的抓帧，避免位图 / composition 泄漏。
+    var captureHandle by remember { mutableStateOf<ShareCaptureHandle?>(null) }
     // 旧版本运行期权限申请挂起的宿主 Activity 与待导出规格；权限回调后继续导出。
     val pendingActivity = remember { mutableStateOf<Activity?>(null) }
     val pendingSpec = remember { mutableStateOf<ShareCardSpec?>(null) }
@@ -121,7 +123,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
     fun captureAndExport(activity: Activity, spec: ShareCardSpec, legacyPermitted: Boolean) {
         exporting = true
         Log.d("ActivityShare", "export start page=${spec.page + 1}")
-        exportShareCardBitmap(activity, spec, palette, themeMode, sysDark) { bmp ->
+        captureHandle = exportShareCardBitmap(activity, spec, palette, themeMode, sysDark) { bmp ->
             if (bmp == null) {
                 Log.w("ActivityShare", "capture null page=${spec.page + 1}")
                 st.showHint("share_failed")
@@ -182,8 +184,14 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
         if (act != null && spec != null) captureAndExport(act, spec, legacyPermitted = granted)
     }
 
+    val closeSheet = {
+        captureHandle?.cancel()
+        captureHandle = null
+        onClose()
+    }
+
     SheetScaffold(
-        onClose = onClose,
+        onClose = closeSheet,
         minHeight = ShareMetrics.SHEET_MIN_HEIGHT_DP.dp,
         glow = true,
         glass = true,
@@ -286,11 +294,12 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
     }
 }
 
-/** 分享文案：所选日 focus 时段 / 专注分钟 + 读书活动次数 / 分钟，全部来自 core 汇总。 */
-private fun shareText(st: AppState, ctx: Context, day: com.focus.app.core.DayInfo): String {
+/** 分享文案：所选日 focus 时段 / 专注分钟 + 读书活动次数 / 分钟，全部来自 core 汇总；日期取自所选日。 */
+private fun shareText(st: AppState, ctx: Context, day: com.focus.app.core.DayInfo, dateText: String): String {
     val d = st.summaryOf(day)
     return ctx.getString(
         R.string.act_share_summary,
+        dateText,
         d.focus.count,
         LocaleHelper.durationMin(ctx, d.focusMinutes),
         d.reading.count,
@@ -301,6 +310,7 @@ private fun shareText(st: AppState, ctx: Context, day: com.focus.app.core.DayInf
 /**
  * 分享意图纯规格：action / MIME / 图片流 / 文案。
  * 抽成纯数据便于单测断言；真正的 [Intent] 在 [launchShare] 里组装。
+ * 无图降级为 text/plain（纯文案分享），不再无条件声明 image/png。
  */
 internal data class ShareSpec(
     val action: String,
@@ -310,9 +320,14 @@ internal data class ShareSpec(
 )
 
 internal fun buildShareSpec(text: String, imageUri: String?): ShareSpec =
-    ShareSpec(Intent.ACTION_SEND, "image/png", imageUri, text)
+    ShareSpec(
+        Intent.ACTION_SEND,
+        if (imageUri == null) "text/plain" else "image/png",
+        imageUri,
+        text,
+    )
 
-/** 组装并拉起系统分享；图片 URI 走 EXTRA_STREAM，文案走 EXTRA_TEXT。返回是否有接收方并成功拉起。 */
+/** 组装并拉起系统分享；图片 URI 走 EXTRA_STREAM，文案走 EXTRA_TEXT。返回是否成功拉起。 */
 private fun launchShare(ctx: Context, spec: ShareSpec): Boolean {
     val streamUri = spec.stream?.let { Uri.parse(it) }
     val intent = Intent(spec.action).apply {
@@ -325,13 +340,14 @@ private fun launchShare(ctx: Context, spec: ShareSpec): Boolean {
         }
         putExtra(Intent.EXTRA_TEXT, spec.text)
     }
-    val resolved = runCatching { intent.resolveActivity(ctx.packageManager) }.getOrNull()
-    if (resolved != null) {
+    // targetSdk 30+ 包可见性下 resolveActivity 可能返回 null；不再做门禁，直接 createChooser，
+    // 无接收方时系统弹窗自会提示；ActivityNotFoundException 兜底捕获，避免崩溃。
+    return runCatching {
         ctx.startActivity(Intent.createChooser(intent, ctx.getString(R.string.act_share_title)))
-        return true
-    }
-    Log.w("ActivityShare", "no activity resolved for share intent")
-    return false
+        true
+    }.onFailure {
+        Log.w("ActivityShare", "launch share failed: ${it.javaClass.simpleName}: ${it.message}")
+    }.getOrDefault(false)
 }
 
 /** 纯逻辑常量/函数（R28）：便于单测覆盖命名、LIKE selection、保留策略与 API 29 门控。 */
@@ -343,6 +359,8 @@ internal const val SHARE_SELECTION = "$SHARE_DISPLAY_NAME_COLUMN LIKE ?"
 internal const val SHARE_SELECTION_ARG = "$SHARE_IMAGE_PREFIX%"
 // Environment.DIRECTORY_PICTURES + "/FocusApp"
 internal const val SHARE_RELATIVE_PATH = "Pictures/FocusApp"
+// MediaStore.Images.Media.RELATIVE_PATH 列名（API 29+）；清理查询按目录过滤。
+internal const val SHARE_RELATIVE_PATH_COLUMN = "relative_path"
 
 /** 分享图文件名：带页号便于 CI 取证，带时间戳避免同一毫秒内覆盖。 */
 internal fun shareImageDisplayName(page: Int, nowMs: Long): String =
@@ -414,7 +432,9 @@ private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int
     }
     if (scoped) {
         val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-        runCatching { resolver.update(uri, done, null, null) }
+        // IS_PENDING 回写失败：删除孤儿行，避免留下一条不可见的占位记录。
+        val markedReady = runCatching { resolver.update(uri, done, null, null) }.isSuccess
+        if (!markedReady) runCatching { resolver.delete(uri, null, null) }
     }
     return uri.toString()
 }
@@ -422,10 +442,12 @@ private fun persistShareImage(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int
 /**
  * 降级落库：把 PNG 写进 app 缓存目录（无需共享存储权限），经 FileProvider 生成可分享的
  * content:// URI；目录不可用 / 写入失败 / 授权失败时返回 null。
+ * 同目录只保留最新 [MAX_SHARE_IMAGES] 张分享图，旧缓存先清理再写入。
  */
 internal fun persistShareImageToCache(ctx: Context, bmp: Bitmap?, nowMs: Long, page: Int): String? {
     bmp ?: return null
     val dir = ctx.externalCacheDir ?: ctx.cacheDir ?: return null
+    pruneOldCacheImages(dir)
     val file = File(dir, shareImageDisplayName(page, nowMs))
     return runCatching {
         file.outputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
@@ -433,20 +455,43 @@ internal fun persistShareImageToCache(ctx: Context, bmp: Bitmap?, nowMs: Long, p
     }.onFailure { Log.e("ActivityShare", "cache persist failed", it) }.getOrNull()
 }
 
+/** 清理缓存目录下超出配额的旧 `focus-share-*.png`（按修改时间保留最新）。 */
+private fun pruneOldCacheImages(dir: File) {
+    runCatching {
+        val files = dir.listFiles { f ->
+            f.name.startsWith(SHARE_IMAGE_PREFIX) && f.name.endsWith(".png")
+        } ?: return
+        files.sortedBy { it.lastModified() }.dropLast(MAX_SHARE_IMAGES)
+            .forEach { runCatching { it.delete() } }
+    }
+}
+
 /**
  * 清理 Pictures/FocusApp 下历史 `focus-share-*.png`：按添加时间倒序保留最新 [MAX_SHARE_IMAGES] 张，
  * 删除更早的文件。不能每次导出都清空目录，否则用户连续分享 4 页时前面已导出的页会消失。
- * R28：查询加 DISPLAY_NAME LIKE 'focus-share-%' selection，避免全表扫描。
+ * R28：查询加 DISPLAY_NAME LIKE 'focus-share-%' selection，避免全表扫描；
+ * API 29+ 额外按 RELATIVE_PATH 限定目录，避免删掉其他目录同名前缀图片。
  */
 private fun cleanupOldShareImages(ctx: Context) {
     runCatching {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
         val order = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        val scoped = usesScopedMediaStore(Build.VERSION.SDK_INT)
+        val selection = if (scoped) {
+            "$SHARE_RELATIVE_PATH_COLUMN = ? AND $SHARE_SELECTION"
+        } else {
+            SHARE_SELECTION
+        }
+        val selectionArgs = if (scoped) {
+            arrayOf(SHARE_RELATIVE_PATH, SHARE_SELECTION_ARG)
+        } else {
+            arrayOf(SHARE_SELECTION_ARG)
+        }
         val ids = ArrayList<Long>()
         val names = ArrayList<String?>()
         val cursor = ctx.contentResolver.query(
-            collection, proj, SHARE_SELECTION, arrayOf(SHARE_SELECTION_ARG), order,
+            collection, proj, selection, selectionArgs, order,
         ) ?: return@runCatching
         cursor.use { cur ->
             while (cur.moveToNext()) {

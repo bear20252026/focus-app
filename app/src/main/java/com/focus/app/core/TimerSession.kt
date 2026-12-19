@@ -17,6 +17,10 @@ internal class TimerSession(private val timer: TimerController) {
     val timerProgress: Float get() = timer.timerProgress
 
     fun phaseKind(index: Int): String = timer.phaseKind(index)
+
+    /** 取走最近一次自然完成事件（一次性）；无新事件返回 null。 */
+    fun pollCompletion(): PhaseCompletion? = timer.pollCompletion()
+
     fun openTimer() = timer.openTimer()
     fun closeTimer() = timer.closeTimer()
     fun finishEarly() = timer.finishEarly()

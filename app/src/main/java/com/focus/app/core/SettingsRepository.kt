@@ -18,14 +18,14 @@ class SettingsRepository(
     private var _shortBreakMin by mutableStateOf(initial?.shortBreakMin ?: store.getInt("shortBreakMin", 5))
     val shortBreakMin: Int get() = _shortBreakMin
     fun setShortBreakMin(min: Int) {
-        _shortBreakMin = min.coerceAtLeast(1)
+        _shortBreakMin = min.coerceIn(1, 120)
         store.putInt("shortBreakMin", _shortBreakMin)
     }
 
     private var _longBreakMin by mutableStateOf(initial?.longBreakMin ?: store.getInt("longBreakMin", 20))
     val longBreakMin: Int get() = _longBreakMin
     fun setLongBreakMin(min: Int) {
-        _longBreakMin = min.coerceAtLeast(1)
+        _longBreakMin = min.coerceIn(1, 120)
         store.putInt("longBreakMin", _longBreakMin)
     }
 
@@ -76,8 +76,9 @@ class SettingsRepository(
     }
 
     private fun readSavedLang(): Lang {
-        val v = store.getString("lang") ?: return Lang.ZH
-        return runCatching { Lang.valueOf(v) }.getOrDefault(Lang.ZH)
+        // 默认与 LocaleHelper 一致：未保存跟随系统（SYSTEM），避免英文设备首启资源英文而状态报 ZH。
+        val v = store.getString("lang") ?: return Lang.SYSTEM
+        return runCatching { Lang.valueOf(v) }.getOrDefault(Lang.SYSTEM)
     }
 
     // ---------- 每日目标（可配置项，非统计结果） ----------

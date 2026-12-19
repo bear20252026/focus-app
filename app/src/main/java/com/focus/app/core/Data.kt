@@ -2,6 +2,7 @@ package com.focus.app.core
 
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 /**
  * 数据层：模型、纯派生计算与持久化快照。
@@ -362,7 +363,7 @@ object Repo {
             DateRange.MONTH -> {
                 val prefix = today.substring(0, 7)
                 (1..daysInMonth(today)).map { d ->
-                    bucket("%s-%02d".format(prefix, d))
+                    bucket(String.format(Locale.ROOT, "%s-%02d", prefix, d))
                 }
             }
             else -> emptyList()
@@ -425,7 +426,7 @@ object Repo {
             DateRange.LAST_10 -> (0..9).map { bucket(shiftDay(today, -it, zone)) }
             DateRange.MONTH -> {
                 val prefix = today.substring(0, 7)
-                (1..daysInMonth(today)).map { d -> bucket("%s-%02d".format(prefix, d)) }
+                (1..daysInMonth(today)).map { d -> bucket(String.format(Locale.ROOT, "%s-%02d", prefix, d)) }
             }
             else -> emptyList()
         }
@@ -469,10 +470,10 @@ object Repo {
         return buckets.toList()
     }
 
-    /** 计时器 mm:ss，与语言无关；核心侧唯一格式化出口。 */
+    /** 计时器 mm:ss，与语言无关；核心侧唯一格式化出口（Locale.ROOT，防非 ASCII 数字方言）。 */
     fun formatClock(sec: Int): String {
         val s = sec.coerceAtLeast(0)
-        return "%02d:%02d".format(s / 60, s % 60)
+        return String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60)
     }
 
     /** 秒 → 专注分钟（向下取整），供文案 `%1$d` 占位符传参；展示字符串仍走资源文件。 */

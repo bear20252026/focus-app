@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -35,8 +36,10 @@ class FixedClock(var ms: Long, private val zone: ZoneId? = null) : Clock {
 internal fun calendarOf(ms: Long, zone: ZoneId): Calendar =
     Calendar.getInstance(TimeZone.getTimeZone(zone)).apply { timeInMillis = ms }
 
-/** 日历 → ISO `yyyy-MM-dd`（零填充，字典序可直接比较）。 */
-internal fun isoDate(cal: Calendar): String = "%04d-%02d-%02d".format(
+/** 日历 → ISO `yyyy-MM-dd`（零填充，字典序可直接比较；Locale.ROOT 防非 ASCII 数字方言）。 */
+internal fun isoDate(cal: Calendar): String = String.format(
+    Locale.ROOT,
+    "%04d-%02d-%02d",
     cal.get(Calendar.YEAR),
     cal.get(Calendar.MONTH) + 1,
     cal.get(Calendar.DAY_OF_MONTH),
@@ -49,9 +52,9 @@ internal fun isoDate(cal: Calendar): String = "%04d-%02d-%02d".format(
 internal fun localDateIso(ms: Long, zone: ZoneId): String =
     LocalDate.ofInstant(Instant.ofEpochMilli(ms), zone).toString()
 
-/** ISO 日期按天偏移；入参出参均为 `yyyy-MM-dd`，纯日历推算，不涉及时区墙钟。 */
+/** ISO 日期按天偏移；入参出参均为 `yyyy-MM-dd`；按 zone 折算到当日起点再偏移，DST 日归属由 zone 决定。 */
 internal fun shiftDay(iso: String, days: Int, zone: ZoneId): String =
-    LocalDate.parse(iso).plusDays(days.toLong()).toString()
+    LocalDate.parse(iso).atStartOfDay(zone).plusDays(days.toLong()).toLocalDate().toString()
 
 /** ISO 日期 → 毫秒（当天 00:00，按 zone 折算；DST 缺口日由 atStartOfDay 归一到合法偏移）。 */
 internal fun isoToMs(iso: String, zone: ZoneId): Long =

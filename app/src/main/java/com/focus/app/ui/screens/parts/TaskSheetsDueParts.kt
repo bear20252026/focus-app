@@ -28,6 +28,8 @@ import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.DayInfo
 import com.focus.app.core.Lang
+import com.focus.app.core.LocaleHelper
+import java.util.Locale
 import com.focus.app.core.Tok
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.WeekdayFamily
@@ -67,7 +69,7 @@ private val EnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "
 /** 月份标题（zh `yyyy年M月` / en `MMM yyyy`）；按 core 语言判定，不取系统时间实例。 */
 @Composable
 private fun monthLabel(y: Int, m: Int, lang: Lang): String {
-    val zh = lang == Lang.ZH
+    val zh = LocaleHelper.isZh(lang, Locale.getDefault().language)
     return if (zh) stringResource(R.string.sheet_month_year, y, m) else "${EnMonths[m - 1]} $y"
 }
 

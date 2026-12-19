@@ -197,7 +197,8 @@ class AppState(
     fun addRecord(r: Record): RecordResult = activitySession.addRecord(r)
     /** #9：月度时段数/活跃天数归并下沉仓库。 */
     fun monthExtras(year: Int): List<MonthExtra> = activitySession.monthExtras(year)
-    fun addReadingActivity(label: String, minutes: Int) = activitySession.addReadingActivity(label, minutes)
+    fun addReadingActivity(label: String, minutes: Int): RecordResult =
+        activitySession.addReadingActivity(label, minutes)
     fun addManualRecord(
         kind: String,
         startMs: Long,
@@ -235,6 +236,10 @@ class AppState(
     val timerMode: String get() = timerSession.timerMode
     val timerProgress: Float get() = timerSession.timerProgress
     fun phaseKind(index: Int): String = timerSession.phaseKind(index)
+
+    /** 取走最近一次自然完成事件（一次性）；无新事件返回 null。 */
+    fun pollCompletion(): PhaseCompletion? = timerSession.pollCompletion()
+
     fun openTimer() = timerSession.openTimer()
     fun closeTimer() = timerSession.closeTimer()
     fun finishEarly() = timerSession.finishEarly()

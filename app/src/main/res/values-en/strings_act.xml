@@ -106,7 +106,7 @@
     <string name="act_add_save">Save</string>
     <string name="act_share_title">Share activity</string>
     <string name="act_share_share">Share</string>
-    <string name="act_share_summary">Today: %1$d focus session(s) · %2$s; %3$d reading activity(ies) · %4$s</string>
+    <string name="act_share_summary">%1$s: %2$d focus session(s) · %3$s; %4$d reading activity(ies) · %5$s</string>
     <string name="act_year_title">%1$d</string>
     <string name="act_active_days">Active %1$d day(s)</string>
     <string name="act_year_empty">No focus records this year yet</string>

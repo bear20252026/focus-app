@@ -168,15 +168,16 @@ class ActivityRepository(
 
     /**
      * 添加非专注活动（读书等）：落库为 kind="reading"，label 为用户输入的活动名；
-     * 时长按分钟换算成 sec，起止时间由当前时钟推导。
+     * 时长按分钟换算成 sec，起止时间由当前时钟推导。分钟钳制 1..180 防 Int 溢出。
+     * @return [RecordResult.Accepted] 已落库；[RecordResult.Rejected] 未入库并携带原因键。
      */
-    fun addReadingActivity(label: String, minutes: Int) {
+    fun addReadingActivity(label: String, minutes: Int): RecordResult {
         val name = label.trim()
-        if (name.isEmpty()) return
-        val mins = minutes.coerceAtLeast(1)
+        if (name.isEmpty()) return RecordResult.Rejected(RecordGateReason.INVALID)
+        val mins = minutes.coerceIn(1, 180)
         val end = clock.nowMs()
         val start = end - mins * 60_000L
-        addRecord(Record(
+        return addRecord(Record(
             id = newRecordId(),
             kind = Record.KIND_READING,
             label = name,
