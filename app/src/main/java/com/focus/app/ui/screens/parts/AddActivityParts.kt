@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +41,7 @@ import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.core.Tok
+import com.focus.app.core.localDateIso
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassState
 import com.focus.app.ui.common.GlassSurface
@@ -78,7 +81,7 @@ internal fun KindRing(kind: String) {
 /** 日期行：标签灰字居左，日期单行右对齐占满弹性宽度，时间在浅灰胶囊内；激活态胶囊文字变蓝。 */
 @Composable
 internal fun DateRow(label: String, lang: Lang, ms: Long, zone: java.time.ZoneId, active: Boolean, chipDescRes: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().semantics { testTag = "add_activity_date" }, verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = Tok.body, color = Tok.sub, maxLines = 1, softWrap = false)
         Text(LocaleHelper.yearMonthDay(lang, ms, zone), fontSize = Tok.body,
             color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
@@ -168,7 +171,8 @@ internal fun TimeWheel(current: Long, zone: java.time.ZoneId, onPick: (Long) -> 
     // 滚轮底板：中档玻璃 + 卡片白底；宽度铺满内容网格，两列等宽、行高 40dp 与居中选中带一致。
     GlassSurface(
         mod = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
-            .a11y(R.string.act_add_wheel_desc),
+            .a11y(R.string.act_add_wheel_desc)
+            .semantics { testTag = "add_time_wheel" },
         shape = RoundedCornerShape(26.dp),
         role = GlassRole.Capsule,
         base = Color.Transparent,
@@ -276,6 +280,40 @@ internal fun kindName(kind: String): String = when (kind) {
 /** 实际时长（分钟）：按真实起止墙钟差计算，不足一分钟按一分钟计；不读默认配置。 */
 internal fun actualDurationMinutes(startMs: Long, endMs: Long): Int =
     ((endMs - startMs) / 60_000L).coerceAtLeast(1).toInt()
+
+// ---------------- R31 #7-2 起止日期/时间纯逻辑（JVM 可测） ----------------
+
+/** 结束是否晚于开始（墙钟毫秒比较；相等视为无时长，不合法）。 */
+internal fun scheduleEndsAfterStart(startMs: Long, endMs: Long): Boolean = endMs > startMs
+
+/**
+ * 校正结束时间：结束倒挂 / 相等时推到开始 + [minGapMs]（默认 1 分钟）；
+ * 否则原样返回。纯毫秒运算，不读时钟、不读系统日历。
+ */
+internal fun normalizedEndMs(startMs: Long, endMs: Long, minGapMs: Long = 60_000L): Long =
+    if (endMs <= startMs) startMs + minGapMs else endMs
+
+/** 跨天判定：起止在 [zone] 下归属的本地日期不同。 */
+internal fun scheduleCrossDay(startMs: Long, endMs: Long, zone: java.time.ZoneId): Boolean =
+    localDateIso(startMs, zone) != localDateIso(endMs, zone)
+
+/** 把给定 ISO 日期与小时/分钟合成毫秒；越界时分秒按合法区间钳制。 */
+internal fun combineDateAndTime(iso: String, hour: Int, minute: Int, zone: java.time.ZoneId): Long {
+    val day = java.time.LocalDate.parse(iso)
+    val h = hour.coerceIn(0, 23)
+    val m = minute.coerceIn(0, 59)
+    return day.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+}
+
+/**
+ * 保留 [ms] 的当天时分，把日期替换为 [iso]（跨时区 / DST 由 atZone 归一）。
+ * 供日期选择器改日不改点的场景使用；纯 java.time 推算。
+ */
+internal fun replaceDateKeepTime(ms: Long, iso: String, zone: java.time.ZoneId): Long {
+    val z = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), zone)
+    val day = java.time.LocalDate.parse(iso)
+    return z.with(day.atTime(z.hour, z.minute)).toInstant().toEpochMilli()
+}
 
 /** 拖拽累积结果：[remainder] 为并入下一次的浮点残差，[minutes] 为本次落袋的整分钟。 */
 internal data class DragMove(val remainder: Float, val minutes: Int)

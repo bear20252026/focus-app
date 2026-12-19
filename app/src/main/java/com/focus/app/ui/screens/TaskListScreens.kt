@@ -92,6 +92,14 @@ internal fun TaskListScreen(
             pendingTrash = null
         }
     }
+    // 刚标记完成的条目：短时间内可撤销回未完成；再次点完成不弹撤销。
+    var pendingDone by remember { mutableStateOf<com.focus.app.core.Task?>(null) }
+    LaunchedEffect(pendingDone) {
+        if (pendingDone != null) {
+            kotlinx.coroutines.delay(2600)
+            pendingDone = null
+        }
+    }
 
     Box(mod.fillMaxSize()) {
         if (config.trash) {
@@ -164,7 +172,11 @@ internal fun TaskListScreen(
                         st = st,
                         todayIso = st.today,
                         tomorrowIso = shiftDay(st.today, 1, st.clock.zone()),
-                        onToggleDone = { st.toggleTaskDone(t.id) },
+                        onToggleDone = {
+                            // 仅从「未完成」点成「已完成」才提供撤销；取消完成不弹撤销。
+                            pendingDone = if (TaskPredicates.shouldOfferDoneUndo(t.done)) t else null
+                            st.toggleTaskDone(t.id)
+                        },
                         onOpen = { st.push(Route.Detail(t.id, false)) },
                         onDelete = {
                             st.softDeleteTask(t.id)
@@ -200,6 +212,37 @@ internal fun TaskListScreen(
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             st.restoreTask(trashed.id)
                             pendingTrash = null
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(stringResource(R.string.tasks_undo), fontSize = 15.sp, fontWeight = Tok.w700,
+                        color = LocalPalette.current.accent)
+                }
+            }
+        }
+
+        pendingDone?.let { done ->
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = Tok.screenPadBottom)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Tok.card)
+                    .border(1.dp, Tok.hair, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    done.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                    Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 15.sp, color = Tok.ink,
+                )
+                Box(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            st.toggleTaskDone(done.id)
+                            pendingDone = null
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
@@ -453,6 +496,14 @@ private fun TaskRow(
                     TaskChip {
                         Text(
                             stringResource(R.string.detail_stat_seg_val, task.segments),
+                            fontSize = 12.sp, color = Tok.sub,
+                        )
+                    }
+                }
+                if (task.plannedMinutes > 0) {
+                    TaskChip {
+                        Text(
+                            stringResource(R.string.common_minutes, task.plannedMinutes),
                             fontSize = 12.sp, color = Tok.sub,
                         )
                     }

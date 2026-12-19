@@ -16,6 +16,8 @@ data class Task(
     val slot: String? = null,
     val segments: Int = 0,
     val minutes: Int = 25,
+    /** 计划投入总分钟（AllocSheet Time 模式直编；旧数据缺省 0，由 Repo.legacyPlannedMinutes 迁移）。 */
+    val plannedMinutes: Int = 0,
     val done: Boolean = false,
     val deleted: Boolean = false,
     val color: String? = null,

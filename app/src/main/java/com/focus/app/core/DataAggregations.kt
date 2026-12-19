@@ -20,6 +20,20 @@ object Repo {
     /** 记录时长是否可信：sec ∈ [1, 24h]；负时长 / 超长记录不进入任何统计口径。 */
     fun plausible(r: Record): Boolean = r.sec in 1..RECORD_MAX_SEC
 
+    /** 计划时长（分钟）合法上界：24h。负值 / 超大值落库前钳到 [0, PLANNED_MIN_MAX]。 */
+    const val PLANNED_MIN_MIN: Int = 0
+    const val PLANNED_MIN_MAX: Int = 1440
+
+    /** 计划时长钳制：越界（负 / 超大）收敛到合法区间，不抛异常、不污染统计。 */
+    fun clampPlannedMinutes(v: Int): Int = v.coerceIn(PLANNED_MIN_MIN, PLANNED_MIN_MAX)
+
+    /**
+     * 旧记录计划时长迁移：v3 JSON / v1/v2 文本缺 `plannedMinutes` 字段时，
+     * 以「时段数 × 单段预估分钟」折算总计划分钟，再钳制；字段缺失 / 损坏返回 0。
+     */
+    fun legacyPlannedMinutes(segments: Int, minutes: Int): Int =
+        clampPlannedMinutes(segments.coerceAtLeast(0) * minutes.coerceAtLeast(0))
+
     /** 存储 schema 版本号：v3 = JSON 数组对象；读到旧 v1/v2 `|` 文本按字段数校验迁移，不丢数据。 */
     const val SCHEMA_VERSION: String = DATA_SCHEMA_VERSION
 

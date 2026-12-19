@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,6 +108,9 @@ internal fun dayInfoAt(ms: Long, zone: java.time.ZoneId): DayInfo {
     )
 }
 
+/** 目标达成纯判定：目标值为正且当日专注时段数达到目标。供卡片态与单测共用。 */
+internal fun goalAchieved(count: Int, goal: Int): Boolean = goal > 0 && count >= goal
+
 /**
  * R27 日期条：横向可滚/fling（今天前 30 天 ~ 今天后 6 天），初始定位今天为左起第 5 列
  * （与设计稿 13–19 日、17 日选中一致）。
@@ -160,6 +165,7 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
                     .background(bg)
                     .semantics {
                         contentDescription = wdLabel + " " + dayLabel
+                        testTag = "week_strip_day"
                         selected = isSelected
                         if (isFuture) disabled()
                     }
@@ -223,10 +229,26 @@ internal fun GoalCard(st: AppState, day: DayInfo = st.nowDate) {
         SectionHead(icon = { Ico.Star(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_daily_goal))
         val pct = minOf(1f, dayCount.toFloat() / st.goal.coerceAtLeast(1))
         val anim by animateFloatAsState(pct, tween(Motion.tabInMs, easing = Motion.tabIn))
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+        val achieved = goalAchieved(dayCount, st.goal)
+        val goalHaptics = rememberHaptics()
+        LaunchedEffect(achieved) {
+            if (achieved) goalHaptics.tick()
+        }
+        Box(
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             GoalRing(
                 progress = anim,
-                modifier = Modifier.size(ActivityMetrics.RING_DP.dp),
+                modifier = Modifier
+                    .size(ActivityMetrics.RING_DP.dp)
+                    .then(
+                        if (achieved)
+                            Modifier.shadow(18.dp, CircleShape, clip = false,
+                                ambientColor = palette.accent.copy(alpha = 0.35f),
+                                spotColor = palette.accent.copy(alpha = 0.45f))
+                        else Modifier
+                    ),
                 trackColor = trackColor,
                 arcColor = arcColor,
                 strokeDp = ActivityMetrics.RING_STROKE_DP,

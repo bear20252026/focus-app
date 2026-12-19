@@ -325,7 +325,7 @@ private fun ScreenContentLayer(
                         Route.Settings -> SettingsScreen(st, bridge, scroll = slotScroll)
                         Route.Appearance -> AppearanceScreen(st)
                         Route.Accent -> AccentScreen(st)
-                        Route.Search -> SearchScreen(st, scroll = slotScroll)
+                        Route.Search -> SearchScreen(st)
                         is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
                         Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)

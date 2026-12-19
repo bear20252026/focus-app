@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
@@ -49,32 +51,41 @@ internal fun wheelValue(index: Int, range: IntRange): Int = range.first + index
 
 /**
  * Time 模式总分钟 → 时段数：按单段 [sessionMinutes] 向上取整，钳到 0..20。
- * 本地 hrs/mins 状态不再丢弃。
+ * 旧折算口径（R30 保留供既有测试与兼容）；R31 起 Time 模式直接编辑 [plannedMinutes]，
+ * 不再折算成时段写回。
  */
 internal fun plannedMinutesToSegments(hrs: Int, mins: Int, sessionMinutes: Int = 25): Int {
     val total = (hrs.coerceAtLeast(0) * 60) + mins.coerceAtLeast(0)
     return ((total + sessionMinutes - 1) / sessionMinutes).coerceIn(0, 20)
 }
 
-/** 时段分配弹层：时段数 / 小时·分钟双滚轮；确认写回草稿时段数。 */
+/** Time 模式 hrs/mins → 计划总分钟（钳到合法区间）；直接落库 [Task.plannedMinutes]，不折算 segments。 */
+internal fun plannedMinutesTotal(hrs: Int, mins: Int): Int =
+    com.focus.app.core.Repo.clampPlannedMinutes(hrs.coerceAtLeast(0) * 60 + mins.coerceAtLeast(0))
+
+/**
+ * 时段分配弹层：时段数 / 小时·分钟双滚轮。
+ * - 时段模式：确认写回时段数（[onPickSegs]）；
+ * - 时间模式：确认直接写回计划总分钟（[onPickPlanned]），不再折算 segments。
+ */
 @Composable
 internal fun AllocSheet(
     currentSegs: Int,
-    onPick: (Int) -> Unit,
+    currentPlannedMin: Int,
+    onPickSegs: (Int) -> Unit,
+    onPickPlanned: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var mode by remember { mutableStateOf(0) }
     var segs by remember { mutableStateOf(currentSegs) }
-    var hrs by remember { mutableStateOf(0) }
-    var mins by remember { mutableStateOf(0) }
+    var hrs by remember { mutableStateOf((currentPlannedMin / 60).coerceIn(0, 8)) }
+    var mins by remember { mutableStateOf(currentPlannedMin % 60) }
 
     TaskSheet(
         title = stringResource(R.string.sheet_alloc_title),
         onClose = onDismiss,
         onConfirm = {
-            // Time 模式：hrs/mins 本地状态不再丢弃；总分钟按 25 分钟/段折算成时段数（向上取整）。
-            val picked = if (mode == 1) plannedMinutesToSegments(hrs, mins) else segs
-            onPick(picked)
+            if (mode == 1) onPickPlanned(plannedMinutesTotal(hrs, mins)) else onPickSegs(segs)
             onDismiss()
         },
     ) {
@@ -89,7 +100,8 @@ internal fun AllocSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
                 .background(Tok.card)
-                .padding(16.dp),
+                .padding(16.dp)
+                .semantics { testTag = "alloc_sheet" },
         ) {
             Segmented(
                 options = listOf(
@@ -106,7 +118,8 @@ internal fun AllocSheet(
                     onSelect = { segs = it },
                 )
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(Modifier.fillMaxWidth().semantics { testTag = "alloc_planned_minutes" },
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.weight(1f)) {
                         WheelPicker(
                             values = (0..8).map { "$it${stringResource(R.string.sheet_alloc_hour_unit)}" },

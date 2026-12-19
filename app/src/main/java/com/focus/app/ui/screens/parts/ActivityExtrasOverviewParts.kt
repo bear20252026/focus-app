@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,7 +64,7 @@ internal fun YearOverviewScreen(
     st: AppState,
     bridge: UiBridge,
     mod: Modifier = Modifier,
-    scroll: ScrollState = ScrollState(0),
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val ctx = LocalContext.current
     val year = st.nowDate.year
@@ -117,7 +118,9 @@ internal fun YearOverviewScreen(
                             color = LocalPalette.current.accent,
                         )
                         Text(
-                            stringResource(R.string.act_active_days, extra.activeDays),
+                            ctx.resources.getQuantityString(
+                                R.plurals.act_active_days, extra.activeDays, extra.activeDays,
+                            ),
                             style = tnumStyle, fontSize = 13.sp, color = Tok.sub,
                             modifier = Modifier.padding(top = 2.dp),
                         )
