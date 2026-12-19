@@ -83,7 +83,9 @@ internal object UiMotion {
     /** 页面 PUSH 转场弹簧。 */
     val navPush: SpringSpec<Float> = spring(dampingRatio = pushDampingRatio, stiffness = pushStiffness)
     /** 页面 POP 转场弹簧（退回略柔和，避免回弹过冲）。 */
-    val navPop: SpringSpec<Float> = spring(dampingRatio = 0.95f, stiffness = 340f)
+    const val popDampingRatio = 0.95f
+    const val popStiffness = 340f
+    val navPop: SpringSpec<Float> = spring(dampingRatio = popDampingRatio, stiffness = popStiffness)
     /** 底部面板 / 计时页回弹弹簧。 */
     val sheetSpring: SpringSpec<Float> = spring(dampingRatio = sheetReboundDamping, stiffness = sheetReboundStiffness)
     /** 气泡菜单绽放弹簧。 */

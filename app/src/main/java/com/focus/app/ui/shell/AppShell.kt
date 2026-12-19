@@ -262,17 +262,17 @@ private fun ScreenContentLayer(
                 when (st.navDirection) {
                     // PUSH：新进 +100%→0，旧页 0→-25% + 轻微 scrim。
                     NavDirection.PUSH -> slideInHorizontally(
-                        UiMotion.navPush, { widthPx },
+                        spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness), { widthPx },
                     ) + fadeIn(tween(0)) togetherWith
                         slideOutHorizontally(
-                            UiMotion.navPush, { -widthPx / 4 },
+                            spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness), { -widthPx / 4 },
                         ) + fadeOut(tween(0))
                     // POP：旧页 0→+100% 退出，父层 -25%→0 归位。
                     NavDirection.POP -> slideInHorizontally(
-                        UiMotion.navPop, { -widthPx / 4 },
+                        spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness), { -widthPx / 4 },
                     ) + fadeIn(tween(0)) togetherWith
                         slideOutHorizontally(
-                            UiMotion.navPop, { widthPx },
+                            spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness), { widthPx },
                         ) + fadeOut(tween(0))
                     // TAB：180–220ms 利落 cross-fade + 微缩放。
                     NavDirection.TAB -> fadeIn(tween(Motion.tabInMs)) +
