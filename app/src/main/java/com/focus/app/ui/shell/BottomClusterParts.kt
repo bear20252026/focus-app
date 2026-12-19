@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,9 +57,6 @@ import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.rememberHaptics
 import com.focus.app.ui.common.tnumStyle
-
-/** 底栏未选中态灰（§3b 实测 #6B7280；Tok 灰阶未覆盖此明度，待 Tok 补对应令牌后回收）。 */
-private val NavInactiveTint = Tok.navInactive
 
 /** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
 @Composable
@@ -147,18 +148,21 @@ internal fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Mo
     }
 }
 
-/** 62 圆搜索钮：中档玻璃 + 同胶囊大阴影，按压 0.96。 */
+/** 62 圆搜索钮：与计时胶囊同一 Glass 配方（Capsule 档）+ 同胶囊大阴影，按压 0.96。 */
 @Composable
 internal fun NavCircleBtn(
     onClick: () -> Unit,
     size: Dp,
     shadow: Color,
     border: Color,
+    role: GlassRole,
+    base: Color,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale = Animatable(1f)
+    // R30：按压缩放必须 remember 包裹，否则每次重组都重置为 1f，按压动画丢失。
+    val scale = remember { Animatable(1f) }
     LaunchedEffect(pressed) {
         scale.animateTo(if (pressed) Motion.pressScale else 1f, tween(Motion.pressMs))
     }
@@ -175,25 +179,40 @@ internal fun NavCircleBtn(
             Box(Modifier.fillMaxSize().clip(CircleShape).background(Tok.card)
                 .border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) { content() }
         } else {
-            // 搜索圆钮（62dp 小圆钮档）：SmallButton 档玻璃 + 白底。
-            // R27：乳白玻璃（白色 95% 底 + SmallButton 档 1dp 高光边），与导航 pill 同一材质语言。
+            // 搜索圆钮（62dp）：与计时胶囊同一 Capsule 档玻璃 + 同底色，统一材质语言。
             GlassSurface(
                 shape = RoundedCornerShape(999.dp),
-                role = GlassRole.SmallButton,
-                base = Tok.glassBase,
+                role = role,
+                base = base,
                 state = if (pressed) GlassState.Pressed else GlassState.Idle,
             ) { content() }
         }
     }
 }
 
-/** 合并态单圆钮：只画当前 tab 图标，不画标签、不画其余 tab。 */
+/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。 */
 @Composable
-internal fun CompactNavButton(st: AppState, selectedIdx: Int) {
-    val activeTab = Tab.values().getOrElse(selectedIdx) { Tab.DASHBOARD }
+internal fun CompactNavButton(
+    st: AppState,
+    activeTab: Tab,
+    labelRes: Int,
+    testTag: String,
+    onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     val iconTint = palette.accent
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val label = stringResource(labelRes)
+    Box(
+        Modifier
+            .semantics {
+                this.testTag = testTag
+                contentDescription = label
+            }
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
         when (activeTab) {
             Tab.DASHBOARD -> Ico.Home(tint = iconTint)
             Tab.TASKS -> Ico.Tasks(tint = iconTint)
@@ -202,37 +221,42 @@ internal fun CompactNavButton(st: AppState, selectedIdx: Int) {
     }
 }
 
-/** 展开态单个底部 tab：图标 + 标签；选中图标取 accent，未选中 #6B7280；选中底由 GlassTabIndicator 统一绘制。 */
+/** 展开态单个底部 tab：图标 + 标签；选中图标取 accent，未选中取主题未激活灰；选中底由 GlassTabIndicator 统一绘制。 */
 @Composable
 internal fun NavItem(
     st: AppState,
     tab: Tab,
     target: Route,
     labelRes: Int,
+    testTag: String,
+    mod: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
     val active = st.route.tab() == tab
     val navHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale = Animatable(1f)
+    // R30：按压缩放必须 remember 包裹，否则每次重组都重置为 1f。
+    val scale = remember { Animatable(1f) }
     LaunchedEffect(pressed) {
         // navitem 按压 0.94（原型 .navitem:active）。
         scale.animateTo(if (pressed) 0.94f else 1f, tween(Motion.pressMs))
     }
 
-    // 选中图标取 accent；未选中 #6B7280；选中底由 GlassTabIndicator 统一绘制。
-    val iconTint = if (active) palette.accent else NavInactiveTint
+    // 未选中灰必须在组合期读主题（Tok.navInactive 按 dark/light 分支），顶层 val 缓存会导致暗色换色失效。
+    val inactiveTint = Tok.navInactive
+    val iconTint = if (active) palette.accent else inactiveTint
     val gap = if (st.lang == Lang.EN) Tok.navItemGapEn else Tok.navItemGap
 
     Box(
-        Modifier
+        mod
+            .semantics { this.testTag = testTag }
             .clip(RoundedCornerShape(50))
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 navHaptics.tick()
                 st.setTab(target)
             })
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -249,10 +273,58 @@ internal fun NavItem(
             Text(
                 text = stringResource(labelRes),
                 fontSize = Tok.navItemLabel,
-                color = if (active) Tok.ink else NavInactiveTint,
+                color = if (active) Tok.ink else inactiveTint,
                 fontWeight = if (active) Tok.w600 else Tok.w400,
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** 合并态 tab 切换面板行：图标 + 标签；当前 tab 高亮 accent，点击切 tab 并关闭面板。 */
+@Composable
+internal fun TabMenuRow(
+    st: AppState,
+    tab: Tab,
+    target: Route,
+    labelRes: Int,
+    testTag: String,
+    onPick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val active = st.route.tab() == tab
+    val rowHaptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val inactiveTint = Tok.navInactive
+    val iconTint = if (active) palette.accent else inactiveTint
+    val label = stringResource(labelRes)
+    Row(
+        Modifier
+            .semantics {
+                this.testTag = testTag
+                contentDescription = label
+            }
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = {
+                rowHaptics.tick()
+                st.setTab(target)
+                onPick()
+            })
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        when (tab) {
+            Tab.DASHBOARD -> Ico.Home(tint = iconTint)
+            Tab.TASKS -> Ico.Tasks(tint = iconTint)
+            Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+        }
+        Text(
+            text = stringResource(labelRes),
+            fontSize = Tok.navItemLabel,
+            color = if (active) Tok.ink else inactiveTint,
+            fontWeight = if (active) Tok.w600 else Tok.w400,
+            maxLines = 1,
+        )
     }
 }

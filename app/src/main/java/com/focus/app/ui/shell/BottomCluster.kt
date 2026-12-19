@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -55,6 +56,7 @@ import com.focus.app.core.tab
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
 import com.focus.app.ui.common.GlassTabIndicator
+import com.focus.app.ui.common.BubbleOverlay
 import com.focus.app.ui.common.TabJelly
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.UiMotion
@@ -88,12 +90,34 @@ internal object BottomClusterMetrics {
     const val NAV_BOTTOM_DP = 26f
     const val NAV_BOTTOM_COMPACT_DP = 14f
     const val CAPSULE_BOTTOM_DP = 92f
-    const val CAPSULE_HEIGHT_DP = 47f
+    /** 展开态计时胶囊高（R30：47 → 55，给 24sp 时钟 + 11sp 副文案留出呼吸空间）。 */
+    const val CAPSULE_HEIGHT_DP = 55f
+    const val CAPSULE_HEIGHT_COMPACT_DP = 56f
 }
 
 internal fun clusterNavPillVisible(compact: Boolean): Boolean = !compact
 
 internal fun clusterCompactButtonVisible(compact: Boolean): Boolean = compact
+
+/** 第 [slot] 个等宽槽位的中心 x（px）：count 等分 containerWidthPx，指示器与 tab 中心锁定同一坐标系。 */
+internal fun tabSlotCenter(slot: Int, count: Int, containerWidthPx: Float): Float =
+    if (count <= 0 || containerWidthPx <= 0f) 0f
+    else (slot.coerceIn(0, count - 1) + 0.5f) * containerWidthPx / count
+
+/** 第 [slot] 个等宽槽位的左缘 x（px）。 */
+internal fun tabSlotLeft(slot: Int, count: Int, containerWidthPx: Float): Float =
+    if (count <= 0 || containerWidthPx <= 0f) 0f
+    else slot.coerceIn(0, count - 1) * containerWidthPx / count
+
+/**
+ * 胶囊 / 底栏距屏底：取设计间距与「手势栏 inset + 安全间隙」的较大值，
+ * 三键导航机上不压系统栏，手势栏机上不额外抬高 2–8dp。
+ */
+internal fun chromeBottomEff(baseDp: Float, navBarInsetDp: Float, gapDp: Float): Float =
+    maxOf(baseDp, navBarInsetDp + gapDp)
+
+/** 吸顶态判定：滚动越过 threshold（px）即进入紧凑顶栏；与顶栏浮层按同一阈值互斥。 */
+internal fun stickyVisible(scrollPx: Int, thresholdPx: Int): Boolean = scrollPx > thresholdPx
 
 /**
  * 收起 / 展开滞回决策（纯函数，不依赖 Compose 运行时，供 JVM 单测锁定）。
@@ -139,6 +163,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val pulseAnim = remember { Animatable(0f) }
     LaunchedEffect(selectedIdx) {
         if (selectedIdx != prevIdx) {
+            // R30 竞态修复：动画开始前先落定 prevIdx，快速连点时选中片从新起点滑入，
+            // 不会回弹到上一个 tab；脉冲与位移动画并行（结构化并发）。
+            prevIdx = selectedIdx
             morphAnim.snapTo(0f)
             pulseAnim.snapTo(1f)
             launch {
@@ -151,7 +178,6 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     stiffness = UiMotion.tabStiffness,
                 ),
             )
-            prevIdx = selectedIdx
         }
     }
 
@@ -181,10 +207,12 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
         if (compact) 12.dp else BottomClusterMetrics.CAPSULE_BOTTOM_DP.dp, compactSpring,
     )
     val capHeight by animateDpAsState(
-        if (compact) 56.dp else BottomClusterMetrics.CAPSULE_HEIGHT_DP.dp, compactSpring,
+        if (compact) BottomClusterMetrics.CAPSULE_HEIGHT_COMPACT_DP.dp
+        else BottomClusterMetrics.CAPSULE_HEIGHT_DP.dp,
+        compactSpring,
     )
     val padH by animateDpAsState(if (compact) 8.dp else 14.dp, compactSpring)
-    val padV by animateDpAsState(if (compact) 3.dp else 6.dp, compactSpring)
+    val padV by animateDpAsState(if (compact) 3.dp else 7.dp, compactSpring)
     val iconSize by animateDpAsState(if (compact) 40.dp else Tok.capRing, compactSpring)
     val innerSize by animateDpAsState(if (compact) 34.dp else Tok.capInner, compactSpring)
     val playSize by animateDpAsState(if (compact) 34.dp else 44.dp, compactSpring)
@@ -198,6 +226,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
 
     val clusterShadow = hair(0.1f)
     val clusterBorder = hair(0.03f)
+
+    // R30：合并态单圆钮点击弹出 tab 切换面板（popover）；状态跨帧记忆，关闭后回到当前 tab。
+    var tabMenuOpen by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         // ---- 导航条：bottom 21、左右 22、gap 8、高 62 ----
@@ -218,6 +249,12 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
             if (compact) {
                 // 合并态（R25 做小做轻）：当前 tab 单圆钮 42dp，实底白圆 + 发丝描边（不走玻璃采样，
                 // 消除圆钮被裁 / 毛玻璃拖影糊边）+ 弹性空隙把搜索钮推到右缘。
+                val activeTab = Tab.values().getOrElse(selectedIdx) { Tab.DASHBOARD }
+                val activeLabel = when (activeTab) {
+                    Tab.DASHBOARD -> R.string.nav_dashboard
+                    Tab.TASKS -> R.string.nav_tasks
+                    Tab.ACTIVITY -> R.string.nav_activity
+                }
                 Box(
                     Modifier
                         .size(smallBtn)
@@ -226,7 +263,13 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .background(Tok.glassBase)
                         .border(1.dp, if (Tok.isDark) Tok.line else Color.White.copy(alpha = 0.8f), CircleShape),
                 ) {
-                    CompactNavButton(st, selectedIdx)
+                    CompactNavButton(
+                        st = st,
+                        activeTab = activeTab,
+                        labelRes = activeLabel,
+                        testTag = "compact_nav",
+                        onClick = { haptics.click(); tabMenuOpen = true },
+                    )
                 }
                 Spacer(Modifier.weight(1f))
             } else {
@@ -259,25 +302,78 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NavItem(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard)
-                        NavItem(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks)
-                        NavItem(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity)
+                        // R30：每个 tab 槽位 weight(1f) 等分宽度，指示器与 tab 中心在 ZH/EN 下锁定同一坐标系；
+                        // 整槽可点（不再只点内部图标/文字）。
+                        NavItem(
+                            st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard,
+                            testTag = "tab_dashboard", mod = Modifier.weight(1f),
+                        )
+                        NavItem(
+                            st, Tab.TASKS, Route.Tasks, R.string.nav_tasks,
+                            testTag = "tab_tasks", mod = Modifier.weight(1f),
+                        )
+                        NavItem(
+                            st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity,
+                            testTag = "tab_activity", mod = Modifier.weight(1f),
+                        )
                     }
                 }
             }
-            // 搜索圆钮：62×62，同阴影。
+            // 搜索圆钮：62×62，与计时胶囊同一 Capsule 档玻璃配方，同阴影。
             val searchDesc = stringResource(R.string.search_placeholder)
-            Box(Modifier.semantics { contentDescription = searchDesc }) {
-                NavCircleBtn(onClick = { st.push(Route.Search) }, size = smallBtn, shadow = if (compact) hair(0.06f) else clusterShadow, border = clusterBorder) {
+            Box(Modifier.semantics {
+                testTag = "fab_search"
+                contentDescription = searchDesc
+            }) {
+                NavCircleBtn(
+                    onClick = { st.push(Route.Search) },
+                    size = smallBtn,
+                    shadow = if (compact) hair(0.06f) else clusterShadow,
+                    border = clusterBorder,
+                    role = GlassRole.Capsule,
+                    base = Tok.glassBase,
+                ) {
                     Ico.Search(tint = Tok.ink)
                 }
             }
         }
 
-        // ---- 计时胶囊：外层不裁剪，58 圆环可在 47 高的胶囊上下溢出 ----
+        // ---- 合并态 tab 切换面板：从左下锚点弹性展开，遮罩点按关闭 ----
+        BubbleOverlay(
+            visible = tabMenuOpen,
+            onDismiss = { tabMenuOpen = false },
+            anchor = Alignment.BottomStart,
+        ) {
+            Box(
+                Modifier
+                    .padding(start = 22.dp, bottom = capBottomEff + smallBtn + 8.dp),
+            ) {
+                GlassSurface(
+                    Modifier.width(220.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    role = GlassRole.Capsule,
+                    base = Tok.glassBase,
+                ) {
+                    Column(Modifier.padding(vertical = 10.dp)) {
+                        TabMenuRow(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, "tab_dashboard") {
+                            tabMenuOpen = false
+                        }
+                        TabMenuRow(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks, "tab_tasks") {
+                            tabMenuOpen = false
+                        }
+                        TabMenuRow(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity, "tab_activity") {
+                            tabMenuOpen = false
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- 计时胶囊：外层不裁剪，圆环可在胶囊上下溢出 ----
         Box(
             Modifier
                 .align(Alignment.BottomStart)
+                .semantics { testTag = "timer_capsule" }
                 .padding(
                     start = capStart,
                     end = capEnd,
@@ -305,23 +401,19 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 ) {
                 // 左侧留出圆环宽度（圆环叠加在下层 Box）。
                 Box(Modifier.width(iconSize))
-                // R29 P1-02：紧凑态胶囊主体（时间/标题区）独立热区，点击打开全屏 TimerSheet；
+                // R29 P1-02：胶囊主体（时间/标题区）独立热区，点击打开全屏 TimerSheet；
                 // 与左侧圆环内层（toggleMode）、右侧播放钮（toggleTimer）分区不重叠。
-                // 展开态保留原三点钮入口；紧凑态主体热区补语义标签 + 触觉反馈，视觉尺寸不变。
+                // R30：展开态主体同样可点（与紧凑态一致），补语义标签 + 触觉反馈，视觉尺寸不变。
                 val capsuleBodyDesc = stringResource(R.string.timer_dots_desc)
-                val bodyModifier = if (compact) {
-                    Modifier
-                        .semantics { contentDescription = capsuleBodyDesc }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            haptics.click()
-                            st.openTimer()
-                        }
-                } else {
-                    Modifier
-                }
+                val bodyModifier = Modifier
+                    .semantics { contentDescription = capsuleBodyDesc }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        haptics.click()
+                        st.openTimer()
+                    }
                 Column(
                     Modifier
                         .weight(1f)
@@ -343,7 +435,11 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     ) { Ico.Dots(tint = Tok.ink) }
                 }
                 Box(
-                    Modifier.size(playSize).clickable { haptics.click(); st.toggleTimer() },
+                    Modifier
+                        .size(playSize)
+                        .semantics { testTag = "timer_play" }
+                        .clip(CircleShape)
+                        .clickable { haptics.click(); st.toggleTimer() },
                     contentAlignment = Alignment.Center,
                 ) {
                     CapsulePlayIcon(st)
@@ -351,7 +447,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 }
             }
 
-            // 58 圆环 + 48 白圆，垂直居中、上下溢出胶囊边界。
+            // 圆环 + 白圆，垂直居中、上下溢出胶囊边界。
             CapsuleRing(
                 st = st,
                 iconSize = iconSize,
