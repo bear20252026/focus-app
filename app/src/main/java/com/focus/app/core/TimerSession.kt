@@ -12,13 +12,13 @@ internal class TimerSession(private val timer: TimerCoordinator) {
     val timerPhase: Int get() = timer.state.value.phaseIndex
     val timerTotalSec: Int get() = timer.state.value.totalSec
     val timerTick: Long get() = timer.tick
-    val timerLeftSec: Int get() = timer.state.value.leftSec
+    val timerLeftSec: Int get() = timer.liveLeftSec()
     val timerRunning: Boolean get() = timer.state.value.running
     val timerTaskId: String get() = timer.state.value.linkedTaskId.orEmpty()
     val timerOpen: Boolean get() = timer.isOpen
     val timerMode: String
         get() = if (timer.state.value.phaseKind == PhaseKind.FOCUS) "focus" else "break"
-    val timerProgress: Float get() = timer.state.value.progress
+    val timerProgress: Float get() = timer.liveProgress()
 
     fun phaseKind(index: Int): String = timer.phaseKind(index)
 

@@ -129,6 +129,15 @@ class TimerCoordinator(
     private fun currentLeftSec(): Int =
         (totalSec - elapsedMs() / 1000).toInt().coerceAtLeast(0)
 
+    /** 实时剩余整秒：不经快照缓存，按当前时钟现算（门面 / 测试在两次脉冲之间读取也拿到最新值）。 */
+    fun liveLeftSec(): Int = currentLeftSec()
+
+    /** 实时进度：按当前时钟现算，不读取上次脉冲冻结的快照。 */
+    fun liveProgress(): Float {
+        val total = totalSec.coerceAtLeast(1)
+        return (1 - currentLeftSec().toFloat() / total).coerceIn(0f, 1f)
+    }
+
     private fun buildSnapshot(): TimerSnapshot {
         val total = totalSec.coerceAtLeast(1)
         val left = currentLeftSec()

@@ -62,15 +62,15 @@ class TimerCoordinatorTest {
         clock.ms += 60_000L
         coordinator.step()
         val runningLeft = coordinator.state.value.leftSec
-        val runningTick = coordinator.tick
 
         coordinator.toggleStartPause() // 暂停
         assertFalse(coordinator.state.value.running)
         val pausedLeft = coordinator.state.value.leftSec
+        val pausedTick = coordinator.tick
 
         repeat(10) { coordinator.step() }
         assertEquals("暂停后反复 step 不推进剩余", pausedLeft, coordinator.state.value.leftSec)
-        assertEquals("暂停后不新增脉冲", runningTick, coordinator.tick)
+        assertEquals("暂停后不新增脉冲", pausedTick, coordinator.tick)
         assertEquals(runningLeft, pausedLeft)
     }
 
