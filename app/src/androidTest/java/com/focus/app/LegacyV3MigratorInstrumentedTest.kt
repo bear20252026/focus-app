@@ -38,7 +38,8 @@ class LegacyV3MigratorInstrumentedTest {
         db = Room.databaseBuilder(ctx, FocusDatabase::class.java, "test_migrate.db")
             .allowMainThreadQueries()
             .build()
-        settingsDataStore = SettingsDataStore(ctx)
+        // 唯一名避免进程内 DataStore 单例跨用例串扰。
+        settingsDataStore = SettingsDataStore(ctx, "mig_test_${System.nanoTime()}")
     }
 
     @Test
@@ -48,8 +49,9 @@ class LegacyV3MigratorInstrumentedTest {
 
         val migrator = LegacyV3Migrator(ctx, db, settingsDataStore)
         migrator.migrate()
+        org.junit.Assert.assertNull("migration must not throw: ${migrator.lastError}", migrator.lastError)
 
-        val tasks = db.taskDao().observeActive().first()
+        val tasks = db.taskDao().getActive()
         assertEquals(1, tasks.size)
         val task = tasks.first()
         assertEquals("t1", task.id)
@@ -57,11 +59,11 @@ class LegacyV3MigratorInstrumentedTest {
         assertEquals(25, task.minutes)
         assertEquals(3, task.segments)
 
-        val deleted = db.taskDao().observeDeleted().first()
+        val deleted = db.taskDao().getDeletedAll()
         assertEquals(1, deleted.size)
         assertEquals("t2", deleted.first().id)
 
-        val records = db.activityDao().observeAll().first()
+        val records = db.activityDao().getAll()
         assertEquals(1, records.size)
         assertEquals("focus", records.first().kind)
 
@@ -90,10 +92,11 @@ class LegacyV3MigratorInstrumentedTest {
         val migrator = LegacyV3Migrator(ctx, db, settingsDataStore)
         migrator.migrate()
         migrator.migrate()
+        org.junit.Assert.assertNull("migration must not throw: ${migrator.lastError}", migrator.lastError)
 
-        assertEquals(1, db.taskDao().observeActive().first().size)
-        assertEquals(1, db.taskDao().observeDeleted().first().size)
-        assertEquals(1, db.activityDao().observeAll().first().size)
+        assertEquals(1, db.taskDao().getActive().size)
+        assertEquals(1, db.taskDao().getDeletedAll().size)
+        assertEquals(1, db.activityDao().getAll().size)
     }
 
     private fun writeLegacyFiles() {

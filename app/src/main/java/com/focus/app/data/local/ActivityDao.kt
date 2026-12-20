@@ -18,6 +18,10 @@ interface ActivityDao {
     @Query("SELECT * FROM activity_records ORDER BY startMs ASC")
     fun observeAll(): Flow<List<ActivityRecordEntity>>
 
+    /** 一次性读取全部记录（迁移断言 / 后台校验用，不依赖 Flow 首次发射时序）。 */
+    @Query("SELECT * FROM activity_records ORDER BY startMs ASC")
+    suspend fun getAll(): List<ActivityRecordEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(record: ActivityRecordEntity)
 

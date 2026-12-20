@@ -32,6 +32,10 @@ class LegacyV3Migrator(
     private val settingsDataStore: SettingsDataStore,
     private val scope: CoroutineScope? = null,
 ) {
+    /** 最近一次迁移捕获到的异常（供测试断言定位；生产路径不向外抛出）。 */
+    @Volatile
+    var lastError: Throwable? = null
+        private set
     private companion object {
         const val TAG = "LegacyV3Migrator"
         const val LEGACY_DIR = "focus"
@@ -55,6 +59,7 @@ class LegacyV3Migrator(
     private fun ioDispatcher() = kotlinx.coroutines.Dispatchers.IO
 
     private suspend fun runMigration() {
+        lastError = null
         val alreadyMigrated = settingsDataStore.migratedV3().first()
         if (alreadyMigrated) {
             Log.i(TAG, "already migrated, skip")
@@ -92,6 +97,7 @@ class LegacyV3Migrator(
             Log.i(TAG, "migration done: tasks=${legacyTasks.size} deleted=${legacyDeleted.size} records=${legacyRecords.size}")
         } catch (t: Throwable) {
             // 迁移失败不落幂等标记，下次启动重试；不向主线程抛异常阻断冷启动。
+            lastError = t
             Log.w(TAG, "migration failed, will retry next launch", t)
         }
     }

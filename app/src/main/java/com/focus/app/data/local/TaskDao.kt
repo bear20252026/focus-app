@@ -13,8 +13,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deleted = 0 ORDER BY orderIndex ASC")
     fun observeActive(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks WHERE deleted = 0 ORDER BY orderIndex ASC")
+    suspend fun getActive(): List<TaskEntity>
+
     @Query("SELECT * FROM deleted_tasks ORDER BY rowid ASC")
     fun observeDeleted(): Flow<List<DeletedTaskEntity>>
+
+    @Query("SELECT * FROM deleted_tasks ORDER BY rowid ASC")
+    suspend fun getDeletedAll(): List<DeletedTaskEntity>
 
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     fun observeTask(id: String): Flow<TaskEntity?>

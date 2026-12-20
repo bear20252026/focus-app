@@ -7,27 +7,31 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
 import com.focus.app.domain.model.ActivityCompareFlags
 import com.focus.app.domain.model.FocusSettings
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-
-/** 应用唯一 DataStore（设置 / 布局 / 引导态 / 计时检查点）。 */
-private val Context.focusDataStore: DataStore<Preferences> by preferencesDataStore(name = "focus_settings")
+import java.io.File
 
 /**
  * 设置与检查点 DataStore 封装（#13 §1.5）。
  *
  * 所有读写经 DataStore 异步执行；构造期不读盘，冷启动不产生主线程同步 IO。
  * 有序列表以换行分隔单串存储（Preferences stringSet 不保证顺序）。
+ * [name] 区分存储文件；测试可传入唯一名避免进程内单例跨用例串扰。
  */
-class SettingsDataStore(context: Context) {
+class SettingsDataStore(
+    context: Context,
+    private val name: String = "focus_settings",
+) {
 
-    private val dataStore: DataStore<Preferences> = context.applicationContext.focusDataStore
+    private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        produceFile = { File(context.applicationContext.filesDir, "datastore/$name.preferences_pb") },
+    )
 
     /** 当前全部设置的可观察流。 */
     val settings: Flow<FocusSettings> = dataStore.data.map { it.toSettings() }
