@@ -76,6 +76,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
         .fillMaxWidth()
         .statusBarsPadding()
         .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = Tok.topActionInset)
+        .graphicsLayer { alpha = overlayAlpha }
         .semantics { testTag = "top_actions" }
     when (route) {
         Route.Dashboard -> if (overlayAlpha > 0.01f) {

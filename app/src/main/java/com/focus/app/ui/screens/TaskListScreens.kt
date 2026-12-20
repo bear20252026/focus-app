@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.ui.common.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.DeletedTask
 import com.focus.app.core.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
@@ -85,7 +86,7 @@ internal fun TaskListScreen(
     val config = cfg(kind)
     val today = st.today
     // 刚软删的条目：短时间内提供撤销胶囊；恢复后即从回收站取回。
-    var pendingTrash by remember { mutableStateOf<com.focus.app.core.DeletedTask?>(null) }
+    var pendingTrash by remember { mutableStateOf<DeletedTask?>(null) }
     LaunchedEffect(pendingTrash) {
         if (pendingTrash != null) {
             kotlinx.coroutines.delay(2600)
@@ -124,20 +125,22 @@ internal fun TaskListScreen(
                 if (st.deleted.isEmpty()) {
                     item { EmptyState(emptyIcon(kind), stringResource(R.string.tasks_empty_trash)) }
                 } else {
-                    var lastLabel: String? = null
-                    items(st.deleted, key = { it.id }) { d ->
-                        val label = d.whenLabel.ifBlank { stringResource(R.string.tasks_group_today) }
-                        if (label != lastLabel) {
+                    // 日期分组在组合期一次性算出（纯函数），LazyColumn 内不再靠可变 lastLabel 判组。
+                    val todayLabel = stringResource(R.string.tasks_group_today)
+                    val deletedGroups = groupDeletedByLabel(st.deleted, todayLabel)
+                    deletedGroups.forEach { group ->
+                        item(key = "hdr-${group.label}") {
                             Text(
-                                label, fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.sub,
+                                group.label, fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.sub,
                                 modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 12.dp),
                             )
-                            lastLabel = label
                         }
-                        DeletedRow(
-                            title = d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
-                            onClick = { bridge.actionFor.value = d },
-                        )
+                        items(group.items, key = { it.id }) { d ->
+                            DeletedRow(
+                                title = d.title.ifEmpty { stringResource(R.string.tasks_untitled) },
+                                onClick = { bridge.actionFor.value = d },
+                            )
+                        }
                     }
                 }
             }
@@ -557,6 +560,22 @@ private fun DeletedRow(title: String, onClick: () -> Unit) {
         )
         Chevron()
     }
+}
+
+/** 回收站日期分组（纯数据，供 JVM 单测锁定）：[label] 为分组标题，[items] 为组内条目。 */
+internal data class DeletedGroup(val label: String, val items: List<DeletedTask>)
+
+/**
+ * 按日期标签预分组回收站条目：保留原列表首次出现顺序；空 / 空白标签回退到 [todayLabel]。
+ * 组合期一次性算出，LazyColumn 内只负责渲染，不再变异可变 lastLabel。
+ */
+internal fun groupDeletedByLabel(deleted: List<DeletedTask>, todayLabel: String): List<DeletedGroup> {
+    val groups = LinkedHashMap<String, MutableList<DeletedTask>>()
+    for (d in deleted) {
+        val label = d.whenLabel.ifBlank { todayLabel }
+        groups.getOrPut(label) { mutableListOf() }.add(d)
+    }
+    return groups.map { DeletedGroup(it.key, it.value) }
 }
 
 @Composable
