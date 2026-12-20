@@ -1,9 +1,14 @@
 package com.focus.app.core
 
-import android.content.Context
+import com.focus.app.domain.repository.ActivityRepository as DomainActivityRepository
+import com.focus.app.domain.repository.SettingsRepository as DomainSettingsRepository
+import com.focus.app.domain.repository.TaskRepository as DomainTaskRepository
+import com.focus.app.domain.timer.TimerCheckpointStore
 import com.focus.app.domain.timer.TimerCoordinator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /** 当天日期派生信息；屏幕取数只读，不得再自行取系统时间 / 建日历。 */
@@ -48,64 +53,79 @@ interface OverlayBridge {
  * [ActivitySession]（活动会话）、[TimerSession]（计时会话）。本类只做组装与委托转发，
  * 对外方法 / 属性签名、行为与派生值语义保持不变，屏幕侧调用方式零改动。
  *
- * @param store 持久化层；生产用 [FileStore]，测试可传 [MemoryStore]
+ * WO-3 起状态容器不再持有文件存储 / JSON 编解码：三个内存持有者为 UI 同步读侧，
+ * 生产路径绑定领域仓库做后台持久化；纯 JVM / 测试路径不传领域仓库，状态完全驻留内存。
+ *
  * @param clock 唯一时间源；生产默认 [SystemClock]，测试注入 [FixedClock]
  * @param initial 测试 fixtures 灌入的初始数据；生产不传，首启为空
+ * @param coordinator 生产由 `AppContainer` 共享注入；无注入时在本状态内构造关闭节拍器的引擎
+ * @param settings/tasks/activities 生产复用容器已装配的同一组内存持有者
+ * @param scope 生产传入进程级作用域；测试 / 无注入时内部自建监督作用域
+ * @param onboarded 引导是否已完成（决定首屏路由）
  */
 class AppState(
-    private val store: Store,
-    val clock: Clock = SystemClock,
+    clock: Clock = SystemClock,
     initial: Persisted? = null,
-    codec: JsonCodec = KotlinJsonCodec,
     coordinator: TimerCoordinator? = null,
     settings: SettingsRepository? = null,
     tasks: TaskRepository? = null,
     activities: ActivityRepository? = null,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    onboarded: Boolean = false,
+    private val domainSettings: DomainSettingsRepository? = null,
+    domainTasks: DomainTaskRepository? = null,
+    domainActivities: DomainActivityRepository? = null,
 ) {
-    /** Android 入口：文件原子写 + 系统时钟；生产传入容器持有的共享计时协调器与仓库。 */
-    constructor(
-        context: Context,
-        clock: Clock = SystemClock,
-        coordinator: TimerCoordinator? = null,
-    ) : this(FileStore(context), clock, null, KotlinJsonCodec, coordinator)
+    /** 生产入口：复用 `AppContainer` 已装配的同一组内存持有者与共享协调器。 */
+    constructor(container: com.focus.app.AppContainer) : this(
+        clock = SystemClock,
+        coordinator = container.timerCoordinator,
+        settings = container.coreSettings,
+        tasks = container.coreTasks,
+        activities = container.coreActivities,
+        scope = container.appScope,
+        onboarded = container.settingsRepository.settings.value.onboarded,
+        domainSettings = container.settingsRepository,
+        domainTasks = container.taskRepository,
+        domainActivities = container.activityRepository,
+    )
 
-    /** 纯 JVM / 测试入口：内存存储 + 可注入时钟 + fixtures。 */
-    constructor(clock: Clock = SystemClock, initial: Persisted? = null) :
-        this(MemoryStore(), clock, initial, KotlinJsonCodec)
-
-    /** 生产首启：0 任务 0 记录 默认设置；不引用任何测试 seed 数据。 */
-    companion object {
-        fun empty(store: Store, clock: Clock = SystemClock): AppState =
-            AppState(store, clock, null, KotlinJsonCodec)
-    }
-
-    private val vm = FocusContainer(store, codec, clock, initial, settings, tasks, activities)
+    private val vm = FocusContainer(
+        clock = clock,
+        initial = initial,
+        scope = scope,
+        settings = settings,
+        tasks = tasks,
+        activities = activities,
+        domainSettings = domainSettings,
+        domainTasks = domainTasks,
+        domainActivities = domainActivities,
+    )
     /**
      * 计时协调器：生产由 `AppContainer` 共享注入；测试 / 无注入时在本状态内构造一份
      * 关闭节拍器的引擎实例，避免 Activity / ViewModel 持有第二份运行中计时器。
      */
     private val timerCoordinator: TimerCoordinator = coordinator ?: TimerCoordinator(
-        scope = CoroutineScope(SupervisorJob()),
+        scope = scope,
         clock = clock,
         settings = vm.settings,
         tasks = vm.tasks,
         activities = vm.activities,
-        store = store,
-        codec = codec,
+        checkpoint = InMemoryCheckpointStore,
         tickerEnabled = false,
     )
     private val settingsFacade = SettingsFacade(vm.settings)
     private val taskSession = TaskSession(vm.tasks)
     private val activitySession = ActivitySession(vm.activities)
     private val timerSession = TimerSession(timerCoordinator)
-    private val navigator = Navigator(store)
+    private val navigator = Navigator(onboarded)
     private val overlay = OverlayFacade()
     private val session = SessionUiState()
 
-    private val quoteRotation = QuoteRotation(store)
+    private val quoteRotation = QuoteRotation()
 
     /**
-     * 本次实例的仪表板引言。首次读取时推进一次并持久化，同一实例内重组 / 切 Tab / 旋转
+     * 本次实例的仪表板引言。首次读取时推进一次，同一实例内重组 / 切 Tab / 旋转
      * 都返回同一条；构造期不读盘，跨实例不共享缓存。
      */
     val quote: Quote get() = quoteRotation.current()
@@ -190,9 +210,6 @@ class AppState(
     fun setActCompareFocusTime(v: Boolean) = settingsFacade.setActCompareFocusTime(v)
 
     // ---------- 任务列表 / 回收站转发 ----------
-    // R23 #10：别名在构造时绑定仓库侧的只读包装对象（[ReadOnlyList]），读元素经包装转发到源
-    // SnapshotStateList——仓库写入后外部经此句柄仍读到最新元素；包装不实现 MutableList，
-    // 外部强转或变改均被拒。
     val tasks = taskSession.tasks
     val records = activitySession.records
     /** 记录变更版本号：派生 remember 以此为键失效（见 [ActivityRepository.recordsVersion]）。 */
@@ -309,7 +326,9 @@ class AppState(
     fun setOnboardStep(i: Int) = session.setOnboardStep(i)
 
     /** 引导完成后置 true 并持久化；再次启动不再进引导页。 */
-    fun markOnboarded() { store.putBoolean("onboarded", true) }
+    fun markOnboarded() {
+        domainSettings?.let { d -> scope.launch { d.markOnboarded() } }
+    }
 
     // ---------- 浮层桥接 ----------
     /**
@@ -332,4 +351,11 @@ class AppState(
 
     /** 提示行自动消失 / 手动关闭。 */
     fun clearHint() = session.clearHint()
+}
+
+/** 纯 JVM / 测试用内存检查点存储：进程内持有，不触达磁盘。 */
+internal object InMemoryCheckpointStore : TimerCheckpointStore {
+    private var raw: String? = null
+    override suspend fun loadCheckpoint(): String? = raw
+    override suspend fun saveCheckpoint(checkpoint: String?) { raw = checkpoint }
 }

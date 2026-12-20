@@ -13,7 +13,9 @@ import com.focus.app.domain.model.ActivityCompareFlags
 import com.focus.app.domain.model.FocusSettings
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.ThemeMode
+import com.focus.app.domain.timer.TimerCheckpointStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -27,7 +29,7 @@ import java.io.File
 class SettingsDataStore(
     context: Context,
     private val name: String = "focus_settings",
-) {
+) : TimerCheckpointStore {
 
     private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         produceFile = { File(context.applicationContext.filesDir, "datastore/$name.preferences_pb") },
@@ -47,7 +49,7 @@ class SettingsDataStore(
     // ---- 计时检查点（冷启动恢复用；只读一次的快照字符串） ----
 
     /** 计时检查点持久化字符串；null 表示无检查点。 */
-    suspend fun saveCheckpoint(json: String?) {
+    suspend fun writeCheckpoint(json: String?) {
         dataStore.edit { prefs ->
             if (json == null) prefs.remove(KEY_CHECKPOINT) else prefs[KEY_CHECKPOINT] = json
         }
@@ -55,6 +57,12 @@ class SettingsDataStore(
 
     /** 计时检查点流。 */
     fun checkpoint(): Flow<String?> = dataStore.data.map { it[KEY_CHECKPOINT] }
+
+    // ---- TimerCheckpointStore 契约（#13 §4.3） ----
+
+    override suspend fun loadCheckpoint(): String? = checkpoint().first()
+
+    override suspend fun saveCheckpoint(raw: String?) = writeCheckpoint(raw)
 
     // ---- 一次性迁移标记 ----
 

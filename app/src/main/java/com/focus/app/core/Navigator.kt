@@ -9,10 +9,10 @@ import androidx.compose.runtime.mutableStateOf
  * 与业务仓库解耦：只负责栈与当前路由；能否返回由门面把「计时面板 / 浮层」等附加状态
  * 作为 [canGoBack] 的附加参数传入，导航域不反向持有业务会话。
  */
-internal class Navigator(store: Store) {
+internal class Navigator(onboarded: Boolean = false) {
 
     private val _route = mutableStateOf<Route>(
-        if (store.getBoolean("onboarded", false)) Route.Dashboard else Route.Onboarding,
+        if (onboarded) Route.Dashboard else Route.Onboarding,
     )
 
     /** 仅作转场动画读的“上一屏”提示；不参与回退目标计算，回退目标只能取自 [backStack]。 */

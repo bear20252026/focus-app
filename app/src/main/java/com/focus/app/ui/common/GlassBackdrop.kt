@@ -132,7 +132,7 @@ object GlassConfig {
      * 命中则**当前版本**熔断；熔断态由 [PanicFlags] 按版本记录，升级到别的 versionCode 后自动解除，
      * 给修复后的代码一次机会。不再删除崩溃现场文件，避免抢在 [CrashLog] 弹窗前清掉记录。
      *
-     * 持久化走 core 的 [PanicFlags]（文件存储，core 所有），ui 层不直接构造第二份 FileStore、
+     * 持久化走 core 的 [PanicFlags]（core 所有），ui 层不直接构造第二份持久化存储、
      * 也不直接碰平台偏好设置。键名保持 `glass_panic_disabled` / `glass_panic_version` 不变。
      * 版本号经 `PackageInfoCompat.getLongVersionCode` 读取（API 24–27 回退整型 versionCode；
      * 本工程未开启 BuildConfig 生成，packageManager 是当前可用的版本号来源）。

@@ -2,12 +2,9 @@ package com.focus.app.domain.timer
 
 import com.focus.app.core.ActivityRepository
 import com.focus.app.core.Clock
-import com.focus.app.core.JsonCodec
-import com.focus.app.core.KotlinJsonCodec
 import com.focus.app.core.Record
 import com.focus.app.core.RecordResult
 import com.focus.app.core.SettingsRepository
-import com.focus.app.core.Store
 import com.focus.app.core.TaskRepository
 import com.focus.app.core.WarnLog
 import kotlinx.coroutines.CoroutineScope
@@ -33,15 +30,15 @@ import java.util.UUID
  * 不靠 `Handler.postDelayed` 递减——切后台 / 锁屏不会停；暂停再继续按累计值校准，不重置。
  *
  * 领域纯度（#13 §1.3）：本文件不引用 Android 框架或 Compose 状态类型；
- * 对外状态只暴露 Kotlin `StateFlow` / `SharedFlow` 与不可变数据类。
+ * 对外状态只暴露 Kotlin `StateFlow` / `SharedFlow` 与不可变数据类。检查点经
+ * [TimerCheckpointStore] 契约持久化，不直接持有文件存储 / JSON 编解码。
  *
  * @param scope 进程级协程作用域；内部节拍器在其上运行
  * @param clock 唯一时间源
- * @param settings 设置仓库（休息时长）
- * @param tasks 任务仓库（绑定任务分钟数 / 段数累加）
- * @param activities 活动记录仓库（相位落库）
- * @param store 计时 checkpoint 持久化
- * @param codec checkpoint JSON 编解码
+ * @param settings 设置内存持有者（休息时长同步读侧）
+ * @param tasks 任务内存持有者（绑定任务分钟数 / 段数累加）
+ * @param activities 活动记录内存持有者（相位落库同步读侧）
+ * @param checkpoint 检查点持久化契约（生产为 DataStore 后端，测试为内存实现）
  * @param tickerEnabled 是否启动内部节拍协程；纯引擎单测可关闭，由测试直接驱动 [step]
  */
 class TimerCoordinator(
@@ -50,8 +47,7 @@ class TimerCoordinator(
     private val settings: SettingsRepository,
     private val tasks: TaskRepository,
     private val activities: ActivityRepository,
-    private val store: Store,
-    private val codec: JsonCodec = KotlinJsonCodec,
+    private val checkpoint: TimerCheckpointStore,
     private val tickerEnabled: Boolean = true,
 ) {
     private companion object {
@@ -93,8 +89,8 @@ class TimerCoordinator(
     val completions: SharedFlow<PhaseCompletion> = _completions.asSharedFlow()
 
     init {
-        restoreTimer()
         if (tickerEnabled) startTicker()
+        scope.launch { restoreFromCheckpoint() }
     }
 
     // ---------- 相位定义 ----------
@@ -174,28 +170,17 @@ class TimerCoordinator(
     suspend fun ensureRestored() {
         if (restored) return
         restored = true
-        restoreTimer()
+        restoreFromCheckpoint()
     }
 
-    private fun restoreTimer() {
+    private suspend fun restoreFromCheckpoint() {
         restored = true
-        val snap = store.getString("timer")?.let { line ->
-            val decoded = runCatching { codec.decodeObject(line) }.getOrNull()
-            if (decoded == null && line.isNotBlank()) {
-                WarnLog.w(TAG, "corrupt timer snapshot, falling back to legacy: $line")
-            }
-            decoded?.let { obj ->
-                TimerCheckpoint(
-                    phaseIndex = (obj["phaseIndex"] as? Number)?.toInt() ?: FOCUS_PHASE_INDEX,
-                    totalSec = (obj["totalSec"] as? Number)?.toInt()
-                        ?: phases()[FOCUS_PHASE_INDEX].min * 60,
-                    elapsedBeforePauseMs = (obj["elapsedBeforePauseMs"] as? Number)?.toLong() ?: 0L,
-                    runningSinceMs = (obj["runningSinceMs"] as? Number)?.toLong(),
-                    running = obj["running"] as? Boolean ?: false,
-                    taskId = (obj["taskId"] as? String).orEmpty(),
-                )
-            } ?: decodeLegacyTimer(line)
-        } ?: run { emitSnapshot(); return }
+        val raw = runCatching { checkpoint.loadCheckpoint() }.getOrNull()
+        restoreTimer(raw)
+    }
+
+    private fun restoreTimer(raw: String?) {
+        val snap = raw?.let(::decodeCheckpoint) ?: run { emitSnapshot(); return }
 
         phaseIndex = snap.phaseIndex.coerceIn(0, phases().size - 1)
         totalSec = snap.totalSec.coerceAtLeast(1)
@@ -245,17 +230,22 @@ class TimerCoordinator(
         val taskId: String,
     )
 
-    /** 旧 v1/v2 计时快照：`phaseIndex|totalSec|elapsedBeforePauseMs|runningSinceMs|running|taskId`。 */
-    private fun decodeLegacyTimer(line: String): TimerCheckpoint? {
-        val f = line.split("|", limit = 6)
-        if (f.size < 5) return null
+    /**
+     * 紧凑纯文本检查点解码（`;` 分隔的 `key=value`）。缺失 / 损坏字段回退默认值；
+     * 不承担旧 v1/v2 `|` 文本或旧 JSON 的迁移解析（那部分归 [LegacyV3Migrator]）。
+     */
+    private fun decodeCheckpoint(raw: String): TimerCheckpoint? {
+        val fields = raw.split(';').mapNotNull { entry ->
+            val eq = entry.indexOf('=')
+            if (eq <= 0) null else entry.substring(0, eq) to entry.substring(eq + 1)
+        }.toMap()
         return TimerCheckpoint(
-            phaseIndex = f[0].toIntOrNull() ?: FOCUS_PHASE_INDEX,
-            totalSec = f[1].toIntOrNull() ?: phases()[FOCUS_PHASE_INDEX].min * 60,
-            elapsedBeforePauseMs = f[2].toLongOrNull() ?: 0L,
-            runningSinceMs = f[3].toLongOrNull()?.takeIf { it != 0L },
-            running = f[4] == "1",
-            taskId = f.getOrNull(5).orEmpty(),
+            phaseIndex = fields["phaseIndex"]?.toIntOrNull() ?: FOCUS_PHASE_INDEX,
+            totalSec = fields["totalSec"]?.toIntOrNull() ?: phases()[FOCUS_PHASE_INDEX].min * 60,
+            elapsedBeforePauseMs = fields["elapsed"]?.toLongOrNull() ?: 0L,
+            runningSinceMs = fields["since"]?.toLongOrNull()?.takeIf { it != 0L },
+            running = fields["running"] == "true",
+            taskId = fields["taskId"].orEmpty(),
         )
     }
 
@@ -502,15 +492,15 @@ class TimerCoordinator(
 
     private fun persistTimer() {
         // R19-P1：running 与 runningSinceMs 互斥——未运行时不写运行锚点，避免恢复后假活。
-        val since = if (running) runningSinceMs else null
-        val obj: Map<String, Any?> = mapOf(
-            "phaseIndex" to phaseIndex,
-            "totalSec" to totalSec,
-            "elapsedBeforePauseMs" to elapsedBeforePauseMs,
-            "runningSinceMs" to since,
-            "running" to running,
-            "taskId" to taskId,
-        )
-        store.putString("timer", codec.encodeObject(obj))
+        val since = if (running) runningSinceMs else ""
+        val line = buildString {
+            append("phaseIndex=").append(phaseIndex)
+            append(";totalSec=").append(totalSec)
+            append(";elapsed=").append(elapsedBeforePauseMs)
+            append(";since=").append(since ?: "")
+            append(";running=").append(running)
+            append(";taskId=").append(taskId)
+        }
+        scope.launch { runCatching { checkpoint.saveCheckpoint(line) } }
     }
 }
