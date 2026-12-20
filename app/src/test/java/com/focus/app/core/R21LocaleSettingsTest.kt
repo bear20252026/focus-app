@@ -84,9 +84,8 @@ class R21LocaleSettingsTest {
     // ---- SettingsRepository 读写往返（MemoryStore 注入） ----
 
     @Test
-    fun settings_scalarRoundTrip_persistedToStore() {
-        val store = MemoryStore()
-        val repo = SettingsRepository(store)
+    fun settings_scalarRoundTrip_heldInMemory() {
+        val repo = SettingsRepository()
 
         repo.setTheme(3)
         repo.setLang(Lang.EN)
@@ -105,22 +104,11 @@ class R21LocaleSettingsTest {
         assertEquals(2, repo.appIcon)
         assertEquals(8, repo.shortBreakMin)
         assertEquals(15, repo.longBreakMin)
-
-        // 二次实例从同一 MemoryStore 读回，验证持久化往返。
-        val reloaded = SettingsRepository(store)
-        assertEquals(3, reloaded.themeIndex)
-        assertEquals(Lang.EN, reloaded.lang)
-        assertEquals(5, reloaded.goal)
-        assertEquals(3, reloaded.weekStart)
-        assertTrue(reloaded.notifications)
-        assertEquals(2, reloaded.appIcon)
-        assertEquals(8, reloaded.shortBreakMin)
-        assertEquals(15, reloaded.longBreakMin)
     }
 
     @Test
     fun settings_coerceOutOfRangeValues() {
-        val repo = SettingsRepository(MemoryStore())
+        val repo = SettingsRepository()
 
         repo.setTheme(99) // 20 色强调色表（季节 3 + 默认 10 + 柔和 7），合法上限 19
         assertEquals(19, repo.themeIndex)
@@ -140,7 +128,7 @@ class R21LocaleSettingsTest {
 
     @Test
     fun settings_notificationsDefaultOnAndToggle() {
-        val repo = SettingsRepository(MemoryStore())
+        val repo = SettingsRepository()
         assertTrue(repo.notifications)
         repo.setNotifications(false)
         assertFalse(repo.notifications)

@@ -3,8 +3,6 @@ package com.focus.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.focus.app.core.AppState
-import com.focus.app.core.FileStore
-import com.focus.app.core.OrgJsonCodec
 import com.focus.app.core.SystemClock
 
 /**
@@ -23,25 +21,15 @@ import com.focus.app.core.SystemClock
  */
 class AppStateViewModel(app: Application) : AndroidViewModel(app) {
 
-    /** 唯一业务状态容器：纯内存模型 + 文件存储，构造时不保留 Activity 引用。 */
+    /** 唯一业务状态容器：纯内存模型，持久化由领域仓库在后台协程完成。 */
     val state: AppState
 
     init {
         val container = (app as FocusApplication).container
-        state = AppState(
-            store = container.store,
-            clock = SystemClock,
-            codec = OrgJsonCodec(),
-            coordinator = container.timerCoordinator,
-            settings = container.settingsRepository,
-            tasks = container.taskRepository,
-            activities = container.activityRepository,
-        )
+        state = AppState(container)
     }
 
     override fun onCleared() {
-        // R25：排空异步落盘队列（写盘已在单线程 IO 队列），再释放引用。
-        FileStore.flush()
         state.overlayBridge = null
         super.onCleared()
     }

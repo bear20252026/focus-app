@@ -4,7 +4,6 @@ import com.focus.app.core.ActSheet
 import com.focus.app.core.AppState
 import com.focus.app.core.DeletedTask
 import com.focus.app.core.FixedClock
-import com.focus.app.core.MemoryStore
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
 import com.focus.app.core.epoch
@@ -34,9 +33,7 @@ import org.junit.Test
 class RouteExitMatrixTest {
 
     private fun state(): AppState {
-        val store = MemoryStore()
-        store.putBoolean("onboarded", true)
-        return AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
+        return AppState(FixedClock(epoch("2026-12-13T10:00:00")), onboarded = true)
     }
 
     // ------------------------------------------------------------------

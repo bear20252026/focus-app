@@ -20,9 +20,7 @@ import org.junit.Test
 class ArchitectureFacadeTest {
 
     private fun state(): AppState {
-        val store = MemoryStore()
-        store.putBoolean("onboarded", true)
-        return AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
+        return AppState(FixedClock(epoch("2026-12-13T10:00:00")), onboarded = true)
     }
 
     /** A-03：未注册桥接时，兜底桥承载活动弹层态；打开 / 关闭 / 可返回判定自洽，不被空指针打断。 */

@@ -5,50 +5,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * R29 P1-03：通知设置键「notifications」持久化往返 + 旧「reminders」键迁移。
- * 纯 JVM，MemoryStore 注入，不引 Robolectric。
+ * R29 P1-03：通知设置开关在内存持有者内即时生效；持久化往返由领域 DataStore 仓库承担。
+ * 旧「reminders」键的一次性迁移由 [LegacyV3Migrator] 在仪器化测试覆盖。
  */
 class SettingsNotificationTest {
 
     @Test
     fun notificationsDefaultOnForFreshInstall() {
-        val repo = SettingsRepository(MemoryStore())
+        val repo = SettingsRepository()
         assertTrue(repo.notifications)
     }
 
     @Test
-    fun notificationsRoundTripPersistsAcrossReload() {
-        val store = MemoryStore()
-        val repo = SettingsRepository(store)
+    fun notificationsToggleHeldInMemory() {
+        val repo = SettingsRepository()
         repo.setNotifications(false)
         assertFalse(repo.notifications)
-
-        val reloaded = SettingsRepository(store)
-        assertFalse(reloaded.notifications)
-
-        SettingsRepository(store).setNotifications(true)
-        assertTrue(SettingsRepository(store).notifications)
-    }
-
-    @Test
-    fun legacyRemindersTrueMigratesToNotificationsOn() {
-        val store = MemoryStore()
-        store.putBoolean("reminders", true)
-        assertTrue(SettingsRepository(store).notifications)
-    }
-
-    @Test
-    fun legacyRemindersFalseMigratesToNotificationsOff() {
-        val store = MemoryStore()
-        store.putBoolean("reminders", false)
-        assertFalse(SettingsRepository(store).notifications)
-    }
-
-    @Test
-    fun NewNotificationsKeyOverridesLegacyValue() {
-        val store = MemoryStore()
-        store.putBoolean("reminders", true)
-        store.putBoolean("notifications", false)
-        assertFalse(SettingsRepository(store).notifications)
+        repo.setNotifications(true)
+        assertTrue(repo.notifications)
     }
 }

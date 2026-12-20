@@ -19,7 +19,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import android.view.WindowManager
 import androidx.compose.ui.platform.LocalView
 import com.focus.app.core.CrashLog
-import com.focus.app.core.FileStore
 import com.focus.app.core.FocusTheme
 import com.focus.app.core.AccentColors
 import com.focus.app.core.isDark
@@ -120,10 +119,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // R31：持久化写盘已下沉到单线程 IO 队列；退后台时把排空任务投递到 IO 线程异步执行，
-        // 不在主线程 latch 阻塞等待（避免退后台卡帧 / 被 ANR）。写穿缓存已持有最新值，
-        // 进程存活期内由 IO 线程串行落盘；崩溃关键路径仍走同步写，不依赖此处。
-        FileStore.flushAsync()
+        // 持久化由领域仓库经 DataStore / Room 在后台协程完成，退后台无需主线程排空队列。
     }
 
     private fun requestNotificationPermissionIfNeeded() {

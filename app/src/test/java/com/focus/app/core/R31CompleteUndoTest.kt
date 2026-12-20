@@ -18,8 +18,7 @@ class R31CompleteUndoTest {
 
     @Test
     fun completingThenUndoRestoresInconsistentStateBackToIncomplete() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+        val a = AppState(clock())
         val orig = Task(id = "t1", title = "写报告", minutes = 25)
         a.addTask(orig)
 

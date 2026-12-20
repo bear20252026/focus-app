@@ -8,16 +8,15 @@ import org.junit.Test
 
 /**
  * A3 主线闭环证据：六条主流程在状态层真改数据（不是只按压缩放），外加未接入入口的提示触发断言。
- * 纯 JVM：内存存储 + 固定时钟，不依赖 Android Context / 设备。
+ * 纯 JVM：内存状态 + 固定时钟，不依赖 Android Context / 设备；跨冷启动持久化由领域仓库承担。
  */
 class InteractionLoopTest {
 
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
 
     @Test
-    fun createTask_addsTaskToListAndPersists() {
-        val store = MemoryStore()
-        val st = AppState(store, clock())
+    fun createTask_addsTaskToList() {
+        val st = AppState(clock())
 
         val t = st.create("写周报", "周五前交", estMin = 30)
 
@@ -25,10 +24,6 @@ class InteractionLoopTest {
         assertEquals(1, st.count(TaskKind.ALL))
         assertEquals("写周报", st.taskById(t.id)?.title)
         assertEquals(30, st.taskById(t.id)?.minutes)
-
-        // 冷启动重建后仍在（真落库，不是内存临时态）。
-        val restored = AppState(store, clock())
-        assertEquals(1, restored.tasks.size)
     }
 
     @Test
@@ -82,26 +77,18 @@ class InteractionLoopTest {
     }
 
     @Test
-    fun switchLanguage_persistsAcrossColdStart() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+    fun switchLanguage_reflectedInMemory() {
+        val a = AppState(clock())
         a.setLang(Lang.EN)
         assertEquals(Lang.EN, a.lang)
-
-        val b = AppState(store, clock())
-        assertEquals(Lang.EN, b.lang)
     }
 
     @Test
-    fun switchTheme_persistsAcrossColdStart() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+    fun switchTheme_reflectedInMemory() {
+        val a = AppState(clock())
         a.setTheme(3)
         assertEquals(3, a.themeIndex)
-
-        val b = AppState(store, clock())
-        assertEquals(3, b.themeIndex)
-        assertEquals(AccentColors.ALL[3].palette.accent, b.palette.accent)
+        assertEquals(AccentColors.ALL[3].palette.accent, a.palette.accent)
     }
 
     @Test

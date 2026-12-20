@@ -6,7 +6,7 @@ import java.util.Locale
 
 /**
  * 数据层聚合 / 过滤 / 排序 / 统计纯函数（状态层唯一计算出口；屏幕不得自行拼数）。
- * 模型见 [DataModels.kt]，格式化见 [DataFormat.kt]，schema 版本见 [DataMigrations.kt]。
+ * 模型见 [DataModels.kt]，格式化见 [DataFormat.kt]。
  * 本对象成员与基线 `Data.kt` 中的 `Repo` 逐字对齐：签名、口径、返回类型保持不变。
  */
 object Repo {
@@ -35,7 +35,7 @@ object Repo {
         clampPlannedMinutes(segments.coerceAtLeast(0) * minutes.coerceAtLeast(0))
 
     /** 存储 schema 版本号：v3 = JSON 数组对象；读到旧 v1/v2 `|` 文本按字段数校验迁移，不丢数据。 */
-    const val SCHEMA_VERSION: String = DATA_SCHEMA_VERSION
+    const val SCHEMA_VERSION: String = "3"
 
     /** 今日时间轴胶囊 top：(start-480)/60*56（原型第 487 行）。 */
     fun timelineTop(startMin: Int): Float = (startMin - 480) / 60f * 56f

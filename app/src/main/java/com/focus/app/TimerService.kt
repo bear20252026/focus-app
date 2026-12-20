@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 class TimerService : Service() {
 
     // 通知刷新 / 事件收集都跑在主线程：Main.immediate 让首个调度在当前帧立即执行，
-    // 避免跨线程读写协调器状态；持久化仍由 FileStore 的 @Synchronized 兜底互斥。
+    // 避免跨线程读写协调器状态；持久化由领域仓库在后台协程串行写入。
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collectorJob: Job? = null
 
@@ -118,7 +118,7 @@ class TimerService : Service() {
         )
 
     /** 按应用语言包装的上下文：通知文案跟随应用内语言，而不是系统区域。 */
-    private fun themedCtx(): Context = LocaleHelper.wrap(this, container.settingsRepository.lang)
+    private fun themedCtx(): Context = LocaleHelper.wrap(this, container.coreSettings.lang)
 
     // ---------- 通知构造 ----------
 
@@ -170,7 +170,7 @@ class TimerService : Service() {
     private fun postFinishNotification(completion: PhaseCompletion) {
         // R29 P1-03：通知开关由设置仓真实持久化；关闭时不再发相位完成提醒弹窗。
         // 常驻状态通知属前台服务前台化必需，仍按 FGS 要求保留。
-        if (!container.settingsRepository.notifications) return
+        if (!container.coreSettings.notifications) return
         notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(completion)))
     }
 

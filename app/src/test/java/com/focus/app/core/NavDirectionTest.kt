@@ -12,9 +12,7 @@ import org.junit.Test
 class NavDirectionTest {
 
     private fun state(): AppState {
-        val store = MemoryStore()
-        store.putBoolean("onboarded", true)
-        return AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
+        return AppState(FixedClock(epoch("2026-12-13T10:00:00")), onboarded = true)
     }
 
     @Test

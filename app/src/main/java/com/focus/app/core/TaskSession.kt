@@ -2,7 +2,7 @@ package com.focus.app.core
 
 /**
  * 任务会话 facade：任务 / 回收站的增改完成删恢复 + 计数 / 过滤 / 排序。
- * 只读集合经仓库 [ReadOnlyList] 包装对外暴露；变更口径在 [TaskRepository]。
+ * 只读集合经仓库对外暴露；变更口径在 [TaskRepository]。
  */
 internal class TaskSession(private val repo: TaskRepository) {
 
