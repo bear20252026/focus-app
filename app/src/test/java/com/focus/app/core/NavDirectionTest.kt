@@ -12,7 +12,7 @@ import org.junit.Test
 class NavDirectionTest {
 
     private fun state(): AppState {
-        return AppState(FixedClock(epoch("2026-12-13T10:00:00"), onboarded = true))
+        return AppState(FixedClock(epoch("2026-12-13T10:00:00")), onboarded = true)
     }
 
     @Test
