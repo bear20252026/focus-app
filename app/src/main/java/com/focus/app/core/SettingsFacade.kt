@@ -1,10 +1,15 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.Lang as DomainLang
+import com.focus.app.domain.model.ThemeMode as DomainThemeMode
+
 /**
  * 设置域 facade：休息时长 / 主题 / 语言 / 目标 / 周起始 / 提醒 / 图标，
  * 以及 Dashboard 与活动页卡片编排（顺序 / 显隐 / 比较指标开关）的持久化读写。
  *
  * 门面 [AppState] 只做委托转发；实际落库口径在 [SettingsRepository]。
+ * #13 §5.2：强调色板不再由设置域提供（恒浅色混合已移除），只在 FocusTheme 按
+ * accentHex + dark 经 Palette.of 构建。
  */
 internal class SettingsFacade(private val settings: SettingsRepository) {
 
@@ -17,18 +22,17 @@ internal class SettingsFacade(private val settings: SettingsRepository) {
 
     // ---------- 主题 ----------
     val themeIndex: Int get() = settings.themeIndex
-    val palette: Palette get() = settings.palette
     fun setTheme(i: Int) = settings.setTheme(i)
     fun setTheme(color: AccentColor) = settings.setTheme(color)
     fun setTheme(hex: String) = settings.setTheme(hex)
-    val themeMode: ThemeMode get() = settings.themeMode
-    fun setThemeMode(m: ThemeMode) = settings.setThemeMode(m)
+    val themeMode: DomainThemeMode get() = settings.themeMode
+    fun setThemeMode(m: DomainThemeMode) = settings.setThemeMode(m)
     val preventSleep: Boolean get() = settings.preventSleep
     fun setPreventSleep(b: Boolean) = settings.setPreventSleep(b)
 
     // ---------- 语言 / 目标 / 周起始 / 提醒 / 图标 ----------
-    val lang: Lang get() = settings.lang
-    fun setLang(l: Lang) = settings.setLang(l)
+    val lang: DomainLang get() = settings.lang
+    fun setLang(l: DomainLang) = settings.setLang(l)
 
     val goal: Int get() = settings.goal
     fun setGoal(n: Int) = settings.setGoal(n)
