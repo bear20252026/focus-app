@@ -18,10 +18,10 @@ class RoomTaskRepository(
 ) : TaskRepository {
 
     override fun observeActiveTasks(): Flow<List<Task>> =
-        dao.observeActive().map { list -> list.map(TaskEntity::toDomain) }
+        dao.observeActive().map { list -> list.map { it.toDomain() } }
 
     override fun observeDeletedTasks(): Flow<List<DeletedTask>> =
-        dao.observeDeleted().map { list -> list.map(DeletedTaskEntity::toDomain) }
+        dao.observeDeleted().map { list -> list.map { it.toDomain() } }
 
     override fun observeTask(id: String): Flow<Task?> =
         dao.observeTask(id).map { it?.toDomain() }

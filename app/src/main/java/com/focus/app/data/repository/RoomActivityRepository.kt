@@ -20,15 +20,15 @@ class RoomActivityRepository(
 ) : ActivityRepository {
 
     override fun observeRecords(startMs: Long, endMs: Long): Flow<List<ActivityRecord>> =
-        dao.observeRecords(startMs, endMs).map { list -> list.map(ActivityRecordEntity::toDomain) }
+        dao.observeRecords(startMs, endMs).map { list -> list.map { it.toDomain() } }
 
     override fun observeMonthTotals(year: Int): Flow<List<MonthTotal>> =
         dao.observeAll().map { list ->
-            StatsCalculator.monthTotals(list.map(ActivityRecordEntity::toDomain), year, clock.zone())
+            StatsCalculator.monthTotals(list.map { it.toDomain() }, year, clock.zone())
         }
 
     override suspend fun addValidated(record: ActivityRecord): RecordResult {
-        val existing = dao.observeAll().first().map(ActivityRecordEntity::toDomain)
+        val existing = dao.observeAll().first().map { it.toDomain() }
         val result = RecordValidator.validate(record, existing)
         if (result == RecordResult.Accepted) {
             dao.upsert(record.toEntity())

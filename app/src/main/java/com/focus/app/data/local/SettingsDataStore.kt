@@ -2,6 +2,7 @@ package com.focus.app.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -93,7 +94,7 @@ class SettingsDataStore(context: Context) {
         )
     }
 
-    private fun Preferences.write(s: FocusSettings) {
+    private fun MutablePreferences.write(s: FocusSettings) {
         this[KEY_THEME_MODE] = s.themeMode.name
         this[KEY_ACCENT_HEX] = s.accentHex
         this[KEY_SHORT_BREAK] = s.shortBreakMin
