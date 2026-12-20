@@ -9,7 +9,7 @@ import org.junit.Test
  * R18 计时控制器回归锁（纯 JVM，注入 FixedClock + MemoryStore）：
  * 1) 暂停态脉冲零重组；运行中整秒节流；2) 反复开关面板不落库；3) 运行中改自定义时长不卡死。
  */
-class TimerControllerTest {
+class TimerCoordinatorFacadeTest {
 
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
 

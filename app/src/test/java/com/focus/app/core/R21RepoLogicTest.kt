@@ -15,7 +15,7 @@ import java.time.ZoneId
  *  2. 门面集合对外只读视图：写操作收口到仓库方法，暴露列表随仓库写入即时更新；
  *  3. 记录合法性防御：负时长 / 超 24h 记录不进入统计口径；
  *  4. 周起始锚点：周日 / 周一两种起点本周锚点不同，对齐柱首根柱不同；
- *  5. [TimerController.toggleMode] 委托统一运行态复位：切换后 running=false、累计归零、totalSec 正确。
+ *  5. [TimerCoordinator.toggleMode] 委托统一运行态复位：切换后 running=false、累计归零、totalSec 正确。
  */
 class R21RepoLogicTest {
 

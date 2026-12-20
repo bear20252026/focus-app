@@ -1,6 +1,9 @@
 package com.focus.app.core
 
 import android.content.Context
+import com.focus.app.domain.timer.TimerCoordinator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import java.util.Calendar
 
 /** 当天日期派生信息；屏幕取数只读，不得再自行取系统时间 / 建日历。 */
@@ -54,10 +57,14 @@ class AppState(
     val clock: Clock = SystemClock,
     initial: Persisted? = null,
     codec: JsonCodec = KotlinJsonCodec,
+    coordinator: TimerCoordinator? = null,
 ) {
-    /** Android 入口：文件原子写 + 系统时钟。 */
-    constructor(context: Context, clock: Clock = SystemClock) :
-        this(FileStore(context), clock, null, OrgJsonCodec())
+    /** Android 入口：文件原子写 + 系统时钟；生产传入容器持有的共享计时协调器。 */
+    constructor(
+        context: Context,
+        clock: Clock = SystemClock,
+        coordinator: TimerCoordinator? = null,
+    ) : this(FileStore(context), clock, null, OrgJsonCodec(), coordinator)
 
     /** 纯 JVM / 测试入口：内存存储 + 可注入时钟 + fixtures。 */
     constructor(clock: Clock = SystemClock, initial: Persisted? = null) :
@@ -70,10 +77,24 @@ class AppState(
     }
 
     private val vm = FocusContainer(store, codec, clock, initial)
+    /**
+     * 计时协调器：生产由 `AppContainer` 共享注入；测试 / 无注入时在本状态内构造一份
+     * 关闭节拍器的引擎实例，避免 Activity / ViewModel 持有第二份运行中计时器。
+     */
+    private val timerCoordinator: TimerCoordinator = coordinator ?: TimerCoordinator(
+        scope = CoroutineScope(SupervisorJob()),
+        clock = clock,
+        settings = vm.settings,
+        tasks = vm.tasks,
+        activities = vm.activities,
+        store = store,
+        codec = codec,
+        tickerEnabled = false,
+    )
     private val settingsFacade = SettingsFacade(vm.settings)
     private val taskSession = TaskSession(vm.tasks)
     private val activitySession = ActivitySession(vm.activities)
-    private val timerSession = TimerSession(vm.timer)
+    private val timerSession = TimerSession(timerCoordinator)
     private val navigator = Navigator(store)
     private val overlay = OverlayFacade()
     private val session = SessionUiState()

@@ -27,7 +27,6 @@ import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.common.GlassConfig
 import com.focus.app.ui.shell.AppShell
-import com.focus.app.ui.shell.TimerDriver
 
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
 class MainActivity : ComponentActivity() {
@@ -57,8 +56,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppHolder.holdActivity(this)
-        CrashLog.install(applicationContext)
         CrashLog.showLastIfAny(this)
         // 熔断判定必须先于任何 Compose 绘制：上次若因玻璃圆角 NaN 崩溃，本次直接跳过采样绘制，
         // 保证「至少能启动」。升级到新版本会自动解除熔断重试。
@@ -68,8 +65,8 @@ class MainActivity : ComponentActivity() {
         GlassConfig.applyTierFromSystemProperty()
         GlassConfig.applyBackdropFromIntent(intent?.extras)
         GlassConfig.applyBackdropFromSystemProperty()
-        // 状态容器由 ViewModel 持有；此处取同一实例，并在 setContent 之前尽早发布到只读镜像，
-        // 保证前台服务（含由 START_STICKY 重建的服务）随时可读，不会拿到静默的 null。
+        // 状态容器由 ViewModel 持有；计时引擎复用容器内共享的 TimerCoordinator，
+        // 不再经静态镜像发布，也不在组合层另建轮询驱动。
         val st = vm.state
         // 冷启首帧前按已保存 themeMode + 系统暗色解析栏图标明暗，避免深色主题首帧白闪。
         val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -82,7 +79,6 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = if (coldDark) SystemBarStyle.dark(Color.TRANSPARENT)
             else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        AppHolder.publish(st)
         requestNotificationPermissionIfNeeded()
         // 冷启动对账：reconcile 在 IO 线程经单一锁串行化，不在主线程做 PackageManager IPC；
         // selected 直接取 settings 的 appIcon（单一数据源）。一致时内部短路 0 次写，
@@ -113,7 +109,6 @@ class MainActivity : ComponentActivity() {
                         else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
                     )
                 }
-                TimerDriver(st)
                 LaunchedEffect(st.timerRunning) {
                     if (st.timerRunning) TimerService.start(this@MainActivity)
                     else TimerService.stop(this@MainActivity)

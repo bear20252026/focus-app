@@ -277,7 +277,6 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         if (exporting) return@clickable
                         val activity = ctx.findActivity()
                             ?: hostView.context.findActivity()
-                            ?: com.focus.app.AppHolder.currentActivity()
                         Log.d("ActivityShare", "click ctx=${ctx.javaClass.name} viewCtx=${hostView.context.javaClass.name} act=${activity?.javaClass?.name}")
                         if (activity == null) {
                             Log.w("ActivityShare", "no activity for export")

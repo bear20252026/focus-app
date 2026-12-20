@@ -29,8 +29,9 @@ RES_ROOT = ROOT / "app" / "src" / "main" / "res"
 # 规范登记文件：(相对 SRC_BASE 路径, owner)
 # R29-E：登记表已与 app/src/main 下全部实际源码文件对齐（含 R27/R28 拆分与本轮新增 facade）。
 REGISTERED = [
-    ("AppHolder.kt", "Foundation"),
+    ("AppContainer.kt", "Foundation"),
     ("AppStateViewModel.kt", "Foundation"),
+    ("FocusApplication.kt", "Foundation"),
     ("MainActivity.kt", "Foundation"),
     ("TimerService.kt", "Foundation"),
     ("core/ActivityDateTitle.kt", "Foundation"),
@@ -71,7 +72,8 @@ REGISTERED = [
     ("core/TasksFab.kt", "Foundation"),
     ("core/Theme.kt", "Foundation"),
     ("core/TimelineLayout.kt", "Foundation"),
-    ("core/TimerController.kt", "Foundation"),
+    ("domain/timer/TimerCoordinator.kt", "Foundation"),
+    ("domain/timer/TimerModels.kt", "Foundation"),
     ("core/TimerSession.kt", "Foundation"),
     ("core/Tokens.kt", "Foundation"),
     ("ui/common/Atoms.kt", "Foundation"),
@@ -128,7 +130,6 @@ REGISTERED = [
     ("ui/shell/BottomCluster.kt", "Shell"),
     ("ui/shell/BottomClusterParts.kt", "Shell"),
     ("ui/shell/ShellModel.kt", "Shell"),
-    ("ui/shell/TimerDriver.kt", "Shell"),
     ("ui/shell/TimerSheet.kt", "Shell"),
     ("ui/shell/TopBars.kt", "Shell"),
     ("ui/shell/UiBridge.kt", "Shell"),
@@ -523,7 +524,7 @@ TIMER_WARN_PATTERNS = [
 
 def rule_timer_single():
     rule = "7 计时器单点"
-    timer_drivers = {"core/State.kt", "ui/shell/TimerDriver.kt"}
+    timer_drivers = {"core/State.kt", "domain/timer/TimerCoordinator.kt"}
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
         in_driver = rel in timer_drivers

@@ -7,9 +7,9 @@ import org.junit.Test
  * R23-P2 相位切段落记录语义回归锁（纯 JVM，注入 [FixedClock] + [MemoryStore]）。
  *
  * 口径定版：
- * - [TimerController.prev]：不落库，直接回退切段，当前段已累计时长丢弃；
- * - [TimerController.setPhase]：与 [TimerController.next] 一致，先按实际已过秒数落当前段再切；
- * - [TimerController.next]：先落当前段，再进下一相位。
+ * - [TimerCoordinator.prev]：不落库，直接回退切段，当前段已累计时长丢弃；
+ * - [TimerCoordinator.setPhase]：与 [TimerCoordinator.next] 一致，先按实际已过秒数落当前段再切；
+ * - [TimerCoordinator.next]：先落当前段，再进下一相位。
  */
 class R23PhaseSemanticsTest {
 

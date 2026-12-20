@@ -1,54 +1,83 @@
 package com.focus.app
 
+import com.focus.app.core.ActivityRepository
 import com.focus.app.core.AppState
 import com.focus.app.core.FixedClock
+import com.focus.app.core.KotlinJsonCodec
+import com.focus.app.core.MemoryStore
+import com.focus.app.core.SettingsRepository
+import com.focus.app.core.Task
+import com.focus.app.core.TaskRepository
 import com.focus.app.core.epoch
-import org.junit.Assert.assertSame
+import com.focus.app.domain.timer.TimerCoordinator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 状态所有权回归测试（JVM 可测部分）。
+ * 状态所有权回归测试（#13 §1.4 / §4.1，纯 JVM 可测部分）。
  *
- * 覆盖：
- * - [AppHolder.publish] 是唯一写入入口，镜像与源实例同一引用；
- * - 重复发布覆盖旧镜像；
- * - 服务侧只能通过只读 getter 读取 [AppHolder.state]。
+ * 覆盖新所有权模型：
+ * - 计时引擎是进程级 `AppContainer` 持有的唯一 [TimerCoordinator]；
+ * - [AppState] / ViewModel 不构造第二份计时器，门面读写都落在注入的共享协调器上；
+ * - 旧的静态镜像 `AppHolder` 已删除，不再存在静态 Activity / 状态桥接。
  *
- * 说明：AppHolder 是进程级单例，「发布前为 null」只在全新进程成立；同一 JVM 测试套件内
- * 方法顺序不保证先于其它发布用例，故不在套件内断言初始 null。
- *
- * 不在 JVM 单测内覆盖的部分（需仪器化 / CI 真机验证，见 docs/evidence/state_ownership.md）：
+ * 不在 JVM 单测内覆盖的部分（需仪器化 / CI 真机验证）：
  * - [AppStateViewModel] 构造依赖 Android [android.app.Application]，纯 JVM 环境无法实例化；
- * - 配置变更 / `recreate()` 后 ViewModelStore 是否原样保留 ViewModel、AppState 是否不重建；
- * - 语言切换后服务与界面状态是否不错位。
+ * - 配置变更 / `recreate()` 后 ViewModelStore 是否原样保留 ViewModel、协调器是否不重建；
+ * - START_STICKY 重建服务在无 MainActivity 时的 checkpoint 恢复（由 TimerCoordinator 恢复单测锁定口径）。
  */
 class AppStateOwnershipTest {
 
-    private fun newState() = AppState(FixedClock(epoch("2026-12-15T10:00:00")))
-
-    @Test
-    fun publishMirrorsSameInstanceByIdentity() {
-        val st = newState()
-        AppHolder.publish(st)
-        // 镜像必须是同一引用，而不是拷贝；服务侧读到的就是 ViewModel 持有的容器。
-        assertSame(st, AppHolder.state)
+    private fun newCoordinator(store: MemoryStore, clock: FixedClock): TimerCoordinator {
+        val settings = SettingsRepository(store, KotlinJsonCodec)
+        val tasks = TaskRepository(store, KotlinJsonCodec, clock)
+        val activities = ActivityRepository(store, KotlinJsonCodec, clock, settings)
+        return TimerCoordinator(
+            scope = CoroutineScope(SupervisorJob()),
+            clock = clock,
+            settings = settings,
+            tasks = tasks,
+            activities = activities,
+            store = store,
+            codec = KotlinJsonCodec,
+            tickerEnabled = false,
+        )
     }
 
     @Test
-    fun republishReplacesMirrorWithLatestInstance() {
-        val first = newState()
-        val second = newState()
-        AppHolder.publish(first)
-        AppHolder.publish(second)
-        assertSame(second, AppHolder.state)
+    fun appStateDelegatesTimerToInjectedSharedCoordinator() {
+        val store = MemoryStore()
+        val clock = FixedClock(epoch("2026-12-15T10:00:00"))
+        val coordinator = newCoordinator(store, clock)
+        val st = AppState(store, clock, coordinator = coordinator)
+
+        assertFalse(coordinator.state.value.running)
+        // 门面操作直接作用在注入的共享协调器上，而不是 AppState 内部第二份计时器。
+        st.toggleTimer()
+        assertTrue(coordinator.state.value.running)
+        assertEquals(st.timerRunning, coordinator.state.value.running)
+
+        st.setPhase(1)
+        assertEquals(coordinator.state.value.phaseIndex, st.timerPhase)
     }
 
     @Test
-    fun serviceSideReadsMirrorThroughReadOnlyGetter() {
-        val st = newState()
-        AppHolder.publish(st)
-        // 模拟 TimerService.refresh() / onStartCommand() 的只读路径：只取 getter，不做赋值。
-        val readByService = AppHolder.state
-        assertSame(st, readByService)
+    fun injectedCoordinatorReceivesTaskLinkAndRunningState() {
+        val store = MemoryStore()
+        val clock = FixedClock(epoch("2026-12-15T10:00:00"))
+        val coordinator = newCoordinator(store, clock)
+        val st = AppState(store, clock, coordinator = coordinator)
+
+        st.addTask(Task(id = "t1", title = "A", minutes = 25))
+        st.setTimerTaskId("t1")
+        st.toggleTimer()
+
+        assertTrue(coordinator.state.value.running)
+        assertEquals("t1", coordinator.state.value.linkedTaskId)
+        assertEquals(st.timerTaskId, coordinator.state.value.linkedTaskId)
     }
 }
