@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.focus.app.core.AppState
 import com.focus.app.core.FileStore
-import com.focus.app.core.OrgJsonCodec
+import com.focus.app.core.KotlinJsonCodec
 import com.focus.app.core.SystemClock
 
 /**
@@ -31,7 +31,7 @@ class AppStateViewModel(app: Application) : AndroidViewModel(app) {
         state = AppState(
             store = container.store,
             clock = SystemClock,
-            codec = OrgJsonCodec(),
+            codec = KotlinJsonCodec,
             coordinator = container.timerCoordinator,
             settings = container.settingsRepository,
             tasks = container.taskRepository,

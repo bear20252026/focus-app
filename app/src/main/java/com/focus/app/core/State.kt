@@ -67,7 +67,7 @@ class AppState(
         context: Context,
         clock: Clock = SystemClock,
         coordinator: TimerCoordinator? = null,
-    ) : this(FileStore(context), clock, null, OrgJsonCodec(), coordinator)
+    ) : this(FileStore(context), clock, null, KotlinJsonCodec, coordinator)
 
     /** 纯 JVM / 测试入口：内存存储 + 可注入时钟 + fixtures。 */
     constructor(clock: Clock = SystemClock, initial: Persisted? = null) :

@@ -2,14 +2,12 @@ package com.focus.app.core
 
 /**
  * 中立 JSON 模型：编解码只在 Kotlin 原始类型与嵌套 [Map] / [List] 之间转换，
- * 不直接触碰 Android 的 org.json 类，便于核心层在纯 JVM 单测里重建。
+ * 纯 Kotlin 实现，便于核心层在纯 JVM 单测里重建。
  */
 typealias JsonObj = Map<String, Any?>
 
 /**
- * JSON 编解码接口。
- * - 生产实现 [OrgJsonCodec] 走 Android 内置 org.json（零新增依赖）；
- * - 测试 / 兜底实现 [KotlinJsonCodec] 为纯 Kotlin 最小编解码。
+ * JSON 编解码接口；唯一实现 [KotlinJsonCodec] 为纯 Kotlin 最小编解码。
  */
 interface JsonCodec {
     fun encodeArray(list: List<JsonObj>): String

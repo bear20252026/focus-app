@@ -1,0 +1,146 @@
+package com.focus.app.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import com.focus.app.domain.model.ActivityCompareFlags
+import com.focus.app.domain.model.FocusSettings
+import com.focus.app.domain.model.Lang
+import com.focus.app.domain.model.ThemeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** 应用唯一 DataStore（设置 / 布局 / 引导态 / 计时检查点）。 */
+private val Context.focusDataStore: DataStore<Preferences> by preferencesDataStore(name = "focus_settings")
+
+/**
+ * 设置与检查点 DataStore 封装（#13 §1.5）。
+ *
+ * 所有读写经 DataStore 异步执行；构造期不读盘，冷启动不产生主线程同步 IO。
+ * 有序列表以换行分隔单串存储（Preferences stringSet 不保证顺序）。
+ */
+class SettingsDataStore(context: Context) {
+
+    private val dataStore: DataStore<Preferences> = context.applicationContext.focusDataStore
+
+    /** 当前全部设置的可观察流。 */
+    val settings: Flow<FocusSettings> = dataStore.data.map { it.toSettings() }
+
+    /** 以当前值为底做一次变更并持久化；[mutate] 为纯变换。 */
+    suspend fun update(mutate: (FocusSettings) -> FocusSettings) {
+        dataStore.edit { prefs ->
+            val next = mutate(prefs.toSettings())
+            prefs.write(next)
+        }
+    }
+
+    // ---- 计时检查点（冷启动恢复用；只读一次的快照字符串） ----
+
+    /** 计时检查点持久化字符串；null 表示无检查点。 */
+    suspend fun saveCheckpoint(json: String?) {
+        dataStore.edit { prefs ->
+            if (json == null) prefs.remove(KEY_CHECKPOINT) else prefs[KEY_CHECKPOINT] = json
+        }
+    }
+
+    /** 计时检查点流。 */
+    fun checkpoint(): Flow<String?> = dataStore.data.map { it[KEY_CHECKPOINT] }
+
+    // ---- 一次性迁移标记 ----
+
+    suspend fun setMigratedV3(flag: Boolean) {
+        dataStore.edit { it[KEY_MIGRATED] = flag }
+    }
+
+    fun migratedV3(): Flow<Boolean> = dataStore.data.map { it[KEY_MIGRATED] ?: false }
+
+    // ---- Preferences ↔ FocusSettings 映射 ----
+
+    private fun Preferences.toSettings(): FocusSettings {
+        val themeMode = runCatching { ThemeMode.valueOf(this[KEY_THEME_MODE] ?: ThemeMode.LIGHT.name) }
+            .getOrDefault(ThemeMode.LIGHT)
+        val lang = runCatching { Lang.valueOf(this[KEY_LANG] ?: Lang.SYSTEM.name) }
+            .getOrDefault(Lang.SYSTEM)
+        val dashOrder = decodeList(this[KEY_DASH_ORDER]).ifEmpty { FocusSettings.DEFAULT_DASH_ORDER }
+        val actOrder = decodeList(this[KEY_ACT_ORDER]).ifEmpty { FocusSettings.DEFAULT_ACT_ORDER }
+        return FocusSettings(
+            themeMode = themeMode,
+            accentHex = this[KEY_ACCENT_HEX] ?: FocusSettings.DEFAULT_ACCENT_HEX,
+            shortBreakMin = this[KEY_SHORT_BREAK] ?: FocusSettings.DEFAULT_SHORT_BREAK,
+            longBreakMin = this[KEY_LONG_BREAK] ?: FocusSettings.DEFAULT_LONG_BREAK,
+            dailyGoal = this[KEY_GOAL] ?: FocusSettings.DEFAULT_GOAL,
+            weekStart = this[KEY_WEEK_START] ?: 0,
+            notifications = this[KEY_NOTIFICATIONS] ?: true,
+            preventSleep = this[KEY_PREVENT_SLEEP] ?: false,
+            appIcon = this[KEY_APP_ICON] ?: 0,
+            lang = lang,
+            onboarded = this[KEY_ONBOARDED] ?: false,
+            onboardStep = this[KEY_ONBOARD_STEP] ?: 0,
+            dashOrder = dashOrder,
+            dashHidden = decodeList(this[KEY_DASH_HIDDEN]).toSet(),
+            actOrder = actOrder,
+            compareFlags = ActivityCompareFlags(
+                week = this[KEY_CMP_WEEK] ?: true,
+                slots = this[KEY_CMP_SLOTS] ?: true,
+                focusTime = this[KEY_CMP_FOCUS] ?: true,
+            ),
+            quoteIndex = this[KEY_QUOTE_INDEX] ?: -1,
+        )
+    }
+
+    private fun Preferences.write(s: FocusSettings) {
+        this[KEY_THEME_MODE] = s.themeMode.name
+        this[KEY_ACCENT_HEX] = s.accentHex
+        this[KEY_SHORT_BREAK] = s.shortBreakMin
+        this[KEY_LONG_BREAK] = s.longBreakMin
+        this[KEY_GOAL] = s.dailyGoal
+        this[KEY_WEEK_START] = s.weekStart
+        this[KEY_NOTIFICATIONS] = s.notifications
+        this[KEY_PREVENT_SLEEP] = s.preventSleep
+        this[KEY_APP_ICON] = s.appIcon
+        this[KEY_LANG] = s.lang.name
+        this[KEY_ONBOARDED] = s.onboarded
+        this[KEY_ONBOARD_STEP] = s.onboardStep
+        this[KEY_DASH_ORDER] = encodeList(s.dashOrder)
+        this[KEY_DASH_HIDDEN] = encodeList(s.dashHidden.toList())
+        this[KEY_ACT_ORDER] = encodeList(s.actOrder)
+        this[KEY_CMP_WEEK] = s.compareFlags.week
+        this[KEY_CMP_SLOTS] = s.compareFlags.slots
+        this[KEY_CMP_FOCUS] = s.compareFlags.focusTime
+        this[KEY_QUOTE_INDEX] = s.quoteIndex
+    }
+
+    private fun encodeList(values: List<String>): String = values.joinToString("\n")
+
+    private fun decodeList(raw: String?): List<String> =
+        raw?.split("\n")?.filter { it.isNotEmpty() }.orEmpty()
+
+    private companion object {
+        val KEY_THEME_MODE = stringPreferencesKey("themeMode")
+        val KEY_ACCENT_HEX = stringPreferencesKey("accentHex")
+        val KEY_SHORT_BREAK = intPreferencesKey("shortBreakMin")
+        val KEY_LONG_BREAK = intPreferencesKey("longBreakMin")
+        val KEY_GOAL = intPreferencesKey("goal")
+        val KEY_WEEK_START = intPreferencesKey("weekStart")
+        val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications")
+        val KEY_PREVENT_SLEEP = booleanPreferencesKey("preventSleep")
+        val KEY_APP_ICON = intPreferencesKey("appIcon")
+        val KEY_LANG = stringPreferencesKey("lang")
+        val KEY_ONBOARDED = booleanPreferencesKey("onboarded")
+        val KEY_ONBOARD_STEP = intPreferencesKey("onboardStep")
+        val KEY_DASH_ORDER = stringPreferencesKey("dashOrder")
+        val KEY_DASH_HIDDEN = stringPreferencesKey("dashHidden")
+        val KEY_ACT_ORDER = stringPreferencesKey("actOrder")
+        val KEY_CMP_WEEK = booleanPreferencesKey("actCompareWeek")
+        val KEY_CMP_SLOTS = booleanPreferencesKey("actCompareSlots")
+        val KEY_CMP_FOCUS = booleanPreferencesKey("actCompareFocusTime")
+        val KEY_QUOTE_INDEX = intPreferencesKey("quoteIndex")
+        val KEY_CHECKPOINT = stringPreferencesKey("timer_checkpoint")
+        val KEY_MIGRATED = booleanPreferencesKey("migrated_v3")
+    }
+}

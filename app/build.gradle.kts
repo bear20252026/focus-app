@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -91,13 +92,19 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("io.github.kyant0:backdrop:2.0.2")
+    // Room：任务 / 回收站 / 活动记录的 SQLite 持久化（WO-3 §1.5 单一持久化源）。
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    // DataStore Preferences：设置 / 布局 / 引导态 / 计时检查点的异步原子持久化。
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
     // 与 AGP 9.5.3 / Gradle 9.9.3 / compileSdk 37.2 适配的脱糖库（2.1.x 线最新），
     // 为 API 24/25 提供 Instant / LocalDate / ZoneId / ZonedDateTime 等 java.time 实现。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
-    // R31 #5：OrgJsonCodec 走 Android 内置 org.json；纯 JVM 单测 classpath 无该实现，
-    // 引入同名 Maven 实现使 org.json 路径可在 :app:testDebugUnitTest 真跑（含边界 / 非法 JSON / roundtrip）。
-    testImplementation("org.json:json:20240303")
+    // 确定性 StateFlow / 仓库 / 协调器单测：协程测试夹具 + Turbine 流断言。
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("app.cash.turbine:turbine:1.2.0")
     // ---- androidTest 仪器化测试（TimerService / 分享导出 / 基础无障碍） ----
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

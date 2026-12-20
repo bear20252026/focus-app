@@ -54,7 +54,6 @@ REGISTERED = [
     ("core/Nav.kt", "Foundation"),
     ("core/Navigator.kt", "Foundation"),
     ("core/NotifyBuilder.kt", "Foundation"),
-    ("core/OrgJson.kt", "Foundation"),
     ("core/OverlayFacade.kt", "Foundation"),
     ("core/PanicFlags.kt", "Foundation"),
     ("core/QuoteRotation.kt", "Foundation"),
@@ -74,6 +73,27 @@ REGISTERED = [
     ("core/TimelineLayout.kt", "Foundation"),
     ("domain/timer/TimerCoordinator.kt", "Foundation"),
     ("domain/timer/TimerModels.kt", "Foundation"),
+    ("domain/clock/Clock.kt", "Foundation"),
+    ("domain/model/Task.kt", "Foundation"),
+    ("domain/model/ActivityRecord.kt", "Foundation"),
+    ("domain/model/SettingsModels.kt", "Foundation"),
+    ("domain/model/StatsModels.kt", "Foundation"),
+    ("domain/repository/TaskRepository.kt", "Foundation"),
+    ("domain/repository/ActivityRepository.kt", "Foundation"),
+    ("domain/repository/SettingsRepository.kt", "Foundation"),
+    ("domain/usecase/RecordValidator.kt", "Foundation"),
+    ("domain/usecase/StatsCalculator.kt", "Foundation"),
+    ("domain/usecase/TimelineBuilder.kt", "Foundation"),
+    ("data/local/FocusDatabase.kt", "Foundation"),
+    ("data/local/TaskEntity.kt", "Foundation"),
+    ("data/local/TaskDao.kt", "Foundation"),
+    ("data/local/ActivityRecordEntity.kt", "Foundation"),
+    ("data/local/ActivityDao.kt", "Foundation"),
+    ("data/local/SettingsDataStore.kt", "Foundation"),
+    ("data/local/LegacyV3Migrator.kt", "Foundation"),
+    ("data/repository/RoomTaskRepository.kt", "Foundation"),
+    ("data/repository/RoomActivityRepository.kt", "Foundation"),
+    ("data/repository/DataStoreSettingsRepository.kt", "Foundation"),
     ("core/TimerSession.kt", "Foundation"),
     ("core/Tokens.kt", "Foundation"),
     ("ui/common/Atoms.kt", "Foundation"),
@@ -184,9 +204,13 @@ DEP_WHITELIST = {
     "androidx.compose.ui:ui-tooling",
     "androidx.compose:compose-bom",
     "junit:junit",                    # 单测框架，testImplementation
-    # R31 #5：OrgJsonCodec 的 org.json 在纯 JVM 单测 classpath 缺失，引入同名实现供 testDebugUnitTest 真跑
-    "org.json:json",
+    # WO-3：Room（任务 / 回收站 / 活动记录 SQLite）与 DataStore Preferences（设置 / 检查点）
+    "androidx.room:room-runtime",
+    "androidx.room:room-ktx",
+    "androidx.room:room-compiler",
+    "androidx.datastore:datastore-preferences",
     "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+    "app.cash.turbine:turbine",
     # §1.1 已登记产品级依赖（液态玻璃）；Compose 1.13+ / compileSdk 37+
     "io.github.kyant0:backdrop",
     "io.github.kyant0:shapes",
@@ -374,6 +398,10 @@ def rule_hardcoded_color():
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
         if rel in COLOR_ALLOWED:
+            continue
+        # data/ 与 domain/ 下的 "#RRGGBB" 是强调色标识 / 迁移映射常量，不是 Compose 颜色绘制；
+        # 这些文件不引用 Compose Color，不参与写死颜色绘制口径。
+        if rel.startswith("data/") or rel.startswith("domain/"):
             continue
         for lineno, raw in code_lines(path):
             if COLOR_DECL_RE.match(raw):

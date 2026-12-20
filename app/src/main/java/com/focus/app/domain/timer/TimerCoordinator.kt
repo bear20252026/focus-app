@@ -32,7 +32,7 @@ import java.util.UUID
  * 计时准确性（C3）：只记录 `startedAtMs` + 累计暂停时长，剩余由真实流逝时间重算，
  * 不靠 `Handler.postDelayed` 递减——切后台 / 锁屏不会停；暂停再继续按累计值校准，不重置。
  *
- * 领域纯度（#13 §1.3）：本文件不引用 `android.*` / `androidx.compose.*`；
+ * 领域纯度（#13 §1.3）：本文件不引用 Android 框架或 Compose 状态类型；
  * 对外状态只暴露 Kotlin `StateFlow` / `SharedFlow` 与不可变数据类。
  *
  * @param scope 进程级协程作用域；内部节拍器在其上运行
