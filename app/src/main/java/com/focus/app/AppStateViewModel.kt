@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.focus.app.core.AppState
 import com.focus.app.core.FileStore
+import com.focus.app.core.OrgJsonCodec
+import com.focus.app.core.SystemClock
 
 /**
  * [AppState] 的生命周期所有者，由 MainActivity 的 ViewModelStore 托管。
@@ -16,7 +18,7 @@ import com.focus.app.core.FileStore
  * - 只有进程退出 / ViewModelStore 销毁（[onCleared]）时，才随宿主一起释放。
  *
  * 计时引擎不在本 ViewModel 内构造：复用 [FocusApplication.container] 持有的唯一
- * [com.focus.app.domain.timer.TimerCoordinator]，避免出现第二份计时器实例。
+ * [com.focus.app.domain.timer.TimerCoordinator] 与同一组仓库，避免出现第二份计时器实例。
  * 不引入 Hilt / Koin 等 DI 框架：状态容器由 AndroidViewModelFactory 按 Application 构造。
  */
 class AppStateViewModel(app: Application) : AndroidViewModel(app) {
@@ -25,8 +27,16 @@ class AppStateViewModel(app: Application) : AndroidViewModel(app) {
     val state: AppState
 
     init {
-        val container = (getApplication() as FocusApplication).container
-        state = AppState(getApplication(), coordinator = container.timerCoordinator)
+        val container = (app as FocusApplication).container
+        state = AppState(
+            store = container.store,
+            clock = SystemClock,
+            codec = OrgJsonCodec(),
+            coordinator = container.timerCoordinator,
+            settings = container.settingsRepository,
+            tasks = container.taskRepository,
+            activities = container.activityRepository,
+        )
     }
 
     override fun onCleared() {

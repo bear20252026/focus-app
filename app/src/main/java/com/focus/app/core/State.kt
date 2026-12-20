@@ -58,8 +58,11 @@ class AppState(
     initial: Persisted? = null,
     codec: JsonCodec = KotlinJsonCodec,
     coordinator: TimerCoordinator? = null,
+    settings: SettingsRepository? = null,
+    tasks: TaskRepository? = null,
+    activities: ActivityRepository? = null,
 ) {
-    /** Android 入口：文件原子写 + 系统时钟；生产传入容器持有的共享计时协调器。 */
+    /** Android 入口：文件原子写 + 系统时钟；生产传入容器持有的共享计时协调器与仓库。 */
     constructor(
         context: Context,
         clock: Clock = SystemClock,
@@ -76,7 +79,7 @@ class AppState(
             AppState(store, clock, null, KotlinJsonCodec)
     }
 
-    private val vm = FocusContainer(store, codec, clock, initial)
+    private val vm = FocusContainer(store, codec, clock, initial, settings, tasks, activities)
     /**
      * 计时协调器：生产由 `AppContainer` 共享注入；测试 / 无注入时在本状态内构造一份
      * 关闭节拍器的引擎实例，避免 Activity / ViewModel 持有第二份运行中计时器。

@@ -28,8 +28,9 @@ class AppContainer(context: Context) {
     /** 唯一时间源。 */
     val clock: Clock = SystemClock
 
-    private val store: Store = FileStore(context)
     private val codec = OrgJsonCodec()
+
+    val store: Store = FileStore(context)
 
     val settingsRepository: SettingsRepository = SettingsRepository(store, codec)
     val taskRepository: TaskRepository = TaskRepository(store, codec, clock)
