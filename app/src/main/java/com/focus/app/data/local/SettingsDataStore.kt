@@ -31,9 +31,11 @@ class SettingsDataStore(
     private val name: String = "focus_settings",
 ) : TimerCheckpointStore {
 
-    private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
-        produceFile = { File(context.applicationContext.filesDir, "datastore/$name.preferences_pb") },
-    )
+    /**
+     * 进程内按文件名缓存底层 [DataStore]：DataStore 同一文件只允许一个活动连接，
+     * 重复构造（如测试 / 二次装配）复用同一实例，避免 "multiple DataStores active" 冲突。
+     */
+    private val dataStore: DataStore<Preferences> = storeFor(name, context)
 
     /** 当前全部设置的可观察流。 */
     val settings: Flow<FocusSettings> = dataStore.data.map { it.toSettings() }
@@ -155,5 +157,19 @@ class SettingsDataStore(
         val KEY_QUOTE_INDEX = intPreferencesKey("quoteIndex")
         val KEY_CHECKPOINT = stringPreferencesKey("timer_checkpoint")
         val KEY_MIGRATED = booleanPreferencesKey("migrated_v3")
+
+        private val stores = mutableMapOf<String, DataStore<Preferences>>()
+        private val storeLock = Any()
+
+        private fun storeFor(name: String, context: Context): DataStore<Preferences> =
+            synchronized(storeLock) {
+                stores.getOrPut(name) {
+                    PreferenceDataStoreFactory.create(
+                        produceFile = {
+                            File(context.applicationContext.filesDir, "datastore/$name.preferences_pb")
+                        },
+                    )
+                }
+            }
     }
 }
