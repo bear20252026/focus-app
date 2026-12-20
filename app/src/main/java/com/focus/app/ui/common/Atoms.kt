@@ -58,8 +58,14 @@ internal val BubbleScrim = Color(0x29121418)
 /** Sheet 底板投影色（深墨底，alpha 在使用处叠加）。 */
 internal val SheetShadow = Color(0xFF0A0E16)
 
-/** 入场动画：快照首帧即终值，避免捕获入场第一帧导致整屏发灰。
- *  `from` 形参保留以兼容既有调用签名；真实设备的入场重播在首帧后另行接入。 */
+/**
+ * 入场动画闸口（仅供测试 / 出图通道置位）：false 时 [enterFloat] 首帧即终值，
+ * 不创建 Animatable、不跑过渡动画，避免首帧截图捕获中间态；生产恒为 true。
+ */
+@Volatile
+var enterAnimationsEnabled: Boolean = true
+
+/** 入场浮点动画：from → to 按 [easing] 过渡；闸口关闭时首帧即终值。 */
 @Composable
 internal fun enterFloat(
     from: Float,
@@ -67,17 +73,15 @@ internal fun enterFloat(
     delayMs: Int = 0,
     durationMs: Int = Motion.tabInMs,
     easing: Easing = Motion.tabIn,
-): Float = to
-
-/** Dp 版入场动画：同样首帧即终值。 */
-@Composable
-internal fun enterDp(
-    from: Dp,
-    to: Dp,
-    delayMs: Int = 0,
-    durationMs: Int = Motion.tabInMs,
-    easing: Easing = Motion.tabIn,
-): Dp = to
+): Float {
+    if (!enterAnimationsEnabled) return to
+    val anim = remember { Animatable(from) }
+    LaunchedEffect(from, to, delayMs, durationMs) {
+        if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong())
+        anim.animateTo(to, tween(durationMs, easing = easing))
+    }
+    return anim.value
+}
 
 
 /** 无障碍标签：`stringResource` 必须在组合期取值，不能写进 semantics lambda。 */

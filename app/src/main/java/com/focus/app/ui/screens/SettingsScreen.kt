@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
@@ -90,15 +91,18 @@ internal fun SettingsScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(top = 24.dp)
+                .statusBarsPadding()
                 .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
                 .background(Tok.bg),
         ) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(Tok.line))
             }
+            // 表头高度恒定：紧凑 / 非紧凑态共用同一按钮高度与上下间距，避免翻过 56dp 阈值时
+            // 表头尺寸跳变把可滚动内容顶动，导致 compact 在阈值附近来回震荡。
             Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (compact) 10.dp else 0.dp),
+                Modifier.fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
             CircleBtn(
@@ -115,9 +119,8 @@ internal fun SettingsScreen(
                     Box(Modifier.weight(1f))
                 }
             }
-            if (compact) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
-            }
+            // 分隔线槽位恒定 1dp：非紧凑态透明保留，表头整体高度不随 compact 翻转变化。
+            Box(Modifier.fillMaxWidth().height(1.dp).background(if (compact) Tok.line else Color.Transparent))
             Column(
                 modifier = Modifier
                     .weight(1f)

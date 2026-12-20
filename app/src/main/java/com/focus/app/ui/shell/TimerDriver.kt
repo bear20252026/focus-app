@@ -13,7 +13,9 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun TimerDriver(state: AppState) {
-    LaunchedEffect(Unit) {
+    // 以 timerRunning 为键：空闲（暂停 / 未启动）时不挂轮询协程；进入运行态才重启 200ms 节拍。
+    LaunchedEffect(state.timerRunning) {
+        if (!state.timerRunning) return@LaunchedEffect
         while (true) {
             delay(200)
             state.tick()

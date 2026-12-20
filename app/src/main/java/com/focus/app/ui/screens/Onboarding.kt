@@ -100,7 +100,7 @@ internal fun OnboardingScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (st.onboardStep < 2) {
+            if (onbBackVisible(st.onboardStep)) {
                 BackButton { st.setOnboardStep(st.onboardStep - 1) }
             } else {
                 Box(Modifier.size(48.dp))
@@ -151,6 +151,9 @@ private fun finishOnboarding(st: AppState) {
 
 /** 下一步是否可点：本步内已主动选择任一图标才启用，未选择保持灰色禁用。 */
 internal fun onbNextEnabled(chosen: Int?): Boolean = chosen != null
+
+/** 返回钮是否可见：步骤 0 为首页步不显示返回；步骤 1、2 可回退到上一步。纯逻辑，供 JVM 单测锁定。 */
+internal fun onbBackVisible(step: Int): Boolean = step > 0
 
 /** 下标 → launcher mipmap 资源名（与 Manifest 三个 activity-alias 一一对齐）。 */
 internal fun launcherIconStem(index: Int): String =

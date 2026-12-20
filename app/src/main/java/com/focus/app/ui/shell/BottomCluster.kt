@@ -112,6 +112,27 @@ internal fun tabSlotLeft(slot: Int, count: Int, containerWidthPx: Float): Float 
     else slot.coerceIn(0, count - 1) * containerWidthPx / count
 
 /**
+ * 底栏选中片过渡快照（纯函数，不依赖 Compose 运行时，供 JVM 单测锁定）：
+ * - [from] 为过渡起点槽位，[selected] 为目标槽位；动画进行中二者不等（[sliding]）；
+ * - morph 落位后起点对齐到目标，二者相等（静止态）。
+ */
+internal data class TabSlideState(val from: Int, val selected: Int) {
+    val sliding: Boolean get() = from != selected
+}
+
+/** 选中槽位变化时的过渡起点：保持旧槽位作为 from，不在动画开始前对齐到新槽位。 */
+internal fun tabSlideOnChange(prev: Int, next: Int): TabSlideState =
+    if (next == prev) TabSlideState(prev, prev) else TabSlideState(prev, next)
+
+/** morph 落位完成后调用：把起点槽位对齐到目标槽位，进入静止态。 */
+internal fun tabSlideAfterMorph(state: TabSlideState): TabSlideState =
+    state.copy(from = state.selected)
+
+/** 选中片水平位移（px）：from→selected 按 eased 进度插值；from == selected 时位移为 0。 */
+internal fun tabSlideOffset(from: Int, selected: Int, slotWidthPx: Float, eased: Float): Float =
+    (selected - from) * slotWidthPx * eased.coerceIn(0f, 1f)
+
+/**
  * 胶囊 / 底栏距屏底：取设计间距与「手势栏 inset + 安全间隙」的较大值，
  * 三键导航机上不压系统栏，手势栏机上不额外抬高 2–8dp。
  */
@@ -165,9 +186,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val pulseAnim = remember { Animatable(0f) }
     LaunchedEffect(selectedIdx) {
         if (selectedIdx != prevIdx) {
-            // R30 竞态修复：动画开始前先落定 prevIdx，快速连点时选中片从新起点滑入，
-            // 不会回弹到上一个 tab；脉冲与位移动画并行（结构化并发）。
-            prevIdx = selectedIdx
+            // 修复：动画期间 prevIdx 保持旧槽位（from），选中片才从旧位滑到新位；
+            // morph 落位完成后再把起点槽位对齐到选中槽位。脉冲与位移动画并行（结构化并发）。
             morphAnim.snapTo(0f)
             pulseAnim.snapTo(1f)
             launch {
@@ -180,6 +200,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     stiffness = UiMotion.tabStiffness,
                 ),
             )
+            prevIdx = selectedIdx
         }
     }
 

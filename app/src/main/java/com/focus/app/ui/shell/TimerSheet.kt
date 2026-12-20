@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 /**
  * 全屏计时器面板：弹簧滑入 + scrim 淡入淡出 + 下拉跟手关闭；只读 st.timer*，操作走已冻结方法。
  *
- * 入场 / 回弹弹簧在本文件自实现（Atoms 的 enterFloat/enterDp 仍是首帧即终值的桩，不归本线改）；
+ * 入场 / 回弹弹簧在本文件自实现；
  * 拖拽位移在事件里同步累积，不再每事件 `scope.launch` 写 Animatable 产生竞态。
  */
 @Composable
@@ -78,8 +78,9 @@ internal fun TimerSheet(st: AppState) {
     val scrim = remember { Animatable(0f) }
     val enter = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        scrim.animateTo(1f, UiMotion.sheetSpring)
-        enter.animateTo(0f, UiMotion.sheetSpring)
+        // 遮罩淡入与面板滑入并行（结构化并发），不再串行等待遮罩落位后再滑面板。
+        launch { scrim.animateTo(1f, UiMotion.sheetSpring) }
+        launch { enter.animateTo(0f, UiMotion.sheetSpring) }
     }
 
     // 跟手拖拽关闭：offsetY 同步累积；rebound 仅在松手回弹 / 复位时驱动弹簧。

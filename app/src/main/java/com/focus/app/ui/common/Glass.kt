@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -332,10 +334,13 @@ internal fun GlassTabIndicator(
     val baseW = slotW * (1f - padFrac * 2f)
     val shape = RoundedCornerShape(999.dp)
 
+    // 色散只在过渡 / 脉冲期间开启；静止态关闭，避免静态彩虹噪点。
+    // 经 derivedStateOf 派生：不在组合期直接读动画值，动画帧只触发快照失效，不重组调用方。
+    val caActive by remember {
+        derivedStateOf { morph() > 0.01f || pulse() > 0.01f }
+    }
     Box(mod.onGloballyPositioned { containerW = it.size.width }) {
         if (containerW > 0) {
-            // 色散只在过渡 / 脉冲期间开启；静止态关闭，避免静态彩虹噪点。
-            val caActive = morph() > 0.01f || pulse() > 0.01f
             Box(
                 Modifier
                     .offset { IntOffset(xFrom.roundToInt(), 0) }
@@ -352,6 +357,7 @@ internal fun GlassTabIndicator(
                     },
             ) {
                 GlassSurface(
+                    mod = Modifier.fillMaxSize(),
                     shape = shape,
                     role = GlassRole.TabIndicator,
                     chromaticAberration = caActive,
