@@ -8,7 +8,6 @@ import com.focus.app.domain.timer.TimerCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.Unconfined
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -109,7 +108,7 @@ class AppState(
     private val timerCoordinator: TimerCoordinator = coordinator ?: TimerCoordinator(
         // 回退实例仅用于测试 / 独立状态：Unconfined 让构造期检查点恢复与持久化同步完成，
         // 不产生与测试断言竞争的后台协程；生产实例由 AppContainer 注入共享协调器。
-        scope = CoroutineScope(SupervisorJob() + Unconfined),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
         clock = clock,
         settings = vm.settings,
         tasks = vm.tasks,
