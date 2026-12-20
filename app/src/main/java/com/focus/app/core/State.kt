@@ -64,7 +64,7 @@ interface OverlayBridge {
  * @param onboarded 引导是否已完成（决定首屏路由）
  */
 class AppState(
-    clock: Clock = SystemClock,
+    val clock: Clock = SystemClock,
     initial: Persisted? = null,
     coordinator: TimerCoordinator? = null,
     settings: SettingsRepository? = null,
