@@ -85,6 +85,8 @@ internal fun TaskListScreen(
 ) {
     val config = cfg(kind)
     val today = st.today
+    // 今日分组标签在组合期取值（stringResource 是组合期 API，不能放进 LazyListScope 构建 lambda）。
+    val todayLabel = stringResource(R.string.tasks_group_today)
     // 刚软删的条目：短时间内提供撤销胶囊；恢复后即从回收站取回。
     var pendingTrash by remember { mutableStateOf<DeletedTask?>(null) }
     LaunchedEffect(pendingTrash) {
@@ -126,7 +128,6 @@ internal fun TaskListScreen(
                     item { EmptyState(emptyIcon(kind), stringResource(R.string.tasks_empty_trash)) }
                 } else {
                     // 日期分组在组合期一次性算出（纯函数），LazyColumn 内不再靠可变 lastLabel 判组。
-                    val todayLabel = stringResource(R.string.tasks_group_today)
                     val deletedGroups = groupDeletedByLabel(st.deleted, todayLabel)
                     deletedGroups.forEach { group ->
                         item(key = "hdr-${group.label}") {
