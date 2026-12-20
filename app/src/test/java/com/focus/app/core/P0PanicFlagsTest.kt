@@ -15,7 +15,7 @@ class P0PanicFlagsTest {
 
     @Test
     fun engage_isActiveOnlyForRecordedVersion() {
-        val flags = PanicFlags(MemoryStore())
+        val flags = PanicFlags()
         assertFalse(flags.isActive(9))
 
         flags.engage(9)
@@ -26,7 +26,7 @@ class P0PanicFlagsTest {
 
     @Test
     fun clear_resetsActiveAndOtherVersion() {
-        val flags = PanicFlags(MemoryStore())
+        val flags = PanicFlags()
         flags.engage(9)
         assertTrue(flags.disabledForOtherVersion(8))
 
@@ -37,7 +37,7 @@ class P0PanicFlagsTest {
 
     @Test
     fun versionComparison_isLongSafe() {
-        val flags = PanicFlags(MemoryStore())
+        val flags = PanicFlags()
         val big = Int.MAX_VALUE.toLong() + 1L
         flags.engage(big)
         assertTrue(flags.isActive(big))

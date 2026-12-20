@@ -30,7 +30,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_nameOrder_sortsByTitle() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("乙", estMin = 25)
         repo.create("甲", estMin = 25)
         repo.create("丙", estMin = 25)
@@ -42,7 +42,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_earliestOrder_sortsByDueAscending() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("晚", dueMs = epoch("2026-12-20T09:00:00"))
         repo.create("早", dueMs = epoch("2026-12-14T09:00:00"))
 
@@ -53,7 +53,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_manualOrder_keepsInsertion() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("A", estMin = 25)
         repo.create("B", estMin = 25)
         repo.create("C", estMin = 25)
@@ -64,7 +64,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_latestOrder_reversesList() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("A", estMin = 25)
         repo.create("B", estMin = 25)
         // 仓库内顺序为 [B, A]（队首插入）；LATEST 取反 → [A, B]。
@@ -77,7 +77,7 @@ class R21RepoLogicTest {
     @Test
     fun monthExtras_countsSessionsAndActiveDays() {
         val c = clock()
-        val repo = ActivityRepository(MemoryStore(), clock = c)
+        val repo = ActivityRepository(clock = c)
         val base = c.ms
         // 当月两条 focus 同一活跃日；去年一条 focus 不计入 2026 年。
         repo.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))

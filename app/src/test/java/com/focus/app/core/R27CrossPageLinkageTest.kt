@@ -3,11 +3,14 @@ package com.focus.app.core
 import java.time.ZoneId
 import org.junit.Rule
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * R27 跨页面联动：任务 / 记录变更在同一内存状态内即时流到各派生列表与计数。
+ * 跨重启持久化由领域仓库承担，不在本纯 JVM 集合内覆盖。
+ */
 class R27CrossPageLinkageTest {
 
     @JvmField
@@ -15,12 +18,10 @@ class R27CrossPageLinkageTest {
     val tz = FixedTimezoneRule()
 
     private val zone: ZoneId get() = TEST_ZONE
-    private fun state(store: MemoryStore) =
-        AppState(store, FixedClock(epoch("2026-12-17T10:00:00")))
+    private fun state() = AppState(FixedClock(epoch("2026-12-17T10:00:00")))
 
     @Test fun taskMutationsFlowToAllDerivedListsAndCounts() {
-        val store = MemoryStore()
-        val st = state(store)
+        val st = state()
         val due = isoToMs("2026-12-17", zone)
         val t = st.create("报告", dueMs = due, estMin = 30)
         val existing = checkNotNull(st.taskById(t.id))
@@ -45,8 +46,7 @@ class R27CrossPageLinkageTest {
     }
 
     @Test fun recordsFlowToDashboardActivityAndShareSelectors() {
-        val store = MemoryStore()
-        val st = state(store)
+        val st = state()
         val t = st.create("写代码", dueMs = isoToMs("2026-12-17", zone))
         val start = epoch("2026-12-17T09:00:00")
         st.addRecord(Record(id = "r1", kind = Record.KIND_FOCUS, startMs = start, endMs = start + 1500_000, sec = 1500, taskId = t.id))
@@ -56,32 +56,10 @@ class R27CrossPageLinkageTest {
         assertEquals(25, digest.weekStats.focusMinutes)
         assertEquals(25, digest.monthStats.focusMinutes)
         assertTrue(digest.timeline.isNotEmpty())
-        // 重启后同源数据仍在
-        val reopened = state(store)
-        assertEquals(25, AppSelectors.activityDigest(reopened.records, reopened.today, zone).today.focusMinutes)
-        assertEquals(1, reopened.records.size)
-    }
-
-    @Test fun settingsAndCardConfigPersistAcrossRestart() {
-        val store = MemoryStore()
-        val st = state(store)
-        st.setLang(Lang.EN)
-        st.setTheme(3)
-        st.setShortBreakMin(7)
-        st.setLongBreakMin(30)
-        st.addActCard("slots")
-        st.setActCompareSlots(false)
-        val re = state(store)
-        assertEquals(Lang.EN, re.lang)
-        assertEquals(3, re.themeIndex)
-        assertEquals(7, re.shortBreakMin)
-        assertEquals(30, re.longBreakMin)
-        assertTrue("slots" in re.actOrder)
-        assertFalse(re.actCompareSlots)
     }
 
     @Test fun emptySourcesProduceRealZeros() {
-        val st = state(MemoryStore())
+        val st = state()
         val c = AppSelectors.taskCounts(st.tasks, st.deleted.size, st.today)
         assertEquals(0, c.today + c.due + c.all + c.done + c.deleted)
         val d = AppSelectors.activityDigest(st.records, st.today, zone)

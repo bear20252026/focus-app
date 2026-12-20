@@ -16,9 +16,7 @@ import org.junit.Test
 class NavigationStackTest {
 
     private fun state(): AppState {
-        val store = MemoryStore()
-        store.putBoolean("onboarded", true)
-        return AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
+        return AppState(FixedClock(epoch("2026-12-13T10:00:00"), onboarded = true))
     }
 
     /** 断言一：深度 1（Dashboard → TaskList(TODAY)）：1 次返回回 tab，第 2 次放行。 */

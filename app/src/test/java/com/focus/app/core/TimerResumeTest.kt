@@ -88,48 +88,6 @@ class TimerResumeTest {
         assertEquals(a.timerRunning, b.timerRunning)
     }
 
-    // ---------- 语义 3：杀进程恢复一致状态 ----------
-
-    @Test
-    fun killedProcessRestoresConsistentRunningState() {
-        val store = MemoryStore()
-        val c = FixedClock(epoch("2026-12-13T10:00:00"))
-        val a = AppState(store, c)
-        a.setPhase(1)
-        a.setTimerTaskId("t1")
-        a.toggleTimer()
-        c.ms += 360_000L // 未被杀、一直推进到 10:06:00 的对照态
-
-        // 模拟杀进程后冷启动：同一持久化快照 + 同一墙钟时刻。
-        val b = AppState(store, FixedClock(epoch("2026-12-13T10:06:00")))
-
-        assertEquals(a.timerPhase, b.timerPhase)
-        assertEquals(a.timerTotalSec, b.timerTotalSec)
-        assertEquals(a.timerLeftSec, b.timerLeftSec)
-        assertEquals(a.timerRunning, b.timerRunning)
-        assertEquals(a.timerTaskId, b.timerTaskId)
-        assertEquals(a.timerTotalSec - 360, b.timerLeftSec)
-    }
-
-    @Test
-    fun killedProcessWhilePausedRestoresAccumulatedElapsed() {
-        val store = MemoryStore()
-        val c = FixedClock(epoch("2026-12-13T10:00:00"))
-        val a = AppState(store, c)
-        a.setPhase(1)
-        a.toggleTimer()
-        c.ms += 200_000L
-        a.toggleTimer() // 暂停，累计 200s
-        assertEquals(1500 - 200, a.timerLeftSec)
-
-        // 进程在暂停态被杀；5 分钟后冷启动，死亡期间不计入。
-        val b = AppState(store, FixedClock(epoch("2026-12-13T10:05:00")))
-        assertFalse(b.timerRunning)
-        assertEquals(1500 - 200, b.timerLeftSec)
-        assertEquals(a.timerPhase, b.timerPhase)
-        assertEquals(a.timerTotalSec, b.timerTotalSec)
-    }
-
     // ---------- 反自减计数器证据 ----------
 
     /** 时钟不动时重复脉冲，剩余量不得自减；存在 `left -= 1` 式计数器时本测试会失败。 */

@@ -30,7 +30,8 @@ class ActivityRepository(
     private var _recordsVersion = 0
     val recordsVersion: Int get() = _recordsVersion
 
-    val records: List<Record> get() = _records.toList()
+    /** 对外暴露同一份可变列表的只读视图；句柄身份稳定，写入经仓库方法。 */
+    val records: List<Record> get() = _records
 
     init {
         if (initial != null) {
@@ -45,7 +46,8 @@ class ActivityRepository(
         val s = scope ?: return
         s.launch {
             repo.observeRecords(0L, Long.MAX_VALUE).collect { list ->
-                _records.replaceAll(list.map { it.toCore() })
+                _records.clear()
+                _records.addAll(list.map { it.toCore() })
             }
         }
     }

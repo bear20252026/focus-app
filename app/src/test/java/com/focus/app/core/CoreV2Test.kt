@@ -35,8 +35,7 @@ class CoreV2Test {
 
     @Test
     fun emptyStateHasZeroTasksRecordsAndDefaultSettings() {
-        val store = MemoryStore()
-        val st = AppState.empty(store, clock())
+        val st = AppState(clock())
         assertTrue(st.tasks.isEmpty())
         assertTrue(st.records.isEmpty())
         assertTrue(st.deleted.isEmpty())
@@ -172,9 +171,8 @@ class CoreV2Test {
     }
 
     @Test
-    fun settingsRoundTripAcrossColdStart() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+    fun settingsHeldInMemoryAndDrivePhaseTotal() {
+        val a = AppState(clock())
         a.setWeekStart(3)
         a.setNotifications(true)
         a.setShortBreakMin(8)
@@ -182,18 +180,17 @@ class CoreV2Test {
         a.setLang(Lang.EN)
         a.setGoal(7)
 
-        val b = AppState(store, clock())
-        assertEquals(3, b.weekStart)
-        assertTrue(b.notifications)
-        assertEquals(8, b.shortBreakMin)
-        assertEquals(25, b.longBreakMin)
-        assertEquals(Lang.EN, b.lang)
-        assertEquals(7, b.goal)
+        assertEquals(3, a.weekStart)
+        assertTrue(a.notifications)
+        assertEquals(8, a.shortBreakMin)
+        assertEquals(25, a.longBreakMin)
+        assertEquals(Lang.EN, a.lang)
+        assertEquals(7, a.goal)
 
         // 休息时长设置生效到相位总时长。
-        b.setPhase(2)
-        assertEquals(8 * 60, b.timerTotalSec)
-        b.setPhase(3)
-        assertEquals(25 * 60, b.timerTotalSec)
+        a.setPhase(2)
+        assertEquals(8 * 60, a.timerTotalSec)
+        a.setPhase(3)
+        assertEquals(25 * 60, a.timerTotalSec)
     }
 }

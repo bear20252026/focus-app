@@ -24,8 +24,9 @@ class TaskRepository(
     private val _tasks = mutableStateListOf<Task>()
     private val _deleted = mutableStateListOf<DeletedTask>()
 
-    val tasks: List<Task> get() = _tasks.toList()
-    val deleted: List<DeletedTask> get() = _deleted.toList()
+    /** 对外暴露同一份可变列表的只读视图；句柄身份稳定，写入经仓库方法。 */
+    val tasks: List<Task> get() = _tasks
+    val deleted: List<DeletedTask> get() = _deleted
 
     init {
         if (initial != null) {
@@ -41,12 +42,14 @@ class TaskRepository(
         val s = scope ?: return
         s.launch {
             repo.observeActiveTasks().collect { list ->
-                _tasks.replaceAll(list.map { it.toCore() })
+                _tasks.clear()
+                _tasks.addAll(list.map { it.toCore() })
             }
         }
         s.launch {
             repo.observeDeletedTasks().collect { list ->
-                _deleted.replaceAll(list.map { it.toCore() })
+                _deleted.clear()
+                _deleted.addAll(list.map { it.toCore() })
             }
         }
     }
