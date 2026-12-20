@@ -38,7 +38,8 @@ class RecordValidatorTest {
 
     @Test
     fun overTwentyFourHours_isRejectedOverlong() {
-        val result = RecordValidator.validate(record(1_000, 25L * 3_600_000, 25 * 3_600), emptyList())
+        // sec 在合法区间内（3600s），仅墙钟区间超过 24h，触发 OVERLONG 闸门。
+        val result = RecordValidator.validate(record(1_000, 25L * 3_600_000, 3_600), emptyList())
         assertEquals(RecordGateReason.OVERLONG, (result as RecordResult.Rejected).reason)
     }
 
