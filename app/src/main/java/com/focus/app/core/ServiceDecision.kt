@@ -19,7 +19,7 @@ data class ServiceDecision(
 ) {
     companion object {
         /**
-         * @param statePresent [com.focus.app.AppHolder.state] 是否非空
+         * @param statePresent 进程级计时协调器是否可获取（容器已就绪）
          * @param timerRunning 计时器是否处于运行态；[statePresent] 为 false 时该入参被忽略
          */
         fun decide(statePresent: Boolean, timerRunning: Boolean): ServiceDecision {

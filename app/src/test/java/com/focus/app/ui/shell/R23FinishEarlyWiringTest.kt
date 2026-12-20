@@ -7,7 +7,7 @@ import java.io.File
 /**
  * R23-P2 finishEarly UI 接线静态断言（纯 JVM，不跑 Compose 运行时）：
  * 计时面板的跳过入口必须接到 core 的 `finishEarly()`（提前结束当前段）。
- * 核心落库行为由 [com.focus.app.core.TimerLinkageTest] / [com.focus.app.core.TimerControllerTest] 锁定；
+ * 核心落库行为由 [com.focus.app.core.TimerLinkageTest] / [com.focus.app.core.TimerCoordinatorFacadeTest] 锁定；
  * 本测试只锁面板源码的接线行，防止后续重构把入口改回不落库的旧路径。
  */
 class R23FinishEarlyWiringTest {

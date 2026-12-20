@@ -150,6 +150,18 @@ data class TimerSnapshot(
 )
 
 /**
+ * 自然走完一段相位后的完成事件（core 门面 DTO）；领域事件见
+ * [com.focus.app.domain.timer.PhaseCompletion]。仅相位跑满触发，手动切段不产生事件。
+ */
+data class PhaseCompletion(
+    val completedPhase: Int,
+    val completedKind: String,
+    val nextPhase: Int,
+    val nextKind: String,
+    val seq: Long,
+)
+
+/**
  * 可注入的持久化初始数据。测试用 `AppState(clock = FixedClock(...), initial = Fixtures.xxx)`
  * 把示例数据灌进去；生产路径不传，首启为空。
  */

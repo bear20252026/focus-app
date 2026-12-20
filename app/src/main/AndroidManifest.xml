@@ -25,6 +25,7 @@
     <!-- allowBackup=false：禁止 adb/云端自动备份，避免部分备份恢复出不一致的计时/任务状态。
          后续计划提供用户显式触发的 JSON 导出 / 导入备份流程（见 docs/README.md §7）。 -->
     <application
+        android:name=".FocusApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher_1"
         android:label="@string/app_name"
