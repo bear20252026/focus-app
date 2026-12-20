@@ -62,14 +62,6 @@ class TimerCoordinator(
         const val TAG = "TimerCoordinator"
     }
 
-    // ---------- 对外可观察状态 ----------
-
-    private val _state = MutableStateFlow(buildSnapshot())
-    val state: StateFlow<TimerSnapshot> = _state.asStateFlow()
-
-    private val _completions = MutableSharedFlow<PhaseCompletion>(extraBufferCapacity = 4)
-    val completions: SharedFlow<PhaseCompletion> = _completions.asSharedFlow()
-
     // ---------- 引擎内部状态 ----------
 
     private var phaseIndex = FOCUS_PHASE_INDEX
@@ -90,6 +82,15 @@ class TimerCoordinator(
     private var completionSeq = 0L
 
     private var restored = false
+
+    // ---------- 对外可观察状态 ----------
+    // 注意：状态流初始化在引擎字段之后，buildSnapshot 读取的相位 / 任务字段均已就绪。
+
+    private val _state = MutableStateFlow(buildSnapshot())
+    val state: StateFlow<TimerSnapshot> = _state.asStateFlow()
+
+    private val _completions = MutableSharedFlow<PhaseCompletion>(extraBufferCapacity = 4)
+    val completions: SharedFlow<PhaseCompletion> = _completions.asSharedFlow()
 
     init {
         restoreTimer()
