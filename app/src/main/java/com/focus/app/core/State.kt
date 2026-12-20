@@ -8,6 +8,7 @@ import com.focus.app.domain.timer.TimerCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Unconfined
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -106,12 +107,14 @@ class AppState(
      * 关闭节拍器的引擎实例，避免 Activity / ViewModel 持有第二份运行中计时器。
      */
     private val timerCoordinator: TimerCoordinator = coordinator ?: TimerCoordinator(
-        scope = scope,
+        // 回退实例仅用于测试 / 独立状态：Unconfined 让构造期检查点恢复与持久化同步完成，
+        // 不产生与测试断言竞争的后台协程；生产实例由 AppContainer 注入共享协调器。
+        scope = CoroutineScope(SupervisorJob() + Unconfined),
         clock = clock,
         settings = vm.settings,
         tasks = vm.tasks,
         activities = vm.activities,
-        checkpoint = InMemoryCheckpointStore,
+        checkpoint = InMemoryCheckpointStore(),
         tickerEnabled = false,
     )
     private val settingsFacade = SettingsFacade(vm.settings)
@@ -353,8 +356,8 @@ class AppState(
     fun clearHint() = session.clearHint()
 }
 
-/** 纯 JVM / 测试用内存检查点存储：进程内持有，不触达磁盘。 */
-internal object InMemoryCheckpointStore : TimerCheckpointStore {
+/** 纯 JVM / 测试用内存检查点存储：每实例持有，不触达磁盘。 */
+internal class InMemoryCheckpointStore : TimerCheckpointStore {
     private var raw: String? = null
     override suspend fun loadCheckpoint(): String? = raw
     override suspend fun saveCheckpoint(checkpoint: String?) { raw = checkpoint }
