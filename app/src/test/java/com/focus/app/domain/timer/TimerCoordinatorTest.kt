@@ -10,6 +10,7 @@ import com.focus.app.core.TaskRepository
 import com.focus.app.core.epoch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -90,7 +91,7 @@ class TimerCoordinatorTest {
         val c2 = FixedClock(epoch("2026-12-13T10:06:00"))
         val (settings2, tasks2, activities2) = repos(store, c2)
         val second = build(store, c2, settings2, tasks2, activities2)
-        second.ensureRestored()
+        runBlocking { second.ensureRestored() }
 
         assertTrue("恢复后应处于运行态", second.state.value.running)
         assertEquals(1, second.state.value.phaseIndex)
@@ -121,7 +122,7 @@ class TimerCoordinatorTest {
         val c2 = FixedClock(epoch("2026-12-13T10:05:00"))
         val (settings2, tasks2, activities2) = repos(store, c2)
         val second = build(store, c2, settings2, tasks2, activities2)
-        second.ensureRestored()
+        runBlocking { second.ensureRestored() }
 
         assertFalse(second.state.value.running)
         assertEquals(1500 - 200, second.state.value.leftSec)
