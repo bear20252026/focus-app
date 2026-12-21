@@ -9,11 +9,16 @@ import androidx.compose.ui.Modifier
 import com.focus.app.ui.feature.activity.ActivityAction
 import com.focus.app.ui.feature.activity.ActivityUiState
 import com.focus.app.ui.feature.activity.AddCardSheet
+import com.focus.app.ui.feature.activity.ActivityDiscardPillOverlay
+import com.focus.app.ui.feature.activity.ActivityMoreMenuOverlay
 import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.feature.settings.SettingsUiState
 import com.focus.app.ui.feature.settings.AboutSheet
 import com.focus.app.ui.feature.settings.SessionSheet
 import com.focus.app.ui.feature.settings.ThemeSheet
+import com.focus.app.ui.feature.tasks.ConfirmClearTrashOverlay
+import com.focus.app.ui.feature.tasks.DeletedTaskSheetOverlay
+import com.focus.app.ui.feature.tasks.TaskSortMenuOverlay
 import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.feature.tasks.TasksUiState
 import com.focus.app.ui.feature.timer.TimerAction
@@ -46,6 +51,8 @@ internal data class OverlayHost(
     val onSettingsAction: (SettingsAction) -> Unit = {},
     val activityState: ActivityUiState? = null,
     val onActivityAction: (ActivityAction) -> Unit = {},
+    /** 活动草稿放弃：丢弃并退出添加路由（外壳级导航）。 */
+    val onActivityDiscard: () -> Unit = {},
     val tasksState: TasksUiState? = null,
     val onTasksAction: (TasksAction) -> Unit = {},
     val onNavigate: (FocusRoute) -> Unit = {},
@@ -95,23 +102,41 @@ private fun OverlaySlot(
         }
 
         is GlassOverlay.TaskSortMenu -> {
-            // 任务排序气泡：待任务特性 VM 提供排序菜单渲染器后挂载；动作经 host.onTasksAction 派发。
-            PlaceholderSlot()
+            TaskSortMenuOverlay(
+                kind = overlay.kind,
+                current = overlay.current,
+                onPick = { mode -> host.onTasksAction(TasksAction.PickSort(overlay.kind, mode)) },
+                onDismiss = { host.onTasksAction(TasksAction.CloseSortMenu) },
+            )
         }
 
         is GlassOverlay.ConfirmClearTrash -> {
-            // 清空回收站二次确认胶囊：待任务特性确认胶囊渲染器接入。
-            PlaceholderSlot()
+            ConfirmClearTrashOverlay(
+                count = overlay.count,
+                onConfirm = { host.onTasksAction(TasksAction.ConfirmClearTrash) },
+                onDismiss = { host.onTasksAction(TasksAction.CloseClearTrashConfirm) },
+            )
         }
 
         is GlassOverlay.DeletedTaskSheet -> {
-            // 回收站条目恢复 / 彻底删除操作弹层：待任务特性弹层渲染器接入。
-            PlaceholderSlot()
+            DeletedTaskSheetOverlay(
+                taskId = overlay.taskId,
+                title = overlay.title,
+                onRestore = { host.onTasksAction(TasksAction.Restore(overlay.taskId)) },
+                onPurge = { host.onTasksAction(TasksAction.Purge(overlay.taskId)) },
+                onDismiss = { host.onTasksAction(TasksAction.CloseDeletedTask) },
+            )
         }
 
         GlassOverlay.ActivityMoreMenu -> {
-            // 活动顶栏「更多」气泡菜单：待活动特性菜单渲染器抽取接入。
-            PlaceholderSlot()
+            ActivityMoreMenuOverlay(
+                onEdit = {
+                    host.onActivityAction(ActivityAction.CloseMenu)
+                    host.onActivityAction(ActivityAction.EnterEdit)
+                    host.onActivityAction(ActivityAction.OpenAddCardSheet)
+                },
+                onDismiss = { host.onActivityAction(ActivityAction.CloseMenu) },
+            )
         }
 
         GlassOverlay.ActivityAddCardSheet -> {
@@ -127,8 +152,10 @@ private fun OverlaySlot(
         }
 
         is GlassOverlay.DiscardChangesPill -> {
-            // 「放弃更改」确认胶囊：待任务 / 活动草稿确认胶囊渲染器接入。
-            PlaceholderSlot()
+            ActivityDiscardPillOverlay(
+                onSave = { host.onActivityAction(ActivityAction.SaveDraft) },
+                onDiscard = host.onActivityDiscard,
+            )
         }
 
         is GlassOverlay.SettingsModal -> {

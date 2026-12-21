@@ -119,35 +119,7 @@ private fun ActivityTopBar(
                 Ico.User(size = 24.dp, tint = focusTokens.ink)
             }
             val editing = state.editing
-            if (state.menuOpen && !editing) {
-                // R27：点「…」仅进入「编辑活动」入口态——右上四钮胶囊原位换白色胶囊（蓝编辑图标 + 编辑活动），
-                // 不压暗、不弹 Sheet、不抖动；点空白/返回恢复四钮，点胶囊才进编辑态并滑出添加卡片 Sheet。
-                val palette = LocalPalette.current
-                val actEditEntryDesc = stringResource(R.string.act_edit_menu)
-                Row(
-                    Modifier
-                        .width(190.dp).height(46.dp)
-                        .shadow(2.dp, RoundedCornerShape(999.dp), clip = false)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(focusTokens.card)
-                        .border(1.dp, focusTokens.hair, RoundedCornerShape(999.dp))
-                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                            onAction(ActivityAction.CloseMenu)
-                            onAction(ActivityAction.EnterEdit)
-                            onAction(ActivityAction.OpenAddCardSheet)
-                        }
-                        .semantics { contentDescription = actEditEntryDesc },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Ico.EditPanel(size = 20.dp, tint = palette.accent)
-                    Text(
-                        stringResource(R.string.act_edit_menu),
-                        fontSize = 15.sp, fontWeight = focusTokens.w600, color = focusTokens.ink,
-                        modifier = Modifier.padding(start = 6.dp), maxLines = 1,
-                    )
-                }
-            } else if (editing) {
+            if (editing) {
                 // R27 编辑态：右上白色圆钮「+」打开添加卡片 Sheet + 蓝色实心圆「✓」退出编辑态。
                 val addCardDesc = stringResource(R.string.act_edit_add_card)
                 val doneDesc = stringResource(R.string.act_edit_done_desc)

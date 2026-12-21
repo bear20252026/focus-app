@@ -50,7 +50,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.focus.app.core.ActSheet
 import com.focus.app.ui.components.HintBar
-import com.focus.app.ui.components.NonModalOverlay
 import com.focus.app.ui.feature.activity.AddActivityPopups
 import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
@@ -60,8 +59,9 @@ import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.feature.timer.TimerViewModel
 import com.focus.app.ui.feature.timer.TimerAction
+import com.focus.app.ui.feature.tasks.TasksViewModel
+import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.navigation.FocusRoute
-import com.focus.app.ui.screens.TaskListPopups
 import com.focus.app.ui.feature.activity.ActivityHeaderBand
 
 /**
@@ -114,6 +114,13 @@ internal fun GlassOverlayLayer(
     val onActAction: (ActivityAction) -> Unit = { actVm.onAction(it) }
     val onActNavigate: (FocusRoute) -> Unit = { _ -> Unit }
 
+    // 任务域特性 VM（#18）：排序菜单 / 清空回收站确认 / 回收站条目操作浮层状态与动作。
+    val tasksVm: TasksViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val tasksState by tasksVm.uiState.collectAsState()
+    val onTasksAction: (TasksAction) -> Unit = { tasksVm.onAction(it) }
+
     // 计时面板：核心 coordinator 态驱动控制器栈，控制器槽位挂载 feature TimerScreen。
     LaunchedEffect(st.timerOpen, captureMode) {
         if (st.timerOpen && !captureMode) {
@@ -139,6 +146,47 @@ internal fun GlassOverlayLayer(
         }
     }
 
+    // 任务排序气泡：VM 排序菜单打开时入栈，关闭时收起。
+    LaunchedEffect(tasksState.sortMenu) {
+        tasksState.sortMenu?.let {
+            controller.replaceTop(GlassOverlay.TaskSortMenu(it.kind, it.current))
+        } ?: controller.dismiss { it is GlassOverlay.TaskSortMenu }
+    }
+
+    // 清空回收站二次确认：确认计数取回收站条目数；关闭时收起。
+    LaunchedEffect(tasksState.confirmClearTrash) {
+        if (tasksState.confirmClearTrash) {
+            controller.replaceTop(GlassOverlay.ConfirmClearTrash(tasksState.deleted.size))
+        } else {
+            controller.dismiss { it is GlassOverlay.ConfirmClearTrash }
+        }
+    }
+
+    // 回收站条目恢复 / 彻底删除弹层：VM actionFor 打开时入栈。
+    LaunchedEffect(tasksState.actionFor) {
+        tasksState.actionFor?.let {
+            controller.replaceTop(GlassOverlay.DeletedTaskSheet(it.taskId, it.title))
+        } ?: controller.dismiss { it is GlassOverlay.DeletedTaskSheet }
+    }
+
+    // 添加活动草稿「放弃更改」胶囊：脏标记 / 放弃询问态入栈；离开添加路由或收起。
+    LaunchedEffect(actState.dirty, actState.discardAsked, st.route) {
+        if (st.route is Route.ActivityAdd && (actState.dirty || actState.discardAsked)) {
+            controller.replaceTop(GlassOverlay.DiscardChangesPill)
+        } else {
+            controller.dismiss { it is GlassOverlay.DiscardChangesPill }
+        }
+    }
+
+    // 活动顶栏「更多」入口态：菜单打开且未进编辑态时入栈；否则收起。
+    LaunchedEffect(actState.menuOpen, actState.editing) {
+        if (actState.menuOpen && !actState.editing) {
+            controller.replaceTop(GlassOverlay.ActivityMoreMenu)
+        } else {
+            controller.dismiss { it is GlassOverlay.ActivityMoreMenu }
+        }
+    }
+
     val overlayHost = OverlayHost(
         timerState = timerState,
         onTimerAction = onTimerAction,
@@ -146,6 +194,7 @@ internal fun GlassOverlayLayer(
         onSettingsAction = onSettingsAction,
         activityState = actState,
         onActivityAction = onActAction,
+        onActivityDiscard = { actVm.onAction(ActivityAction.DiscardDraft); st.pop() },
         onNavigate = onTimerNavigate,
     )
     val overlayCallbacks = object : GlassOverlayCallbacks {
@@ -155,12 +204,6 @@ internal fun GlassOverlayLayer(
 
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
-
-        // R27：活动页「…」入口态（actMenuOpen）透明触点层——不压暗、不挂灰罩；
-        // 置于 HeaderBand 之前，空白点击只收起点态，Header 内白色「编辑活动」胶囊仍在上方可点。
-        if (st.route is Route.Activity && actState.menuOpen) {
-            NonModalOverlay(onDismiss = { onActAction(ActivityAction.CloseMenu) })
-        }
 
         // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
         // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
@@ -197,7 +240,6 @@ internal fun GlassOverlayLayer(
         // 气泡菜单（浮层子树）：任务子页排序 / 删除确认 / 恢复·彻底删除；
         // 详情底部弹层；添加活动类型菜单 / 时间滚轮 / 放弃胶囊；设置偏好弹层。
         when (val route = st.route) {
-            is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
             Route.ActivityAdd -> AddActivityPopups(
                 actState,
                 onSave = { actVm.onAction(ActivityAction.SaveDraft) },

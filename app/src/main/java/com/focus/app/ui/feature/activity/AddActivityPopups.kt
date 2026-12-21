@@ -137,43 +137,6 @@ internal fun AddActivityPopups(
         }
     }
 
-    // ---- 浮层：放弃更改顶栏 ----
-    val dirtyBar = state.dirty || state.discardAsked
-    AnimatedVisibility(
-        visible = dirtyBar,
-        enter = slideInVertically(tween(Motion.overlayInMs, easing = Motion.morph)) { -it } + fadeIn(tween(Motion.tabInMs)),
-        exit = slideOutVertically(tween(Motion.tabInMs)) { -it } + fadeOut(tween(Motion.overlayOutMs)),
-    ) {
-        val barShape = RoundedCornerShape(focusTokens.cardRadius)
-        Row(
-            Modifier.fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = focusTokens.screenPadTop, start = focusTokens.screenPadH, end = focusTokens.screenPadH)
-                .shadow(1.dp, barShape, clip = false, ambientColor = SheetShadow.copy(alpha = 0.10f),
-                    spotColor = SheetShadow.copy(alpha = 0.06f))
-                .clip(barShape)
-                .background(focusTokens.card)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(999.dp))
-                    .background(focusTokens.chipBg)
-                    .clickable(interactionSource = remember { MutableInteractionSource() },
-                        indication = null, onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.act_add_discard),
-                    fontSize = 17.sp, fontWeight = focusTokens.w700, color = focusTokens.danger)
-            }
-            Box(
-                Modifier.padding(start = 12.dp).size(48.dp).clip(CircleShape).background(palette.accent)
-                    .clickable(interactionSource = remember { MutableInteractionSource() },
-                        indication = null, onClick = onSave),
-                contentAlignment = Alignment.Center,
-            ) {
-                Ico.Check(size = 24.dp, tint = palette.onAccent)
-            }
-        }
-    }
+    // 「放弃更改」顶栏胶囊已抽取为控制器 DiscardChangesPill 槽位（ActivityDiscardPillOverlay），
+    // 由外壳按草稿脏标记 / 放弃询问态入栈；本组合只负责类型 / 时间滚轮 / 关联任务气泡菜单。
 }
