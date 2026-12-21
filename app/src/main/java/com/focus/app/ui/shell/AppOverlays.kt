@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.focus.app.R
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.focus.app.core.AppState
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
@@ -54,7 +56,11 @@ import com.focus.app.ui.screens.parts.ActivityAddCardSheet
 import com.focus.app.ui.screens.parts.ActivityAddSheet
 import com.focus.app.ui.screens.parts.ActivityShareSheet
 import com.focus.app.ui.screens.DetailPopups
-import com.focus.app.ui.screens.SettingsPopups
+import com.focus.app.ui.feature.settings.SessionSheet
+import com.focus.app.ui.feature.settings.ThemeSheet
+import com.focus.app.ui.feature.settings.AboutSheet
+import com.focus.app.ui.feature.settings.SettingsViewModel
+import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.screens.TaskListPopups
 import com.focus.app.ui.screens.parts.ActivityHeaderBand
 
@@ -74,6 +80,19 @@ internal fun GlassOverlayLayer(
     onAddSave: () -> Unit,
     onActivityHeaderHeight: (androidx.compose.ui.unit.Dp) -> Unit,
 ) {
+    val settingsVm: SettingsViewModel = viewModel(
+        factory = SettingsViewModelFactory(requireNotNull(st.container))
+    )
+    val settingsState by settingsVm.uiState.collectAsState()
+    val onSettingsAction: (SettingsAction) -> Unit = { action ->
+        when (action) {
+            SettingsAction.OpenSessionSheet -> bridge.setSheet.value = SetSheet.Session
+            SettingsAction.OpenThemeSheet -> bridge.setSheet.value = SetSheet.Theme
+            SettingsAction.OpenAboutSheet -> bridge.setSheet.value = SetSheet.About
+            SettingsAction.NavigateBack -> st.pop()
+            else -> settingsVm.onAction(action)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
@@ -124,7 +143,18 @@ internal fun GlassOverlayLayer(
             is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
             is Route.Detail -> DetailPopups(st, bridge)
             Route.ActivityAdd -> AddActivityPopups(st, { st.pop() }, onAddSave, bridge)
-            Route.Settings -> SettingsPopups(st, bridge)
+            Route.Settings -> when (bridge.setSheet.value) {
+                SetSheet.Session -> SessionSheet(settingsState, onSettingsAction) {
+                    bridge.setSheet.value = SetSheet.None
+                }
+                SetSheet.Theme -> ThemeSheet(settingsState, onSettingsAction) {
+                    bridge.setSheet.value = SetSheet.None
+                }
+                SetSheet.About -> AboutSheet(settingsState) {
+                    bridge.setSheet.value = SetSheet.None
+                }
+                SetSheet.None -> Unit
+            }
             else -> Unit
         }
 

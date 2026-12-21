@@ -79,6 +79,7 @@ class AppState(
     private val domainSettings: DomainSettingsRepository? = null,
     domainTasks: DomainTaskRepository? = null,
     domainActivities: DomainActivityRepository? = null,
+    val container: com.focus.app.AppContainer? = null,
 ) {
     /** 生产入口：复用 `AppContainer` 已装配的同一组内存持有者与共享协调器。 */
     constructor(container: com.focus.app.AppContainer) : this(
@@ -92,6 +93,7 @@ class AppState(
         domainSettings = container.settingsRepository,
         domainTasks = container.taskRepository,
         domainActivities = container.activityRepository,
+        container = container,
     )
 
     private val vm = FocusContainer(

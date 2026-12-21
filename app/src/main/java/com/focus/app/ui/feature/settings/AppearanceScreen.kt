@@ -1,6 +1,5 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.feature.settings
 
-import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,22 +34,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import com.focus.app.R
 import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.AccentGroup
-import com.focus.app.core.AppState
 import com.focus.app.core.LauncherIcon
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.Palette
 import com.focus.app.domain.model.ThemeMode
 import com.focus.app.ui.theme.ThemeTokens
 import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.components.AccentSwatch
 import com.focus.app.ui.components.Card
 import com.focus.app.ui.components.Chevron
@@ -58,17 +56,19 @@ import com.focus.app.ui.components.CircleBtn
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.PressableRow
 import com.focus.app.ui.components.a11y
-import androidx.core.graphics.drawable.toBitmap
 
-/** 外观与显示：ThemeMode（浅/深/自动）与 AccentColor 两维独立；显示区绑定真实 FLAG_KEEP_SCREEN_ON。 */
+/** 外观：ThemeMode（浅/深/自动）与 App 图标；显示区绑定真实 FLAG_KEEP_SCREEN_ON。 */
 @Composable
-internal fun AppearanceScreen(st: AppState) {
+internal fun AppearanceScreen(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+    onNavigate: (FocusRoute) -> Unit,
+) {
     val palette = LocalPalette.current
     val ctx = LocalContext.current
     var iconOpen by remember { mutableStateOf(false) }
-    // 关闭「跟随系统」时恢复上一次手动选择的明暗，而不是强制回到浅色。
     var lastManualMode by remember {
-        mutableStateOf(if (st.themeMode == ThemeMode.AUTO) ThemeMode.LIGHT else st.themeMode)
+        mutableStateOf(if (state.themeMode == ThemeMode.AUTO) ThemeMode.LIGHT else state.themeMode)
     }
     val scroll = rememberScrollState()
     Column(
@@ -76,7 +76,7 @@ internal fun AppearanceScreen(st: AppState) {
             .padding(top = 14.dp, start = focusTokens.screenPadH, end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottomNoNav),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(onClick = { st.pop() }, mod = Modifier.a11y(R.string.set_back_desc)) {
+            CircleBtn(onClick = { onAction(SettingsAction.NavigateBack) }, mod = Modifier.a11y(R.string.set_back_desc)) {
                 Ico.Prev(tint = focusTokens.ink)
             }
             Ico.Sun(size = 26.dp, tint = palette.accent)
@@ -86,23 +86,22 @@ internal fun AppearanceScreen(st: AppState) {
                 modifier = Modifier.padding(start = 10.dp),
             )
         }
-        // 大卡：暗色主题双预览 + 自动开关 + 说明
         Card(mod = Modifier.fillMaxWidth().padding(top = 18.dp), radius = 26.dp, pad = PaddingValues(16.dp)) {
             Column {
                 Text(stringResource(R.string.set_theme_preview), fontSize = 15.sp, fontWeight = focusTokens.w700, color = focusTokens.ink)
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ThemePreviewCard(
                         Modifier.weight(1f), tokens = ThemeTokens.light(), label = stringResource(R.string.set_mode_light),
-                        selected = st.themeMode == ThemeMode.LIGHT, onClick = {
+                        selected = state.themeMode == ThemeMode.LIGHT, onClick = {
                             lastManualMode = ThemeMode.LIGHT
-                            st.setThemeMode(ThemeMode.LIGHT)
+                            onAction(SettingsAction.UpdateThemeMode(ThemeMode.LIGHT))
                         },
                     )
                     ThemePreviewCard(
                         Modifier.weight(1f), tokens = ThemeTokens.dark(), label = stringResource(R.string.set_mode_dark),
-                        selected = st.themeMode == ThemeMode.DARK, onClick = {
+                        selected = state.themeMode == ThemeMode.DARK, onClick = {
                             lastManualMode = ThemeMode.DARK
-                            st.setThemeMode(ThemeMode.DARK)
+                            onAction(SettingsAction.UpdateThemeMode(ThemeMode.DARK))
                         },
                     )
                 }
@@ -113,9 +112,9 @@ internal fun AppearanceScreen(st: AppState) {
                         color = focusTokens.ink, modifier = Modifier.weight(1f),
                     )
                     Switch(
-                        checked = st.themeMode == ThemeMode.AUTO,
+                        checked = state.themeMode == ThemeMode.AUTO,
                         onCheckedChange = { on ->
-                            st.setThemeMode(if (on) ThemeMode.AUTO else lastManualMode)
+                            onAction(SettingsAction.UpdateThemeMode(if (on) ThemeMode.AUTO else lastManualMode))
                         },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = palette.accent,
@@ -141,7 +140,7 @@ internal fun AppearanceScreen(st: AppState) {
                             Chevron()
                         }
                     },
-                    onClick = { st.push(com.focus.app.core.Route.Accent) },
+                    onClick = { onNavigate(FocusRoute.Accent) },
                 )
                 Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.panel))
                 AppearanceRow(
@@ -155,7 +154,7 @@ internal fun AppearanceScreen(st: AppState) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         repeat(LauncherIcon.COUNT) { idx ->
-                            val sel = st.appIcon == idx
+                            val sel = state.appIcon == idx
                             val pm = ctx.packageManager
                             val preview = remember(idx) {
                                 runCatching {
@@ -167,7 +166,10 @@ internal fun AppearanceScreen(st: AppState) {
                                 Modifier.size(46.dp).clip(CircleShape)
                                     .background(if (sel) palette.accent else focusTokens.panel)
                                     .border(2.dp, if (sel) palette.accentDark else focusTokens.hair, CircleShape)
-                                    .clickable { st.setAppIcon(idx); LauncherIcon.apply(ctx, idx) },
+                                    .clickable {
+                                        onAction(SettingsAction.UpdateAppIcon(idx))
+                                        LauncherIcon.apply(ctx, idx)
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (preview != null) {
@@ -199,8 +201,8 @@ internal fun AppearanceScreen(st: AppState) {
                             modifier = Modifier.padding(top = 3.dp))
                     }
                     Switch(
-                        checked = st.preventSleep,
-                        onCheckedChange = { st.setPreventSleep(it) },
+                        checked = state.preventSleep,
+                        onCheckedChange = { onAction(SettingsAction.UpdatePreventSleep(it)) },
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = palette.accent,
                             checkedThumbColor = palette.onAccent,
@@ -254,16 +256,20 @@ private fun AppearanceRow(label: String, trailing: @Composable () -> Unit, onCli
     }
 }
 
-/** 强调色：季节 3 / 默认 9（含黑白）/ 柔和 7 三列网格；点选立即全局换色并持久化。 */
+/** 强调色：季节 3 / 默认 9 / 柔和 7 三列网格；点选立即全局换色并持久化。 */
 @Composable
-internal fun AccentScreen(st: AppState) {
+internal fun AccentScreen(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+    onNavigate: (FocusRoute) -> Unit,
+) {
     val scroll = rememberScrollState()
     Column(
         Modifier.fillMaxSize().background(focusTokens.bg).verticalScroll(scroll)
             .padding(top = 14.dp, start = focusTokens.screenPadH, end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottomNoNav),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleBtn(onClick = { st.pop() }, mod = Modifier.a11y(R.string.set_back_desc)) {
+            CircleBtn(onClick = { onAction(SettingsAction.NavigateBack) }, mod = Modifier.a11y(R.string.set_back_desc)) {
                 Ico.Prev(tint = focusTokens.ink)
             }
             Text(
@@ -287,8 +293,9 @@ internal fun AccentScreen(st: AppState) {
                 ) {
                     rowItems.forEach { item ->
                         ThemeAccentSwatch(
-                            Modifier.weight(1f), hex = item.value.hex, selected = st.themeIndex == item.index,
-                            onClick = { st.setTheme(item.index) },
+                            Modifier.weight(1f), hex = item.value.hex,
+                            selected = AccentColors.ofHex(item.value.hex) == AccentColors.ofHex(state.accentHex),
+                            onClick = { onAction(SettingsAction.UpdateAccentHex(item.value.hex)) },
                         )
                     }
                     repeat(3 - rowItems.size) { Box(Modifier.weight(1f)) }

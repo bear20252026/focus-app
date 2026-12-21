@@ -1,15 +1,8 @@
-package com.focus.app.ui.screens.parts
+package com.focus.app.ui.feature.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +24,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.AppState
-import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.AccentColors
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.Palette
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.AccentSwatch
@@ -49,9 +45,8 @@ import com.focus.app.ui.components.rememberHaptics
 import com.focus.app.ui.components.weekdayResList
 
 /**
- * 设置偏好弹层（时段目标 / 主题）及其行内子件（从 [SettingsScreen.kt] 机械拆分，行为等价）。
- * 组件内既有的 remember / rememberScrollState / rememberHaptics 仍留在各自原函数体内；
- * 页面级偏好项（行、开关、语言段、推广卡）仍在 [SettingsScreen] 内。
+ * 设置偏好弹层（时段目标 / 主题）及其行内子件（从旧 `ui/screens/parts/SettingsParts.kt` 迁入，
+ * 行为等价）。读侧来自不可变 [SettingsUiState]，写侧经 [SettingsAction] 上交 VM。
  */
 
 @Composable
@@ -67,7 +62,6 @@ internal fun SettingsSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
-            // 设置弹层底板：不透明纯白 focusTokens.card + 轻柔外部投影。
             Column(
                 Modifier.fillMaxWidth()
                     .shadow(elevation = focusTokens.sheetShadowElevation, shape = RoundedCornerShape(focusTokens.sheetRadius),
@@ -91,39 +85,39 @@ internal fun SettingsSheet(
 }
 
 @Composable
-internal fun SessionSheet(st: AppState, onClose: () -> Unit) {
+internal fun SessionSheet(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+    onClose: () -> Unit,
+) {
     SettingsSheet(onClose, R.string.set_session) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StepperRow(
-                label = R.string.set_goal, value = st.goal,
+                label = R.string.set_goal, value = state.goal,
                 format = { stringResource(R.string.set_goal_value, it) },
-                onDec = { st.setGoal((st.goal - 1).coerceAtLeast(1)) },
-                onInc = { st.setGoal(st.goal + 1) },
+                onDec = { onAction(SettingsAction.UpdateGoal((state.goal - 1).coerceAtLeast(1))) },
+                onInc = { onAction(SettingsAction.UpdateGoal(state.goal + 1)) },
             )
-            WeekStartRow(st)
+            WeekStartRow(state, onAction)
             StepperRow(
-                label = R.string.timer_phase_short, value = st.shortBreakMin,
+                label = R.string.timer_phase_short, value = state.shortBreakMin,
                 format = { stringResource(R.string.common_minutes, it) },
-                onDec = { st.setShortBreakMin((st.shortBreakMin - 1).coerceAtLeast(1)) },
-                onInc = { st.setShortBreakMin(st.shortBreakMin + 1) },
+                onDec = { onAction(SettingsAction.UpdateShortBreakMin((state.shortBreakMin - 1).coerceAtLeast(1))) },
+                onInc = { onAction(SettingsAction.UpdateShortBreakMin(state.shortBreakMin + 1)) },
             )
             StepperRow(
-                label = R.string.timer_phase_long, value = st.longBreakMin,
+                label = R.string.timer_phase_long, value = state.longBreakMin,
                 format = { stringResource(R.string.common_minutes, it) },
-                onDec = { st.setLongBreakMin((st.longBreakMin - 1).coerceAtLeast(1)) },
-                onInc = { st.setLongBreakMin(st.longBreakMin + 1) },
+                onDec = { onAction(SettingsAction.UpdateLongBreakMin((state.longBreakMin - 1).coerceAtLeast(1))) },
+                onInc = { onAction(SettingsAction.UpdateLongBreakMin(state.longBreakMin + 1)) },
             )
         }
     }
 }
 
-/**
- * 周起始日（R26 重排）：标签独占一行（固定左对齐、不再被右侧 chips 挤成竖排），
- * 下方 7 个星期 chip 等宽 weight(1f) 铺满卡片内容宽度（11sp 单行、高 32dp、间距 4dp），
- * 全部落在卡片内、不横向溢出、不互相压叠（窄屏/英文均成立）。
- */
+/** 周起始日：标签独占一行，下方 7 个星期 chip 等宽铺满。 */
 @Composable
-private fun WeekStartRow(st: AppState) {
+private fun WeekStartRow(state: SettingsUiState, onAction: (SettingsAction) -> Unit) {
     val palette = LocalPalette.current
     val dayHaptics = rememberHaptics()
     val days = weekdayResList(WeekdayFamily.Dash)
@@ -135,14 +129,14 @@ private fun WeekStartRow(st: AppState) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             days.forEachIndexed { i, res ->
-                val selected = st.weekStart == i
+                val selected = state.weekStart == i
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(50))
                         .background(if (selected) palette.accent else focusTokens.chipBg)
                         .clickable(interactionSource = interaction, indication = null) {
                             dayHaptics.tick()
-                            st.setWeekStart(i)
+                            onAction(SettingsAction.UpdateWeekStart(i))
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -192,8 +186,13 @@ private fun StepButton(label: Int, palette: Palette, onClick: () -> Unit) {
     }
 }
 
+/** 主题弹层：强调色三列网格；点选立即更新全局换色并持久化。 */
 @Composable
-internal fun ThemeSheet(st: AppState, onClose: () -> Unit) {
+internal fun ThemeSheet(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+    onClose: () -> Unit,
+) {
     SettingsSheet(onClose, R.string.set_appearance) {
         Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
             AccentColors.ONBOARDING_SWATCHES.chunked(3).forEachIndexed { row, rowColors ->
@@ -201,9 +200,9 @@ internal fun ThemeSheet(st: AppState, onClose: () -> Unit) {
                     rowColors.forEachIndexed { col, color ->
                         val i = row * 3 + col
                         ThemeSwatch(
-                            AccentColors.ofHex(color.hex) == st.themeIndex,
+                            AccentColors.ofHex(color.hex) == AccentColors.ofHex(state.accentHex),
                             color.accentColor,
-                        ) { st.setTheme(color) }
+                        ) { onAction(SettingsAction.UpdateAccentHex(color.hex)) }
                     }
                 }
             }
