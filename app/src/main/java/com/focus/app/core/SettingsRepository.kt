@@ -5,6 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.focus.app.domain.repository.SettingsRepository as DomainSettingsRepository
 import com.focus.app.domain.model.ActivityCompareFlags as DomainCompareFlags
+import com.focus.app.domain.model.Lang as DomainLang
+import com.focus.app.domain.model.ThemeMode as DomainThemeMode
+import com.focus.app.ui.theme.AccentColor
+import com.focus.app.ui.theme.AccentColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -39,7 +43,6 @@ class SettingsRepository(
 
     private var _themeHex by mutableStateOf(AccentColors.DEFAULT.hex)
     val themeIndex: Int get() = AccentColors.ofHex(_themeHex)
-    val palette: Palette get() = AccentColors.ALL[themeIndex].palette
 
     /** 主入口：按 [AccentColor] 落库（hex 唯一来源，UI 不再按索引对位）。 */
     fun setTheme(color: AccentColor) {
@@ -58,11 +61,11 @@ class SettingsRepository(
         setTheme(AccentColors.ALL[clamped])
     }
 
-    private var _themeMode by mutableStateOf(ThemeMode.LIGHT)
-    val themeMode: ThemeMode get() = _themeMode
-    fun setThemeMode(m: ThemeMode) {
+    private var _themeMode by mutableStateOf(DomainThemeMode.LIGHT)
+    val themeMode: DomainThemeMode get() = _themeMode
+    fun setThemeMode(m: DomainThemeMode) {
         _themeMode = m
-        forward { updateThemeMode(m.toDomain()) }
+        forward { updateThemeMode(m) }
     }
 
     private var _preventSleep by mutableStateOf(false)
@@ -73,11 +76,11 @@ class SettingsRepository(
     }
 
     // ---------- 语言 ----------
-    private var _lang by mutableStateOf(initial?.lang ?: Lang.SYSTEM)
-    val lang: Lang get() = _lang
-    fun setLang(l: Lang) {
+    private var _lang by mutableStateOf(initial?.lang?.toDomain() ?: DomainLang.SYSTEM)
+    val lang: DomainLang get() = _lang
+    fun setLang(l: DomainLang) {
         _lang = l
-        forward { updateLang(l.toDomain()) }
+        forward { updateLang(l) }
     }
 
     // ---------- 每日目标（可配置项，非统计结果） ----------
@@ -190,7 +193,7 @@ class SettingsRepository(
         val s = scope ?: return
         s.launch {
             repo.settings.collect { s ->
-                _themeMode = s.themeMode.toCore()
+                _themeMode = s.themeMode
                 _themeHex = AccentColors.normalizeLegacyHex(s.accentHex) ?: AccentColors.DEFAULT.hex
                 _shortBreakMin = s.shortBreakMin
                 _longBreakMin = s.longBreakMin
@@ -199,7 +202,7 @@ class SettingsRepository(
                 _notifications = s.notifications
                 _preventSleep = s.preventSleep
                 _appIcon = s.appIcon
-                _lang = s.lang.toCore()
+                _lang = s.lang
                 _dashOrder = s.dashOrder.filter { it in dashKeys }.ifEmpty { dashKeys }
                 _dashHidden = s.dashHidden.filter { it in dashKeys }.toSet()
                 _actOrder = s.actOrder.filter { it in ACT_ALL_CARD_KEYS }

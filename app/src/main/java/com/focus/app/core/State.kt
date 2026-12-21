@@ -1,10 +1,14 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.Lang as DomainLang
+import com.focus.app.domain.model.Quote
+import com.focus.app.domain.model.ThemeMode as DomainThemeMode
 import com.focus.app.domain.repository.ActivityRepository as DomainActivityRepository
 import com.focus.app.domain.repository.SettingsRepository as DomainSettingsRepository
 import com.focus.app.domain.repository.TaskRepository as DomainTaskRepository
 import com.focus.app.domain.timer.TimerCheckpointStore
 import com.focus.app.domain.timer.TimerCoordinator
+import com.focus.app.ui.theme.AccentColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -124,7 +128,7 @@ class AppState(
     private val overlay = OverlayFacade()
     private val session = SessionUiState()
 
-    private val quoteRotation = QuoteRotation()
+    private val quoteRotation = QuoteRotation(langProvider = { settingsFacade.lang })
 
     /**
      * 本次实例的仪表板引言。首次读取时推进一次，同一实例内重组 / 切 Tab / 旋转
@@ -167,17 +171,16 @@ class AppState(
     fun setLongBreakMin(min: Int) = settingsFacade.setLongBreakMin(min)
 
     val themeIndex: Int get() = settingsFacade.themeIndex
-    val palette: Palette get() = settingsFacade.palette
     fun setTheme(i: Int) = settingsFacade.setTheme(i)
     fun setTheme(color: AccentColor) = settingsFacade.setTheme(color)
     fun setTheme(hex: String) = settingsFacade.setTheme(hex)
-    val themeMode: ThemeMode get() = settingsFacade.themeMode
-    fun setThemeMode(m: ThemeMode) = settingsFacade.setThemeMode(m)
+    val themeMode: DomainThemeMode get() = settingsFacade.themeMode
+    fun setThemeMode(m: DomainThemeMode) = settingsFacade.setThemeMode(m)
     val preventSleep: Boolean get() = settingsFacade.preventSleep
     fun setPreventSleep(b: Boolean) = settingsFacade.setPreventSleep(b)
 
-    val lang: Lang get() = settingsFacade.lang
-    fun setLang(l: Lang) = settingsFacade.setLang(l)
+    val lang: DomainLang get() = settingsFacade.lang
+    fun setLang(l: DomainLang) = settingsFacade.setLang(l)
 
     val goal: Int get() = settingsFacade.goal
     fun setGoal(n: Int) = settingsFacade.setGoal(n)

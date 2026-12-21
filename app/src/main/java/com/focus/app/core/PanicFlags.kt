@@ -38,7 +38,7 @@ class PanicFlags(
         const val KEY_DISABLED = "glass_panic_disabled"
         const val KEY_VERSION = "glass_panic_version"
 
-        /** Android 入口：进程内持有者；ui/common 不直接构造第二份持久化存储。 */
+        /** Android 入口：进程内持有者；ui 公共件不直接构造第二份持久化存储。 */
         fun fromContext(ctx: Context): PanicFlags = PanicFlags()
     }
 }

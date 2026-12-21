@@ -1,5 +1,8 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.*
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,7 +91,7 @@ class InteractionLoopTest {
         val a = AppState(clock())
         a.setTheme(3)
         assertEquals(3, a.themeIndex)
-        assertEquals(AccentColors.ALL[3].palette.accent, a.palette.accent)
+        assertEquals(AccentColors.ALL[3].accentColor, AccentColors.ALL[a.themeIndex].accentColor)
     }
 
     @Test

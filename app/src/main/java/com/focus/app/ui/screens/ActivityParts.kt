@@ -54,24 +54,24 @@ import com.focus.app.core.AppState
 import com.focus.app.core.Route
 import com.focus.app.core.DayInfo
 import com.focus.app.core.Record
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.Motion
+import com.focus.app.ui.theme.Motion
 import com.focus.app.core.TimelineSegment
-import com.focus.app.core.DesignDimens
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.GoalRing
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
-import com.focus.app.ui.common.SectionHead
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.enterFloat
-import com.focus.app.ui.common.clockMinOfDay
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.tnumStyle
-import com.focus.app.ui.common.weekdayRes
+import com.focus.app.ui.theme.FocusSpacing
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.GoalRing
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
+import com.focus.app.ui.components.SectionHead
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.enterFloat
+import com.focus.app.ui.components.clockMinOfDay
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.tnumStyle
+import com.focus.app.ui.components.weekdayRes
 import com.focus.app.ui.shell.UiBridge
 import java.util.Calendar
 
@@ -81,10 +81,10 @@ internal fun weekdayAt(base: DayInfo, index: Int): Int = ((base.weekdayIndex - i
 
 /** R27 活动页比例（对照设计稿 1170×2532：圆环约屏宽 38%、更细环带、更小中心字；日期列 42×76dp 白色胶囊）。 */
 internal object ActivityMetrics {
-    const val RING_DP = DesignDimens.GOAL_RING_DP
-    const val RING_STROKE_DP = DesignDimens.GOAL_RING_STROKE_DP
+    const val RING_DP = FocusSpacing.GOAL_RING_DP
+    const val RING_STROKE_DP = FocusSpacing.GOAL_RING_STROKE_DP
     const val RING_INNER_PAD_DP = 12f
-    const val RING_NUM_SP = DesignDimens.GOAL_RING_NUM_SP
+    const val RING_NUM_SP = FocusSpacing.GOAL_RING_NUM_SP
     const val WEEK_COL_W_DP = 42f
     const val WEEK_COL_H_DP = 76f
     const val WEEK_GAP_DP = 10f
@@ -152,9 +152,9 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
             val dayLabel = stringResource(R.string.act_day_fmt, dayNum)
             val interaction = remember(i) { MutableInteractionSource() }
             val bg = when {
-                isSelected -> Tok.card
+                isSelected -> focusTokens.card
                 isFuture -> Color.Transparent
-                else -> Tok.weekPillPast // 过去可选列：淡白胶囊底
+                else -> focusTokens.weekPillPast // 过去可选列：淡白胶囊底
             }
             Column(
                 Modifier
@@ -183,11 +183,11 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
             ) {
                 Text(
                     wdLabel, fontSize = 11.sp,
-                    fontWeight = if (isSelected) Tok.w600 else Tok.w400,
+                    fontWeight = if (isSelected) focusTokens.w600 else focusTokens.w400,
                     color = when {
-                        isFuture -> Tok.faint
-                        isSelected -> Tok.ink
-                        else -> Tok.sub
+                        isFuture -> focusTokens.faint
+                        isSelected -> focusTokens.ink
+                        else -> focusTokens.sub
                     },
                     maxLines = 1,
                 )
@@ -199,12 +199,12 @@ internal fun WeekStrip(st: AppState, bridge: UiBridge) {
                 ) {
                     Text(
                         dayLabel, style = tnumStyle, fontSize = 14.sp,
-                        fontWeight = Tok.w600,
+                        fontWeight = focusTokens.w600,
                         color = when {
                             isSelected -> palette.onAccent
-                            isFuture -> Tok.faint
+                            isFuture -> focusTokens.faint
                             isToday -> palette.accent   // 未选中的今天：蓝色文字、不带圆底
-                            else -> Tok.ink
+                            else -> focusTokens.ink
                         },
                         maxLines = 1,
                     )
@@ -222,9 +222,9 @@ internal fun GoalCard(st: AppState, day: DayInfo = st.nowDate) {
     val ringDesc = stringResource(R.string.act_goal_ring_desc)
     // 今天用目标橙环；选中过去日期时按设计稿改为主题蓝环（轨道淡蓝）。
     val isToday = day.iso == st.nowDate.iso
-    val arcColor = if (isToday) Tok.goalArc else palette.accent
-    val trackColor = if (isToday) Tok.goalTrack else palette.accent.copy(alpha = 0.28f)
-    val numColor = if (isToday) Tok.goalNum else palette.accent
+    val arcColor = if (isToday) focusTokens.goalArc else palette.accent
+    val trackColor = if (isToday) focusTokens.goalTrack else palette.accent.copy(alpha = 0.28f)
+    val numColor = if (isToday) focusTokens.goalNum else palette.accent
     Card(Modifier.padding(top = 14.dp, bottom = 14.dp)) {
         SectionHead(icon = { Ico.Star(tint = LocalPalette.current.accent) }, title = stringResource(R.string.act_daily_goal))
         val pct = minOf(1f, dayCount.toFloat() / st.goal.coerceAtLeast(1))
@@ -258,7 +258,7 @@ internal fun GoalCard(st: AppState, day: DayInfo = st.nowDate) {
                 Text(
                     dayCount.toString(), style = tnumStyle,
                     fontSize = ActivityMetrics.RING_NUM_SP.sp,
-                    fontWeight = Tok.w700, color = numColor,
+                    fontWeight = focusTokens.w700, color = numColor,
                 )
             }
         }
@@ -293,15 +293,15 @@ internal fun SummaryCard(st: AppState, day: DayInfo = st.nowDate) {
 @Composable
 private fun RowScope.SummaryStat(mod: Modifier, label: String, value: String, trend: Int) {
     Column(mod, horizontalAlignment = Alignment.Start) {
-        Text(label, fontSize = 13.sp, color = Tok.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 13.sp, color = focusTokens.sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(value, style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700, color = Tok.ink)
+            Text(value, style = tnumStyle, fontSize = 22.sp, fontWeight = focusTokens.w700, color = focusTokens.ink)
             when {
-                trend > 0 -> Ico.ChevronsUp(size = 16.dp, tint = Tok.up,
+                trend > 0 -> Ico.ChevronsUp(size = 16.dp, tint = focusTokens.up,
                     desc = stringResource(R.string.act_trend_up_desc))
-                trend < 0 -> Ico.ChevronsDown(size = 16.dp, tint = Tok.danger,
+                trend < 0 -> Ico.ChevronsDown(size = 16.dp, tint = focusTokens.danger,
                     desc = stringResource(R.string.act_trend_down_desc))
-                else -> Ico.TrendFlat(size = 16.dp, tint = Tok.muted,
+                else -> Ico.TrendFlat(size = 16.dp, tint = focusTokens.muted,
                     desc = stringResource(R.string.act_trend_flat_desc))
             }
         }
@@ -360,7 +360,7 @@ internal fun BarCol(mod: Modifier, label: String, v: Int, maxW: Int, index: Int,
         Box(barMod.height(barHeight)
             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
             .background(palette.accent.copy(alpha = if (v == 0) 0.2f else 1f)))
-        Text(if (barLabelVisible(bucketCount, index)) label else "", fontSize = 11.sp, color = Tok.sub,
+        Text(if (barLabelVisible(bucketCount, index)) label else "", fontSize = 11.sp, color = focusTokens.sub,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
             modifier = Modifier.padding(top = 8.dp))
     }
@@ -375,7 +375,7 @@ internal fun ActivityTimelineCard(st: AppState) {
             trailing = { AllTrailing(st) })
         if (segs.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.act_timeline_empty), fontSize = Tok.body, color = Tok.sub)
+                Text(stringResource(R.string.act_timeline_empty), fontSize = focusTokens.body, color = focusTokens.sub)
             }
         } else segs.forEach { TimelineRow(it) }
     }
@@ -388,12 +388,12 @@ private fun TimelineRow(seg: TimelineSegment) {
         Box(Modifier.padding(top = 8.dp).size(10.dp).clip(CircleShape).background(palette.accent))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(kindLabel(seg), fontSize = 17.sp, fontWeight = Tok.w600, color = palette.accent,
+                Text(kindLabel(seg), fontSize = 17.sp, fontWeight = focusTokens.w600, color = palette.accent,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(stringResource(R.string.act_time_range, clockMinOfDay(seg.startMin), clockMinOfDay(seg.endMin)),
-                    style = tnumStyle, fontSize = Tok.fsSub, color = Tok.sub)
+                    style = tnumStyle, fontSize = focusTokens.fsSub, color = focusTokens.sub)
             }
-            Text(durationText(LocalContext.current, seg.sec), style = tnumStyle, fontSize = 24.sp, fontWeight = Tok.w700, color = Tok.ink,
+            Text(durationText(LocalContext.current, seg.sec), style = tnumStyle, fontSize = 24.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                 modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -427,8 +427,8 @@ internal fun sessionMinLine(ctx: Context, sessions: Int, minutes: Int): String =
 @Composable
 internal fun AllTrailing(st: AppState) {
     PressableRow(onClick = { st.push(Route.YearOverview) }) {
-        Text(stringResource(R.string.common_all), fontSize = Tok.body, color = Tok.faint)
-        Chevron(color = Tok.faint, size = 14.dp)
+        Text(stringResource(R.string.common_all), fontSize = focusTokens.body, color = focusTokens.faint)
+        Chevron(color = focusTokens.faint, size = 14.dp)
     }
 }
 

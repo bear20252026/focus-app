@@ -3,6 +3,7 @@ package com.focus.app.core
 import com.focus.app.domain.repository.FakeActivityRepository
 import com.focus.app.domain.repository.FakeSettingsRepository
 import com.focus.app.domain.repository.FakeTaskRepository
+import com.focus.app.domain.model.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -26,12 +26,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.FocusSegmentedControl
-import com.focus.app.ui.common.FocusSheetScaffold
-import com.focus.app.ui.common.FocusWheelPicker
-import com.focus.app.ui.common.Ico
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.FocusSegmentedControl
+import com.focus.app.ui.components.FocusSheetScaffold
+import com.focus.app.ui.components.FocusWheelPicker
+import com.focus.app.ui.components.Ico
 import com.focus.app.ui.screens.parts.AllocSheet
 import com.focus.app.ui.screens.parts.DayCell
 import com.focus.app.ui.screens.parts.DueSheet
@@ -66,7 +66,7 @@ internal fun TaskSheet(
     FocusSheetScaffold(
         onClose = onClose,
         scrim = SheetScrim.copy(alpha = 0.16f),
-        handleColor = Tok.sheetHandle,
+        handleColor = focusTokens.sheetHandle,
         handleWidth = 40.dp,
         header = {
             Row(
@@ -75,26 +75,26 @@ internal fun TaskSheet(
             ) {
                 val closeDesc = stringResource(R.string.sheet_close_desc)
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(Tok.card)
-                        .border(1.dp, Tok.hair, CircleShape)
+                    Modifier.size(44.dp).clip(CircleShape).background(focusTokens.card)
+                        .border(1.dp, focusTokens.hair, CircleShape)
                         .semantics { contentDescription = closeDesc }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
                     contentAlignment = Alignment.Center,
-                ) { Ico.X(size = 20.dp, tint = Tok.ink) }
+                ) { Ico.X(size = 20.dp, tint = focusTokens.ink) }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(title, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
+                    Text(title, fontSize = focusTokens.h2, fontWeight = focusTokens.w700, color = focusTokens.ink)
                 }
                 if (onConfirm != null || onDelete != null) {
                     Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (onDelete != null) {
                             val delDesc = stringResource(R.string.tasks_trash_desc)
                             Box(
-                                Modifier.size(44.dp).clip(CircleShape).background(Tok.card)
-                                    .border(1.dp, Tok.hair, CircleShape)
+                                Modifier.size(44.dp).clip(CircleShape).background(focusTokens.card)
+                                    .border(1.dp, focusTokens.hair, CircleShape)
                                     .semantics { contentDescription = delDesc }
                                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDelete),
                                 contentAlignment = Alignment.Center,
-                            ) { Ico.Trash(size = 18.dp, tint = Tok.danger) }
+                            ) { Ico.Trash(size = 18.dp, tint = focusTokens.danger) }
                         }
                         if (onConfirm != null) {
                             val okDesc = stringResource(R.string.sheet_ok_desc)

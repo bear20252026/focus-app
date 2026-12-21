@@ -41,22 +41,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Lang
-import com.focus.app.core.LsRole
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Motion
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.LsRole
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Route
 import com.focus.app.core.Tab
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.tab
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassState
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.tnumStyle
 
 /** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
 @Composable
@@ -65,10 +65,10 @@ internal fun CapsuleClockText(st: AppState, compact: Boolean = false) {
         text = LocaleHelper.clock(st.timerLeftSec),
         style = tnumStyle,
         // R25 收起态时间文字缩小一档（24sp → 18sp），整体更轻。
-        fontSize = if (compact) 18.sp else Tok.capsuleTime,
-        fontWeight = Tok.w700,
+        fontSize = if (compact) 18.sp else focusTokens.capsuleTime,
+        fontWeight = focusTokens.w700,
         letterSpacing = Type.spacing(LsRole.Clock),
-        color = Tok.ink,
+        color = focusTokens.ink,
         maxLines = 1,
         softWrap = false,
     )
@@ -81,8 +81,8 @@ internal fun CapsuleTitle(st: AppState) {
         val title = st.taskById(st.timerTaskId)?.title.orEmpty()
         Text(
             text = if (title.isBlank()) stringResource(R.string.timer_focus) else title,
-            fontSize = Tok.navItemLabel,
-            color = Tok.sub,
+            fontSize = focusTokens.navItemLabel,
+            color = focusTokens.sub,
             maxLines = 1,
         )
     }
@@ -91,7 +91,7 @@ internal fun CapsuleTitle(st: AppState) {
 /** 胶囊播放/暂停图标（最小叶子）：只读 timerRunning。 */
 @Composable
 internal fun CapsulePlayIcon(st: AppState) {
-    if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
+    if (st.timerRunning) Ico.Pause(tint = focusTokens.ink) else Ico.Play(tint = focusTokens.ink)
 }
 
 /** 胶囊左侧进度圆环 + 白圆（最小叶子）：只在此读取 timerLeftSec / timerMode。 */
@@ -142,7 +142,7 @@ internal fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Mo
                 role = GlassRole.SmallButton,
                 base = Color.Transparent,
             ) {
-                if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
+                if (isFocus) Ico.Lamp(tint = focusTokens.ink) else Ico.Coffee(tint = focusTokens.ink)
             }
         }
     }
@@ -176,7 +176,7 @@ internal fun NavCircleBtn(
         if (size < 50.dp) {
             // R25 收起态小圆钮（42dp）：实底白圆 + 发丝描边（不再走玻璃采样），彻底消除毛玻璃
             // 拖影 / 发虚糊边；圆角 clip 到自身 CircleShape，边缘干净。
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(Tok.card)
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(focusTokens.card)
                 .border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) { content() }
         } else {
             // 搜索圆钮（62dp）：与计时胶囊同一 Capsule 档玻璃 + 同底色，统一材质语言。
@@ -190,7 +190,8 @@ internal fun NavCircleBtn(
     }
 }
 
-/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。 */
+/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。
+ *  §5.2：恢复 GlassSurface 并显式填满父槽（父槽 `.size(smallBtn)`），避免 wrap-content 缩玻璃面。 */
 @Composable
 internal fun CompactNavButton(
     st: AppState,
@@ -202,16 +203,17 @@ internal fun CompactNavButton(
     val palette = LocalPalette.current
     val iconTint = palette.accent
     val label = stringResource(labelRes)
-    Box(
-        Modifier
+    GlassSurface(
+        mod = Modifier
             .semantics {
                 this.testTag = testTag
                 contentDescription = label
             }
-            .clip(CircleShape)
             .clickable(onClick = onClick)
             .fillMaxSize(),
-        contentAlignment = Alignment.Center,
+        shape = CircleShape,
+        role = GlassRole.SmallButton,
+        base = focusTokens.glassBase,
     ) {
         when (activeTab) {
             Tab.DASHBOARD -> Ico.Home(tint = iconTint)
@@ -243,10 +245,10 @@ internal fun NavItem(
         scale.animateTo(if (pressed) 0.94f else 1f, tween(Motion.pressMs))
     }
 
-    // 未选中灰必须在组合期读主题（Tok.navInactive 按 dark/light 分支），顶层 val 缓存会导致暗色换色失效。
-    val inactiveTint = Tok.navInactive
+    // 未选中灰必须在组合期读主题（focusTokens.navInactive 按 dark/light 分支），顶层 val 缓存会导致暗色换色失效。
+    val inactiveTint = focusTokens.navInactive
     val iconTint = if (active) palette.accent else inactiveTint
-    val gap = if (st.lang == Lang.EN) Tok.navItemGapEn else Tok.navItemGap
+    val gap = if (st.lang == Lang.EN) focusTokens.navItemGapEn else focusTokens.navItemGap
 
     Box(
         mod
@@ -272,9 +274,9 @@ internal fun NavItem(
             }
             Text(
                 text = stringResource(labelRes),
-                fontSize = Tok.navItemLabel,
-                color = if (active) Tok.ink else inactiveTint,
-                fontWeight = if (active) Tok.w600 else Tok.w400,
+                fontSize = focusTokens.navItemLabel,
+                color = if (active) focusTokens.ink else inactiveTint,
+                fontWeight = if (active) focusTokens.w600 else focusTokens.w400,
                 maxLines = 1,
             )
         }
@@ -295,7 +297,7 @@ internal fun TabMenuRow(
     val active = st.route.tab() == tab
     val rowHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
-    val inactiveTint = Tok.navInactive
+    val inactiveTint = focusTokens.navInactive
     val iconTint = if (active) palette.accent else inactiveTint
     val label = stringResource(labelRes)
     Row(
@@ -321,9 +323,9 @@ internal fun TabMenuRow(
         }
         Text(
             text = stringResource(labelRes),
-            fontSize = Tok.navItemLabel,
-            color = if (active) Tok.ink else inactiveTint,
-            fontWeight = if (active) Tok.w600 else Tok.w400,
+            fontSize = focusTokens.navItemLabel,
+            color = if (active) focusTokens.ink else inactiveTint,
+            fontWeight = if (active) focusTokens.w600 else focusTokens.w400,
             maxLines = 1,
         )
     }

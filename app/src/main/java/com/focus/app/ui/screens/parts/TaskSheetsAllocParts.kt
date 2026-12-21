@@ -28,9 +28,9 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.tnumStyle
 import com.focus.app.ui.screens.TaskSheet
 import com.focus.app.ui.screens.Segmented
 import com.focus.app.ui.screens.WheelPicker
@@ -92,14 +92,14 @@ internal fun AllocSheet(
         Text(
             stringResource(R.string.sheet_alloc_question),
             fontSize = 16.sp,
-            color = Tok.sub,
+            color = focusTokens.sub,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
         )
         Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
-                .background(Tok.card)
+                .background(focusTokens.card)
                 .padding(16.dp)
                 .semantics { testTag = "alloc_sheet" },
         ) {
@@ -171,7 +171,7 @@ internal fun DurSheet(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Tok.card)
+                .background(focusTokens.card)
                 .padding(horizontal = 14.dp, vertical = 4.dp),
         ) {
             Row(
@@ -183,8 +183,8 @@ internal fun DurSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(Modifier.size(20.dp)) { icon() }
-                Text(label, Modifier.weight(1f), fontSize = 17.sp, fontWeight = Tok.w600, color = Tok.ink)
-                Text(stringResource(R.string.common_minutes, value), style = tnumStyle, fontSize = 16.sp, color = Tok.sub)
+                Text(label, Modifier.weight(1f), fontSize = 17.sp, fontWeight = focusTokens.w600, color = focusTokens.ink)
+                Text(stringResource(R.string.common_minutes, value), style = tnumStyle, fontSize = 16.sp, color = focusTokens.sub)
             }
             if (expanded) {
                 WheelPicker(
@@ -205,24 +205,24 @@ internal fun DurSheet(
         Text(
             stringResource(R.string.sheet_dur_desc1),
             fontSize = 15.sp,
-            color = Tok.sub,
+            color = focusTokens.sub,
             lineHeight = 22.sp,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         )
         Text(
             stringResource(R.string.sheet_dur_desc2),
             fontSize = 15.sp,
-            color = Tok.sub,
+            color = focusTokens.sub,
             lineHeight = 22.sp,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 18.dp),
         )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             rowCard("focus", stringResource(R.string.sheet_dur_focus), f, 5..90,
-                { Ico.Lamp(tint = Tok.ink) }) { f = it }
+                { Ico.Lamp(tint = focusTokens.ink) }) { f = it }
             rowCard("short", stringResource(R.string.timer_phase_short), s, 1..30,
-                { Ico.Coffee(tint = Tok.ink) }) { s = it }
+                { Ico.Coffee(tint = focusTokens.ink) }) { s = it }
             rowCard("long", stringResource(R.string.timer_phase_long), l, 5..60,
-                { Ico.Book(tint = Tok.ink) }) { l = it }
+                { Ico.Book(tint = focusTokens.ink) }) { l = it }
         }
     }
 }

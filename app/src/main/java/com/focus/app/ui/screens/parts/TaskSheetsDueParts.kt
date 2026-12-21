@@ -26,14 +26,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Lang
+import com.focus.app.domain.model.Lang
 import com.focus.app.core.LocaleHelper
 import java.time.LocalDate
 import java.util.Locale
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.weekdayRes
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.weekdayRes
 import com.focus.app.ui.screens.TaskSheet
 
 /**
@@ -109,14 +109,14 @@ internal fun DueSheet(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
-                .background(Tok.card)
+                .background(focusTokens.card)
                 .padding(16.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(monthLabel(viewYear, viewMonth, st.lang), fontSize = 17.sp, fontWeight = Tok.w700, color = Tok.ink)
+                Text(monthLabel(viewYear, viewMonth, st.lang), fontSize = 17.sp, fontWeight = focusTokens.w700, color = focusTokens.ink)
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -128,14 +128,14 @@ internal fun DueSheet(
                             indication = null,
                         ) { shiftMonth(-1) },
                         contentAlignment = Alignment.Center,
-                    ) { Ico.Prev(size = 18.dp, tint = Tok.ink) }
+                    ) { Ico.Prev(size = 18.dp, tint = focusTokens.ink) }
                     Box(
                         Modifier.size(32.dp).clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) { shiftMonth(1) },
                         contentAlignment = Alignment.Center,
-                    ) { Ico.Next(size = 18.dp, tint = Tok.ink) }
+                    ) { Ico.Next(size = 18.dp, tint = focusTokens.ink) }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
@@ -144,7 +144,7 @@ internal fun DueSheet(
                         Text(
                             stringResource(weekdayRes(WeekdayFamily.Task, (i + weekStart) % 7)),
                             fontSize = 12.sp,
-                            color = Tok.faint,
+                            color = focusTokens.faint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

@@ -19,7 +19,7 @@ import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.DayInfo
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.screens.parts.ActCardByKey
 import com.focus.app.ui.screens.parts.ActivityFooterActions
@@ -53,8 +53,8 @@ internal fun ActivityScreen(
             modifier = Modifier
                 .verticalScroll(scroll)
                 .padding(PaddingValues(
-                    top = headerHeight, start = Tok.screenPadH,
-                    end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                    top = headerHeight, start = focusTokens.screenPadH,
+                    end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottom,
                 )),
         ) {
             // 按「按天（Goal/Summary/时间线/周/时段/专注时长）」与「累计（Recent/任务活动）」
@@ -90,8 +90,8 @@ private fun GroupHeading(text: String) {
     Text(
         text,
         fontSize = 13.sp,
-        fontWeight = Tok.w600,
-        color = Tok.sub,
+        fontWeight = focusTokens.w600,
+        color = focusTokens.sub,
         modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp),
     )
 }

@@ -49,16 +49,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.RowScope
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.AccentColors
+import com.focus.app.ui.theme.AccentColors
 import com.focus.app.core.LauncherIcon
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.Route
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.AccentSwatch
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.Pill
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.AccentSwatch
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.Pill
 import kotlinx.coroutines.delay
 
 /** 引导页：三步——选主题色 / 选应用图标 / 完成态；可前进或跳过，完成后持久化标记并进仪表板。 */
@@ -77,7 +77,7 @@ internal fun OnboardingScreen(
         }
     }
 
-    Box(modifier = mod.fillMaxSize().background(Tok.card)) {
+    Box(modifier = mod.fillMaxSize().background(focusTokens.card)) {
         OnbDeco(Modifier.fillMaxWidth().height(230.dp))
         Column(
             Modifier
@@ -118,7 +118,7 @@ internal fun OnboardingScreen(
                 GlassSurface(
                     shape = RoundedCornerShape(999.dp),
                     role = GlassRole.Capsule,
-                    base = Tok.card,
+                    base = focusTokens.card,
                 ) {
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -133,7 +133,7 @@ internal fun OnboardingScreen(
                         )
                         Text(
                             stringResource(R.string.app_icon_switched),
-                            fontSize = 15.sp, color = Tok.ink,
+                            fontSize = 15.sp, color = focusTokens.ink,
                         )
                     }
                 }
@@ -175,7 +175,7 @@ internal fun onboardingPreviewRes(index: Int): Int = when (index.coerceIn(0, 2))
 private fun OnbDeco(mod: Modifier = Modifier) {
     val palette = LocalPalette.current
     // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
-    val cardColor = Tok.card
+    val cardColor = focusTokens.card
     Canvas(mod) {
         drawRect(cardColor)
         val xs = size.width / 390f
@@ -205,7 +205,7 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
             verticalArrangement = Arrangement.spacedBy(26.dp),
         ) {
             StepTitle(stringResource(R.string.onb_title_color))
-            MiniColorPreview(chosen?.let { AccentColors.ONBOARDING_SWATCHES[it].palette.accent }
+            MiniColorPreview(chosen?.let { AccentColors.ONBOARDING_SWATCHES[it].accentColor }
                 ?: LocalPalette.current.accent)
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -216,7 +216,7 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
                         rowColors.forEachIndexed { col, color ->
                             val i = row * 3 + col
                             Swatch(
-                                color.palette.accent,
+                                color.accentColor,
                                 chosen == i || (chosen == null && AccentColors.ofHex(color.hex) == st.themeIndex),
                                 colorDesc,
                             ) {
@@ -285,7 +285,7 @@ private fun IconStep(
         ) {
             Text(
                 stringResource(R.string.onb_icon_more),
-                fontSize = Tok.fsSub, color = Tok.sub, textAlign = TextAlign.Center,
+                fontSize = focusTokens.fsSub, color = focusTokens.sub, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -308,17 +308,17 @@ private fun RowScope.IconCard(
 ) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
-    val cardShape = RoundedCornerShape(Tok.cardRadius)
+    val cardShape = RoundedCornerShape(focusTokens.cardRadius)
     Box(
         Modifier
             .weight(1f)
             .aspectRatio(1f)
-            .shadow(8.dp, cardShape, clip = false, ambientColor = Tok.line, spotColor = Tok.line)
+            .shadow(8.dp, cardShape, clip = false, ambientColor = focusTokens.line, spotColor = focusTokens.line)
             .clip(cardShape)
-            .background(Tok.card)
+            .background(focusTokens.card)
             .border(
                 if (selected) 2.dp else 1.dp,
-                if (selected) palette.accentDark else Tok.stroke,
+                if (selected) palette.accentDark else focusTokens.stroke,
                 cardShape,
             )
             .semantics { contentDescription = desc }
@@ -354,12 +354,12 @@ private fun DoneStep(st: AppState) {
                 ) { Ico.Check(size = 62.dp, tint = palette.onAccent) }
             }
             Text(
-                stringResource(R.string.onb_done_title), fontSize = 38.sp, fontWeight = Tok.w800,
-                color = Tok.ink, textAlign = TextAlign.Center, maxLines = 2,
+                stringResource(R.string.onb_done_title), fontSize = 38.sp, fontWeight = focusTokens.w800,
+                color = focusTokens.ink, textAlign = TextAlign.Center, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                stringResource(R.string.onb_done_sub), fontSize = 17.sp, color = Tok.sub,
+                stringResource(R.string.onb_done_sub), fontSize = 17.sp, color = focusTokens.sub,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             )
@@ -374,7 +374,7 @@ private fun DoneStep(st: AppState) {
 @Composable
 private fun StepTitle(text: String) {
     Text(
-        text, fontSize = 34.sp, fontWeight = Tok.w800, color = Tok.ink,
+        text, fontSize = 34.sp, fontWeight = focusTokens.w800, color = focusTokens.ink,
         maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp),
     )
@@ -392,8 +392,8 @@ private fun MiniColorPreview(accent: Color) {
                 .size(width = 168.dp, height = 84.dp)
                 .shadow(6.dp, RoundedCornerShape(22.dp), clip = false)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Tok.card)
-                .border(1.dp, Tok.hair, RoundedCornerShape(22.dp)),
+                .background(focusTokens.card)
+                .border(1.dp, focusTokens.hair, RoundedCornerShape(22.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -402,8 +402,8 @@ private fun MiniColorPreview(accent: Color) {
                     contentAlignment = Alignment.Center,
                 ) { Ico.Lamp(size = 18.dp, tint = Color.White) }
                 Column {
-                    Text(stringResource(R.string.timer_focus), fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink)
-                    Text(stringResource(R.string.set_preview_time), fontSize = 13.sp, color = Tok.sub)
+                    Text(stringResource(R.string.timer_focus), fontSize = 15.sp, fontWeight = focusTokens.w600, color = focusTokens.ink)
+                    Text(stringResource(R.string.set_preview_time), fontSize = 13.sp, color = focusTokens.sub)
                 }
             }
         }
@@ -422,8 +422,8 @@ private fun MiniIconPreview(chosen: Int?) {
                 .size(width = 104.dp, height = 104.dp)
                 .shadow(6.dp, RoundedCornerShape(26.dp), clip = false)
                 .clip(RoundedCornerShape(26.dp))
-                .background(Tok.card)
-                .border(1.dp, Tok.hair, RoundedCornerShape(26.dp)),
+                .background(focusTokens.card)
+                .border(1.dp, focusTokens.hair, RoundedCornerShape(26.dp)),
             contentAlignment = Alignment.Center,
         ) {
             AppIcon(chosen ?: 0)
@@ -443,7 +443,7 @@ private fun OnbDots(step: Int) {
         repeat(3) { i ->
             Box(
                 Modifier.padding(horizontal = 4.5.dp).size(7.dp).clip(CircleShape)
-                    .background(if (i == step) palette.accent else Tok.line),
+                    .background(if (i == step) palette.accent else focusTokens.line),
             )
         }
     }
@@ -460,7 +460,7 @@ private fun BackButton(onClick: () -> Unit) {
             .semantics { role = Role.Button; contentDescription = desc }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Ico.Prev(tint = Tok.ink) }
+    ) { Ico.Prev(tint = focusTokens.ink) }
 }
 
 /** 右上跳过：干净玻璃胶囊，48dp 热区，不压在波浪主色带上。 */
@@ -471,15 +471,15 @@ private fun SkipButton(onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Tok.card)
-            .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
+            .background(focusTokens.card)
+            .border(1.dp, focusTokens.hair, RoundedCornerShape(999.dp))
             .semantics { role = Role.Button; contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
             desc,
-            fontSize = 15.sp, fontWeight = Tok.w500, color = Tok.sub,
+            fontSize = 15.sp, fontWeight = focusTokens.w500, color = focusTokens.sub,
             textAlign = TextAlign.Center,
         )
     }
@@ -489,8 +489,8 @@ private fun SkipButton(onClick: () -> Unit) {
 @Composable
 private fun OnbPill(text: String, mod: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val bg = if (enabled) palette.accent else Tok.panelDeep
-    val fg = if (enabled) palette.onAccent else Tok.faintStrong
+    val bg = if (enabled) palette.accent else focusTokens.panelDeep
+    val fg = if (enabled) palette.onAccent else focusTokens.faintStrong
     val shape = RoundedCornerShape(50)
     Pill(
         mod
@@ -506,7 +506,7 @@ private fun OnbPill(text: String, mod: Modifier = Modifier, enabled: Boolean = t
         onClick = if (enabled) onClick else null,
     ) {
         Text(
-            text, fontSize = 18.sp, fontWeight = Tok.w600, color = fg,
+            text, fontSize = 18.sp, fontWeight = focusTokens.w600, color = fg,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

@@ -45,15 +45,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.ScrimDark
-import com.focus.app.ui.common.SheetShadow
-import com.focus.app.ui.common.UiMotion
-import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.ExitDecision
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.ScrimDark
+import com.focus.app.ui.components.SheetShadow
+import com.focus.app.ui.components.UiMotion
+import com.focus.app.ui.components.rememberHaptics
 import kotlinx.coroutines.launch
 
 /**
@@ -117,13 +117,13 @@ internal fun TimerSheet(st: AppState) {
                 .matchParentSize()
                 .statusBarsPadding()
                 .shadow(
-                    elevation = Tok.sheetShadowElevation,
-                    shape = RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius),
+                    elevation = focusTokens.sheetShadowElevation,
+                    shape = RoundedCornerShape(topStart = focusTokens.sheetRadius, topEnd = focusTokens.sheetRadius),
                     clip = false,
                     ambientColor = SheetShadow.copy(alpha = 0.26f),
                     spotColor = SheetShadow.copy(alpha = 0.08f),
                 )
-                .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
+                .clip(RoundedCornerShape(topStart = focusTokens.sheetRadius, topEnd = focusTokens.sheetRadius))
                 .onGloballyPositioned { panelHeightPx = it.size.height.toFloat().coerceAtLeast(1f) }
                 .graphicsLayer {
                     val dragY = if (rebound.isRunning) rebound.value else offsetY.floatValue
@@ -152,12 +152,12 @@ internal fun TimerSheet(st: AppState) {
                     },
                 ),
         ) {
-            // 面板本体：不透明纯白 Tok.card，圆角裁在面板形状内；轻柔外部投影挂在外壳。
+            // 面板本体：不透明纯白 focusTokens.card，圆角裁在面板形状内；轻柔外部投影挂在外壳。
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = Tok.sheetRadius, topEnd = Tok.sheetRadius))
-                    .background(Tok.card),
+                    .clip(RoundedCornerShape(topStart = focusTokens.sheetRadius, topEnd = focusTokens.sheetRadius))
+                    .background(focusTokens.card),
             )
 
             // 内容列可滚动：短屏 / 分屏下不再被固定 695dp 最小高度裁切。
@@ -174,7 +174,7 @@ internal fun TimerSheet(st: AppState) {
                         .align(Alignment.CenterHorizontally)
                         .size(width = 40.dp, height = 5.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Tok.sheetHandle),
+                        .background(focusTokens.sheetHandle),
                 )
 
                 Row(
@@ -185,8 +185,8 @@ internal fun TimerSheet(st: AppState) {
                         text = stringResource(R.string.timer_title),
                         modifier = Modifier.weight(1f),
                         fontSize = 28.sp,
-                        fontWeight = Tok.w800,
-                        color = Tok.ink,
+                        fontWeight = focusTokens.w800,
+                        color = focusTokens.ink,
                         maxLines = 1,
                     )
                     CircleBtn(
@@ -194,7 +194,7 @@ internal fun TimerSheet(st: AppState) {
                         size = 44.dp,
                         desc = stringResource(R.string.timer_extend_desc),
                     ) {
-                        Ico.HourglassPlus(tint = Tok.ink)
+                        Ico.HourglassPlus(tint = focusTokens.ink)
                     }
                 }
 

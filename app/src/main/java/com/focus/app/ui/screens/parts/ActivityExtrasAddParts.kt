@@ -23,11 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.NotoSc
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.AppSans
 import com.focus.app.core.RecordResult
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.PillBtn
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.PillBtn
 import com.focus.app.ui.screens.SheetScaffold
 import com.focus.app.ui.screens.SheetHeadRow
 
@@ -77,7 +77,7 @@ internal fun ActivityAddSheet(st: AppState, onClose: () -> Unit) {
 @Composable
 private fun FormLabel(text: String) {
     Text(
-        text, fontSize = 15.sp, color = Tok.sub,
+        text, fontSize = 15.sp, color = focusTokens.sub,
         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
 }
@@ -97,14 +97,14 @@ private fun FormField(
         cursorBrush = SolidColor(palette.accent),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         textStyle = TextStyle(
-            fontSize = 16.sp, color = Tok.ink, fontFamily = NotoSc,
+            fontSize = 16.sp, color = focusTokens.ink, fontFamily = AppSans,
         ),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tok.card)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(focusTokens.card)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) {
-                    Text(placeholder, fontSize = 16.sp, color = Tok.faint)
+                    Text(placeholder, fontSize = 16.sp, color = focusTokens.faint)
                 }
                 inner()
             }

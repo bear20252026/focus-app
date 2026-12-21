@@ -32,12 +32,12 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.ACT_ALL_CARD_KEYS
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.BottomSheetHost
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.a11y
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.screens.actCardLabelText
 
@@ -59,34 +59,34 @@ internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () ->
                 .fillMaxWidth()
                 .heightIn(max = 700.dp)
                 .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
-                .background(Tok.addSheetBg)
+                .background(focusTokens.addSheetBg)
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 26.dp),
         ) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.width(38.dp).height(5.dp).clip(RoundedCornerShape(999.dp)).background(Tok.line))
+                Box(Modifier.width(38.dp).height(5.dp).clip(RoundedCornerShape(999.dp)).background(focusTokens.line))
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircleBtn(onClick = onClose, mod = Modifier.a11y(R.string.common_close), size = 56.dp) {
-                    Ico.X(size = 24.dp, tint = Tok.ink)
+                    Ico.X(size = 24.dp, tint = focusTokens.ink)
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.act_add_cards_title),
-                        fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink,
+                        fontSize = 20.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                     )
                 }
                 Box(Modifier.size(56.dp))
             }
             Box(
                 Modifier.padding(start = 18.dp, top = 2.dp).padding(bottom = 12.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(Tok.previewTagBg)
+                    .clip(RoundedCornerShape(999.dp)).background(focusTokens.previewTagBg)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
-                Text(stringResource(R.string.act_preview), fontSize = 13.sp, fontWeight = Tok.w600, color = PreviewTagFg)
+                Text(stringResource(R.string.act_preview), fontSize = 13.sp, fontWeight = focusTokens.w600, color = PreviewTagFg)
             }
 
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -101,12 +101,12 @@ internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () ->
                 }
 
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tok.card)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(focusTokens.card)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Text(
                         stringResource(R.string.act_add_cards_manage),
-                        fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                        fontSize = 15.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                     ACT_ALL_CARD_KEYS.forEach { key ->
@@ -114,17 +114,17 @@ internal fun ActivityAddCardSheet(st: AppState, bridge: UiBridge, onClose: () ->
                         val index = st.actOrder.indexOf(key)
                         val label = actCardLabelText(key)
                         Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, Modifier.weight(1f), fontSize = Tok.body, color = Tok.ink)
+                            Text(label, Modifier.weight(1f), fontSize = focusTokens.body, color = focusTokens.ink)
                             if (added) {
                                 ManageStep(stringResource(R.string.dash_edit_up), index > 0, {
                                     st.moveActCard(key, -1)
-                                }) { Ico.Prev(tint = Tok.ink) }
+                                }) { Ico.Prev(tint = focusTokens.ink) }
                                 ManageStep(stringResource(R.string.dash_edit_down), index < st.actOrder.lastIndex, {
                                     st.moveActCard(key, 1)
-                                }) { Ico.Next(tint = Tok.ink) }
+                                }) { Ico.Next(tint = focusTokens.ink) }
                                 ManageStep(stringResource(R.string.act_remove_card_desc, label), true, {
                                     st.removeActCard(key)
-                                }) { Ico.XCircle(tint = Tok.danger) }
+                                }) { Ico.XCircle(tint = focusTokens.danger) }
                             } else {
                                 ManageStep(stringResource(R.string.act_add_card_desc, label), true, {
                                     st.addActCard(key)
@@ -154,9 +154,9 @@ private fun AddablePreviewCard(st: AppState, key: String, title: String, content
         if (added) {
             Box(
                 Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(999.dp))
-                    .background(Tok.chipBg).padding(horizontal = 10.dp, vertical = 4.dp),
+                    .background(focusTokens.chipBg).padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                Text(stringResource(R.string.act_added), fontSize = 12.sp, fontWeight = Tok.w600, color = Tok.sub)
+                Text(stringResource(R.string.act_added), fontSize = 12.sp, fontWeight = focusTokens.w600, color = focusTokens.sub)
             }
         }
     }

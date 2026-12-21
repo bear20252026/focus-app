@@ -105,9 +105,8 @@ doc.append("- **结论：无图标在像素上出现超出 ≤1px 抗锯齿容�
 doc.append("\n## 五、产物索引\n")
 doc.append("- Vector Drawable 目录：`app/src/main/res/drawable/`（44 个图标 vector：42 主图标 + `ic_tasks_fx.xml` + `ic_book_fx.xml`；另有原 `ic_bg_gradient.xml`、`ic_bg_white.xml` 背景未改动）。")
 doc.append("- 改动 Kotlin：")
-doc.append("  - `app/src/main/java/com/focus/app/ui/common/Glyphs.kt`（保留 parts 基准；新增 `GlyphLayer/GlyphSpec/GlyphRes`；`Glyph` 改 painterResource）")
-doc.append("  - `app/src/main/java/com/focus/app/ui/common/Icons.kt`（42 函数签名不变，取参改 `GlyphRes`）")
-doc.append("  - `app/src/main/java/com/focus/app/ui/common/Atoms.kt`（Chevron 调用改 `GlyphRes`）")
+doc.append("  - `app/src/main/java/com/focus/app/ui/components/Icons.kt`（保留 parts 基准；`GlyphLayer/GlyphSpec/GlyphRes`；`Glyph` 改 painterResource；`Ico` 42 函数签名不变，取参改 `GlyphRes`）")
+doc.append("  - `app/src/main/java/com/focus/app/ui/components/FocusCard.kt`（Chevron 调用改 `GlyphRes`）")
 doc.append("- 对照图：`docs/shots/diff/icons-contact-vector.png`（旧新逐格并排 + 异或标红）、`docs/shots/diff/icons-contact.png`（原型 vs 实现）、`docs/shots/diff/icons-zoom-vector.png`（3× 放大）。")
 doc.append("- 工具：`tools/gen_vector_icons.py`（生成 XML + map）、`tools/icon_vector_map.json`（映射）、`tools/icon_vector_diff.py`（旧新像素对照）。")
 

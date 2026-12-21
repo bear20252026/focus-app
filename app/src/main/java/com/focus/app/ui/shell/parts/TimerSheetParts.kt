@@ -41,15 +41,15 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Palette
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
-import com.focus.app.ui.common.SheetShadow
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Palette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
+import com.focus.app.ui.components.SheetShadow
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.tnumStyle
 private const val PHASE_COUNT = 4
 
 /**
@@ -94,7 +94,7 @@ internal fun ExtendCard(
                 spotColor = SheetShadow.copy(alpha = 0.08f),
             )
             .clip(shape)
-            .background(Tok.card)
+            .background(focusTokens.card)
             .padding(vertical = 4.dp),
     ) {
         listOf(5, 10, 15, 20).forEach { mins ->
@@ -109,8 +109,8 @@ internal fun ExtendCard(
                 Text(
                     text = stringResource(R.string.timer_extend, mins),
                     fontSize = TimerMetrics.EXTEND_FONT_SP.sp,
-                    fontWeight = Tok.w500,
-                    color = Tok.ink,
+                    fontWeight = focusTokens.w500,
+                    color = focusTokens.ink,
                     maxLines = 1,
                 )
             }
@@ -120,7 +120,7 @@ internal fun ExtendCard(
                 .padding(horizontal = 18.dp, vertical = 4.dp)
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Tok.line),
+                .background(focusTokens.line),
         )
         Row(
             Modifier
@@ -134,8 +134,8 @@ internal fun ExtendCard(
                 Text(
                     text = "±",
                     fontSize = 18.sp,
-                    fontWeight = Tok.w600,
-                    color = Tok.ink,
+                    fontWeight = focusTokens.w600,
+                    color = focusTokens.ink,
                     maxLines = 1,
                 )
             }
@@ -143,8 +143,8 @@ internal fun ExtendCard(
             Text(
                 text = stringResource(R.string.timer_extend_custom),
                 fontSize = TimerMetrics.EXTEND_FONT_SP.sp,
-                fontWeight = Tok.w500,
-                color = Tok.ink,
+                fontWeight = focusTokens.w500,
+                color = focusTokens.ink,
                 maxLines = 1,
             )
         }
@@ -172,15 +172,15 @@ internal fun CustomExtendCard(
                 spotColor = SheetShadow.copy(alpha = 0.10f),
             )
             .clip(shape)
-            .background(Tok.card)
+            .background(focusTokens.card)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = stringResource(R.string.timer_extend_custom),
             fontSize = 15.sp,
-            fontWeight = Tok.w600,
-            color = Tok.sub,
+            fontWeight = focusTokens.w600,
+            color = focusTokens.sub,
         )
         Row(
             Modifier.padding(top = 12.dp),
@@ -188,16 +188,16 @@ internal fun CustomExtendCard(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             CircleBtn(onClick = onMinus, size = 44.dp, desc = stringResource(R.string.timer_extend_less)) {
-                Text("−", fontSize = 22.sp, fontWeight = Tok.w600, color = Tok.ink)
+                Text("−", fontSize = 22.sp, fontWeight = focusTokens.w600, color = focusTokens.ink)
             }
             Text(
                 text = stringResource(R.string.common_minutes, minutes),
                 fontSize = 22.sp,
-                fontWeight = Tok.w800,
-                color = Tok.ink,
+                fontWeight = focusTokens.w800,
+                color = focusTokens.ink,
             )
             CircleBtn(onClick = onPlus, size = 44.dp, desc = stringResource(R.string.timer_extend_more)) {
-                Text("+", fontSize = 22.sp, fontWeight = Tok.w600, color = Tok.ink)
+                Text("+", fontSize = 22.sp, fontWeight = focusTokens.w600, color = focusTokens.ink)
             }
         }
         Row(
@@ -206,15 +206,15 @@ internal fun CustomExtendCard(
         ) {
             PressableRow(onClick = onCancel, mod = Modifier.weight(1f)) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.common_cancel), fontSize = Tok.body, color = Tok.sub)
+                    Text(stringResource(R.string.common_cancel), fontSize = focusTokens.body, color = focusTokens.sub)
                 }
             }
             PressableRow(onClick = onConfirm, mod = Modifier.weight(1f)) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.common_ok),
-                        fontSize = Tok.body,
-                        fontWeight = Tok.w700,
+                        fontSize = focusTokens.body,
+                        fontWeight = focusTokens.w700,
                         color = palette.accent,
                     )
                 }
@@ -256,7 +256,7 @@ internal fun SheetClockText(st: AppState) {
         text = LocaleHelper.clock(st.timerLeftSec),
         style = tnumStyle,
         fontSize = 58.sp,
-        fontWeight = Tok.w800,
+        fontWeight = focusTokens.w800,
         color = palette.accent,
         maxLines = 1,
     )
@@ -274,8 +274,8 @@ internal fun SheetSubtitle(st: AppState) {
     Text(
         text = text,
         fontSize = 17.sp,
-        fontWeight = Tok.w500,
-        color = Tok.sub,
+        fontWeight = focusTokens.w500,
+        color = focusTokens.sub,
         maxLines = 2,
     )
 }
@@ -292,7 +292,7 @@ internal fun SheetPhaseDots(st: AppState, palette: Palette, modifier: Modifier) 
                 Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(if (i == st.timerPhase) palette.accent else Tok.line),
+                    .background(if (i == st.timerPhase) palette.accent else focusTokens.line),
             )
         }
     }

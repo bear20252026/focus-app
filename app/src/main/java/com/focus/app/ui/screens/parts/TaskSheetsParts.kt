@@ -15,9 +15,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.tnumStyle
 
 /**
  * 任务弹层日期格子子件（从 [TaskSheets.kt] 机械拆分，行为等价）。
@@ -34,7 +34,7 @@ internal fun DayCell(day: Int, selected: Boolean, today: Boolean, onClick: () ->
     }
     val fg = when {
         selected -> palette.onAccent
-        else -> Tok.ink
+        else -> focusTokens.ink
     }
     Box(
         Modifier
@@ -44,6 +44,6 @@ internal fun DayCell(day: Int, selected: Boolean, today: Boolean, onClick: () ->
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(day.toString(), style = tnumStyle, fontSize = 16.sp, fontWeight = if (selected) Tok.w600 else Tok.w400, color = fg)
+        Text(day.toString(), style = tnumStyle, fontSize = 16.sp, fontWeight = if (selected) focusTokens.w600 else focusTokens.w400, color = fg)
     }
 }

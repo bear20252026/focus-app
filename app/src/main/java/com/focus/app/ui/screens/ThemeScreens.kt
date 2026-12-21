@@ -42,21 +42,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.AccentColors
-import com.focus.app.core.AccentGroup
+import com.focus.app.ui.theme.AccentColors
+import com.focus.app.ui.theme.AccentGroup
 import com.focus.app.core.AppState
 import com.focus.app.core.LauncherIcon
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.ThemeMode
-import com.focus.app.core.ThemeTokens
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.AccentSwatch
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Palette
+import com.focus.app.domain.model.ThemeMode
+import com.focus.app.ui.theme.ThemeTokens
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.AccentSwatch
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
+import com.focus.app.ui.components.a11y
 import androidx.core.graphics.drawable.toBitmap
 
 /** 外观与显示：ThemeMode（浅/深/自动）与 AccentColor 两维独立；显示区绑定真实 FLAG_KEEP_SCREEN_ON。 */
@@ -71,24 +72,24 @@ internal fun AppearanceScreen(st: AppState) {
     }
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().background(Tok.bg).verticalScroll(scroll)
-            .padding(top = 14.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
+        Modifier.fillMaxSize().background(focusTokens.bg).verticalScroll(scroll)
+            .padding(top = 14.dp, start = focusTokens.screenPadH, end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottomNoNav),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(onClick = { st.pop() }, mod = Modifier.a11y(R.string.set_back_desc)) {
-                Ico.Prev(tint = Tok.ink)
+                Ico.Prev(tint = focusTokens.ink)
             }
             Ico.Sun(size = 26.dp, tint = palette.accent)
             Text(
                 stringResource(R.string.set_appearance_page),
-                fontSize = 28.sp, fontWeight = Tok.w800, color = Tok.ink,
+                fontSize = 28.sp, fontWeight = focusTokens.w800, color = focusTokens.ink,
                 modifier = Modifier.padding(start = 10.dp),
             )
         }
         // 大卡：暗色主题双预览 + 自动开关 + 说明
         Card(mod = Modifier.fillMaxWidth().padding(top = 18.dp), radius = 26.dp, pad = PaddingValues(16.dp)) {
             Column {
-                Text(stringResource(R.string.set_theme_preview), fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink)
+                Text(stringResource(R.string.set_theme_preview), fontSize = 15.sp, fontWeight = focusTokens.w700, color = focusTokens.ink)
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ThemePreviewCard(
                         Modifier.weight(1f), tokens = ThemeTokens.light(), label = stringResource(R.string.set_mode_light),
@@ -105,11 +106,11 @@ internal fun AppearanceScreen(st: AppState) {
                         },
                     )
                 }
-                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(1.dp).background(Tok.panel))
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(1.dp).background(focusTokens.panel))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.set_auto_dark), fontSize = 16.sp, fontWeight = Tok.w600,
-                        color = Tok.ink, modifier = Modifier.weight(1f),
+                        stringResource(R.string.set_auto_dark), fontSize = 16.sp, fontWeight = focusTokens.w600,
+                        color = focusTokens.ink, modifier = Modifier.weight(1f),
                     )
                     Switch(
                         checked = st.themeMode == ThemeMode.AUTO,
@@ -119,12 +120,12 @@ internal fun AppearanceScreen(st: AppState) {
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = palette.accent,
                             checkedThumbColor = palette.onAccent,
-                            uncheckedTrackColor = Tok.panelDeep,
+                            uncheckedTrackColor = focusTokens.panelDeep,
                         ),
                     )
                 }
                 Text(
-                    stringResource(R.string.set_auto_dark_desc), fontSize = 13.sp, color = Tok.sub,
+                    stringResource(R.string.set_auto_dark_desc), fontSize = 13.sp, color = focusTokens.sub,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -136,13 +137,13 @@ internal fun AppearanceScreen(st: AppState) {
                     label = stringResource(R.string.set_accent),
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(22.dp).clip(CircleShape).background(palette.accent).border(1.dp, Tok.hair, CircleShape))
+                            Box(Modifier.size(22.dp).clip(CircleShape).background(palette.accent).border(1.dp, focusTokens.hair, CircleShape))
                             Chevron()
                         }
                     },
                     onClick = { st.push(com.focus.app.core.Route.Accent) },
                 )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.panel))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.panel))
                 AppearanceRow(
                     label = stringResource(R.string.set_app_icon),
                     trailing = { Chevron() },
@@ -164,8 +165,8 @@ internal fun AppearanceScreen(st: AppState) {
                             }
                             Box(
                                 Modifier.size(46.dp).clip(CircleShape)
-                                    .background(if (sel) palette.accent else Tok.panel)
-                                    .border(2.dp, if (sel) palette.accentDark else Tok.hair, CircleShape)
+                                    .background(if (sel) palette.accent else focusTokens.panel)
+                                    .border(2.dp, if (sel) palette.accentDark else focusTokens.hair, CircleShape)
                                     .clickable { st.setAppIcon(idx); LauncherIcon.apply(ctx, idx) },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -175,13 +176,13 @@ internal fun AppearanceScreen(st: AppState) {
                                         modifier = Modifier.size(30.dp).clip(CircleShape),
                                     )
                                 } else {
-                                    Text((idx + 1).toString(), fontSize = 16.sp, fontWeight = Tok.w700,
-                                        color = if (sel) palette.onAccent else Tok.ink)
+                                    Text((idx + 1).toString(), fontSize = 16.sp, fontWeight = focusTokens.w700,
+                                        color = if (sel) palette.onAccent else focusTokens.ink)
                                 }
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.panel))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.panel))
                 }
             }
         }
@@ -193,8 +194,8 @@ internal fun AppearanceScreen(st: AppState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.set_prevent_sleep), fontSize = 16.sp, fontWeight = Tok.w600, color = Tok.ink)
-                        Text(stringResource(R.string.set_prevent_sleep_desc), fontSize = 12.sp, color = Tok.sub,
+                        Text(stringResource(R.string.set_prevent_sleep), fontSize = 16.sp, fontWeight = focusTokens.w600, color = focusTokens.ink)
+                        Text(stringResource(R.string.set_prevent_sleep_desc), fontSize = 12.sp, color = focusTokens.sub,
                             modifier = Modifier.padding(top = 3.dp))
                     }
                     Switch(
@@ -203,7 +204,7 @@ internal fun AppearanceScreen(st: AppState) {
                         colors = SwitchDefaults.colors(
                             checkedTrackColor = palette.accent,
                             checkedThumbColor = palette.onAccent,
-                            uncheckedTrackColor = Tok.panelDeep,
+                            uncheckedTrackColor = focusTokens.panelDeep,
                         ),
                     )
                 }
@@ -231,8 +232,8 @@ private fun ThemePreviewCard(
             ) { Text(stringResource(R.string.set_preview_time), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tokens.ink) }
         }
         Text(
-            label, fontSize = 13.sp, fontWeight = if (selected) Tok.w700 else Tok.w500,
-            color = if (selected) accent else Tok.sub, modifier = Modifier.padding(top = 6.dp),
+            label, fontSize = 13.sp, fontWeight = if (selected) focusTokens.w700 else focusTokens.w500,
+            color = if (selected) accent else focusTokens.sub, modifier = Modifier.padding(top = 6.dp),
         )
     }
 }
@@ -240,7 +241,7 @@ private fun ThemePreviewCard(
 @Composable
 private fun SectionHeader(text: String) {
     Text(
-        text, fontSize = Tok.fsSub, fontWeight = Tok.w600, color = Tok.sub,
+        text, fontSize = focusTokens.fsSub, fontWeight = focusTokens.w600, color = focusTokens.sub,
         modifier = Modifier.padding(start = 2.dp, top = 4.dp, bottom = 8.dp),
     )
 }
@@ -248,7 +249,7 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun AppearanceRow(label: String, trailing: @Composable () -> Unit, onClick: () -> Unit) {
     PressableRow(onClick = onClick, mod = Modifier.fillMaxWidth()) {
-        Text(label, fontSize = 16.sp, fontWeight = Tok.w600, color = Tok.ink, modifier = Modifier.weight(1f).padding(start = 16.dp))
+        Text(label, fontSize = 16.sp, fontWeight = focusTokens.w600, color = focusTokens.ink, modifier = Modifier.weight(1f).padding(start = 16.dp))
         Box(Modifier.padding(end = 12.dp)) { trailing() }
     }
 }
@@ -258,16 +259,16 @@ private fun AppearanceRow(label: String, trailing: @Composable () -> Unit, onCli
 internal fun AccentScreen(st: AppState) {
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().background(Tok.bg).verticalScroll(scroll)
-            .padding(top = 14.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
+        Modifier.fillMaxSize().background(focusTokens.bg).verticalScroll(scroll)
+            .padding(top = 14.dp, start = focusTokens.screenPadH, end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottomNoNav),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(onClick = { st.pop() }, mod = Modifier.a11y(R.string.set_back_desc)) {
-                Ico.Prev(tint = Tok.ink)
+                Ico.Prev(tint = focusTokens.ink)
             }
             Text(
                 stringResource(R.string.set_accent_title),
-                fontSize = 28.sp, fontWeight = Tok.w800, color = Tok.ink,
+                fontSize = 28.sp, fontWeight = focusTokens.w800, color = focusTokens.ink,
                 modifier = Modifier.padding(start = 10.dp),
             )
         }
@@ -300,7 +301,7 @@ internal fun AccentScreen(st: AppState) {
 @Composable
 private fun RowScope.ThemeAccentSwatch(mod: Modifier, hex: String, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val fill = com.focus.app.core.Palette.of(hex).accent
+    val fill = Palette.of(hex, dark = false).accent
     val hexBody = hex.removePrefix("#")
     val isMonochrome = hexBody.equals("FFFFFF", true) || hexBody.equals("000000", true)
     AccentSwatch(
@@ -314,12 +315,12 @@ private fun RowScope.ThemeAccentSwatch(mod: Modifier, hex: String, selected: Boo
         innerPaddingDp = 4f,
         innerRingWidth = 2f,
         baseBorderWidth = 1.5f,
-        baseBorderColor = if (isMonochrome) Tok.line else Tok.hair,
+        baseBorderColor = if (isMonochrome) focusTokens.line else focusTokens.hair,
     ) {
         if (selected) {
             Ico.Check(
                 size = 26.dp,
-                tint = if (hexBody.equals("FFFFFF", true)) Tok.ink else palette.onAccent,
+                tint = if (hexBody.equals("FFFFFF", true)) focusTokens.ink else palette.onAccent,
             )
         }
     }

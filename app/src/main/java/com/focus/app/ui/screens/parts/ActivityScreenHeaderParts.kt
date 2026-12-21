@@ -42,16 +42,16 @@ import com.focus.app.R
 import com.focus.app.core.ActSheet
 import com.focus.app.core.ActivityDateTitle
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.a11y
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.screens.WeekStrip
 import com.focus.app.ui.screens.dayInfoAt
@@ -67,7 +67,7 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Tok.bg)
+                .background(focusTokens.bg)
                 .onGloballyPositioned { onHeight(with(density) { it.size.height.toDp() }) },
         ) {
             // R25 顶部收紧（按设计稿 1170×2532 比例实测）：顶栏上留白 46→14dp、标题上下 8→4/2dp、
@@ -75,7 +75,7 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
             // 整带高度较改版前缩短 ≈80dp，首屏按设计稿露出「每日目标 / 活动概要」卡片主体。
             // R27：顶栏上留白 14→12dp，与仪表板/任务 TopActionsOverlay 的 topActionInset 对齐，
             // 三个主 Tab 的设置头像圆钮同坐标同尺寸（左上角白圆钮 46dp）。
-            Column(Modifier.padding(start = Tok.screenPadH, end = Tok.screenPadH)
+            Column(Modifier.padding(start = focusTokens.screenPadH, end = focusTokens.screenPadH)
                 .padding(top = 12.dp)) {
                 ActivityTopBar(st, bridge)
                 // R27 标题规则：今天 / 昨天 / 前天 / 更早显示完整年月日（随选中日期变化）。
@@ -91,15 +91,15 @@ internal fun ActivityHeaderBand(st: AppState, bridge: UiBridge, onHeight: (Dp) -
                     yesterdayLabel = stringResource(R.string.act_title_yesterday),
                     dayBeforeLabel = stringResource(R.string.act_title_day_before),
                 )
-                Text(titleText, fontSize = Tok.h1, fontWeight = Tok.w800,
-                    color = Tok.ink, letterSpacing = Type.letterSpacing(st.lang),
+                Text(titleText, fontSize = focusTokens.h1, fontWeight = focusTokens.w800,
+                    color = focusTokens.ink, letterSpacing = Type.letterSpacing(st.lang),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
                 WeekStrip(st, bridge)
             }
-            // 底部渐变羽化：Tok.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
+            // 底部渐变羽化：focusTokens.bg → 透明，上滑卡片从此线下方穿过，避免硬边。
             Box(Modifier.fillMaxWidth().height(12.dp)
-                .background(Brush.verticalGradient(listOf(Tok.bg, Color.Transparent))))
+                .background(Brush.verticalGradient(listOf(focusTokens.bg, Color.Transparent))))
         }
     }
 }
@@ -112,7 +112,7 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(onClick = { st.push(Route.Settings) },
                 mod = Modifier.a11y(R.string.act_desc_settings)) {
-                Ico.User(size = 24.dp, tint = Tok.ink)
+                Ico.User(size = 24.dp, tint = focusTokens.ink)
             }
             val editing = bridge.actEditing.value
             if (bridge.actMenuOpen.value && !editing) {
@@ -125,8 +125,8 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                         .width(190.dp).height(46.dp)
                         .shadow(2.dp, RoundedCornerShape(999.dp), clip = false)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Tok.card)
-                        .border(1.dp, Tok.hair, RoundedCornerShape(999.dp))
+                        .background(focusTokens.card)
+                        .border(1.dp, focusTokens.hair, RoundedCornerShape(999.dp))
                         .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                             bridge.actMenuOpen.value = false
                             bridge.actEditing.value = true
@@ -139,7 +139,7 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                     Ico.EditPanel(size = 20.dp, tint = palette.accent)
                     Text(
                         stringResource(R.string.act_edit_menu),
-                        fontSize = 15.sp, fontWeight = Tok.w600, color = Tok.ink,
+                        fontSize = 15.sp, fontWeight = focusTokens.w600, color = focusTokens.ink,
                         modifier = Modifier.padding(start = 6.dp), maxLines = 1,
                     )
                 }
@@ -150,14 +150,14 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 val palette = LocalPalette.current
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(Tok.card)
-                            .border(1.dp, Tok.hair, CircleShape)
+                        Modifier.size(48.dp).clip(CircleShape).background(focusTokens.card)
+                            .border(1.dp, focusTokens.hair, CircleShape)
                             .semantics { contentDescription = addCardDesc }
                             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                                 bridge.actAddSheetOpen.value = true
                             },
                         contentAlignment = Alignment.Center,
-                    ) { Ico.Plus(tint = Tok.ink) }
+                    ) { Ico.Plus(tint = focusTokens.ink) }
                     Box(
                         Modifier.size(48.dp).clip(CircleShape).background(palette.accent)
                             .semantics { contentDescription = doneDesc }
@@ -178,13 +178,13 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         ToolBtn(stringResource(R.string.act_desc_calendar), { st.push(Route.YearOverview) }) {
-                            Ico.Calendar(tint = Tok.ink)
+                            Ico.Calendar(tint = focusTokens.ink)
                         }
                         ToolBtn(stringResource(R.string.act_desc_share), { st.openActSheet(ActSheet.SHARE) }) {
-                            Ico.Share(tint = Tok.ink)
+                            Ico.Share(tint = focusTokens.ink)
                         }
                         ToolBtn(stringResource(R.string.act_desc_add), { st.push(Route.ActivityAdd) }) {
-                            Ico.Plus(tint = Tok.ink)
+                            Ico.Plus(tint = focusTokens.ink)
                         }
                         ToolBtn(
                             desc = stringResource(R.string.act_desc_more),
@@ -192,7 +192,7 @@ private fun ActivityTopBar(st: AppState, bridge: UiBridge) {
                                 // R27 最终流程：点「…」只进入「编辑活动」入口态（原位白胶囊，无遮罩无 Sheet）。
                                 bridge.actMenuOpen.value = true
                             },
-                        ) { Ico.Dots(tint = Tok.ink) }
+                        ) { Ico.Dots(tint = focusTokens.ink) }
                     }
                 }
             }
@@ -206,7 +206,7 @@ private fun ToolBtn(desc: String, onClick: () -> Unit, content: @Composable () -
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(Modifier.size(48.dp).clip(RoundedCornerShape(999.dp))
-        .background(if (pressed) Tok.chipBg else Color.Transparent)
+        .background(if (pressed) focusTokens.chipBg else Color.Transparent)
         .semantics {
             role = androidx.compose.ui.semantics.Role.Button
             contentDescription = desc

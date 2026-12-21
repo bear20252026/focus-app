@@ -1,6 +1,6 @@
 package com.focus.app.ui.screens
 
-import com.focus.app.core.Lang
+import com.focus.app.domain.model.Lang
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.TEST_ZONE
 import com.focus.app.core.epoch

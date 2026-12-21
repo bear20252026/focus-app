@@ -35,18 +35,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.AccentColors
-import com.focus.app.core.Palette
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.AccentSwatch
-import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.SheetHead
-import com.focus.app.ui.common.SheetShadow
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.weekdayResList
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.AccentColors
+import com.focus.app.ui.theme.Palette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.AccentSwatch
+import com.focus.app.ui.components.BottomSheetHost
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.SheetHead
+import com.focus.app.ui.components.SheetShadow
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.weekdayResList
 
 /**
  * 设置偏好弹层（时段目标 / 主题）及其行内子件（从 [SettingsScreen.kt] 机械拆分，行为等价）。
@@ -67,15 +67,15 @@ internal fun SettingsSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
-            // 设置弹层底板：不透明纯白 Tok.card + 轻柔外部投影。
+            // 设置弹层底板：不透明纯白 focusTokens.card + 轻柔外部投影。
             Column(
                 Modifier.fillMaxWidth()
-                    .shadow(elevation = Tok.sheetShadowElevation, shape = RoundedCornerShape(Tok.sheetRadius),
+                    .shadow(elevation = focusTokens.sheetShadowElevation, shape = RoundedCornerShape(focusTokens.sheetRadius),
                         clip = false,
                         ambientColor = SheetShadow.copy(alpha = 0.26f),
                         spotColor = SheetShadow.copy(alpha = 0.08f))
-                    .clip(RoundedCornerShape(Tok.sheetRadius))
-                    .background(Tok.card),
+                    .clip(RoundedCornerShape(focusTokens.sheetRadius))
+                    .background(focusTokens.card),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     SheetHead(
@@ -128,7 +128,7 @@ private fun WeekStartRow(st: AppState) {
     val dayHaptics = rememberHaptics()
     val days = weekdayResList(WeekdayFamily.Dash)
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(stringResource(R.string.set_week_start), fontSize = 17.sp, color = Tok.ink)
+        Text(stringResource(R.string.set_week_start), fontSize = 17.sp, color = focusTokens.ink)
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -139,7 +139,7 @@ private fun WeekStartRow(st: AppState) {
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(50))
-                        .background(if (selected) palette.accent else Tok.chipBg)
+                        .background(if (selected) palette.accent else focusTokens.chipBg)
                         .clickable(interactionSource = interaction, indication = null) {
                             dayHaptics.tick()
                             st.setWeekStart(i)
@@ -147,7 +147,7 @@ private fun WeekStartRow(st: AppState) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(stringResource(res), fontSize = 11.sp, maxLines = 1, softWrap = false,
-                        color = if (selected) palette.onAccent else Tok.sub)
+                        color = if (selected) palette.onAccent else focusTokens.sub)
                 }
             }
         }
@@ -164,10 +164,10 @@ private fun StepperRow(
 ) {
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, color = Tok.ink)
+        Text(stringResource(label), Modifier.weight(1f), fontSize = 17.sp, color = focusTokens.ink)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StepButton(R.string.set_minus, palette, onDec)
-            Text(format(value), fontSize = 16.sp, color = Tok.sub)
+            Text(format(value), fontSize = 16.sp, color = focusTokens.sub)
             StepButton(R.string.set_plus, palette, onInc)
         }
     }
@@ -184,10 +184,10 @@ private fun StepButton(label: Int, palette: Palette, onClick: () -> Unit) {
         Alignment.Center,
     ) {
         Box(
-            Modifier.size(32.dp).clip(CircleShape).background(Tok.chipBg),
+            Modifier.size(32.dp).clip(CircleShape).background(focusTokens.chipBg),
             Alignment.Center,
         ) {
-            Text(stringResource(label), fontSize = 16.sp, fontWeight = Tok.w700, color = palette.accent)
+            Text(stringResource(label), fontSize = 16.sp, fontWeight = focusTokens.w700, color = palette.accent)
         }
     }
 }
@@ -202,7 +202,7 @@ internal fun ThemeSheet(st: AppState, onClose: () -> Unit) {
                         val i = row * 3 + col
                         ThemeSwatch(
                             AccentColors.ofHex(color.hex) == st.themeIndex,
-                            color.palette.accent,
+                            color.accentColor,
                         ) { st.setTheme(color) }
                     }
                 }

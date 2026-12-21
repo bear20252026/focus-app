@@ -19,12 +19,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import android.view.WindowManager
 import androidx.compose.ui.platform.LocalView
 import com.focus.app.core.CrashLog
-import com.focus.app.core.FocusTheme
-import com.focus.app.core.AccentColors
-import com.focus.app.core.isDark
+import com.focus.app.ui.theme.FocusTheme
+import com.focus.app.ui.theme.AccentColors
+import com.focus.app.ui.theme.isDark
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
-import com.focus.app.ui.common.GlassConfig
+import com.focus.app.ui.glass.GlassConfig
 import com.focus.app.ui.shell.AppShell
 
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
@@ -89,9 +89,8 @@ class MainActivity : ComponentActivity() {
             val sysDark = isSystemInDarkTheme()
             val dark = st.themeMode.isDark(sysDark)
             FocusTheme(
-                st.palette,
-                st.themeMode,
-                sysDark,
+                mode = st.themeMode,
+                systemDark = sysDark,
                 accentHex = AccentColors.ALL[st.themeIndex].hex,
             ) {
                 val view = LocalView.current

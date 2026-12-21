@@ -7,8 +7,8 @@ import com.focus.app.core.FixedClock
 import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
 import com.focus.app.core.epoch
-import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.UiMotion
+import com.focus.app.ui.components.ExitDecision
+import com.focus.app.ui.components.UiMotion
 import com.focus.app.ui.screens.AddOverlay
 import com.focus.app.ui.screens.TaskDraft
 import org.junit.Assert.assertEquals

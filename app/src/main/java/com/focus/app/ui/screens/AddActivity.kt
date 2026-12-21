@@ -55,25 +55,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Lang
-import com.focus.app.core.LocalPalette
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.Motion
-import com.focus.app.core.NotoSc
+import com.focus.app.ui.theme.Motion
+import com.focus.app.ui.theme.AppSans
 import com.focus.app.core.Record
 import com.focus.app.core.TaskKind
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.shell.UiBridge
-import com.focus.app.ui.common.BubbleOverlay
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassState
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.SheetShadow
-import com.focus.app.ui.common.a11y
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.components.BubbleOverlay
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.SheetShadow
+import com.focus.app.ui.components.a11y
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.tnumStyle
 import com.focus.app.ui.screens.parts.DateRow
 import com.focus.app.ui.screens.parts.KindRing
 import com.focus.app.ui.screens.parts.MenuOption
@@ -167,10 +167,10 @@ internal fun ActivityAddScreen(
             .imePadding()
             .padding(
                 // 让出悬浮顶栏（screenPadTop 上留白 + 46dp 钮高），表单位置与改版前一致。
-                top = Tok.screenPadTop + Tok.btnSize,
-                start = Tok.screenPadH,
-                end = Tok.screenPadH,
-                bottom = Tok.screenPadBottomNoNav,
+                top = focusTokens.screenPadTop + focusTokens.btnSize,
+                start = focusTokens.screenPadH,
+                end = focusTokens.screenPadH,
+                bottom = focusTokens.screenPadBottomNoNav,
             ),
     ) {
                 // ---- 该时段 ----
@@ -190,16 +190,16 @@ internal fun ActivityAddScreen(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(kindName(kind), fontSize = Tok.cardTitle, fontWeight = Tok.w700,
+                        Text(kindName(kind), fontSize = focusTokens.cardTitle, fontWeight = focusTokens.w700,
                             color = palette.accent)
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(Tok.chipBg),
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(focusTokens.chipBg),
                             contentAlignment = Alignment.Center) {
-                            Box(Modifier.rotate(90f)) { Ico.Next(size = 14.dp, tint = Tok.chev) }
+                            Box(Modifier.rotate(90f)) { Ico.Next(size = 14.dp, tint = focusTokens.chev) }
                         }
                     }
                     Text(stringResource(R.string.common_minutes, actualDurationMinutes(startMs, endMs)),
                         style = tnumStyle,
-                        fontSize = Tok.fsSub, color = Tok.sub,
+                        fontSize = focusTokens.fsSub, color = focusTokens.sub,
                         modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -242,8 +242,8 @@ internal fun ActivityAddScreen(
                     Ico.Tasks(size = 22.dp, tint = palette.accent)
                     Text(
                         selectedTask?.title ?: stringResource(R.string.act_add_task_hint),
-                        fontSize = Tok.body,
-                        color = if (selectedTask == null) Tok.faint else Tok.ink,
+                        fontSize = focusTokens.body,
+                        color = if (selectedTask == null) focusTokens.faint else focusTokens.ink,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -267,16 +267,16 @@ internal fun ActivityAddScreen(
                         },
                         cursorBrush = SolidColor(palette.accent),
                         textStyle = TextStyle(
-                            fontFamily = NotoSc,
-                            fontSize = Tok.body,
-                            color = Tok.ink,
+                            fontFamily = AppSans,
+                            fontSize = focusTokens.body,
+                            color = focusTokens.ink,
                         ),
                         modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
                             Box {
                                 if (row.isEmpty()) {
                                     Text(stringResource(R.string.act_add_work_hint),
-                                        fontSize = Tok.body, color = Tok.faint)
+                                        fontSize = focusTokens.body, color = focusTokens.faint)
                                 }
                                 inner()
                             }
@@ -293,7 +293,7 @@ internal fun ActivityAddScreen(
                                     }
                                 }),
                         contentAlignment = Alignment.Center,
-                    ) { Ico.X(size = 16.dp, tint = Tok.sub) }
+                    ) { Ico.X(size = 16.dp, tint = focusTokens.sub) }
                 }
             }
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
@@ -357,9 +357,9 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
         // 类型菜单底板：中档玻璃 + 卡片白底（气泡底板档）。
         GlassSurface(
             Modifier
-                .padding(top = Tok.screenPadTop + Tok.btnSize + 8.dp, end = 14.dp)
+                .padding(top = focusTokens.screenPadTop + focusTokens.btnSize + 8.dp, end = 14.dp)
                 .width(200.dp),
-            shape = RoundedCornerShape(Tok.cardRadius),
+            shape = RoundedCornerShape(focusTokens.cardRadius),
             role = GlassRole.Capsule,
             base = Color.Transparent,
         ) {
@@ -387,7 +387,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
                 if (overlay == AddOverlay.WHEEL_START) setStart(picked) else setEnd(picked)
                 bridge.addOverlay.value = AddOverlay.NONE
             },
-            modifier = Modifier.padding(top = Tok.screenPadTop + Tok.btnSize + 8.dp),
+            modifier = Modifier.padding(top = focusTokens.screenPadTop + focusTokens.btnSize + 8.dp),
         )
     }
 
@@ -398,8 +398,8 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
         anchor = Alignment.TopCenter,
     ) {
         GlassSurface(
-            Modifier.padding(top = Tok.screenPadTop + Tok.btnSize + 8.dp).width(240.dp),
-            shape = RoundedCornerShape(Tok.cardRadius),
+            Modifier.padding(top = focusTokens.screenPadTop + focusTokens.btnSize + 8.dp).width(240.dp),
+            shape = RoundedCornerShape(focusTokens.cardRadius),
             role = GlassRole.Capsule,
             base = Color.Transparent,
         ) {
@@ -419,7 +419,7 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
                 }
                 if (tasks.isEmpty()) {
                     Box(Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
-                        Text(stringResource(R.string.act_add_task_empty), fontSize = Tok.body, color = Tok.sub)
+                        Text(stringResource(R.string.act_add_task_empty), fontSize = focusTokens.body, color = focusTokens.sub)
                     }
                 }
             }
@@ -435,27 +435,27 @@ internal fun AddActivityPopups(st: AppState, onClose: () -> Unit, onSave: () -> 
         enter = slideInVertically(tween(Motion.overlayInMs, easing = Motion.morph)) { -it } + fadeIn(tween(Motion.tabInMs)),
         exit = slideOutVertically(tween(Motion.tabInMs)) { -it } + fadeOut(tween(Motion.overlayOutMs)),
     ) {
-        val barShape = RoundedCornerShape(Tok.cardRadius)
+        val barShape = RoundedCornerShape(focusTokens.cardRadius)
         Row(
             Modifier.fillMaxWidth()
                 .statusBarsPadding()
-                .padding(top = Tok.screenPadTop, start = Tok.screenPadH, end = Tok.screenPadH)
+                .padding(top = focusTokens.screenPadTop, start = focusTokens.screenPadH, end = focusTokens.screenPadH)
                 .shadow(1.dp, barShape, clip = false, ambientColor = SheetShadow.copy(alpha = 0.10f),
                     spotColor = SheetShadow.copy(alpha = 0.06f))
                 .clip(barShape)
-                .background(Tok.card)
+                .background(focusTokens.card)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(999.dp))
-                    .background(Tok.chipBg)
+                    .background(focusTokens.chipBg)
                     .clickable(interactionSource = remember { MutableInteractionSource() },
                         indication = null, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(R.string.act_add_discard),
-                    fontSize = 17.sp, fontWeight = Tok.w700, color = Tok.danger)
+                    fontSize = 17.sp, fontWeight = focusTokens.w700, color = focusTokens.danger)
             }
             Box(
                 Modifier.padding(start = 12.dp).size(48.dp).clip(CircleShape).background(palette.accent)

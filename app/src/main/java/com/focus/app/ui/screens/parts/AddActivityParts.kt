@@ -36,19 +36,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Lang
-import com.focus.app.core.LocalPalette
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.localDateIso
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassState
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.FocusWheelPicker
-import com.focus.app.ui.common.a11y
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.FocusWheelPicker
+import com.focus.app.ui.components.a11y
+import com.focus.app.ui.components.tnumStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 /**
@@ -60,20 +60,20 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text, fontSize = Tok.fsSub, fontWeight = Tok.w500, color = Tok.sub,
+    Text(text, fontSize = focusTokens.fsSub, fontWeight = focusTokens.w500, color = focusTokens.sub,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 10.dp))
 }
 
 /** 类型圆环：蓝色描边 58dp，内白 48dp，居中类型图标。 */
 @Composable
 internal fun KindRing(kind: String) {
-    Box(Modifier.size(Tok.capRing).clip(CircleShape)
+    Box(Modifier.size(focusTokens.capRing).clip(CircleShape)
         .border(4.dp, LocalPalette.current.accent, CircleShape),
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(Tok.capInner).clip(CircleShape).background(Tok.card),
+        Box(Modifier.size(focusTokens.capInner).clip(CircleShape).background(focusTokens.card),
             contentAlignment = Alignment.Center) {
-            if (kind == Record.KIND_FOCUS) Ico.Lamp(size = 26.dp, tint = Tok.ink)
-            else Ico.Coffee(size = 24.dp, tint = Tok.ink)
+            if (kind == Record.KIND_FOCUS) Ico.Lamp(size = 26.dp, tint = focusTokens.ink)
+            else Ico.Coffee(size = 24.dp, tint = focusTokens.ink)
         }
     }
 }
@@ -82,19 +82,19 @@ internal fun KindRing(kind: String) {
 @Composable
 internal fun DateRow(label: String, lang: Lang, ms: Long, zone: java.time.ZoneId, active: Boolean, chipDescRes: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().semantics { testTag = "add_activity_date" }, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = Tok.body, color = Tok.sub, maxLines = 1, softWrap = false)
-        Text(LocaleHelper.yearMonthDay(lang, ms, zone), fontSize = Tok.body,
-            color = Tok.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
+        Text(label, fontSize = focusTokens.body, color = focusTokens.sub, maxLines = 1, softWrap = false)
+        Text(LocaleHelper.yearMonthDay(lang, ms, zone), fontSize = focusTokens.body,
+            color = focusTokens.sub, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
             maxLines = 1, softWrap = false)
         Box(
-            Modifier.padding(start = 14.dp).clip(RoundedCornerShape(50)).background(Tok.chipBg)
+            Modifier.padding(start = 14.dp).clip(RoundedCornerShape(50)).background(focusTokens.chipBg)
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = null, onClick = onClick)
                 .a11y(chipDescRes)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
-            Text(clockText(ms, zone), style = tnumStyle, fontSize = Tok.body, fontWeight = Tok.w500,
-                color = if (active) LocalPalette.current.accent else Tok.ink,
+            Text(clockText(ms, zone), style = tnumStyle, fontSize = focusTokens.body, fontWeight = focusTokens.w500,
+                color = if (active) LocalPalette.current.accent else focusTokens.ink,
                 maxLines = 1, softWrap = false)
         }
     }
@@ -115,11 +115,11 @@ internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, zone: java.
     val midHour = (startHour + endHour) / 2
 
     Column(Modifier.fillMaxWidth().height(300.dp)) {
-        Text(LocaleHelper.hourLabel(startHour), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
+        Text(LocaleHelper.hourLabel(startHour), style = tnumStyle, fontSize = 12.sp, color = focusTokens.muted,
             modifier = Modifier.padding(start = 4.dp, top = 10.dp))
         Box(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocaleHelper.hourLabel(midHour), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
+            Text(LocaleHelper.hourLabel(midHour), style = tnumStyle, fontSize = 12.sp, color = focusTokens.muted,
                 modifier = Modifier.width(44.dp))
             Box(Modifier.weight(1f)) {
                 Box(
@@ -141,22 +141,22 @@ internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, zone: java.
                         else Ico.Coffee(size = 15.dp, tint = Color.White)
                         Text(barLabel(startMs, endMs, durMin.toInt(), zone),
                             style = tnumStyle,
-                            fontSize = 13.sp, fontWeight = Tok.w500, color = Color.White)
+                            fontSize = 13.sp, fontWeight = focusTokens.w500, color = Color.White)
                     }
                 }
                 // 红点 + 红线（位于长条下方，留缝）
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth()) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(Tok.danger))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(focusTokens.danger))
                     Box(Modifier.padding(start = 7.dp).height(1.dp).fillMaxWidth()
-                        .background(Tok.danger.copy(alpha = 0.7f)))
+                        .background(focusTokens.danger.copy(alpha = 0.7f)))
                 }
             }
         }
         Box(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocaleHelper.hourLabel(endHour), style = tnumStyle, fontSize = 12.sp, color = Tok.muted,
+            Text(LocaleHelper.hourLabel(endHour), style = tnumStyle, fontSize = 12.sp, color = focusTokens.muted,
                 modifier = Modifier.width(44.dp))
-            Box(Modifier.height(1.dp).weight(1f).background(Tok.hair))
+            Box(Modifier.height(1.dp).weight(1f).background(focusTokens.hair))
         }
     }
 }
@@ -170,7 +170,7 @@ internal fun TimeWheel(current: Long, zone: java.time.ZoneId, onPick: (Long) -> 
 
     // 滚轮底板：中档玻璃 + 卡片白底；宽度铺满内容网格，两列等宽、行高 40dp 与居中选中带一致。
     GlassSurface(
-        mod = modifier.fillMaxWidth().padding(horizontal = Tok.screenPadH).height(WheelCardH)
+        mod = modifier.fillMaxWidth().padding(horizontal = focusTokens.screenPadH).height(WheelCardH)
             .a11y(R.string.act_add_wheel_desc)
             .semantics { testTag = "add_time_wheel" },
         shape = RoundedCornerShape(26.dp),
@@ -180,7 +180,7 @@ internal fun TimeWheel(current: Long, zone: java.time.ZoneId, onPick: (Long) -> 
         Box(
             Modifier.align(Alignment.Center).padding(horizontal = 12.dp).fillMaxWidth()
                 .height(WheelRowH)
-                .clip(RoundedCornerShape(14.dp)).background(Tok.panelDeep),
+                .clip(RoundedCornerShape(14.dp)).background(focusTokens.panelDeep),
         )
         Row(Modifier.fillMaxWidth().height(WheelRowH)) {
             WheelColumn(Modifier.weight(1f), 24, hour) { h -> hour = h }
@@ -196,17 +196,17 @@ internal fun TimeWheel(current: Long, zone: java.time.ZoneId, onPick: (Long) -> 
                 }
                 .padding(horizontal = 22.dp, vertical = 8.dp),
         ) {
-            Text(stringResource(R.string.sheet_ok_desc), fontSize = 15.sp, fontWeight = Tok.w700,
+            Text(stringResource(R.string.sheet_ok_desc), fontSize = 15.sp, fontWeight = focusTokens.w700,
                 color = LocalPalette.current.onAccent)
         }
         // 上下渐隐遮罩：把滚出中间的条目淡出，避免硬边。
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WheelFadeH)
-                .background(Brush.verticalGradient(listOf(Tok.card, Tok.card.copy(alpha = 0f)))),
+                .background(Brush.verticalGradient(listOf(focusTokens.card, focusTokens.card.copy(alpha = 0f)))),
         )
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WheelFadeH)
-                .background(Brush.verticalGradient(listOf(Tok.card.copy(alpha = 0f), Tok.card))),
+                .background(Brush.verticalGradient(listOf(focusTokens.card.copy(alpha = 0f), focusTokens.card))),
         )
     }
 }
@@ -242,7 +242,7 @@ internal fun MenuOption(label: String, onClick: () -> Unit) {
         .clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null, onClick = onClick)
         .padding(horizontal = 18.dp, vertical = 13.dp)) {
-        Text(label, fontSize = Tok.body, color = Tok.ink)
+        Text(label, fontSize = focusTokens.body, color = focusTokens.ink)
     }
 }
 
@@ -250,7 +250,7 @@ internal fun MenuOption(label: String, onClick: () -> Unit) {
 @Composable
 internal fun SaveCheckBtn(onClick: () -> Unit) {
     val palette = LocalPalette.current
-    Box(Modifier.size(Tok.btnSize).clip(CircleShape)
+    Box(Modifier.size(focusTokens.btnSize).clip(CircleShape)
         .clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) {

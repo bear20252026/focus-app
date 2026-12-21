@@ -26,10 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.NotoSc
-import com.focus.app.core.Tok
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.AppSans
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.components.tnumStyle
 
 /**
  * 新建 / 编辑任务的共享草稿模型与表单部件。
@@ -61,7 +61,7 @@ internal fun DraftField(
     Text(
         label,
         fontSize = 15.sp,
-        color = Tok.sub,
+        color = focusTokens.sub,
         modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
     val palette = LocalPalette.current
@@ -70,21 +70,21 @@ internal fun DraftField(
         onValueChange = onChange,
         cursorBrush = SolidColor(palette.accent),
         textStyle = TextStyle(
-            fontFamily = NotoSc,
+            fontFamily = AppSans,
             fontSize = 16.sp,
-            color = Tok.ink,
+            color = focusTokens.ink,
         ),
         minLines = if (multiline) 4 else 1,
         maxLines = if (multiline) 6 else 1,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(Tok.card)
+            .background(focusTokens.card)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) {
-                    Text(placeholder, fontSize = 16.sp, color = Tok.faint)
+                    Text(placeholder, fontSize = 16.sp, color = focusTokens.faint)
                 }
                 inner()
             }
@@ -104,10 +104,10 @@ internal fun DraftChip(
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (active) palette.accentLight else Tok.card)
+            .background(if (active) palette.accentLight else focusTokens.card)
             .border(
                 1.dp,
-                if (active) palette.accentRing else Tok.stroke,
+                if (active) palette.accentRing else focusTokens.stroke,
                 RoundedCornerShape(50),
             )
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -117,7 +117,7 @@ internal fun DraftChip(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         icon()
-        Text(label, fontSize = 15.sp, fontWeight = Tok.w500, color = palette.accent)
+        Text(label, fontSize = 15.sp, fontWeight = focusTokens.w500, color = palette.accent)
     }
 }
 
@@ -133,19 +133,19 @@ internal fun DraftActivityCard(st: AppState, taskId: String?) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Tok.card)
+                .background(focusTokens.card)
                 .padding(18.dp),
         ) {
             Text(
                 stringResourceTitle(),
                 fontSize = 17.sp,
-                fontWeight = Tok.w700,
-                color = Tok.ink,
+                fontWeight = focusTokens.w700,
+                color = focusTokens.ink,
             )
             Text(
                 stringResource(R.string.detail_activity_new_hint),
                 fontSize = 14.sp,
-                color = Tok.sub,
+                color = focusTokens.sub,
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
@@ -158,14 +158,14 @@ internal fun DraftActivityCard(st: AppState, taskId: String?) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Tok.card)
+            .background(focusTokens.card)
             .padding(18.dp),
     ) {
         Text(
             stringResourceTitle(),
             fontSize = 17.sp,
-            fontWeight = Tok.w700,
-            color = Tok.ink,
+            fontWeight = focusTokens.w700,
+            color = focusTokens.ink,
         )
         Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
             Box(Modifier.weight(1f)) {
@@ -181,8 +181,8 @@ internal fun DraftActivityCard(st: AppState, taskId: String?) {
 @Composable
 private fun StatCol(k: String, v: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(k, fontSize = 12.sp, color = Tok.sub)
-        Text(v, style = tnumStyle, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink, modifier = Modifier.padding(top = 4.dp))
+        Text(k, fontSize = 12.sp, color = focusTokens.sub)
+        Text(v, style = tnumStyle, fontSize = 20.sp, fontWeight = focusTokens.w700, color = focusTokens.ink, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

@@ -48,11 +48,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.components.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.DeletedTask
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
 import com.focus.app.core.Route
@@ -60,18 +60,18 @@ import com.focus.app.core.SortMode
 import com.focus.app.core.Task
 import com.focus.app.core.TaskKind
 import com.focus.app.core.TaskPredicates
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.isoToMs
 import com.focus.app.core.shiftDay
-import com.focus.app.ui.common.BubbleOverlay
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.NonModalOverlay
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
+import com.focus.app.ui.components.BubbleOverlay
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.NonModalOverlay
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
 import com.focus.app.ui.shell.UiBridge
 
 /** 五个任务子页共用骨架：顶栏、标题/副标题、列表、空态、FAB。 */
@@ -108,19 +108,19 @@ internal fun TaskListScreen(
         if (config.trash) {
             LazyColumn(
                 Modifier.fillMaxWidth().padding(
-                    top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
-                    end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                    top = 12.dp + focusTokens.btnSize, start = focusTokens.screenPadH,
+                    end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottom,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
                     Text(
-                        stringResource(config.title), fontSize = Tok.h1, fontWeight = Tok.w800,
-                        color = Tok.ink,
+                        stringResource(config.title), fontSize = focusTokens.h1, fontWeight = focusTokens.w800,
+                        color = focusTokens.ink,
                         modifier = Modifier.padding(top = 12.dp, bottom = if (config.sub != null) 7.dp else 18.dp),
                     )
                     if (config.sub != null) {
-                        Text(stringResource(config.sub), fontSize = Tok.fsSub, color = Tok.sub,
+                        Text(stringResource(config.sub), fontSize = focusTokens.fsSub, color = focusTokens.sub,
                             modifier = Modifier.padding(bottom = 16.dp))
                     }
                 }
@@ -132,7 +132,7 @@ internal fun TaskListScreen(
                     deletedGroups.forEach { group ->
                         item(key = "hdr-${group.label}") {
                             Text(
-                                group.label, fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.sub,
+                                group.label, fontSize = focusTokens.body, fontWeight = focusTokens.w600, color = focusTokens.sub,
                                 modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 12.dp),
                             )
                         }
@@ -152,17 +152,17 @@ internal fun TaskListScreen(
                     .fillMaxWidth()
                     .padding(
                         // R18：顶栏圆钮已提升到 AppShell 浮层，内容顶部留出 12dp + 46dp 圆钮高度。
-                        top = 12.dp + Tok.btnSize, start = Tok.screenPadH,
-                        end = Tok.screenPadH, bottom = Tok.screenPadBottom,
+                        top = 12.dp + focusTokens.btnSize, start = focusTokens.screenPadH,
+                        end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottom,
                     ),
             ) {
                 Text(
-                    stringResource(config.title), fontSize = Tok.h1, fontWeight = Tok.w800,
-                    color = Tok.ink,
+                    stringResource(config.title), fontSize = focusTokens.h1, fontWeight = focusTokens.w800,
+                    color = focusTokens.ink,
                     modifier = Modifier.padding(top = 12.dp, bottom = if (config.sub != null) 7.dp else 18.dp),
                 )
                 if (config.sub != null) {
-                    Text(stringResource(config.sub), fontSize = Tok.fsSub, color = Tok.sub,
+                    Text(stringResource(config.sub), fontSize = focusTokens.fsSub, color = focusTokens.sub,
                         modifier = Modifier.padding(bottom = 16.dp))
                 }
 
@@ -198,10 +198,10 @@ internal fun TaskListScreen(
             Row(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = Tok.screenPadBottom)
+                    .padding(bottom = focusTokens.screenPadBottom)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Tok.card)
-                    .border(1.dp, Tok.hair, RoundedCornerShape(18.dp))
+                    .background(focusTokens.card)
+                    .border(1.dp, focusTokens.hair, RoundedCornerShape(18.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -209,7 +209,7 @@ internal fun TaskListScreen(
                 Text(
                     trashed.title.ifEmpty { stringResource(R.string.tasks_untitled) },
                     Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontSize = 15.sp, color = Tok.ink,
+                    fontSize = 15.sp, color = focusTokens.ink,
                 )
                 Box(
                     Modifier.clip(RoundedCornerShape(999.dp))
@@ -219,7 +219,7 @@ internal fun TaskListScreen(
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Text(stringResource(R.string.tasks_undo), fontSize = 15.sp, fontWeight = Tok.w700,
+                    Text(stringResource(R.string.tasks_undo), fontSize = 15.sp, fontWeight = focusTokens.w700,
                         color = LocalPalette.current.accent)
                 }
             }
@@ -229,10 +229,10 @@ internal fun TaskListScreen(
             Row(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = Tok.screenPadBottom)
+                    .padding(bottom = focusTokens.screenPadBottom)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Tok.card)
-                    .border(1.dp, Tok.hair, RoundedCornerShape(18.dp))
+                    .background(focusTokens.card)
+                    .border(1.dp, focusTokens.hair, RoundedCornerShape(18.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -240,7 +240,7 @@ internal fun TaskListScreen(
                 Text(
                     done.title.ifEmpty { stringResource(R.string.tasks_untitled) },
                     Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontSize = 15.sp, color = Tok.ink,
+                    fontSize = 15.sp, color = focusTokens.ink,
                 )
                 Box(
                     Modifier.clip(RoundedCornerShape(999.dp))
@@ -250,7 +250,7 @@ internal fun TaskListScreen(
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Text(stringResource(R.string.tasks_undo), fontSize = 15.sp, fontWeight = Tok.w700,
+                    Text(stringResource(R.string.tasks_undo), fontSize = 15.sp, fontWeight = focusTokens.w700,
                         color = LocalPalette.current.accent)
                 }
             }
@@ -277,13 +277,13 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
         onDismiss = { bridge.showDeleteConfirm.value = false },
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-            Text(stringResource(R.string.tasks_delete_confirm), fontSize = Tok.body, color = Tok.ink)
+            Text(stringResource(R.string.tasks_delete_confirm), fontSize = focusTokens.body, color = focusTokens.ink)
             PressableRow(
                 onClick = { st.clearDeleted(); bridge.showDeleteConfirm.value = false },
                 mod = Modifier.fillMaxWidth().padding(top = 16.dp),
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.tasks_delete_action), color = Tok.danger, fontWeight = Tok.w600)
+                    Text(stringResource(R.string.tasks_delete_action), color = focusTokens.danger, fontWeight = focusTokens.w600)
                 }
             }
             PressableRow(
@@ -291,7 +291,7 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
                 mod = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.sheet_close_desc), color = Tok.ink, fontWeight = Tok.w600)
+                    Text(stringResource(R.string.sheet_close_desc), color = focusTokens.ink, fontWeight = focusTokens.w600)
                 }
             }
         }
@@ -303,14 +303,14 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
             Text(action?.title.orEmpty().ifEmpty { stringResource(R.string.tasks_untitled) },
-                fontSize = Tok.body, fontWeight = Tok.w600, color = Tok.ink)
+                fontSize = focusTokens.body, fontWeight = focusTokens.w600, color = focusTokens.ink)
             if (action != null) {
                 PressableRow(
                     onClick = { st.restoreTask(action.id); bridge.actionFor.value = null },
                     mod = Modifier.fillMaxWidth().padding(top = 12.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.tasks_restore), color = Tok.ink, fontWeight = Tok.w600)
+                        Text(stringResource(R.string.tasks_restore), color = focusTokens.ink, fontWeight = focusTokens.w600)
                     }
                 }
                 PressableRow(
@@ -318,11 +318,11 @@ internal fun TaskListPopups(st: AppState, kind: TaskKind, bridge: UiBridge) {
                     mod = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.tasks_purge), color = Tok.danger, fontWeight = Tok.w600)
+                        Text(stringResource(R.string.tasks_purge), color = focusTokens.danger, fontWeight = focusTokens.w600)
                     }
                 }
                 Text(
-                    stringResource(R.string.tasks_purge_confirm), fontSize = 12.sp, color = Tok.sub,
+                    stringResource(R.string.tasks_purge_confirm), fontSize = 12.sp, color = focusTokens.sub,
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
@@ -357,7 +357,7 @@ internal fun SortSheet(st: AppState, kind: TaskKind, onPick: () -> Unit = {}) {
 /**
  * R27 排序下拉菜单专属浮层：
  * - 透明 scrim（不压暗页面），只拦截外部点按用于关闭；底层页面保持正常亮度；
- * - 面板锚定右上、右缘与顶栏圆钮 / 标题卡片网格同 padding（Tok.screenPadH）；
+ * - 面板锚定右上、右缘与顶栏圆钮 / 标题卡片网格同 padding（focusTokens.screenPadH）；
  * - 白底圆角卡 + 轻投影，高度随选项数自适应（3 项 156dp / 全部 4 项 204dp）。
  */
 @Composable
@@ -371,12 +371,12 @@ internal fun SortMenuOverlay(visible: Boolean, onDismiss: () -> Unit, content: @
             Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = TaskSortMetrics.ANCHOR_TOP_DP.dp, end = Tok.screenPadH)
+                .padding(top = TaskSortMetrics.ANCHOR_TOP_DP.dp, end = focusTokens.screenPadH)
                 .width(TaskSortMetrics.WIDTH_DP.dp)
                 .shadow(elevation = 12.dp, shape = shape, clip = false)
                 .clip(shape)
-                .background(Tok.card)
-                .border(1.dp, Tok.hair, shape)
+                .background(focusTokens.card)
+                .border(1.dp, focusTokens.hair, shape)
                 .padding(vertical = TaskSortMetrics.PANEL_PAD_V_DP.dp)
                 .semantics { contentDescription = sortMenuDescLabel },
         ) { content() }
@@ -407,17 +407,17 @@ private fun SortItem(label: String, checked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(TaskSortMetrics.ROW_HEIGHT_DP.dp).padding(horizontal = 6.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (pressed) Tok.chipBg else Color.Transparent)
+            .background(if (pressed) focusTokens.chipBg else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = (TaskSortMetrics.ROW_PAD_H_DP - 6f).dp)
             .semantics { selected = checked },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            if (checked) Ico.Check(size = TaskSortMetrics.CHECK_DP.dp, tint = Tok.ink)
+            if (checked) Ico.Check(size = TaskSortMetrics.CHECK_DP.dp, tint = focusTokens.ink)
         }
         Text(label, Modifier.padding(start = 8.dp).weight(1f), fontSize = 16.5.sp,
-            fontWeight = FontWeight.Medium, color = Tok.ink, maxLines = 1)
+            fontWeight = FontWeight.Medium, color = focusTokens.ink, maxLines = 1)
     }
 }
 
@@ -469,17 +469,17 @@ private fun TaskRow(
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 color = when {
-                    done -> Tok.sub
-                    muted -> Tok.sub
-                    else -> Tok.ink
+                    done -> focusTokens.sub
+                    muted -> focusTokens.sub
+                    else -> focusTokens.ink
                 },
-                fontSize = Tok.body, fontWeight = Tok.w600,
+                fontSize = focusTokens.body, fontWeight = focusTokens.w600,
             )
             if (noteSnippet.isNotEmpty()) {
                 Text(
                     noteSnippet,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontSize = 12.sp, color = Tok.sub,
+                    fontSize = 12.sp, color = focusTokens.sub,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -492,7 +492,7 @@ private fun TaskRow(
                     TaskChip {
                         Text(
                             dueLabel(iso, st, todayIso, tomorrowIso),
-                            fontSize = 12.sp, color = Tok.sub,
+                            fontSize = 12.sp, color = focusTokens.sub,
                         )
                     }
                 }
@@ -500,7 +500,7 @@ private fun TaskRow(
                     TaskChip {
                         Text(
                             stringResource(R.string.detail_stat_seg_val, task.segments),
-                            fontSize = 12.sp, color = Tok.sub,
+                            fontSize = 12.sp, color = focusTokens.sub,
                         )
                     }
                 }
@@ -508,14 +508,14 @@ private fun TaskRow(
                     TaskChip {
                         Text(
                             stringResource(R.string.common_minutes, task.plannedMinutes),
-                            fontSize = 12.sp, color = Tok.sub,
+                            fontSize = 12.sp, color = focusTokens.sub,
                         )
                     }
                 }
                 if (overdue) {
                     Text(
                         stringResource(R.string.tasks_overdue),
-                        fontSize = 12.sp, color = Tok.danger,
+                        fontSize = 12.sp, color = focusTokens.danger,
                     )
                 }
             }
@@ -526,7 +526,7 @@ private fun TaskRow(
                 .a11y(R.string.tasks_delete_task)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDelete),
             contentAlignment = Alignment.Center,
-        ) { Ico.Trash(size = 18.dp, tint = Tok.sub) }
+        ) { Ico.Trash(size = 18.dp, tint = focusTokens.sub) }
         Chevron()
     }
 }
@@ -535,7 +535,7 @@ private fun TaskRow(
 @Composable
 private fun TaskChip(content: @Composable () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Tok.chipBg)
+        Modifier.clip(RoundedCornerShape(999.dp)).background(focusTokens.chipBg)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) { content() }
 }
@@ -557,7 +557,7 @@ private fun DeletedRow(title: String, onClick: () -> Unit) {
         Text(
             title, Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis,
-            color = Tok.sub, fontSize = Tok.body, fontWeight = Tok.w600,
+            color = focusTokens.sub, fontSize = focusTokens.body, fontWeight = focusTokens.w600,
         )
         Chevron()
     }
@@ -584,7 +584,7 @@ private fun EmptyState(icon: @Composable () -> Unit, label: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
             icon()
-            Text(label, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
+            Text(label, fontSize = focusTokens.h2, fontWeight = focusTokens.w700, color = focusTokens.ink)
         }
     }
 }

@@ -4,7 +4,7 @@ import com.focus.app.domain.model.ActivityRecord
 import com.focus.app.domain.model.DeletedTask as DomainDeletedTask
 import com.focus.app.domain.model.Lang as DomainLang
 import com.focus.app.domain.model.Task as DomainTask
-import com.focus.app.domain.model.ThemeMode as DomainThemeMode
+import com.focus.app.domain.model.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -123,14 +123,12 @@ class ModelAdapterContractTest {
     }
 
     @Test
-    fun themeModeRoundtrip_eachKnownValue() {
-        assertEquals(ThemeMode.DARK, DomainThemeMode.DARK.toCore())
-        assertEquals(ThemeMode.AUTO, DomainThemeMode.AUTO.toCore())
-        assertEquals(ThemeMode.LIGHT, DomainThemeMode.LIGHT.toCore())
-
-        assertEquals(DomainThemeMode.DARK, ThemeMode.DARK.toDomain())
-        assertEquals(DomainThemeMode.AUTO, ThemeMode.AUTO.toDomain())
-        assertEquals(DomainThemeMode.LIGHT, ThemeMode.LIGHT.toDomain())
+    fun themeMode_isSingleDomainEnumWithThreeModes() {
+        // #13 §1.6 单一类型树：ThemeMode 已归一为 domain.model.ThemeMode，core 不再持有独立枚举或适配器。
+        assertEquals(ThemeMode.LIGHT, ThemeMode.valueOf("LIGHT"))
+        assertEquals(ThemeMode.DARK, ThemeMode.valueOf("DARK"))
+        assertEquals(ThemeMode.AUTO, ThemeMode.valueOf("AUTO"))
+        assertEquals(3, ThemeMode.values().size)
     }
 
     @Test

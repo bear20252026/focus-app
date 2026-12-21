@@ -53,24 +53,24 @@ import com.focus.app.core.ActSheet
 import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
 import com.focus.app.core.DayInfo
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.Motion
+import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.core.Route
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.isoToMs
 import com.focus.app.core.isoWeekdayIndex
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.FocusSegmentedControl
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
-import com.focus.app.ui.common.SectionHead
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.tnumStyle
-import com.focus.app.ui.common.weekdayRes
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.FocusSegmentedControl
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
+import com.focus.app.ui.components.SectionHead
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.tnumStyle
+import com.focus.app.ui.components.weekdayRes
 import com.focus.app.ui.shell.UiBridge
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -90,7 +90,7 @@ internal fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
     val palette = LocalPalette.current
     // 底部留白避开悬浮底栏簇（计时胶囊顶约屏底 139dp + 导航 pill），保证两枚胶囊完整可见不被遮挡。
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 150.dp)) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 16.dp).height(1.dp).background(Tok.line))
+        Box(Modifier.fillMaxWidth().padding(bottom = 16.dp).height(1.dp).background(focusTokens.line))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -105,7 +105,7 @@ internal fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
             Text(
                 stringResource(R.string.act_share_share),
                 fontSize = 17.sp,
-                fontWeight = Tok.w700,
+                fontWeight = focusTokens.w700,
                 color = palette.onAccent,
             )
         }
@@ -124,7 +124,7 @@ internal fun ActivityFooterActions(st: AppState, bridge: UiBridge) {
             Text(
                 stringResource(R.string.act_edit_menu),
                 fontSize = 17.sp,
-                fontWeight = Tok.w700,
+                fontWeight = focusTokens.w700,
                 color = palette.accent,
             )
         }
@@ -219,7 +219,7 @@ internal fun EditableActCard(
         content()
         Box(
             Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 8.dp)
-                .size(38.dp).clip(CircleShape).background(Tok.danger)
+                .size(38.dp).clip(CircleShape).background(focusTokens.danger)
                 .semantics { contentDescription = removeDesc }
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
                     if (!removing) removing = true
@@ -239,12 +239,12 @@ internal fun EditableActCard(
 @Composable
 private fun EditRoundBtn(desc: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(34.dp).clip(CircleShape).background(Tok.card)
-            .border(1.dp, Tok.hair, CircleShape)
+        Modifier.size(34.dp).clip(CircleShape).background(focusTokens.card)
+            .border(1.dp, focusTokens.hair, CircleShape)
             .semantics { contentDescription = desc }
             .clickable(enabled = enabled, indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Ico.Next(size = 14.dp, tint = if (enabled) Tok.ink else Tok.faint) }
+    ) { Ico.Next(size = 14.dp, tint = if (enabled) focusTokens.ink else focusTokens.faint) }
 }
 
 /** 近期活动：分段 + 区间摘要 + 柱图 + 纵轴；三段（本周 / 过去 10 天 / 本月）均取真实聚合；0 值柱 alpha 0.2。 */
@@ -275,12 +275,12 @@ internal fun RecentCard(st: AppState) {
         // 汇总分钟 = 柱桶分钟之和（同一份数据，绝不出现「0 分钟却满格柱」）。
         val minutes = buckets.sumOf { it.count }
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
-            Text(stringResource(rangeTitleRes(range)), fontSize = 13.sp, color = Tok.sub)
-            Text(sessionMinLine(ctx, stats.sessions, minutes), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700,
-                color = Tok.ink, modifier = Modifier.padding(vertical = 2.dp))
+            Text(stringResource(rangeTitleRes(range)), fontSize = 13.sp, color = focusTokens.sub)
+            Text(sessionMinLine(ctx, stats.sessions, minutes), style = tnumStyle, fontSize = 22.sp, fontWeight = focusTokens.w700,
+                color = focusTokens.ink, modifier = Modifier.padding(vertical = 2.dp))
             Text(stringResource(R.string.act_range_label,
                 LocaleHelper.monthDay(ctx, startMs), LocaleHelper.monthDay(ctx, endMs)),
-                fontSize = 12.sp, color = Tok.sub)
+                fontSize = 12.sp, color = focusTokens.sub)
         }
         // 柱图：7 等分柱列（weight）对齐同一基线；柱高 = 分钟 / 纵轴顶；0 值画 3dp 底线条；
         // 标签单列居中在柱下；纵轴刻度按真实最大值取 nice 步长、与绘图区等高均布（0 在最底）。
@@ -310,7 +310,7 @@ internal fun RecentCard(st: AppState) {
                     buckets.forEachIndexed { i, b ->
                         Box(Modifier.weight(1f).padding(top = 6.dp), contentAlignment = Alignment.TopCenter) {
                             Text(if (barLabelVisible(buckets.size, i)) barLabel(range, base, b.iso, i, buckets.size) else "",
-                                fontSize = 10.5.sp, color = Tok.sub, maxLines = 1, softWrap = false)
+                                fontSize = 10.5.sp, color = focusTokens.sub, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -318,7 +318,7 @@ internal fun RecentCard(st: AppState) {
             Column(Modifier.padding(start = 4.dp).width(30.dp).height(plotH),
                 verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
                 ticks.forEach { t ->
-                    Text(t.toString(), style = tnumStyle, fontSize = 10.5.sp, color = Tok.muted)
+                    Text(t.toString(), style = tnumStyle, fontSize = 10.5.sp, color = focusTokens.muted)
                 }
             }
         }
@@ -357,7 +357,7 @@ private fun SegRow(st: AppState, selected: DateRange, onSelect: (DateRange) -> U
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         haptics = false,
         maxLines = 2,
-        unselectedContentColor = Tok.sub,
+        unselectedContentColor = focusTokens.sub,
         spacingDp = 2f,
     )
 }
@@ -371,7 +371,7 @@ internal fun TaskActivityCard(st: AppState) {
     Card(Modifier.padding(bottom = 14.dp)) {
         SectionHead(icon = { Ico.Pie(tint = palette.accent) }, title = stringResource(R.string.act_task_activity))
         if (summary.focus.count == 0) {
-            Text(stringResource(R.string.act_task_empty), fontSize = 15.sp, color = Tok.sub,
+            Text(stringResource(R.string.act_task_empty), fontSize = 15.sp, color = focusTokens.sub,
                 modifier = Modifier.padding(vertical = 14.dp))
         } else {
             // 单品口径：最后一次 focus 记录所属任务；只聚合该任务的时段数 / 分钟，不与全量总量混用。
@@ -387,14 +387,14 @@ internal fun TaskActivityCard(st: AppState) {
                 },
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 17.sp, fontWeight = Tok.w600, color = Tok.ink,
+                    Text(title, fontSize = 17.sp, fontWeight = focusTokens.w600, color = focusTokens.ink,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(sessionMinLine(ctx, taskRecords.size, taskRecords.sumOf { it.sec } / 60),
-                        style = tnumStyle, fontSize = 12.sp, color = Tok.sub,
+                        style = tnumStyle, fontSize = 12.sp, color = focusTokens.sub,
                         modifier = Modifier.padding(top = 4.dp))
                 }
                 Box(Modifier.size(26.dp).clip(CircleShape).background(palette.accent))
-                Chevron(color = Tok.faint, size = 14.dp)
+                Chevron(color = focusTokens.faint, size = 14.dp)
             }
         }
     }
