@@ -81,7 +81,7 @@ internal fun GlassOverlayLayer(
     onActivityHeaderHeight: (androidx.compose.ui.unit.Dp) -> Unit,
 ) {
     val settingsVm: SettingsViewModel = viewModel(
-        factory = SettingsViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
     )
     val settingsState by settingsVm.uiState.collectAsState()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->

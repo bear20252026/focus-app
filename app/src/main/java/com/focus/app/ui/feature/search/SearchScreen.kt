@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.feature.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,10 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,57 +33,43 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.AppState
 import com.focus.app.core.LocaleHelper
-import com.focus.app.ui.theme.LocalPalette
-import com.focus.app.core.Route
-import com.focus.app.core.SearchFilter
-import com.focus.app.core.Task
-import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.shiftDay
+import com.focus.app.domain.model.Lang
+import com.focus.app.domain.model.Task
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.screens.Segmented
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.Chevron
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.a11y
 import com.focus.app.ui.components.imeOrNavBottomPadding
+import java.time.ZoneId
 import java.util.Locale
 
+private val SearchEnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /**
- * 搜索页暂存态：从 TaskDetail 返回后保留 query / 筛选，避免每次进搜索都重置。
- * 进程内持有；不写入持久化存储。
- */
-internal object SearchScreenState {
-    val query = androidx.compose.runtime.mutableStateOf("")
-    val filter = androidx.compose.runtime.mutableStateOf(SearchFilter.FILTER_ALL)
-}
-
-/**
- * 共用搜索页（底部放大镜独立路由，全主 Tab 同一入口；单一数据源 [AppState] 派生）：
- * - 顶部「最近编辑」小标题 + 任务白色圆角卡（左侧可点完成圆、标题、紫色到期日胶囊、右 chevron）；
- * - 输入过滤时显示 全部/未完成/已完成 分段；无匹配显示「没有匹配的任务」；
- * - 底部行：左白色圆钮 + 中间搜索框 + 右白圆 ×（退出回原页），IME 弹出时整行上移贴键盘。
- *
- * R29 P1-04：对全量任务过滤 / 计数（不再截断前 20 条），结果列表 LazyColumn 懒加载渲染。
- * B-22：空查询禁用过滤钮；SYSTEM 语言先解析系统实际语言再判中/英。
+ * 共用搜索页：顶部「最近编辑」小标题 + 任务白色圆角卡；输入过滤时显示全部/未完成/已完成分段；
+ * 无匹配显示空态；底部搜索框 + 关闭钮。读侧来自 [SearchUiState]，写侧经 [SearchAction] 上交 VM。
  */
 @Composable
 internal fun SearchScreen(
-    st: AppState,
+    state: SearchUiState,
+    onAction: (SearchAction) -> Unit,
+    onNavigate: (FocusRoute) -> Unit,
     mod: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    var query by SearchScreenState.query
-    var filter by SearchScreenState.filter
-
+    val query = state.query
+    val filter = state.filter
     val q = query.trim()
-    // 全量任务过滤；纯逻辑下沉 [SearchFilter]，UI 只渲染结果。
-    val filtered = SearchFilter.filter(st.tasks, q, filter)
-    val filterEnabled = SearchFilter.filterEnabled(q)
-    val filterActive = filter != SearchFilter.FILTER_ALL
+    val filterEnabled = q.isNotEmpty()
+    val filterActive = filter != SEARCH_FILTER_ALL
 
     Box(mod.fillMaxSize().imeOrNavBottomPadding()) {
         LazyColumn(
@@ -105,7 +88,7 @@ internal fun SearchScreen(
                             stringResource(R.string.search_filter_done),
                         ),
                         selected = filter,
-                        onSelect = { filter = it },
+                        onSelect = { onAction(SearchAction.FilterChange(it)) },
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
@@ -118,7 +101,7 @@ internal fun SearchScreen(
                     modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
                 )
             }
-            if (filtered.isEmpty()) {
+            if (state.tasks.isEmpty()) {
                 item {
                     Text(
                         stringResource(R.string.search_empty),
@@ -128,12 +111,14 @@ internal fun SearchScreen(
                     )
                 }
             } else {
-                items(filtered, key = { it.id }) { t ->
+                items(state.tasks, key = { it.id }) { t ->
                     SearchRow(
                         task = t,
-                        st = st,
-                        onToggle = { st.toggleTaskDone(t.id) },
-                        onOpen = { st.push(Route.Detail(t.id, false)) },
+                        today = state.today,
+                        zone = state.zone,
+                        lang = state.lang,
+                        onToggle = { onAction(SearchAction.ToggleDone(t.id)) },
+                        onOpen = { onAction(SearchAction.OpenTask(t.id)) },
                     )
                 }
             }
@@ -159,14 +144,14 @@ internal fun SearchScreen(
                             Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                            ) { filter = (filter + 1) % 3 }
+                            ) { onAction(SearchAction.FilterChange((filter + 1) % 3)) }
                         } else {
                             Modifier
                         },
                     ),
                 contentAlignment = Alignment.Center,
             ) { Ico.Tasks(size = 22.dp, tint = if (filterActive) palette.accent else focusTokens.ink) }
-            SearchInputBar(query = query, onQueryChange = { query = it }, onClear = { query = "" }, mod = Modifier.weight(1f))
+            SearchInputBar(query = query, onQueryChange = { onAction(SearchAction.QueryChange(it)) }, onClear = { onAction(SearchAction.QueryChange("")) }, mod = Modifier.weight(1f))
             Box(
                 Modifier
                     .size(52.dp)
@@ -174,18 +159,20 @@ internal fun SearchScreen(
                     .background(focusTokens.card)
                     .border(1.dp, focusTokens.line, CircleShape)
                     .a11y(R.string.search_close_desc)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.pop() },
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onAction(SearchAction.NavigateBack) },
                 contentAlignment = Alignment.Center,
             ) { Ico.X(tint = focusTokens.ink) }
         }
     }
 }
 
-/** 搜索结果行：白色大圆角卡，左侧可点完成圆、标题、紫色到期日胶囊（有到期日才显示）、右 chevron。 */
+/** 搜索结果行：白色大圆角卡，左侧可点完成圆、标题、到期日胶囊（有到期日才显示）、右 chevron。 */
 @Composable
 private fun SearchRow(
     task: Task,
-    st: AppState,
+    today: String,
+    zone: ZoneId,
+    lang: Lang,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -231,7 +218,7 @@ private fun SearchRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Ico.Calendar(size = 13.dp, tint = accent)
-                    Text(searchDueLabel(st, iso), fontSize = 12.sp, fontWeight = focusTokens.w600, color = accent)
+                    Text(searchDueLabel(today, zone, lang, iso), fontSize = 12.sp, fontWeight = focusTokens.w600, color = accent)
                 }
             }
         }
@@ -239,20 +226,17 @@ private fun SearchRow(
     }
 }
 
-private val SearchEnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
 @Composable
-private fun searchDueLabel(st: AppState, iso: String): String {
-    val today = st.today
+private fun searchDueLabel(today: String, zone: ZoneId, lang: Lang, iso: String): String {
     return when (iso) {
         today -> stringResource(R.string.act_title)
-        shiftDay(today, 1, st.clock.zone()) -> stringResource(R.string.detail_tomorrow)
+        shiftDay(today, 1, zone) -> stringResource(R.string.detail_tomorrow)
         else -> {
             val p = iso.split("-")
             val m = p.getOrNull(1)?.toIntOrNull() ?: 1
             val d = p.getOrNull(2)?.toIntOrNull() ?: 1
             val month = m.coerceIn(1, 12)
-            val zh = LocaleHelper.isZh(st.lang, Locale.getDefault().language)
+            val zh = LocaleHelper.isZh(lang, Locale.getDefault().language)
             if (zh) stringResource(R.string.detail_due_day, month, d) else "${SearchEnMonths[month - 1]} $d"
         }
     }
@@ -266,7 +250,7 @@ private fun SearchInputBar(
     onClear: () -> Unit,
     mod: Modifier = Modifier,
 ) {
-    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusRequester = remember { FocusRequester() }
     val palette = LocalPalette.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Row(

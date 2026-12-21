@@ -76,7 +76,9 @@ import com.focus.app.ui.feature.settings.AccentScreen as FeatureAccentScreen
 import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.navigation.FocusRoute
-import com.focus.app.ui.screens.SearchScreen
+import com.focus.app.ui.feature.search.SearchScreen as FeatureSearchScreen
+import com.focus.app.ui.feature.search.SearchViewModel
+import com.focus.app.ui.feature.search.SearchAction
 import com.focus.app.ui.screens.TaskDetail
 import com.focus.app.ui.screens.parts.YearOverviewScreen
 import com.focus.app.ui.screens.ActivityAddScreen
@@ -241,7 +243,7 @@ private fun ScreenContentLayer(
 
     // 设置域特性 VM（#18）：读侧来自领域仓库，写侧经 VM 持久化；外壳只兑现导航 / 浮层意图。
     val settingsVm: SettingsViewModel = viewModel(
-        factory = SettingsViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
     )
     val settingsState by settingsVm.uiState.collectAsState()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->
@@ -262,6 +264,19 @@ private fun ScreenContentLayer(
             FocusRoute.Appearance -> st.push(Route.Appearance)
             FocusRoute.Accent -> st.push(Route.Accent)
             else -> Unit
+        }
+    }
+
+    // 搜索域特性 VM（#18）。
+    val searchVm: SearchViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val searchState by searchVm.uiState.collectAsState()
+    val onSearchAction: (SearchAction) -> Unit = { action ->
+        when (action) {
+            is SearchAction.OpenTask -> st.push(Route.Detail(action.id, false))
+            SearchAction.NavigateBack -> st.pop()
+            else -> searchVm.onAction(action)
         }
     }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -356,7 +371,7 @@ private fun ScreenContentLayer(
                         Route.Settings -> FeatureSettingsScreen(settingsState, onSettingsAction, onSettingsNavigate, scroll = slotScroll)
                         Route.Appearance -> FeatureAppearanceScreen(settingsState, onSettingsAction, onSettingsNavigate)
                         Route.Accent -> FeatureAccentScreen(settingsState, onSettingsAction, onSettingsNavigate)
-                        Route.Search -> SearchScreen(st)
+                        Route.Search -> FeatureSearchScreen(searchState, onSearchAction, onSettingsNavigate)
                         is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
                         Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)
