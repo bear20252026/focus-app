@@ -51,7 +51,9 @@ import kotlinx.coroutines.launch
 import com.focus.app.core.ActSheet
 import com.focus.app.ui.components.HintBar
 import com.focus.app.ui.components.NonModalOverlay
-import com.focus.app.ui.screens.AddActivityPopups
+import com.focus.app.ui.feature.activity.AddActivityPopups
+import com.focus.app.ui.feature.activity.ActivityViewModel
+import com.focus.app.ui.feature.activity.ActivityAction
 import com.focus.app.ui.screens.parts.ActivityAddCardSheet
 import com.focus.app.ui.screens.parts.ActivityAddSheet
 import com.focus.app.ui.screens.parts.ActivityShareSheet
@@ -105,6 +107,12 @@ internal fun GlassOverlayLayer(
     val timerState by timerVm.uiState.collectAsState()
     val onTimerAction: (TimerAction) -> Unit = { timerVm.onAction(it) }
     val onTimerNavigate: (FocusRoute) -> Unit = { _ -> Unit }
+
+    // 活动域特性 VM（#18）：添加活动表单 / 气泡菜单状态与动作。
+    val actVm: ActivityViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val actState by actVm.uiState.collectAsState()
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
@@ -154,7 +162,13 @@ internal fun GlassOverlayLayer(
         when (val route = st.route) {
             is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
             is Route.Detail -> DetailPopups(st, bridge)
-            Route.ActivityAdd -> AddActivityPopups(st, { st.pop() }, onAddSave, bridge)
+            Route.ActivityAdd -> AddActivityPopups(
+                actState,
+                onSave = { actVm.onAction(ActivityAction.SaveDraft) },
+                onClose = { actVm.onAction(ActivityAction.DiscardDraft); st.pop() },
+                onAction = actVm::onAction,
+                onNavigate = { _ -> Unit },
+            )
             Route.Settings -> when (bridge.setSheet.value) {
                 SetSheet.Session -> SessionSheet(settingsState, onSettingsAction) {
                     bridge.setSheet.value = SetSheet.None

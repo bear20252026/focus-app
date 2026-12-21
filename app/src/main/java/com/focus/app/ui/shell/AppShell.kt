@@ -89,7 +89,7 @@ import com.focus.app.ui.feature.tasks.TasksDetailScreen
 import com.focus.app.ui.feature.tasks.TasksViewModel
 import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.screens.parts.YearOverviewScreen
-import com.focus.app.ui.screens.ActivityAddScreen
+import com.focus.app.ui.feature.activity.AddActivityScreen
 import com.focus.app.ui.screens.parts.ActivityShareSheet
 
 /**
@@ -455,7 +455,7 @@ private fun ScreenContentLayer(
                         Route.Search -> FeatureSearchScreen(searchState, onSearchAction, onSettingsNavigate)
                         is Route.Detail -> TasksDetailScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
-                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)
+                        Route.ActivityAdd -> AddActivityScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
                         Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
                     }
                 }

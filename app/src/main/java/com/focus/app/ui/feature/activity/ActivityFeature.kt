@@ -155,6 +155,7 @@ sealed interface ActivityAction {
     data class SetTaskId(val taskId: String?) : ActivityAction
     data object AddWorkRow : ActivityAction
     data class RemoveWorkRow(val index: Int) : ActivityAction
+    data class ShiftTime(val minutes: Int) : ActivityAction
     data object OpenAdd : ActivityAction
     data object OpenShare : ActivityAction
     data class OpenTask(val id: String) : ActivityAction
@@ -177,6 +178,16 @@ class ActivityViewModel(
     private val settingsRepo = container.settingsRepository
     private val clock = container.clock
     private val draftStore = AddActivityDraftStore(savedStateHandle)
+
+    init {
+        // 首入表单：开始=当前时钟，结束=开始+类型默认时长；已回填草稿（startMs>0）不重置。
+        if (draftStore.draft.startMs == 0L) {
+            val now = clock.nowMs()
+            val settings = settingsRepo.settings.value
+            val mins = defaultMinutes(Record.KIND_FOCUS, settings.shortBreakMin, settings.longBreakMin)
+            draftStore.setDraft(draftStore.draft.copy(startMs = now, endMs = now + mins * 60_000L))
+        }
+    }
 
     /** 会话内临时态（选中日期 / 编辑态 / 区间 / 浮层 / 脏标记）合并为单一流，避免超出 combine 类型 arity。 */
     private data class TransientState(
@@ -332,6 +343,12 @@ class ActivityViewModel(
                     var end = action.ms
                     if (end <= base.startMs) end = base.startMs + 60_000L
                     draftStore.setDraft(base.copy(endMs = end))
+                    updateTransient { copy(dirty = true) }
+                }
+                is ActivityAction.ShiftTime -> {
+                    val base = draftStore.draft
+                    val delta = action.minutes * 60_000L
+                    draftStore.setDraft(base.copy(startMs = base.startMs + delta, endMs = base.endMs + delta))
                     updateTransient { copy(dirty = true) }
                 }
                 is ActivityAction.SetTaskId -> {
