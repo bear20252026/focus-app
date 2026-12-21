@@ -105,6 +105,7 @@ data class ActivityUiState(
     val weekdayIndex: Int = 0,
     val lang: Lang = Lang.SYSTEM,
     val zone: ZoneId = ZoneId.systemDefault(),
+    val weekStart: Int = 0,
     val editing: Boolean = false,
     val draft: AddActivityDraft = AddActivityDraft(),
     val hint: String? = null,
@@ -140,6 +141,7 @@ sealed interface ActivityAction {
     data class AddCard(val key: String) : ActivityAction
     data class RemoveCard(val key: String) : ActivityAction
     data class ReorderCards(val order: List<String>) : ActivityAction
+    data class MoveCard(val key: String, val dir: Int) : ActivityAction
     data class UpdateDraft(val draft: AddActivityDraft) : ActivityAction
     data object SaveDraft : ActivityAction
     data object DiscardDraft : ActivityAction
@@ -244,6 +246,7 @@ class ActivityViewModel(
             weekdayIndex = isoWeekdayIndex(selectedIso),
             lang = settings.lang,
             zone = zone,
+            weekStart = settings.weekStart,
             editing = t.editing,
             draft = draftStore.draft,
             hint = _hint.value,
@@ -290,6 +293,13 @@ class ActivityViewModel(
                 is ActivityAction.ReorderCards -> {
                     val current = settingsRepo.settings.value
                     settingsRepo.updateActivityCards(action.order, current.compareFlags)
+                }
+                is ActivityAction.MoveCard -> {
+                    val current = settingsRepo.settings.value
+                    val index = current.actOrder.indexOf(action.key)
+                    if (index < 0) return@launch
+                    val swapped = actMove(current.actOrder, index, action.dir)
+                    settingsRepo.updateActivityCards(swapped, current.compareFlags)
                 }
                 is ActivityAction.UpdateDraft -> draftStore.setDraft(action.draft)
                 ActivityAction.SaveDraft -> saveDraft()
@@ -375,14 +385,4 @@ class ActivityViewModel(
     }
 }
 
-/**
- * 活动页无状态屏；真实渲染由后续切片从 `ui/screens/ActivityScreen.kt` / `AddActivity.kt` 迁入。
- */
-@Composable
-internal fun ActivityScreen(
-    state: ActivityUiState,
-    onAction: (ActivityAction) -> Unit,
-    onNavigate: (FocusRoute) -> Unit,
-) {
-    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier)
-}
+
