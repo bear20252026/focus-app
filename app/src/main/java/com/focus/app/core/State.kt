@@ -128,6 +128,22 @@ class AppState(
     private val overlay = OverlayFacade()
     private val session = SessionUiState()
 
+    init {
+        // 冷启动竞态收口：领域设置流在 DataStore 首次读盘完成前，`.value` 仍是默认快照
+        // （onboarded=false），Navigator 据此先落到 Onboarding；持久化侧晚到的 emission
+        // 若已标记完成引导、且仍在 Onboarding 根页、栈为空，则对账回 Dashboard，避免完成引导后
+        // 强杀重启又回退到引导页。纯 JVM / 测试路径不注入领域仓库，不挂此收集器，行为不变。
+        domainSettings?.let { repo ->
+            scope.launch {
+                repo.settings.collect { s ->
+                    if (s.onboarded && navigator.route == Route.Onboarding && backStackList.isEmpty()) {
+                        navigator.setTab(Route.Dashboard)
+                    }
+                }
+            }
+        }
+    }
+
     private val quoteRotation = QuoteRotation(langProvider = { settingsFacade.lang })
 
     /**
