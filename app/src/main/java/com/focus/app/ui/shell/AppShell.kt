@@ -55,11 +55,11 @@ import com.focus.app.core.Route
 import com.focus.app.core.NavDirection
 import com.focus.app.ui.theme.Motion
 import com.focus.app.ui.theme.LocalFocusColors
-import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.ScrimDark
-import com.focus.app.ui.common.UiMotion
-import com.focus.app.ui.common.GlassConfig
-import com.focus.app.ui.common.LocalBackdrop
+import com.focus.app.ui.components.ExitDecision
+import com.focus.app.ui.components.ScrimDark
+import com.focus.app.ui.components.UiMotion
+import com.focus.app.ui.glass.GlassConfig
+import com.focus.app.ui.glass.LocalBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.focus.app.ui.screens.OnboardingScreen

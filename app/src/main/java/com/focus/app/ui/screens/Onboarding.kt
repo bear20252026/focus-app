@@ -54,11 +54,11 @@ import com.focus.app.core.LauncherIcon
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.Route
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.AccentSwatch
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.Pill
+import com.focus.app.ui.components.AccentSwatch
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.Pill
 import kotlinx.coroutines.delay
 
 /** 引导页：三步——选主题色 / 选应用图标 / 完成态；可前进或跳过，完成后持久化标记并进仪表板。 */

@@ -51,12 +51,12 @@ import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.tab
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassState
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.tnumStyle
 
 /** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
 @Composable

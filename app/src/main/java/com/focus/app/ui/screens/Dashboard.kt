@@ -54,15 +54,15 @@ import com.focus.app.core.TimelineLayout
 import com.focus.app.core.minuteOfDay
 import com.focus.app.core.TimelineSegment
 import com.focus.app.R
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.GoalRing
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.Pill
-import com.focus.app.ui.common.SectionHead
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.clockMinOfDay
-import com.focus.app.ui.common.tnumStyle
-import com.focus.app.ui.common.weekdayRes
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.components.GoalRing
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.Pill
+import com.focus.app.ui.components.SectionHead
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.clockMinOfDay
+import com.focus.app.ui.components.tnumStyle
+import com.focus.app.ui.components.weekdayRes
 
 // 时间线几何：08:00–20:00 共 13 格，每格 56dp，左侧 56dp 刻度栏。
 /**

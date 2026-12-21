@@ -24,7 +24,7 @@ import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.isDark
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
-import com.focus.app.ui.common.GlassConfig
+import com.focus.app.ui.glass.GlassConfig
 import com.focus.app.ui.shell.AppShell
 
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */

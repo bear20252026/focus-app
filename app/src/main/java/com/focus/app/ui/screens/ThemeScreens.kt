@@ -51,13 +51,13 @@ import com.focus.app.ui.theme.Palette
 import com.focus.app.domain.model.ThemeMode
 import com.focus.app.ui.theme.ThemeTokens
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.AccentSwatch
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.components.AccentSwatch
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
+import com.focus.app.ui.components.a11y
 import androidx.core.graphics.drawable.toBitmap
 
 /** 外观与显示：ThemeMode（浅/深/自动）与 AccentColor 两维独立；显示区绑定真实 FLAG_KEEP_SCREEN_ON。 */

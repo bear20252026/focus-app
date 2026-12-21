@@ -38,10 +38,10 @@ import com.focus.app.core.Repo
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
 import com.focus.app.core.isoToMs
-import com.focus.app.ui.common.Card
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.components.Card
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.tnumStyle
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.screens.dayInfoAt
 

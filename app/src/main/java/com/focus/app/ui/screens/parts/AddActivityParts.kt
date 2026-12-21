@@ -42,13 +42,13 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.localDateIso
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassState
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.FocusWheelPicker
-import com.focus.app.ui.common.a11y
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.FocusWheelPicker
+import com.focus.app.ui.components.a11y
+import com.focus.app.ui.components.tnumStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 /**

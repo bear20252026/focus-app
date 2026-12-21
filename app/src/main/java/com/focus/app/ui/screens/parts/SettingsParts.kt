@@ -39,14 +39,14 @@ import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.Palette
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.AccentSwatch
-import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.SheetHead
-import com.focus.app.ui.common.SheetShadow
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.weekdayResList
+import com.focus.app.ui.components.AccentSwatch
+import com.focus.app.ui.components.BottomSheetHost
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.SheetHead
+import com.focus.app.ui.components.SheetShadow
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.weekdayResList
 
 /**
  * 设置偏好弹层（时段目标 / 主题）及其行内子件（从 [SettingsScreen.kt] 机械拆分，行为等价）。

@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.components.tnumStyle
 
 /**
  * 任务弹层日期格子子件（从 [TaskSheets.kt] 机械拆分，行为等价）。

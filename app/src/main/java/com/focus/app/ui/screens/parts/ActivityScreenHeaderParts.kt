@@ -47,11 +47,11 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.a11y
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.screens.WeekStrip
 import com.focus.app.ui.screens.dayInfoAt

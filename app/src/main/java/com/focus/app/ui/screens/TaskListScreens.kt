@@ -48,7 +48,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.components.a11y
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.DeletedTask
@@ -63,15 +63,15 @@ import com.focus.app.core.TaskPredicates
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.isoToMs
 import com.focus.app.core.shiftDay
-import com.focus.app.ui.common.BubbleOverlay
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.NonModalOverlay
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.PressableRow
+import com.focus.app.ui.components.BubbleOverlay
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.NonModalOverlay
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.PressableRow
 import com.focus.app.ui.shell.UiBridge
 
 /** 五个任务子页共用骨架：顶栏、标题/副标题、列表、空态、FAB。 */

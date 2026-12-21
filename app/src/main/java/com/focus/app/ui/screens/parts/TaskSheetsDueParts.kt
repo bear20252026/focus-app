@@ -31,9 +31,9 @@ import com.focus.app.core.LocaleHelper
 import java.time.LocalDate
 import java.util.Locale
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.weekdayRes
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.weekdayRes
 import com.focus.app.ui.screens.TaskSheet
 
 /**

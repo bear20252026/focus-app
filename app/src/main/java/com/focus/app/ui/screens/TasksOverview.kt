@@ -37,9 +37,9 @@ import com.focus.app.core.TaskKind
 import com.focus.app.ui.theme.FocusSpacing
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
-import com.focus.app.ui.common.Chevron
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.components.Chevron
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.a11y
 
 /** 统计卡按压：scale .972 + brightness .96（§4 statcard）。 */
 private const val StatCardPress = 0.972f

@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.tnumStyle
 import com.focus.app.ui.screens.TaskSheet
 import com.focus.app.ui.screens.Segmented
 import com.focus.app.ui.screens.WheelPicker

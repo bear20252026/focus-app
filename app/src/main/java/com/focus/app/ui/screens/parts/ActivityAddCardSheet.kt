@@ -34,10 +34,10 @@ import com.focus.app.core.ACT_ALL_CARD_KEYS
 import com.focus.app.core.AppState
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.BottomSheetHost
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.a11y
+import com.focus.app.ui.components.BottomSheetHost
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.a11y
 import com.focus.app.ui.shell.UiBridge
 import com.focus.app.ui.screens.actCardLabelText
 

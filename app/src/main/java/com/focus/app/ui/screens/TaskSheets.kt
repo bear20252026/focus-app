@@ -28,10 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.FocusSegmentedControl
-import com.focus.app.ui.common.FocusSheetScaffold
-import com.focus.app.ui.common.FocusWheelPicker
-import com.focus.app.ui.common.Ico
+import com.focus.app.ui.components.FocusSegmentedControl
+import com.focus.app.ui.components.FocusSheetScaffold
+import com.focus.app.ui.components.FocusWheelPicker
+import com.focus.app.ui.components.Ico
 import com.focus.app.ui.screens.parts.AllocSheet
 import com.focus.app.ui.screens.parts.DayCell
 import com.focus.app.ui.screens.parts.DueSheet

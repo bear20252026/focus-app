@@ -47,13 +47,13 @@ import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.CircleBtn
-import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.ScrimDark
-import com.focus.app.ui.common.SheetShadow
-import com.focus.app.ui.common.UiMotion
-import com.focus.app.ui.common.rememberHaptics
+import com.focus.app.ui.components.CircleBtn
+import com.focus.app.ui.components.ExitDecision
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.ScrimDark
+import com.focus.app.ui.components.SheetShadow
+import com.focus.app.ui.components.UiMotion
+import com.focus.app.ui.components.rememberHaptics
 import kotlinx.coroutines.launch
 
 /**

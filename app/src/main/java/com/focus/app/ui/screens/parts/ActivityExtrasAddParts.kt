@@ -27,7 +27,7 @@ import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.AppSans
 import com.focus.app.core.RecordResult
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.PillBtn
+import com.focus.app.ui.components.PillBtn
 import com.focus.app.ui.screens.SheetScaffold
 import com.focus.app.ui.screens.SheetHeadRow
 

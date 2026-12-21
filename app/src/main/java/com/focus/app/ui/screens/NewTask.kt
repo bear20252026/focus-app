@@ -29,7 +29,7 @@ import com.focus.app.core.AppState
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.AppSans
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.components.tnumStyle
 
 /**
  * 新建 / 编辑任务的共享草稿模型与表单部件。

@@ -39,10 +39,10 @@ import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.core.Repo
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.WeekdayFamily
-import com.focus.app.ui.common.tnumStyle
-import com.focus.app.ui.common.weekdayRes
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.WeekdayFamily
+import com.focus.app.ui.components.tnumStyle
+import com.focus.app.ui.components.weekdayRes
 import java.time.LocalDate
 
 /** R27 活动页新增卡（本周 / 时段）数据模型：全部来自真实 records 聚合，不写死。 */

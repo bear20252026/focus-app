@@ -91,26 +91,24 @@ REGISTERED = [
     ("core/TimerSession.kt", "Foundation"),
     ("domain/model/Quote.kt", "Foundation"),
     ("domain/usecase/QuoteCatalog.kt", "Foundation"),
-    ("ui/common/Atoms.kt", "Foundation"),
-    ("ui/common/Glass.kt", "Foundation"),
-    ("ui/common/GlassBackdrop.kt", "Foundation"),
-    ("ui/common/GlassDraw.kt", "Foundation"),
-    ("ui/common/Glyphs.kt", "Foundation"),
-    ("ui/common/Hint.kt", "Foundation"),
-    ("ui/common/Icons.kt", "Foundation"),
-    ("ui/common/Insets.kt", "Foundation"),
-    ("ui/common/Interactions.kt", "Foundation"),
-    ("ui/common/NonModalOverlay.kt", "Foundation"),
-    ("ui/common/SafeBackdrop.kt", "Foundation"),
-    ("ui/common/TabJelly.kt", "Foundation"),
-    ("ui/common/Weekdays.kt", "Foundation"),
-    ("ui/common/WheelCycle.kt", "Foundation"),
-    ("ui/common/TimeFormat.kt", "Foundation"),
-    ("ui/common/GoalRing.kt", "Foundation"),
-    ("ui/common/FocusWheelPicker.kt", "Foundation"),
-    ("ui/common/FocusSegmentedControl.kt", "Foundation"),
-    ("ui/common/FocusSheetScaffold.kt", "Foundation"),
-    ("ui/common/AccentSwatch.kt", "Foundation"),
+    ("ui/glass/GlassConfig.kt", "Foundation"),
+    ("ui/glass/GlassMath.kt", "Foundation"),
+    ("ui/glass/GlassSurface.kt", "Foundation"),
+    ("ui/glass/GlassTabIndicator.kt", "Foundation"),
+    ("ui/glass/LocalBackdrop.kt", "Foundation"),
+    ("ui/components/FocusCard.kt", "Foundation"),
+    ("ui/components/AccentSwatch.kt", "Foundation"),
+    ("ui/components/FocusSegmentedControl.kt", "Foundation"),
+    ("ui/components/FocusSheetScaffold.kt", "Foundation"),
+    ("ui/components/FocusWheelPicker.kt", "Foundation"),
+    ("ui/components/GoalRing.kt", "Foundation"),
+    ("ui/components/Hint.kt", "Foundation"),
+    ("ui/components/Icons.kt", "Foundation"),
+    ("ui/components/Insets.kt", "Foundation"),
+    ("ui/components/Interactions.kt", "Foundation"),
+    ("ui/components/NonModalOverlay.kt", "Foundation"),
+    ("ui/components/TimeFormat.kt", "Foundation"),
+    ("ui/components/Weekdays.kt", "Foundation"),
     ("ui/theme/FocusTheme.kt", "Foundation"),
     ("ui/theme/FocusColors.kt", "Foundation"),
     ("ui/theme/FocusGlass.kt", "Foundation"),
@@ -148,7 +146,7 @@ REGISTERED = [
     ("ui/screens/parts/TaskSheetsParts.kt", "C"),
     ("ui/shell/AppOverlays.kt", "Shell"),
     ("ui/shell/AppShell.kt", "Shell"),
-    ("ui/shell/BottomCluster.kt", "Shell"),
+    ("ui/shell/BottomDock.kt", "Shell"),
     ("ui/shell/BottomClusterParts.kt", "Shell"),
     ("ui/shell/ShellModel.kt", "Shell"),
     ("ui/shell/TimerSheet.kt", "Shell"),
@@ -158,7 +156,7 @@ REGISTERED = [
 ]
 
 # 合法拆分文件（基础层为压缩行数而拆分，不算未登记）
-OPTIONAL_SPLIT = ["ui/common/Glyphs.kt"]
+OPTIONAL_SPLIT = []
 
 REGISTERED_MAP = {rel: owner for rel, owner in REGISTERED}
 REGISTERED_SET = set(REGISTERED_MAP)
@@ -389,7 +387,7 @@ COLOR_RE = [
     re.compile(r"Color\(0x[0-9a-fA-F]+"),
     re.compile(r'"#[0-9A-Fa-f]{6,8}"'),
 ]
-COLOR_ALLOWED = {"core/State.kt", "ui/theme/FocusColors.kt", "ui/theme/FocusGlass.kt", "ui/common/Atoms.kt"}
+COLOR_ALLOWED = {"core/State.kt", "ui/theme/FocusColors.kt", "ui/theme/FocusGlass.kt", "ui/components/FocusCard.kt"}
 # §3.2b 逃生舱：一屏专用的一次性品牌色，允许以文件顶部 `private val` 命名常量声明。
 COLOR_DECL_RE = re.compile(r"^\s*private val \w+\s*(:\s*Color)?\s*=\s*Color\(0x[0-9a-fA-F]+\)\s*$")
 
@@ -517,7 +515,7 @@ def rule_duplicate():
 
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        in_common = rel.startswith("ui/common/")
+        in_common = rel.startswith("ui/glass/") or rel.startswith("ui/components/")
         lines = code_lines(path)
         text = "\n".join(raw for _, raw in lines)
         for lineno, raw in lines:
@@ -584,7 +582,7 @@ RED_LINE_PATTERNS = [
     ("androidx.navigation", re.compile(r"import\s+androidx\.navigation"),
      "禁止 navigation-compose；导航栈用 core/Nav.kt 的 Route。", "删除该 import，改用 Nav.kt 密封类。"),
     ("material-icons", re.compile(r"material-icons(-extended)?"),
-     "禁止 material-icons 依赖；图标一律自绘 Ico.*。", "移除该依赖，改用 ui/common/Icons.kt。"),
+     "禁止 material-icons 依赖；图标一律自绘 Ico.*。", "移除该依赖，改用 ui/components/Icons.kt。"),
     ("accompanist", re.compile(r"\baccompanist\b"),
      "禁止 accompanist。", "移除依赖，能力用 Compose 原生实现。"),
     ("dagger", re.compile(r"\bdagger\b"),
@@ -726,18 +724,15 @@ def rule_key_existence():
                 "AppShell 缺少 BackHandler，返回键无法正确回退。",
                 "在 AppShell 内按 Route 栈注册 BackHandler，处理返回。")
 
-    cluster = SRC_BASE / "ui/shell/BottomCluster.kt"
+    cluster = SRC_BASE / "ui/shell/BottomDock.kt"
     if cluster.exists():
         text = "\n".join(read_lines(cluster) or [])
         if "navigationBars" not in text:
-            add(rule, "FAIL", "ui/shell/BottomCluster.kt", 0,
+            add(rule, "FAIL", "ui/shell/BottomDock.kt", 0,
                 "底部组件未消费 WindowInsets.navigationBars，手势条会遮挡。",
                 "底部区域加 navigationBars insets 内边距。")
 
-    icon_files = [SRC_BASE / "ui/common/Icons.kt"]
-    glyph = SRC_BASE / "ui/common/Glyphs.kt"
-    if glyph.exists():
-        icon_files.append(glyph)
+    icon_files = [SRC_BASE / "ui/components/Icons.kt"]
     combined = []
     for f in icon_files:
         if f.exists():
@@ -745,9 +740,9 @@ def rule_key_existence():
     itext = "\n".join(combined)
     missing = [name for name in ICON_NAMES if not re.search(r"\b" + re.escape(name) + r"\b", itext)]
     if missing:
-        add(rule, "FAIL", "ui/common/Icons.kt", 0,
+        add(rule, "FAIL", "ui/components/Icons.kt", 0,
             f"自绘图标缺 {len(missing)} 个：{', '.join(missing)}。",
-            "按 §5 全表补齐 Ico.<Name>（Canvas/Path，tint 可传）；可拆到 Glyphs.kt。")
+            "按 §5 全表补齐 Ico.<Name>（Canvas/Path，tint 可传）。")
 
 
 # ---------------------------------------------------------------------------
@@ -785,7 +780,7 @@ def rule_material_icons():
             if MATERIAL_ICON_RE.search(raw):
                 add(rule, "FAIL", rel, lineno,
                     "引用 material 图标 Icons.*（与自绘 Ico.* 两套混用）。",
-                    "改用 ui/common/Icons.kt 的 Ico.<Name>；不要 import material.icons。")
+                    "改用 ui/components/Icons.kt 的 Ico.<Name>；不要 import material.icons。")
             elif MATERIAL_ICON_ANY_RE.search(raw):
                 add(rule, "FAIL", rel, lineno,
                     "出现 Icons. 限定符，疑似 material 图标引用。",
@@ -1190,7 +1185,7 @@ def summarize_by_owner():
                 if f["file"] in o["files"]:
                     o["over_limit"].append(f["file"])
 
-    glyph_split = (SRC_BASE / "ui/common/Glyphs.kt").exists()
+    glyph_split = False
     return by, glyph_split
 
 

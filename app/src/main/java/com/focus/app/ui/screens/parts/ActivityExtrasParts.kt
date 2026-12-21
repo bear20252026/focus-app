@@ -43,9 +43,9 @@ import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.ui.common.GoalRing
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.components.GoalRing
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.tnumStyle
 
 /**
  * 活动分享卡 / 年度概览指标标的展示子件（R27 按设计稿重排）。
