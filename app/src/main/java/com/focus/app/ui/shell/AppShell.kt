@@ -90,7 +90,7 @@ import com.focus.app.ui.feature.tasks.TasksViewModel
 import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.feature.activity.AddActivityScreen
 import com.focus.app.ui.feature.activity.YearOverviewScreen
-import com.focus.app.ui.screens.parts.ActivityShareSheet
+import com.focus.app.ui.feature.activity.ActivityShareScreen
 
 /**
  * 唯一屏幕容器（双层架构）：
@@ -461,7 +461,7 @@ private fun ScreenContentLayer(
                         is Route.Detail -> TasksDetailScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
                         Route.ActivityAdd -> AddActivityScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
-                        Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
+                        Route.ActivityShare -> ActivityShareScreen(actState, onActAction, onActNavigate) { st.pop() }
                     }
                 }
                 // 旧页暗幕：仅压暗本槽位，不挂全局遮罩，不拦截入屏层手势。

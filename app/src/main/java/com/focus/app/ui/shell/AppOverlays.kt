@@ -56,7 +56,7 @@ import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
 import com.focus.app.ui.screens.parts.ActivityAddCardSheet
 import com.focus.app.ui.screens.parts.ActivityAddSheet
-import com.focus.app.ui.screens.parts.ActivityShareSheet
+import com.focus.app.ui.feature.activity.ActivityShareScreen
 import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.feature.settings.SessionSheet
 import com.focus.app.ui.feature.settings.ThemeSheet
@@ -113,6 +113,7 @@ internal fun GlassOverlayLayer(
         factory = FeatureViewModelFactory(requireNotNull(st.container))
     )
     val actState by actVm.uiState.collectAsState()
+    val onActAction: (ActivityAction) -> Unit = { actVm.onAction(it) }
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
@@ -153,7 +154,7 @@ internal fun GlassOverlayLayer(
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。
         when (st.actSheet) {
             ActSheet.ADD -> ActivityAddSheet(st) { st.closeActSheet() }
-            ActSheet.SHARE -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.closeActSheet() }
+            ActSheet.SHARE -> ActivityShareScreen(actState, onActAction, { _ -> Unit }) { st.closeActSheet() }
             ActSheet.NONE -> Unit
         }
 

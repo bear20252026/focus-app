@@ -24,6 +24,7 @@ import com.focus.app.domain.model.ActivityCompareFlags
 import com.focus.app.domain.model.ActivityRecord
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.RecordResult
+import com.focus.app.domain.model.ThemeMode
 import com.focus.app.ui.navigation.FocusRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -105,6 +106,7 @@ data class ActivityUiState(
     val weekdayIndex: Int = 0,
     val lang: Lang = Lang.SYSTEM,
     val zone: ZoneId = ZoneId.systemDefault(),
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val weekStart: Int = 0,
     val editing: Boolean = false,
     val draft: AddActivityDraft = AddActivityDraft(),
@@ -122,6 +124,8 @@ data class ActivityUiState(
     val overlay: AddOverlay = AddOverlay.NONE,
     val dirty: Boolean = false,
     val discardAsked: Boolean = false,
+    val menuOpen: Boolean = false,
+    val addCardOpen: Boolean = false,
 ) {
     companion object {
         fun emptySummary(): Summary = Summary(
@@ -160,6 +164,12 @@ sealed interface ActivityAction {
     data object OpenShare : ActivityAction
     data class OpenTask(val id: String) : ActivityAction
     data object OpenYearOverview : ActivityAction
+    data class ShowHint(val text: String) : ActivityAction
+    data class AddReadingActivity(val name: String, val minutes: Int) : ActivityAction
+    data object OpenMenu : ActivityAction
+    data object CloseMenu : ActivityAction
+    data object OpenAddCardSheet : ActivityAction
+    data object CloseAddCardSheet : ActivityAction
 }
 
 /**
@@ -197,6 +207,8 @@ class ActivityViewModel(
         val overlay: AddOverlay = AddOverlay.NONE,
         val dirty: Boolean = false,
         val discardAsked: Boolean = false,
+        val menuOpen: Boolean = false,
+        val addCardOpen: Boolean = false,
     )
 
     private val transient = MutableStateFlow(TransientState())
@@ -257,6 +269,7 @@ class ActivityViewModel(
             weekdayIndex = isoWeekdayIndex(selectedIso),
             lang = settings.lang,
             zone = zone,
+            themeMode = settings.themeMode,
             weekStart = settings.weekStart,
             editing = t.editing,
             draft = draftStore.draft,
@@ -274,6 +287,8 @@ class ActivityViewModel(
             overlay = t.overlay,
             dirty = t.dirty,
             discardAsked = t.discardAsked,
+            menuOpen = t.menuOpen,
+            addCardOpen = t.addCardOpen,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -369,6 +384,13 @@ class ActivityViewModel(
                         updateTransient { copy(dirty = true) }
                     }
                 }
+                ActivityAction.OpenMenu -> updateTransient { copy(menuOpen = true) }
+                ActivityAction.CloseMenu -> updateTransient { copy(menuOpen = false) }
+                ActivityAction.OpenAddCardSheet ->
+                    updateTransient { copy(addCardOpen = true, editing = true) }
+                ActivityAction.CloseAddCardSheet -> updateTransient { copy(addCardOpen = false) }
+                is ActivityAction.ShowHint -> _hint.value = action.text
+                is ActivityAction.AddReadingActivity -> saveReadingActivity(action.name, action.minutes)
                 ActivityAction.OpenAdd,
                 ActivityAction.OpenShare,
                 is ActivityAction.OpenTask,
@@ -397,6 +419,25 @@ class ActivityViewModel(
                 draftStore.clear()
                 updateTransient { copy(dirty = false, discardAsked = false) }
             }
+            is RecordResult.Rejected -> _hint.value = result.reason
+        }
+    }
+
+    /** 落库一条 reading（阅读 / 手动活动）记录；闸门拒绝经提示条反馈原因，不关弹层。 */
+    private suspend fun saveReadingActivity(name: String, minutes: Int) {
+        val now = clock.nowMs()
+        val mins = minutes.coerceAtLeast(1)
+        val record = ActivityRecord(
+            id = UUID.randomUUID().toString(),
+            kind = ActivityRecord.KIND_READING,
+            label = name.trim().ifEmpty { null },
+            startMs = now,
+            endMs = now + mins * 60_000L,
+            sec = mins * 60,
+            detail = null,
+        )
+        when (val result = activityRepo.addValidated(record)) {
+            is RecordResult.Accepted -> Unit
             is RecordResult.Rejected -> _hint.value = result.reason
         }
     }
