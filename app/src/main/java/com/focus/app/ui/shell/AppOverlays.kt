@@ -56,7 +56,6 @@ import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
 import com.focus.app.ui.feature.activity.AddReadingSheet
 import com.focus.app.ui.feature.activity.ActivityShareScreen
-import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.feature.timer.TimerViewModel
@@ -199,7 +198,6 @@ internal fun GlassOverlayLayer(
         // 详情底部弹层；添加活动类型菜单 / 时间滚轮 / 放弃胶囊；设置偏好弹层。
         when (val route = st.route) {
             is Route.TaskList -> TaskListPopups(st, route.kind, bridge)
-            is Route.Detail -> DetailPopups(st, bridge)
             Route.ActivityAdd -> AddActivityPopups(
                 actState,
                 onSave = { actVm.onAction(ActivityAction.SaveDraft) },
