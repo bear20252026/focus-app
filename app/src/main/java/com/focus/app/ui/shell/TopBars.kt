@@ -30,6 +30,9 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.focus.app.R
 import com.focus.app.core.AppState
+import com.focus.app.core.SortMode
+import com.focus.app.core.TaskKind
+import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.theme.LsRole
 import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Route
@@ -57,7 +60,14 @@ import com.focus.app.ui.screens.stickyBarConfig
  * Dashboard / TaskList 在滚动进入吸顶态后由 [StickyTopBar] 接管，二者按同一阈值互斥。
  */
 @Composable
-internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollState, onAddSave: () -> Unit) {
+internal fun TopActionsOverlay(
+    st: AppState,
+    bridge: UiBridge,
+    scroll: ScrollState,
+    onAddSave: () -> Unit,
+    onTasksAction: (TasksAction) -> Unit,
+    sortModeFor: (TaskKind) -> SortMode,
+) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { Motion.mergeThreshold.toPx() }
     // R25：滚过阈值只在布尔翻转那一刻重组（原先每帧滚动都整块重组 → 掉帧发涩）。
@@ -103,11 +113,11 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 ) { Ico.Prev() }
                 when {
                     cfg.trash -> CircleBtn(
-                        onClick = { bridge.showDeleteConfirm.value = true },
+                        onClick = { onTasksAction(TasksAction.OpenClearTrashConfirm) },
                         mod = Modifier.a11y(R.string.tasks_trash_desc).semantics { testTag = "top_trash" },
                     ) { Ico.Trash() }
                     cfg.sortable -> CircleBtn(
-                        onClick = { bridge.showSort.value = true },
+                        onClick = { onTasksAction(TasksAction.OpenSortMenu(route.kind, sortModeFor(route.kind))) },
                         mod = Modifier.a11y(R.string.tasks_sort_desc).semantics { testTag = "top_sort" },
                     ) { Ico.Sort() }
                     else -> Spacer(Modifier.size(48.dp))
@@ -183,7 +193,13 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
  * 年度概览 / 引导为全屏页，原型不挂吸顶栏，保持内容列原样。
  */
 @Composable
-internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
+internal fun StickyTopBar(
+    st: AppState,
+    bridge: UiBridge,
+    scroll: ScrollState,
+    onTasksAction: (TasksAction) -> Unit,
+    sortModeFor: (TaskKind) -> SortMode,
+) {
     val route = st.route
     val eligible = when (route) {
         Route.Dashboard, Route.Tasks, is Route.TaskList -> true
@@ -299,11 +315,11 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                     val cfg = stickyBarConfig(route.kind)
                     when {
                         cfg.trash -> CircleBtn(
-                            onClick = { bridge.showDeleteConfirm.value = true },
+                            onClick = { onTasksAction(TasksAction.OpenClearTrashConfirm) },
                             mod = Modifier.a11y(R.string.tasks_trash_desc).semantics { testTag = "top_trash" },
                         ) { Ico.Trash() }
                         cfg.sortable -> CircleBtn(
-                            onClick = { bridge.showSort.value = true },
+                            onClick = { onTasksAction(TasksAction.OpenSortMenu(route.kind, sortModeFor(route.kind))) },
                             mod = Modifier.a11y(R.string.tasks_sort_desc).semantics { testTag = "top_sort" },
                         ) { Ico.Sort() }
                         else -> Spacer(Modifier.size(48.dp))

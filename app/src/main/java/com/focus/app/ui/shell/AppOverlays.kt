@@ -38,6 +38,7 @@ import com.focus.app.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.focus.app.core.AppState
 import com.focus.app.core.Route
+import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
 import com.focus.app.core.TasksFab
 import com.focus.app.core.TasksFabAction
@@ -212,10 +213,18 @@ internal fun GlassOverlayLayer(
         }
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
-        TopActionsOverlay(st, bridge, scroll, onAddSave)
+        TopActionsOverlay(
+            st, bridge, scroll, onAddSave,
+            onTasksAction = onTasksAction,
+            sortModeFor = { tasksState.sortByKind[it] ?: SortMode.MANUAL },
+        )
 
         // 吸顶顶栏：浮层内落地，背景透明，内容从其下方穿过。
-        StickyTopBar(st, bridge, scroll)
+        StickyTopBar(
+            st, bridge, scroll,
+            onTasksAction = onTasksAction,
+            sortModeFor = { tasksState.sortByKind[it] ?: SortMode.MANUAL },
+        )
 
         if (!hideCluster && !captureMode) {
             BottomCluster(st, scroll)
