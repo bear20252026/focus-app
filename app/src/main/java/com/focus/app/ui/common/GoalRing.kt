@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 
 /**
  * 目标进度圆环（三屏共用：Dashboard 目标环 / 活动页 GoalCard / 分享进度卡）。
@@ -55,7 +55,7 @@ internal fun GoalRing(
         ),
         contentAlignment = Alignment.Center,
     ) {
-        val resolvedInner = innerColor ?: Tok.card
+        val resolvedInner = innerColor ?: focusTokens.card
         Canvas(Modifier.fillMaxSize()) {
             val stroke = strokeDp.dp.toPx()
             val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)

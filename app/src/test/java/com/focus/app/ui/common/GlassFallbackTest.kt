@@ -26,7 +26,7 @@ class GlassFallbackTest {
 
     @Test
     fun inkBase_theHintBarColor_degradesToLightVeil() {
-        // Tok.ink = #000000，与真机黑胶囊同色；锁定它在兜底分支不再是黑色。
+        // focusTokens.ink = #000000，与真机黑胶囊同色；锁定它在兜底分支不再是黑色。
         val fallback = glassFallbackBase(Color(0xFF000000), Color.White)
         assertTrue(colorLuminance(fallback) > 0.8f)
     }

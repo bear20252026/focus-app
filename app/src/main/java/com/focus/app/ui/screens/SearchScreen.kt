@@ -42,11 +42,11 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.Route
 import com.focus.app.core.SearchFilter
 import com.focus.app.core.Task
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.shiftDay
 import com.focus.app.ui.common.Chevron
 import com.focus.app.ui.common.Ico
@@ -92,7 +92,7 @@ internal fun SearchScreen(
         LazyColumn(
             Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(
-                top = 12.dp, start = Tok.screenPadH, end = Tok.screenPadH, bottom = 20.dp,
+                top = 12.dp, start = focusTokens.screenPadH, end = focusTokens.screenPadH, bottom = 20.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -114,7 +114,7 @@ internal fun SearchScreen(
                 Text(
                     stringResource(R.string.search_recent),
                     fontSize = 14.sp,
-                    color = Tok.sub,
+                    color = focusTokens.sub,
                     modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
                 )
             }
@@ -123,7 +123,7 @@ internal fun SearchScreen(
                     Text(
                         stringResource(R.string.search_empty),
                         fontSize = 14.sp,
-                        color = Tok.sub,
+                        color = focusTokens.sub,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 20.dp),
                     )
                 }
@@ -151,8 +151,8 @@ internal fun SearchScreen(
                 Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (filterEnabled) Tok.card else Tok.panelDeep)
-                    .border(1.dp, if (filterActive) palette.accent else Tok.line, CircleShape)
+                    .background(if (filterEnabled) focusTokens.card else focusTokens.panelDeep)
+                    .border(1.dp, if (filterActive) palette.accent else focusTokens.line, CircleShape)
                     .a11y(R.string.search_view_desc)
                     .then(
                         if (filterEnabled) {
@@ -165,18 +165,18 @@ internal fun SearchScreen(
                         },
                     ),
                 contentAlignment = Alignment.Center,
-            ) { Ico.Tasks(size = 22.dp, tint = if (filterActive) palette.accent else Tok.ink) }
+            ) { Ico.Tasks(size = 22.dp, tint = if (filterActive) palette.accent else focusTokens.ink) }
             SearchInputBar(query = query, onQueryChange = { query = it }, onClear = { query = "" }, mod = Modifier.weight(1f))
             Box(
                 Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(Tok.card)
-                    .border(1.dp, Tok.line, CircleShape)
+                    .background(focusTokens.card)
+                    .border(1.dp, focusTokens.line, CircleShape)
                     .a11y(R.string.search_close_desc)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.pop() },
                 contentAlignment = Alignment.Center,
-            ) { Ico.X(tint = Tok.ink) }
+            ) { Ico.X(tint = focusTokens.ink) }
         }
     }
 }
@@ -194,7 +194,7 @@ private fun SearchRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Tok.card)
+            .background(focusTokens.card)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -217,8 +217,8 @@ private fun SearchRow(
             Text(
                 task.title.ifEmpty { stringResource(R.string.tasks_untitled) },
                 fontSize = 16.sp,
-                fontWeight = Tok.w600,
-                color = Tok.ink,
+                fontWeight = focusTokens.w600,
+                color = focusTokens.ink,
             )
             task.due?.let { iso ->
                 Row(
@@ -231,7 +231,7 @@ private fun SearchRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Ico.Calendar(size = 13.dp, tint = accent)
-                    Text(searchDueLabel(st, iso), fontSize = 12.sp, fontWeight = Tok.w600, color = accent)
+                    Text(searchDueLabel(st, iso), fontSize = 12.sp, fontWeight = focusTokens.w600, color = accent)
                 }
             }
         }
@@ -273,25 +273,25 @@ private fun SearchInputBar(
         mod
             .height(52.dp)
             .clip(RoundedCornerShape(50))
-            .background(Tok.card)
-            .border(1.dp, Tok.line, RoundedCornerShape(50))
+            .background(focusTokens.card)
+            .border(1.dp, focusTokens.line, RoundedCornerShape(50))
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Ico.Search(size = 20.dp, tint = Tok.faint)
+        Ico.Search(size = 20.dp, tint = focusTokens.faint)
         androidx.compose.foundation.text.BasicTextField(
             value = query,
             onValueChange = onQueryChange,
             cursorBrush = SolidColor(palette.accent),
-            textStyle = TextStyle(fontSize = 16.sp, color = Tok.ink),
+            textStyle = TextStyle(fontSize = 16.sp, color = focusTokens.ink),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier.weight(1f).focusRequester(focusRequester),
             decorationBox = { inner ->
                 Box {
                     if (query.isEmpty()) {
-                        Text(stringResource(R.string.search_placeholder), fontSize = 16.sp, color = Tok.faint)
+                        Text(stringResource(R.string.search_placeholder), fontSize = 16.sp, color = focusTokens.faint)
                     }
                     inner()
                 }
@@ -302,7 +302,7 @@ private fun SearchInputBar(
                 Modifier.size(24.dp).clip(CircleShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClear),
                 contentAlignment = Alignment.Center,
-            ) { Ico.X(size = 16.dp, tint = Tok.sub) }
+            ) { Ico.X(size = 16.dp, tint = focusTokens.sub) }
         }
     }
 }

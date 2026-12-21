@@ -117,12 +117,12 @@ internal data class FocusThemeTokens(
     val taskTtl get() = dimens.taskTtl
     val statVal get() = dimens.statVal
     val zeroNum get() = dimens.zeroNum
-    val w900 get() = w900
-    val w800 get() = w800
-    val w700 get() = w700
-    val w600 get() = w600
-    val w500 get() = w500
-    val w400 get() = w400
+    val w900 get() = dimens.w900
+    val w800 get() = dimens.w800
+    val w700 get() = dimens.w700
+    val w600 get() = dimens.w600
+    val w500 get() = dimens.w500
+    val w400 get() = dimens.w400
 
     // ---- 扁平委托：字距（group: type） ----
     val lsH1 get() = type.lsH1

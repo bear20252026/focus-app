@@ -41,9 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Motion
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Motion
+import com.focus.app.ui.theme.focusTokens
 
 
 /** 原型 CSS 派生色（rgba(16,24,40,·)），集中在此，禁止各屏自造。 */
@@ -105,7 +105,7 @@ private fun pressScale(interaction: MutableInteractionSource, down: Float): Floa
 @Composable
 internal fun Card(
     mod: Modifier = Modifier,
-    radius: Dp = Tok.cardRadius,
+    radius: Dp = focusTokens.cardRadius,
     pad: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -115,7 +115,7 @@ internal fun Card(
             shape = RoundedCornerShape(radius),
             ambientColor = hair(0.03f),
             spotColor = hair(0.03f),
-        ).clip(RoundedCornerShape(radius)).background(Tok.card).padding(pad),
+        ).clip(RoundedCornerShape(radius)).background(focusTokens.card).padding(pad),
         content = content,
     )
 }
@@ -135,7 +135,7 @@ internal fun CircleBtn(
     Box(
         mod.size(size).scale(scale)
             .shadow(2.dp, CircleShape, ambientColor = hair(0.08f), spotColor = hair(0.08f))
-            .clip(CircleShape).background(Tok.card).border(1.dp, Tok.hair, CircleShape)
+            .clip(CircleShape).background(focusTokens.card).border(1.dp, focusTokens.hair, CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -146,7 +146,7 @@ internal fun CircleBtn(
 @Composable
 internal fun Pill(
     mod: Modifier = Modifier,
-    bg: Color = Tok.chipBg,
+    bg: Color = focusTokens.chipBg,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -173,9 +173,9 @@ internal fun SectionHead(
         if (icon != null) icon()
         Text(
             title,
-            fontSize = Tok.cardTitle,
-            fontWeight = Tok.w700,
-            color = Tok.ink,
+            fontSize = focusTokens.cardTitle,
+            fontWeight = focusTokens.w700,
+            color = focusTokens.ink,
             modifier = Modifier.padding(end = 8.dp),
         )
         if (trailing != null) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { trailing() }
@@ -184,7 +184,7 @@ internal fun SectionHead(
 
 /** 右尖角；默认色 #C3C7CD，16dp。 */
 @Composable
-internal fun Chevron(color: Color = Tok.chev, size: Dp = 16.dp) {
+internal fun Chevron(color: Color = focusTokens.chev, size: Dp = 16.dp) {
     Glyph(size, color, GlyphRes.map.getValue("Next"))
 }
 
@@ -205,7 +205,7 @@ internal fun PressableRow(
     val scale = pressScale(interaction, pressedScale)
     val bg = when {
         pressedAccent && pressed -> palette.accent
-        pressed -> Tok.chipBg
+        pressed -> focusTokens.chipBg
         else -> Color.Transparent
     }
     Row(
@@ -237,12 +237,12 @@ internal fun PillBtn(
     val interaction = remember { MutableInteractionSource() }
     val scale = if (enabled) pressScale(interaction, Motion.pressScale) else 1f
     val bg = when {
-        !enabled -> Tok.panelDeep
+        !enabled -> focusTokens.panelDeep
         ghost -> palette.accentLight
         else -> palette.accent
     }
     val fg = when {
-        !enabled -> Tok.faintStrong
+        !enabled -> focusTokens.faintStrong
         ghost -> palette.accent
         else -> palette.onAccent
     }
@@ -273,7 +273,7 @@ internal fun PillBtn(
             ),
         )
         Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-            Text(text, fontSize = 18.sp, fontWeight = Tok.w600, color = fg)
+            Text(text, fontSize = 18.sp, fontWeight = focusTokens.w600, color = fg)
         }
     }
 }
@@ -317,9 +317,9 @@ internal fun SheetHead(
         mod,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SheetIconBtn(onClick = onClose) { Ico.X(tint = Tok.ink) }
+        SheetIconBtn(onClick = onClose) { Ico.X(tint = focusTokens.ink) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(title, fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
+            Text(title, fontSize = focusTokens.h2, fontWeight = focusTokens.w700, color = focusTokens.ink)
         }
         if (onOk != null && okContent != null) {
             SheetIconBtn(onClick = onOk) { okContent() }

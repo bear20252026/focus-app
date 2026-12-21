@@ -37,12 +37,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.DesignDimens
-import com.focus.app.core.LocalFocusColors
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.FocusSpacing
+import com.focus.app.ui.theme.LocalFocusColors
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Repo
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.common.GoalRing
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.tnumStyle
@@ -54,19 +54,19 @@ import com.focus.app.ui.common.tnumStyle
 
 /** R27 分享 Sheet 比例（对照设计稿 1170×2532）：卡宽 296、卡高 274、圆角 32、分页间距 16。 */
 internal object ShareMetrics {
-    const val CARD_WIDTH_DP = DesignDimens.SHARE_CARD_W_DP
-    const val CARD_HEIGHT_DP = DesignDimens.SHARE_CARD_H_DP
-    const val CARD_RADIUS_DP = DesignDimens.SHARE_CARD_RADIUS_DP
-    const val PAGE_SPACING_DP = DesignDimens.SHARE_PAGE_SPACING_DP
-    const val SHEET_MIN_HEIGHT_DP = DesignDimens.SHARE_SHEET_MIN_H_DP
-    const val DOT_DP = DesignDimens.SHARE_DOT_DP
-    const val BUTTON_HEIGHT_DP = DesignDimens.SHARE_BUTTON_H_DP
+    const val CARD_WIDTH_DP = FocusSpacing.SHARE_CARD_W_DP
+    const val CARD_HEIGHT_DP = FocusSpacing.SHARE_CARD_H_DP
+    const val CARD_RADIUS_DP = FocusSpacing.SHARE_CARD_RADIUS_DP
+    const val PAGE_SPACING_DP = FocusSpacing.SHARE_PAGE_SPACING_DP
+    const val SHEET_MIN_HEIGHT_DP = FocusSpacing.SHARE_SHEET_MIN_H_DP
+    const val DOT_DP = FocusSpacing.SHARE_DOT_DP
+    const val BUTTON_HEIGHT_DP = FocusSpacing.SHARE_BUTTON_H_DP
     const val RING_HALO_DP = 136f
     const val RING_MID_DP = 104f
     const val RING_INNER_DP = 76f
     const val LAMP_DP = 36f
     const val PROGRESS_RING_DP = 150f
-    const val SUB_CARD_HEIGHT_DP = DesignDimens.SHARE_SUB_CARD_H_DP
+    const val SUB_CARD_HEIGHT_DP = FocusSpacing.SHARE_SUB_CARD_H_DP
 }
 
 /** 分享卡类型：4 页各自版式。 */
@@ -120,7 +120,7 @@ internal fun QuoteShareCard(spec: ShareCardSpec, modifier: Modifier = Modifier) 
     ShareBlueCard(modifier) {
         Text(
             stringResource(R.string.act_share_date_fmt, spec.dateText),
-            fontSize = 15.sp, fontWeight = Tok.w600,
+            fontSize = 15.sp, fontWeight = focusTokens.w600,
             color = Color.White.copy(alpha = 0.88f),
             maxLines = 1,
         )
@@ -148,7 +148,7 @@ internal fun LampRingShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
     ShareBlueCard(modifier) {
         Text(
             spec.dateText,
-            fontSize = 19.sp, fontWeight = Tok.w700, color = Color.White,
+            fontSize = 19.sp, fontWeight = focusTokens.w700, color = Color.White,
             maxLines = 1,
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -176,12 +176,12 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
     val pct = minOf(1f, spec.sessions.toFloat() / safeGoal)
     val remaining = (safeGoal - spec.sessions).coerceAtLeast(0)
     // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
-    val goalTrack = Tok.goalTrack
-    val goalArc = Tok.goalArc
+    val goalTrack = focusTokens.goalTrack
+    val goalArc = focusTokens.goalArc
     ShareWhiteCard(modifier) {
         Text(
             spec.dateText,
-            fontSize = 20.sp, fontWeight = Tok.w700, color = colors.ink,
+            fontSize = 20.sp, fontWeight = focusTokens.w700, color = colors.ink,
             maxLines = 1,
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -194,13 +194,13 @@ internal fun ProgressShareCard(spec: ShareCardSpec, modifier: Modifier = Modifie
             ) {
                 Text(
                     spec.sessions.toString(), style = tnumStyle, fontSize = 44.sp,
-                    fontWeight = Tok.w700, color = colors.goalNum,
+                    fontWeight = focusTokens.w700, color = colors.goalNum,
                 )
             }
         }
         Text(
             stringResource(R.string.act_share_progress, spec.sessions, remaining),
-            fontSize = 15.sp, fontWeight = Tok.w600, color = colors.ink,
+            fontSize = 15.sp, fontWeight = focusTokens.w600, color = colors.ink,
             textAlign = TextAlign.Start,
             maxLines = 2,
             modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
@@ -216,7 +216,7 @@ internal fun MonthReportCard(spec: ShareCardSpec, modifier: Modifier = Modifier)
     ShareLightCard(modifier) {
         Text(
             stringResource(R.string.act_month_report_title, spec.year, spec.month),
-            fontSize = 22.sp, fontWeight = Tok.w700, color = colors.ink,
+            fontSize = 22.sp, fontWeight = focusTokens.w700, color = colors.ink,
             maxLines = 1,
         )
         ReportStatRow(
@@ -252,7 +252,7 @@ private fun ReportStatRow(label: String, value: String, delta: Repo.PeriodDelta?
             Text(
                 value,
                 style = tnumStyle,
-                fontSize = 25.sp, fontWeight = Tok.w700, color = colors.ink,
+                fontSize = 25.sp, fontWeight = focusTokens.w700, color = colors.ink,
                 maxLines = 1,
                 modifier = Modifier.padding(start = if (delta != null && delta.hasBaseline) 10.dp else 0.dp),
             )
@@ -267,11 +267,11 @@ private fun ShareBlueCard(modifier: Modifier = Modifier, content: @Composable Co
     Column(
         modifier
             .fillMaxSize()
-            .shadow(10.dp, shape, clip = false, ambientColor = Tok.glassShadow.copy(alpha = 0.12f), spotColor = Tok.glassShadow.copy(alpha = 0.06f))
+            .shadow(10.dp, shape, clip = false, ambientColor = focusTokens.glassShadow.copy(alpha = 0.12f), spotColor = focusTokens.glassShadow.copy(alpha = 0.06f))
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Tok.shareCardTop, Tok.shareCardBottom),
+                    colors = listOf(focusTokens.shareCardTop, focusTokens.shareCardBottom),
                     start = Offset(0f, 0f), end = Offset.Infinite,
                 ),
             )
@@ -289,7 +289,7 @@ private fun ShareWhiteCard(modifier: Modifier = Modifier, content: @Composable C
     Column(
         modifier
             .fillMaxSize()
-            .shadow(10.dp, shape, clip = false, ambientColor = Tok.glassShadow.copy(alpha = 0.12f), spotColor = Tok.glassShadow.copy(alpha = 0.06f))
+            .shadow(10.dp, shape, clip = false, ambientColor = focusTokens.glassShadow.copy(alpha = 0.12f), spotColor = focusTokens.glassShadow.copy(alpha = 0.06f))
             .clip(shape)
             .background(colors.card)
             .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -306,7 +306,7 @@ private fun ShareLightCard(modifier: Modifier = Modifier, content: @Composable C
     Column(
         modifier
             .fillMaxSize()
-            .shadow(10.dp, shape, clip = false, ambientColor = Tok.glassShadow.copy(alpha = 0.10f), spotColor = Tok.glassShadow.copy(alpha = 0.05f))
+            .shadow(10.dp, shape, clip = false, ambientColor = focusTokens.glassShadow.copy(alpha = 0.10f), spotColor = focusTokens.glassShadow.copy(alpha = 0.05f))
             .clip(shape)
             .background(colors.bg)
             .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -327,7 +327,7 @@ private fun ShareTwoColumns(sessions: Int, minutes: Int, ctx: Context) {
             Text(
                 sessions.toString(),
                 style = tnumStyle,
-                fontSize = 24.sp, fontWeight = Tok.w700, color = Color.White,
+                fontSize = 24.sp, fontWeight = focusTokens.w700, color = Color.White,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -344,7 +344,7 @@ private fun ShareTwoColumns(sessions: Int, minutes: Int, ctx: Context) {
                 LocaleHelper.durationMin(ctx, minutes),
                 style = tnumStyle,
                 fontSize = if (minutes >= 60) 16.sp else 24.sp,
-                fontWeight = Tok.w700, color = Color.White,
+                fontWeight = focusTokens.w700, color = Color.White,
                 maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -354,7 +354,7 @@ private fun ShareTwoColumns(sessions: Int, minutes: Int, ctx: Context) {
 
 /** 绿色双层向上折线（两个叠放上折角），年度概览指标标。 */
 @Composable
-internal fun DoubleUpChevron(modifier: Modifier = Modifier, color: Color = Tok.up) {
+internal fun DoubleUpChevron(modifier: Modifier = Modifier, color: Color = focusTokens.up) {
     Canvas(modifier.size(16.dp, 11.dp)) {
         val stroke = 2.dp.toPx()
         listOf(0f, size.height / 2f).forEach { off ->

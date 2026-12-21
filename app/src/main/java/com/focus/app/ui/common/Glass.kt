@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.focus.app.core.Motion
-import com.focus.app.core.LocalFocusGlass
+import com.focus.app.ui.theme.Motion
+import com.focus.app.ui.theme.LocalFocusGlass
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorFilter
@@ -129,16 +129,6 @@ internal enum class GlassRole(
 }
 
 /**
- * 兼容别名：旧调用点按强度命名，映射到 [GlassRole] 用途档。
- * 新代码请直接传 [GlassRole]；Capsule 档无别名，必须显式指定。
- */
-internal enum class GlassIntensity(val role: GlassRole) {
-    Light(GlassRole.SmallButton),
-    Medium(GlassRole.Bar),
-    Heavy(GlassRole.TabIndicator),
-}
-
-/**
  * 按系统版本解析档位；[GlassConfig.forceTier] 优先（测试 / 出图用）。
  *
  * 档位 / 采样摘除的 Intent extra 与系统属性解析已在 [MainActivity.onCreate] 完成，
@@ -187,15 +177,14 @@ private fun Outline.minCornerRadiusPx(): Float = when (this) {
 internal fun GlassSurface(
     mod: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(999.dp),
-    intensity: GlassIntensity = GlassIntensity.Medium,
-    role: GlassRole? = null,
+    role: GlassRole? = GlassRole.Bar,
     tint: Color = Color.White,
     base: Color = Color.Transparent,
     state: GlassState = GlassState.Idle,
     chromaticAberration: Boolean? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val spec = role ?: intensity.role
+    val spec = role ?: GlassRole.Bar
     val tier = rememberGlassTier()
     val density = LocalDensity.current
     val source = LocalBackdrop.current

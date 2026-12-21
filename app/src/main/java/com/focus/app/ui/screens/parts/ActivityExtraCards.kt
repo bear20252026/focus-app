@@ -34,11 +34,11 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.core.Repo
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.WeekdayFamily
 import com.focus.app.ui.common.tnumStyle
@@ -83,15 +83,15 @@ internal fun ActivityWeekCard(st: AppState, modifier: Modifier = Modifier, embed
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth()
-            .then(if (embedded) Modifier else Modifier.clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape))
+            .then(if (embedded) Modifier else Modifier.clip(shape).background(focusTokens.card).border(1.dp, focusTokens.hair, shape))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ico.Calendar(size = 22.dp, tint = LocalPalette.current.accent)
-            Text(stringResource(R.string.act_week_title), fontSize = 17.sp, fontWeight = Tok.w700,
-                color = Tok.ink, modifier = Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.act_week_title), fontSize = 17.sp, fontWeight = focusTokens.w700,
+                color = focusTokens.ink, modifier = Modifier.padding(start = 8.dp))
         }
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(focusTokens.line))
         rows.forEach { d -> ActWeekRowView(d, ctx, st.actCompareWeek) }
         ActCompareRow(
             enabled = st.actCompareWeek,
@@ -107,35 +107,35 @@ private fun ActWeekRowView(d: ActWeekRow, ctx: Context, showCompare: Boolean) {
         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
             when {
                 d.future || d.sessions == 0 -> Text(
-                    d.day.toString(), style = tnumStyle, fontSize = 13.sp, fontWeight = Tok.w600, color = Tok.muted,
+                    d.day.toString(), style = tnumStyle, fontSize = 13.sp, fontWeight = focusTokens.w600, color = focusTokens.muted,
                 )
                 d.completed -> Box(
-                    Modifier.size(24.dp).clip(CircleShape).background(Tok.up),
+                    Modifier.size(24.dp).clip(CircleShape).background(focusTokens.up),
                     contentAlignment = Alignment.Center,
                 ) { Ico.Check(size = 14.dp, tint = Color.White) }
                 else -> Box(
-                    Modifier.size(24.dp).clip(CircleShape).border(2.dp, Tok.goalArc, CircleShape),
+                    Modifier.size(24.dp).clip(CircleShape).border(2.dp, focusTokens.goalArc, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         d.percent.coerceAtMost(100).toString(), style = tnumStyle,
-                        fontSize = 9.sp, fontWeight = Tok.w700, color = Tok.goalArc,
+                        fontSize = 9.sp, fontWeight = focusTokens.w700, color = focusTokens.goalArc,
                     )
                 }
             }
         }
-        Text(stringResource(d.labelRes), fontSize = 14.sp, color = Tok.ink, modifier = Modifier.padding(start = 8.dp))
+        Text(stringResource(d.labelRes), fontSize = 14.sp, color = focusTokens.ink, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
         if (!d.future) {
             Ico.Lamp(size = 16.dp, tint = LocalPalette.current.accent)
-            Text(d.sessions.toString(), style = tnumStyle, fontSize = 14.sp, fontWeight = Tok.w600,
-                color = Tok.ink, modifier = Modifier.padding(start = 4.dp))
+            Text(d.sessions.toString(), style = tnumStyle, fontSize = 14.sp, fontWeight = focusTokens.w600,
+                color = focusTokens.ink, modifier = Modifier.padding(start = 4.dp))
             if (showCompare && d.sessions > 0) {
                 when {
                     d.trend > 0 -> Box(Modifier.padding(start = 4.dp)) { DoubleUpChevron(Modifier.size(13.dp, 10.dp)) }
-                    d.trend < 0 -> Box(Modifier.padding(start = 4.dp)) { Ico.ChevronsDown(size = 12.dp, tint = Tok.danger) }
+                    d.trend < 0 -> Box(Modifier.padding(start = 4.dp)) { Ico.ChevronsDown(size = 12.dp, tint = focusTokens.danger) }
                     else -> Text(
-                        stringResource(R.string.act_trend_equal), fontSize = 12.sp, color = Tok.muted,
+                        stringResource(R.string.act_trend_equal), fontSize = 12.sp, color = focusTokens.muted,
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
@@ -143,7 +143,7 @@ private fun ActWeekRowView(d: ActWeekRow, ctx: Context, showCompare: Boolean) {
             Ico.Hourglass(size = 15.dp, tint = LocalPalette.current.accent)
             Text(
                 if (d.minutes > 0) LocaleHelper.durationMin(ctx, d.minutes) else "0",
-                style = tnumStyle, fontSize = 13.sp, color = Tok.ink, modifier = Modifier.padding(start = 4.dp),
+                style = tnumStyle, fontSize = 13.sp, color = focusTokens.ink, modifier = Modifier.padding(start = 4.dp),
             )
         }
     }
@@ -162,15 +162,15 @@ internal fun ActivitySlotsCard(st: AppState, modifier: Modifier = Modifier, embe
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth()
-            .then(if (embedded) Modifier else Modifier.clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape))
+            .then(if (embedded) Modifier else Modifier.clip(shape).background(focusTokens.card).border(1.dp, focusTokens.hair, shape))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ico.Hourglass(size = 20.dp, tint = LocalPalette.current.accent)
-            Text(stringResource(R.string.act_slots_title), fontSize = 17.sp, fontWeight = Tok.w700,
-                color = Tok.ink, modifier = Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.act_slots_title), fontSize = 17.sp, fontWeight = focusTokens.w700,
+                color = focusTokens.ink, modifier = Modifier.padding(start = 8.dp))
         }
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(focusTokens.line))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
             SlotColumn(stringResource(R.string.act_today_label), today, st.actCompareSlots, todayDelta, Modifier.weight(1f))
             SlotColumn(stringResource(R.string.act_range_week), week, st.actCompareSlots, weekDelta, Modifier.weight(1f))
@@ -187,9 +187,9 @@ internal fun ActivitySlotsCard(st: AppState, modifier: Modifier = Modifier, embe
 @Composable
 private fun SlotColumn(label: String, value: Int, showCompare: Boolean, delta: Repo.PeriodDelta, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 13.sp, color = Tok.sub)
+        Text(label, fontSize = 13.sp, color = focusTokens.sub)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(value.toString(), style = tnumStyle, fontSize = 22.sp, fontWeight = Tok.w700, color = Tok.ink)
+            Text(value.toString(), style = tnumStyle, fontSize = 22.sp, fontWeight = focusTokens.w700, color = focusTokens.ink)
             if (showCompare && delta.hasBaseline) {
                 TrendBadge(delta.trend)
             }
@@ -201,9 +201,9 @@ private fun SlotColumn(label: String, value: Int, showCompare: Boolean, delta: R
 @Composable
 internal fun TrendBadge(trend: Int, modifier: Modifier = Modifier) {
     val bg = when (trend) {
-        1 -> Tok.up
-        -1 -> Tok.danger
-        else -> Tok.muted
+        1 -> focusTokens.up
+        -1 -> focusTokens.danger
+        else -> focusTokens.muted
     }
     Box(
         modifier.padding(start = 5.dp).size(18.dp).clip(CircleShape).background(bg),
@@ -233,10 +233,10 @@ internal fun ActCompareRow(enabled: Boolean, onToggle: (Boolean) -> Unit, modifi
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 13.sp, color = Tok.sub, modifier = Modifier.weight(1f))
+        Text(label, fontSize = 13.sp, color = focusTokens.sub, modifier = Modifier.weight(1f))
         Box(
             Modifier.width(42.dp).height(24.dp).clip(RoundedCornerShape(999.dp))
-                .background(if (enabled) LocalPalette.current.accent else Tok.actCompareTrack)
+                .background(if (enabled) LocalPalette.current.accent else focusTokens.actCompareTrack)
                 .padding(2.dp),
             contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart,
         ) { Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White)) }
@@ -257,15 +257,15 @@ internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, 
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth()
-            .then(if (embedded) Modifier else Modifier.clip(shape).background(Tok.card).border(1.dp, Tok.hair, shape))
+            .then(if (embedded) Modifier else Modifier.clip(shape).background(focusTokens.card).border(1.dp, focusTokens.hair, shape))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ico.Clock(size = 20.dp, tint = LocalPalette.current.accent)
-            Text(stringResource(R.string.act_stat_focus_time), fontSize = 17.sp, fontWeight = Tok.w700,
-                color = Tok.ink, modifier = Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.act_stat_focus_time), fontSize = 17.sp, fontWeight = focusTokens.w700,
+                color = focusTokens.ink, modifier = Modifier.padding(start = 8.dp))
         }
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Tok.line))
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(focusTokens.line))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
             TimeColumn(stringResource(R.string.act_today_label), today, st.actCompareFocusTime, todayDelta, ctx, Modifier.weight(1f))
             TimeColumn(stringResource(R.string.act_range_week), week, st.actCompareFocusTime, weekDelta, ctx, Modifier.weight(1f))
@@ -282,11 +282,11 @@ internal fun ActivityFocusTimeCard(st: AppState, modifier: Modifier = Modifier, 
 @Composable
 private fun TimeColumn(label: String, minutes: Int, showCompare: Boolean, delta: Repo.PeriodDelta, ctx: Context, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 13.sp, color = Tok.sub)
+        Text(label, fontSize = 13.sp, color = focusTokens.sub)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 LocaleHelper.durationMin(ctx, minutes), style = tnumStyle,
-                fontSize = if (minutes >= 60) 15.sp else 20.sp, fontWeight = Tok.w700, color = Tok.ink,
+                fontSize = if (minutes >= 60) 15.sp else 20.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                 maxLines = 1,
             )
             if (showCompare && delta.hasBaseline) {

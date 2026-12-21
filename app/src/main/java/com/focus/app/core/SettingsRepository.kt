@@ -7,6 +7,8 @@ import com.focus.app.domain.repository.SettingsRepository as DomainSettingsRepos
 import com.focus.app.domain.model.ActivityCompareFlags as DomainCompareFlags
 import com.focus.app.domain.model.Lang as DomainLang
 import com.focus.app.domain.model.ThemeMode as DomainThemeMode
+import com.focus.app.ui.theme.AccentColor
+import com.focus.app.ui.theme.AccentColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

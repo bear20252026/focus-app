@@ -23,7 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import kotlinx.coroutines.launch
 
 /**
@@ -85,7 +85,7 @@ internal fun FocusWheelPicker(
                     .fillMaxWidth()
                     .height(itemHeightDp.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Tok.panelDeep),
+                    .background(focusTokens.panelDeep),
             )
         }
         LazyColumn(
@@ -99,14 +99,14 @@ internal fun FocusWheelPicker(
                 val dist = kotlin.math.abs(i - center)
                 val centerItem = dist == 0
                 val itemColor: Color = when {
-                    !dimFarItems -> Tok.ink
-                    centerItem -> Tok.ink
-                    else -> Tok.faint
+                    !dimFarItems -> focusTokens.ink
+                    centerItem -> focusTokens.ink
+                    else -> focusTokens.faint
                 }
                 val itemWeight = when {
                     !dimFarItems -> null
-                    centerItem -> Tok.w600
-                    else -> Tok.w400
+                    centerItem -> focusTokens.w600
+                    else -> focusTokens.w400
                 }
                 val itemAlpha = when {
                     !dimFarItems -> 1f

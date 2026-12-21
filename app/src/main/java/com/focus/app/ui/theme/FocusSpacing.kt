@@ -1,5 +1,6 @@
 package com.focus.app.ui.theme
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,12 @@ internal data class FocusDimensTokens(
     val taskTtl: TextUnit,
     val statVal: TextUnit,
     val zeroNum: TextUnit,
+    val w900: FontWeight,
+    val w800: FontWeight,
+    val w700: FontWeight,
+    val w600: FontWeight,
+    val w500: FontWeight,
+    val w400: FontWeight,
 ) {
     companion object {
         fun fromStatic(): FocusDimensTokens = FocusDimensTokens(
@@ -109,6 +116,8 @@ internal data class FocusDimensTokens(
             taskTtl = 16.sp,
             statVal = 20.sp,
             zeroNum = 34.sp,
+            w900 = FontWeight(900), w800 = FontWeight(800), w700 = FontWeight(700),
+            w600 = FontWeight(600), w500 = FontWeight(500), w400 = FontWeight(400),
         )
     }
 }

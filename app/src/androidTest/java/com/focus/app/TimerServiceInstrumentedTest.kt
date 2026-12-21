@@ -7,7 +7,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.focus.app.core.Lang
+import com.focus.app.domain.model.Lang
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.NotificationSpec
 import com.focus.app.core.NotifyBuilder

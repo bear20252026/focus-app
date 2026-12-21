@@ -44,12 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.core.AppState
 import com.focus.app.core.DateRange
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.LsRole
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.LsRole
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.QuoteFamily
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
+import com.focus.app.ui.theme.QuoteFamily
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
 import com.focus.app.core.TimelineLayout
 import com.focus.app.core.minuteOfDay
 import com.focus.app.core.TimelineSegment
@@ -114,16 +114,16 @@ internal fun DashboardScreen(
             .padding(
                 PaddingValues(
                     // R18：顶栏圆钮已提升到 AppShell 浮层，内容顶部留出 12dp + 46dp 圆钮高度。
-                    top = 12.dp + Tok.btnSize + 8.dp, start = 20.dp,
-                    end = 20.dp, bottom = Tok.screenPadBottom,
+                    top = 12.dp + focusTokens.btnSize + 8.dp, start = 20.dp,
+                    end = 20.dp, bottom = focusTokens.screenPadBottom,
                 ),
             ),
     ) {
         Text(
             stringResource(R.string.dash_title),
             fontSize = DashboardMetrics.TITLE_SP.sp,
-            lineHeight = DashboardMetrics.TITLE_LINE_SP.sp, fontWeight = Tok.w900,
-            letterSpacing = Type.spacing(LsRole.H1), color = Tok.ink,
+            lineHeight = DashboardMetrics.TITLE_LINE_SP.sp, fontWeight = focusTokens.w900,
+            letterSpacing = Type.spacing(LsRole.H1), color = focusTokens.ink,
             modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
         )
         if (editing) {
@@ -170,7 +170,7 @@ private enum class DashModule(val key: String, val labelRes: Int) {
 /** 引语页脚（紧凑 editorial 卡）：收在概要 / 时间线之后，最多 2 行斜体正文 + 小字署名，
  *  不再占首屏 40% 视口。正文 / 署名取自本次进程选定的 [quote]（冷启动轮播）。 */
 @Composable
-private fun QuoteBlock(quote: com.focus.app.core.Quote) {
+private fun QuoteBlock(quote: com.focus.app.domain.model.Quote) {
     val side = DashboardMetrics.QUOTE_SIDE_EXTRA_DP.dp
     Card(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
         Column(
@@ -183,7 +183,7 @@ private fun QuoteBlock(quote: com.focus.app.core.Quote) {
                 fontSize = DashboardMetrics.QUOTE_MARK_SP.sp,
                 lineHeight = DashboardMetrics.QUOTE_MARK_LINE_SP.sp,
                 letterSpacing = Type.spacing(LsRole.QuoteMark),
-                color = Tok.quoteMark,
+                color = focusTokens.quoteMark,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -193,7 +193,7 @@ private fun QuoteBlock(quote: com.focus.app.core.Quote) {
                 fontSize = DashboardMetrics.QUOTE_BODY_SP.sp,
                 lineHeight = DashboardMetrics.QUOTE_BODY_LINE_SP.sp,
                 letterSpacing = Type.spacing(LsRole.QuoteBody),
-                color = Tok.quoteText, textAlign = TextAlign.Center,
+                color = focusTokens.quoteText, textAlign = TextAlign.Center,
                 maxLines = DashboardMetrics.QUOTE_BODY_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
@@ -203,7 +203,7 @@ private fun QuoteBlock(quote: com.focus.app.core.Quote) {
                 fontFamily = QuoteFamily,
                 fontSize = DashboardMetrics.QUOTE_BYLINE_SP.sp,
                 lineHeight = DashboardMetrics.QUOTE_BYLINE_LINE_SP.sp,
-                color = Tok.sub,
+                color = focusTokens.sub,
                 textAlign = TextAlign.End, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = 2.dp),
@@ -223,7 +223,7 @@ private fun EditPanel(
     Card(Modifier.padding(bottom = 14.dp)) {
         Text(
             stringResource(R.string.dash_edit_title),
-            fontSize = Tok.cardTitle, fontWeight = Tok.w700, color = Tok.ink,
+            fontSize = focusTokens.cardTitle, fontWeight = focusTokens.w700, color = focusTokens.ink,
             modifier = Modifier.padding(bottom = 10.dp),
         )
         order.forEachIndexed { index, key ->
@@ -235,18 +235,18 @@ private fun EditPanel(
                 Text(
                     stringResource(module.labelRes),
                     Modifier.weight(1f),
-                    fontSize = Tok.body, color = Tok.ink,
+                    fontSize = focusTokens.body, color = focusTokens.ink,
                 )
                 CompactStep(
                     enabled = index > 0,
                     desc = stringResource(R.string.dash_edit_up),
                     onClick = { onMove(key, -1) },
-                ) { Ico.ChevronsUp(tint = Tok.ink) }
+                ) { Ico.ChevronsUp(tint = focusTokens.ink) }
                 CompactStep(
                     enabled = index < order.lastIndex,
                     desc = stringResource(R.string.dash_edit_down),
                     onClick = { onMove(key, 1) },
-                ) { Ico.ChevronsDown(tint = Tok.ink) }
+                ) { Ico.ChevronsDown(tint = focusTokens.ink) }
                 CompactStep(
                     enabled = true,
                     desc = if (hidden.contains(key))
@@ -254,8 +254,8 @@ private fun EditPanel(
                     else stringResource(R.string.dash_edit_hide),
                     onClick = { onToggle(key) },
                 ) {
-                    if (hidden.contains(key)) Ico.XCircle(tint = Tok.faint)
-                    else Ico.CheckCircle(tint = Tok.ink)
+                    if (hidden.contains(key)) Ico.XCircle(tint = focusTokens.faint)
+                    else Ico.CheckCircle(tint = focusTokens.ink)
                 }
             }
         }
@@ -285,8 +285,8 @@ private fun CompactStep(
 private fun OverviewCard(st: AppState) {
     val palette = LocalPalette.current
     // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
-    val goalTrack = Tok.goalTrack
-    val goalArc = Tok.goalArc
+    val goalTrack = focusTokens.goalTrack
+    val goalArc = focusTokens.goalArc
     val summary = st.rangeSummary(DateRange.TODAY)
     Card(
         Modifier.padding(bottom = 12.dp),
@@ -306,16 +306,16 @@ private fun OverviewCard(st: AppState) {
             Text(
                 stringResource(R.string.dash_overview),
                 fontSize = DashboardMetrics.OVERVIEW_HEAD_SP.sp,
-                fontWeight = Tok.w700, color = Tok.ink,
+                fontWeight = focusTokens.w700, color = focusTokens.ink,
             )
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.line))
         Text(
             stringResource(weekdayRes(WeekdayFamily.Dash, st.weekdayIndex)),
             fontSize = DashboardMetrics.WEEKDAY_SP.sp,
             lineHeight = DashboardMetrics.WEEKDAY_LINE_SP.sp,
-            fontWeight = Tok.w800, letterSpacing = Type.spacing(LsRole.DayTitle),
-            color = Tok.ink,
+            fontWeight = focusTokens.w800, letterSpacing = Type.spacing(LsRole.DayTitle),
+            color = focusTokens.ink,
             modifier = Modifier.padding(top = 10.dp),
         )
         // 暖橙色空心进度圆环：外圈目标轨 + 暖橙弧描边，内圆纯白不填橙饼，中心橙色时段数。
@@ -329,14 +329,14 @@ private fun OverviewCard(st: AppState) {
             progress = goalPct,
             modifier = Modifier.padding(top = 2.dp, bottom = 6.dp).size(DashboardMetrics.RING_DP.dp)
                 .align(Alignment.CenterHorizontally),
-            trackColor = Tok.goalTrack,
-            arcColor = Tok.goalArc,
+            trackColor = focusTokens.goalTrack,
+            arcColor = focusTokens.goalArc,
             strokeDp = DashboardMetrics.RING_STROKE_DP,
             innerPadDp = 11f,
         ) {
             Text(
                 st.segmentsToday().toString(), style = tnumStyle,
-                fontSize = DashboardMetrics.RING_NUM_SP.sp, fontWeight = Tok.w700, color = Tok.goalNum,
+                fontSize = DashboardMetrics.RING_NUM_SP.sp, fontWeight = focusTokens.w700, color = focusTokens.goalNum,
             )
         }
         Row(
@@ -344,13 +344,13 @@ private fun OverviewCard(st: AppState) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val icon = DashboardMetrics.STAT_ICON_DP.dp
-            StatCell(Modifier.weight(1f), { Ico.Lamp(size = icon, tint = Tok.faint) },
+            StatCell(Modifier.weight(1f), { Ico.Lamp(size = icon, tint = focusTokens.faint) },
                 stringResource(R.string.dash_label_focus), st.minutes(DateRange.TODAY))
-            StatCell(Modifier.weight(1f), { Ico.Coffee(size = icon, tint = Tok.faint) },
+            StatCell(Modifier.weight(1f), { Ico.Coffee(size = icon, tint = focusTokens.faint) },
                 stringResource(R.string.timer_phase_short), summary.shortMinutes)
             // R27：设计稿第三列是「休息」+ 长沙发/床图标（长休），不是「读书」+ 书本；
             // 数据取既有字段 summary.longMinutes（Record.KIND_LONG）。
-            StatCell(Modifier.weight(1f), { Ico.Sofa(size = icon, tint = Tok.faint) },
+            StatCell(Modifier.weight(1f), { Ico.Sofa(size = icon, tint = focusTokens.faint) },
                 stringResource(R.string.timer_phase_long), summary.longMinutes)
         }
     }
@@ -368,15 +368,15 @@ private fun RowScope.StatCell(
         ) {
             icon()
             Text(
-                label, fontSize = 12.sp, fontWeight = Tok.w700,
-                letterSpacing = Type.spacing(LsRole.StatLabel), color = Tok.faint,
+                label, fontSize = 12.sp, fontWeight = focusTokens.w700,
+                letterSpacing = Type.spacing(LsRole.StatLabel), color = focusTokens.faint,
             )
         }
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(value.toString(), style = tnumStyle, fontSize = Tok.statVal, fontWeight = Tok.w700, color = Tok.ink)
+            Text(value.toString(), style = tnumStyle, fontSize = focusTokens.statVal, fontWeight = focusTokens.w700, color = focusTokens.ink)
             Text(
                 stringResource(R.string.dash_unit_min),
-                fontSize = 13.sp, fontWeight = Tok.w500, color = Tok.ink,
+                fontSize = 13.sp, fontWeight = focusTokens.w500, color = focusTokens.ink,
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
@@ -407,7 +407,7 @@ private fun TimelineCard(st: AppState) {
             icon = { Ico.Timeline(tint = palette.accent) },
             title = dateHead,
         )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.line))
         if (segs.isEmpty()) {
             Column(
                 Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
@@ -416,7 +416,7 @@ private fun TimelineCard(st: AppState) {
             ) {
                 Text(
                     stringResource(R.string.dash_timeline_empty),
-                    fontSize = 14.sp, color = Tok.sub, textAlign = TextAlign.Center,
+                    fontSize = 14.sp, color = focusTokens.sub, textAlign = TextAlign.Center,
                 )
                 val palette = LocalPalette.current
                 Pill(
@@ -426,7 +426,7 @@ private fun TimelineCard(st: AppState) {
                 ) {
                     Text(
                         stringResource(R.string.dash_empty_cta),
-                        fontSize = 15.sp, fontWeight = Tok.w600, color = palette.onAccent,
+                        fontSize = 15.sp, fontWeight = focusTokens.w600, color = palette.onAccent,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -449,12 +449,12 @@ private fun TimelineCard(st: AppState) {
                     val lineY = y.coerceIn(0.dp, contentH - 1.dp)
                     Box(
                         Modifier.fillMaxWidth().height(1.dp)
-                            .offset(y = lineY).background(Tok.line),
+                            .offset(y = lineY).background(focusTokens.line),
                     )
                     Text(
                         clockMinOfDay(t),
                         style = tnumStyle,
-                        fontSize = 13.sp, color = Tok.faint,
+                        fontSize = 13.sp, color = focusTokens.faint,
                         modifier = Modifier.offset(y = (lineY - 9.dp).coerceAtLeast(0.dp)),
                     )
                 }
@@ -474,7 +474,7 @@ private fun TimelineCard(st: AppState) {
                         Text(
                             pillLabel(seg),
                             style = tnumStyle,
-                            fontSize = 12.sp, fontWeight = Tok.w500, color = palette.accentDark,
+                            fontSize = 12.sp, fontWeight = focusTokens.w500, color = palette.accentDark,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 10.dp),
                         )

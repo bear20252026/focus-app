@@ -132,7 +132,7 @@ internal fun glassDemoteBase(base: Color): Boolean =
 /**
  * 采样源不可用（[LocalBackdrop] 为 null / panic 熔断）时的兜底实心基底。
  *
- * 背景：真机 / 预览 / 单测下采样层缺失时，若仍把深色实心 base（如墨黑 [Tok.ink]）画上，
+ * 背景：真机 / 预览 / 单测下采样层缺失时，若仍把深色实心 base（如墨黑 [focusTokens.ink]）画上，
  * 无身后内容可透，整块就是一屏黑块。这里收口：**深色 / 降级基底绝不画黑**，一律降级为低 alpha
  * tint 罩；浅色 / 主题色基底保留但 alpha 压到 0.22 以内，避免实色块盖住身后内容。
  *

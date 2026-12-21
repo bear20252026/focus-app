@@ -21,8 +21,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
 
 /**
  * 底部弹层统一脚手架（任务弹层 / 活动添加 · 分享弹层共用）。
@@ -39,15 +39,15 @@ internal fun FocusSheetScaffold(
     glow: Boolean = false,
     glass: Boolean = false,
     scrim: Color = BubbleScrim,
-    handleColor: Color = Tok.line,
+    handleColor: Color = focusTokens.line,
     handleWidth: Dp = 36.dp,
     header: @Composable (ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val accent = LocalPalette.current.accent
     // 绘制作用域无法读 CompositionLocal：组合期捕获。
-    val cardColor = Tok.card
-    val cardTodayTop = Tok.cardTodayTop
+    val cardColor = focusTokens.card
+    val cardTodayTop = focusTokens.cardTodayTop
     BottomSheetHost(onClose = onClose, scrim = scrim, modifier = modifier) {
         Column(
             Modifier
@@ -55,12 +55,12 @@ internal fun FocusSheetScaffold(
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         ) {
             if (glass) {
-                val shape = RoundedCornerShape(Tok.sheetRadius)
+                val shape = RoundedCornerShape(focusTokens.sheetRadius)
                 GlassSurface(
                     mod = Modifier.fillMaxWidth().heightIn(min = minHeight),
                     shape = shape,
                     role = GlassRole.Bar,
-                    tint = Tok.shareSheetTint,
+                    tint = focusTokens.shareSheetTint,
                     base = Color.Transparent,
                 ) {
                     if (glow) {
@@ -68,7 +68,7 @@ internal fun FocusSheetScaffold(
                             Modifier.matchParentSize().background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        Tok.cardTodayTop.copy(alpha = 0.16f),
+                                        focusTokens.cardTodayTop.copy(alpha = 0.16f),
                                         accent.copy(alpha = 0.08f),
                                         Color.Transparent,
                                     ),
@@ -89,13 +89,13 @@ internal fun FocusSheetScaffold(
                     Modifier.fillMaxWidth()
                         .heightIn(min = minHeight)
                         .shadow(
-                            elevation = Tok.sheetShadowElevation,
-                            shape = RoundedCornerShape(Tok.sheetRadius),
+                            elevation = focusTokens.sheetShadowElevation,
+                            shape = RoundedCornerShape(focusTokens.sheetRadius),
                             clip = false,
                             ambientColor = SheetShadow.copy(alpha = 0.26f),
                             spotColor = SheetShadow.copy(alpha = 0.08f),
                         )
-                        .clip(RoundedCornerShape(Tok.sheetRadius))
+                        .clip(RoundedCornerShape(focusTokens.sheetRadius))
                         .then(
                             if (glow) Modifier.drawBehind {
                                 drawRect(color = cardColor.copy(alpha = 0.97f))

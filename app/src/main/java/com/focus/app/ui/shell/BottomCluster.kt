@@ -49,11 +49,11 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Motion
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Route
 import com.focus.app.core.Tab
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.core.tab
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
@@ -236,8 +236,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     )
     val padH by animateDpAsState(if (compact) 8.dp else 14.dp, compactSpring)
     val padV by animateDpAsState(if (compact) 3.dp else 7.dp, compactSpring)
-    val iconSize by animateDpAsState(if (compact) 40.dp else Tok.capRing, compactSpring)
-    val innerSize by animateDpAsState(if (compact) 34.dp else Tok.capInner, compactSpring)
+    val iconSize by animateDpAsState(if (compact) 40.dp else focusTokens.capRing, compactSpring)
+    val innerSize by animateDpAsState(if (compact) 34.dp else focusTokens.capInner, compactSpring)
     val playSize by animateDpAsState(if (compact) 34.dp else 44.dp, compactSpring)
 
     val barsBottom = WindowInsets.navigationBars.getBottom(density)
@@ -283,8 +283,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .size(smallBtn)
                         .shadow(6.dp, CircleShape, ambientColor = clusterShadow, spotColor = clusterShadow)
                         .clip(CircleShape)
-                        .background(Tok.glassBase)
-                        .border(1.dp, if (Tok.isDark) Tok.line else Color.White.copy(alpha = 0.8f), CircleShape),
+                        .background(focusTokens.glassBase)
+                        .border(1.dp, if (focusTokens.isDark) focusTokens.line else Color.White.copy(alpha = 0.8f), CircleShape),
                 ) {
                     CompactNavButton(
                         st = st,
@@ -310,7 +310,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         Modifier.fillMaxSize(),
                         shape = RoundedCornerShape(999.dp),
                         role = GlassRole.Bar,
-                        base = Tok.glassBase,
+                        base = focusTokens.glassBase,
                     ) {}
                     GlassTabIndicator(
                         count = 3,
@@ -354,9 +354,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     shadow = if (compact) hair(0.06f) else clusterShadow,
                     border = clusterBorder,
                     role = GlassRole.Capsule,
-                    base = Tok.glassBase,
+                    base = focusTokens.glassBase,
                 ) {
-                    Ico.Search(tint = Tok.ink)
+                    Ico.Search(tint = focusTokens.ink)
                 }
             }
         }
@@ -375,7 +375,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.width(220.dp),
                     shape = RoundedCornerShape(24.dp),
                     role = GlassRole.Capsule,
-                    base = Tok.glassBase,
+                    base = focusTokens.glassBase,
                 ) {
                     Column(Modifier.padding(vertical = 10.dp)) {
                         TabMenuRow(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, "tab_dashboard") {
@@ -457,7 +457,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.width(34.dp).height(40.dp), contentAlignment = Alignment.Center) {
-                            Ico.Dots(tint = Tok.ink)
+                            Ico.Dots(tint = focusTokens.ink)
                         }
                     }
                 }

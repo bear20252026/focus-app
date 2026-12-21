@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.focusTokens
 
 /**
  * 业务态提示键 → 文案资源映射。键与 [AppState.showHint] 对应，文案走 string 资源（中英成对）。
@@ -75,14 +75,14 @@ fun HintBar(st: AppState, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(Tok.ink)
+                .background(focusTokens.ink)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
             Text(
                 hintText(key),
                 fontSize = 14.sp,
-                fontWeight = Tok.w500,
-                color = Tok.card,
+                fontWeight = focusTokens.w500,
+                color = focusTokens.card,
             )
         }
     }

@@ -83,6 +83,9 @@ enum class AccentGroup { SEASONAL, DEFAULT, SOFT }
 data class AccentColor(val hex: String, val group: AccentGroup) {
     /** 按当前明暗标志重建板：深色下 accentMid/Ring/Light 混向暗卡 #1C1C1E。 */
     fun palette(dark: Boolean): Palette = Palette.of(hex, dark = dark)
+
+    /** 原始 hex 对应纯色（swatch / 预览用；不经过明暗混合）。 */
+    val accentColor: Color get() = Color(hex)
 }
 
 object AccentColors {
@@ -266,6 +269,10 @@ fun ThemeMode.isDark(systemDark: Boolean): Boolean = when (this) {
     ThemeMode.DARK -> true
     ThemeMode.AUTO -> systemDark
 }
+
+/** 兼容扩展：按 mode 解析主题令牌（与 [resolveThemeTokens] 同一纯函数）。 */
+fun ThemeTokens.resolve(mode: ThemeMode, systemDark: Boolean): ThemeTokens =
+    resolveThemeTokens(mode, systemDark)
 
 /** 主题相关中性 / 强调派生色快照（明暗解析后的不可变结果）。 */
 internal data class FocusColorTokens(

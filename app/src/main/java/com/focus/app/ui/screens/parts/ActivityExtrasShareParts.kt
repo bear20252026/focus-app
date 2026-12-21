@@ -62,11 +62,11 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.Motion
+import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Record
 import com.focus.app.core.Repo
-import com.focus.app.core.Tok
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.LocalPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -252,7 +252,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                         .padding(horizontal = 3.dp)
                         .size(ShareMetrics.DOT_DP.dp)
                         .clip(CircleShape)
-                        .background(if (i == pagerState.currentPage) Tok.ink else Tok.muted),
+                        .background(if (i == pagerState.currentPage) focusTokens.ink else focusTokens.muted),
                 )
             }
         }
@@ -309,7 +309,7 @@ internal fun ActivityShareSheet(st: AppState, selectedMs: Long? = null, onClose:
                 } else {
                     Text(
                         stringResource(R.string.act_share_share),
-                        fontSize = 17.sp, fontWeight = Tok.w600, color = Color.White,
+                        fontSize = 17.sp, fontWeight = focusTokens.w600, color = Color.White,
                     )
                 }
             }

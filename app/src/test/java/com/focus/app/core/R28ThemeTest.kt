@@ -1,5 +1,8 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.ThemeMode
+import com.focus.app.ui.theme.*
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals

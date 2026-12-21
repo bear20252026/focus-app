@@ -53,8 +53,8 @@ import com.focus.app.core.RecordResult
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.NavDirection
-import com.focus.app.core.Motion
-import com.focus.app.core.LocalFocusColors
+import com.focus.app.ui.theme.Motion
+import com.focus.app.ui.theme.LocalFocusColors
 import com.focus.app.ui.common.ExitDecision
 import com.focus.app.ui.common.ScrimDark
 import com.focus.app.ui.common.UiMotion

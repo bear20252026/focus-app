@@ -43,7 +43,7 @@ object QuoteCatalog {
         q("古之立大事者，不惟有超世之才， / 亦必有坚忍不拔之志", "苏轼", "晁错论"),
     )
 
-    /** 英文引言集（公有领域原句，素材：原 QuotesEn 库精选）。 */
+    /** 英文引言集（公有领域原句，素材：旧英文引言库精选）。 */
     private val en: List<Quote> = listOf(
         q("If you can fill the unforgiving minute / With sixty seconds' worth of distance run", "Rudyard Kipling", "If—"),
         q("Hope is the thing with feathers / That perches in the soul.", "Emily Dickinson", "“Hope” is the thing with feathers"),

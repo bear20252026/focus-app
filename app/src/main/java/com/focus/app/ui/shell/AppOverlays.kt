@@ -39,8 +39,8 @@ import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
 import com.focus.app.core.TasksFab
 import com.focus.app.core.TasksFabAction
-import com.focus.app.core.DesignDimens
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.FocusSpacing
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.common.FocusFab
 import com.focus.app.ui.common.Ico
 import com.focus.app.ui.common.rememberHaptics
@@ -135,7 +135,7 @@ internal fun GlassOverlayLayer(
 
 /** R27 花朵 FAB 几何/时序常量（相对 62dp FAB 圆心；对照设计稿 1170×2532 展开态）。 */
 internal object TaskFabMetrics {
-    const val FAB_SIZE_DP = DesignDimens.FAB_DP
+    const val FAB_SIZE_DP = FocusSpacing.FAB_DP
     const val ITEM_SIZE_DP = 54f
     const val ITEM_ICON_DP = 26f
     const val TODAY_DX = -120f
@@ -235,7 +235,7 @@ internal fun TaskFabCluster(st: AppState) {
                     // 与搜索圆钮同右边距 22dp；竖直悬在展开态计时胶囊上方 16dp（底栏不遮挡）。
                     .padding(
                         end = 22.dp,
-                        bottom = Tok.capExpandedBottom + Tok.capExpandedHeight + 16.dp,
+                        bottom = focusTokens.capExpandedBottom + focusTokens.capExpandedHeight + 16.dp,
                     )
                     .size(TaskFabMetrics.FAB_SIZE_DP.dp),
             ) {
@@ -256,8 +256,8 @@ internal fun TaskFabCluster(st: AppState) {
                             }
                             .shadow(5.dp, CircleShape)
                             .clip(CircleShape)
-                            .background(Tok.card)
-                            .border(1.dp, Tok.hair, CircleShape)
+                            .background(focusTokens.card)
+                            .border(1.dp, focusTokens.hair, CircleShape)
                             .semantics {
                                 if (expanded) contentDescription = desc
                             }
@@ -296,8 +296,8 @@ internal fun TaskFabCluster(st: AppState) {
                             .size(TaskFabMetrics.FAB_SIZE_DP.dp)
                             .shadow(5.dp, CircleShape)
                             .clip(CircleShape)
-                            .background(Tok.panel)
-                            .border(1.dp, Tok.hair, CircleShape)
+                            .background(focusTokens.panel)
+                            .border(1.dp, focusTokens.hair, CircleShape)
                             .semantics { contentDescription = collapseDesc }
                             .clickable(
                                 interactionSource = toggleInteraction,
@@ -308,7 +308,7 @@ internal fun TaskFabCluster(st: AppState) {
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Ico.X(size = 30.dp, tint = Tok.sub)
+                        Ico.X(size = 30.dp, tint = focusTokens.sub)
                     }
                 }
             }

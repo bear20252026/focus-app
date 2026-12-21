@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import com.focus.app.core.NotoSc
+import com.focus.app.ui.theme.AppSans
 import kotlinx.coroutines.launch
 
 // -----------------------------------------------------------------------------
@@ -133,7 +133,7 @@ internal fun rememberHaptics(): Haptics {
  * 显式传入的 fontSize / fontWeight / color 会在 Text 形参上覆盖本样式，这里只补字体族与数字特性。
  */
 internal val tnumStyle: TextStyle = TextStyle(
-    fontFamily = NotoSc,
+    fontFamily = AppSans,
     fontFeatureSettings = "tnum",
 )
 

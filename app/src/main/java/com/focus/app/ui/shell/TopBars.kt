@@ -30,11 +30,11 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LsRole
-import com.focus.app.core.Motion
+import com.focus.app.ui.theme.LsRole
+import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Route
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.GlassRole
 import com.focus.app.ui.common.GlassSurface
@@ -53,7 +53,7 @@ import com.focus.app.ui.screens.stickyBarConfig
  * 顶栏操作钮浮层（R18）：Dashboard / TaskList / TaskDetail / Settings / YearOverview 的顶栏圆钮
  * 原先留在 `ScreenContentLayer`（layerBackdrop 采样层内部），无法采样自身 → 退化为白罩。
  * 统一提升到本浮层（GlassOverlayLayer，LocalBackdrop 可用）后享有真实玻璃折射；
- * 各屏内容列顶部已留出 `Tok.btnSize + 12dp` 对应内边距，内容从圆钮下方穿过。
+ * 各屏内容列顶部已留出 `focusTokens.btnSize + 12dp` 对应内边距，内容从圆钮下方穿过。
  * Dashboard / TaskList 在滚动进入吸顶态后由 [StickyTopBar] 接管，二者按同一阈值互斥。
  */
 @Composable
@@ -75,7 +75,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
     val rowMod = Modifier
         .fillMaxWidth()
         .statusBarsPadding()
-        .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = Tok.topActionInset)
+        .padding(start = focusTokens.screenPadH, end = focusTokens.screenPadH, top = focusTokens.topActionInset)
         .graphicsLayer { alpha = overlayAlpha }
         .semantics { testTag = "top_actions" }
     when (route) {
@@ -84,14 +84,14 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings).semantics { testTag = "top_user" },
-                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
+                ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
                 val editing = bridge.dashEditing.value
                 // R27 设计稿：右上四格图标同样放在白色圆形按钮里（不是圆角方形），图标放大到 24dp。
                 CircleBtn(
                     onClick = { bridge.dashEditing.value = !editing },
                     mod = Modifier.a11y(if (editing) R.string.dash_edit_done else R.string.dash_desc_edit)
                         .semantics { testTag = "top_edit" },
-                ) { if (editing) Ico.X(size = 24.dp, tint = Tok.ink) else Ico.Grid(size = 24.dp, tint = Tok.ink) }
+                ) { if (editing) Ico.X(size = 24.dp, tint = focusTokens.ink) else Ico.Grid(size = 24.dp, tint = focusTokens.ink) }
             }
         }
         is Route.TaskList -> if (overlayAlpha > 0.01f) {
@@ -119,7 +119,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 CircleBtn(
                     onClick = { st.pop() },
                     mod = Modifier.a11y(R.string.tasks_back_desc).semantics { testTag = "top_back" },
-                ) { Ico.Prev(tint = Tok.ink) }
+                ) { Ico.Prev(tint = focusTokens.ink) }
             }
         }
         Route.Settings -> Unit // R27：关闭 × 已收进设置 Sheet 自身头部。
@@ -129,7 +129,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 onClick = { st.pop() },
                 mod = Modifier.a11y(R.string.common_close).semantics { testTag = "top_close" },
                 size = 48.dp,
-            ) { Ico.X(tint = Tok.ink) }
+            ) { Ico.X(tint = focusTokens.ink) }
         }
         // 任务总览：设置钮随 R18 模式提升到浮层（吸顶态由 StickyTopBar 接管，二者按同一阈值互斥）。
         // R27：设置入口（小人头像）在仪表板 / 任务 / 活动三个主 Tab 统一左上角白圆钮、同坐标同尺寸。
@@ -138,7 +138,7 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
                 CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc).semantics { testTag = "top_user" },
-                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
+                ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
                 Spacer(Modifier.size(48.dp))
             }
         }
@@ -149,19 +149,19 @@ internal fun TopActionsOverlay(st: AppState, bridge: UiBridge, scroll: ScrollSta
         // R30：单一 topActionInset，不再叠加 screenPadTop 造成 ~90dp 双重顶间隙。
         Route.ActivityAdd -> if (bridge.addDirty.value || bridge.discardAsked.value) Unit else Row(
             Modifier.fillMaxWidth().statusBarsPadding()
-                .padding(start = Tok.screenPadH, end = Tok.screenPadH, top = Tok.topActionInset),
+                .padding(start = focusTokens.screenPadH, end = focusTokens.screenPadH, top = focusTokens.topActionInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircleBtn(
                 onClick = { if (bridge.addDirty.value) bridge.discardAsked.value = true else st.pop() },
                 desc = stringResource(R.string.common_close),
-            ) { Ico.X(tint = Tok.ink) }
+            ) { Ico.X(tint = focusTokens.ink) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
                     stringResource(R.string.act_add_page_title),
-                    fontSize = Tok.h2,
-                    fontWeight = Tok.w700,
-                    color = Tok.ink,
+                    fontSize = focusTokens.h2,
+                    fontWeight = focusTokens.w700,
+                    color = focusTokens.ink,
                 )
             }
             SaveCheckBtn(onClick = onAddSave)
@@ -237,7 +237,7 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 .align(Alignment.TopStart),
             shape = RoundedCornerShape(0.dp),
             role = GlassRole.Bar,
-            base = Tok.bg.copy(alpha = 0.25f),
+            base = focusTokens.bg.copy(alpha = 0.25f),
         ) {}
         // 渐变羽化层：自上而下 0.85 → 0.0，压住上滑内容、向边缘透明溶解。
         Box(
@@ -247,26 +247,26 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                 .align(Alignment.TopStart)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Tok.bg.copy(alpha = 0.85f), Tok.bg.copy(alpha = 0f)),
+                        colors = listOf(focusTokens.bg.copy(alpha = 0.85f), focusTokens.bg.copy(alpha = 0f)),
                     ),
                 ),
         )
 
         // 左侧圆钮
-        Box(Modifier.align(Alignment.CenterStart).padding(start = Tok.screenPadH)) {
+        Box(Modifier.align(Alignment.CenterStart).padding(start = focusTokens.screenPadH)) {
             when (route) {
                 Route.Dashboard -> CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings).semantics { testTag = "top_user" },
-                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
+                ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
                 Route.Tasks -> CircleBtn(
                     onClick = { st.push(Route.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc).semantics { testTag = "top_user" },
-                ) { Ico.User(size = 24.dp, tint = Tok.ink) }
+                ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
                 is Route.TaskList -> CircleBtn(
                     onClick = { st.pop() },
                     mod = Modifier.a11y(R.string.tasks_back_desc).semantics { testTag = "top_back" },
-                ) { Ico.Prev(tint = Tok.ink) }
+                ) { Ico.Prev(tint = focusTokens.ink) }
                 else -> Spacer(Modifier.size(48.dp))
             }
         }
@@ -275,15 +275,15 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
         Text(
             title,
             Modifier.align(Alignment.Center),
-            fontSize = Tok.dHeadTitle,
-            fontWeight = Tok.w700,
+            fontSize = focusTokens.dHeadTitle,
+            fontWeight = focusTokens.w700,
             letterSpacing = Type.spacing(LsRole.CardTitle),
-            color = Tok.ink,
+            color = focusTokens.ink,
             maxLines = 1,
         )
 
         // 右侧圆钮 / 胶囊
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = Tok.screenPadH)) {
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = focusTokens.screenPadH)) {
             when (route) {
                 // Dashboard 编辑入口在吸顶态仍可访问（切换页内编辑态），与浮层同一动作。
                 Route.Dashboard -> {
@@ -292,7 +292,7 @@ internal fun StickyTopBar(st: AppState, bridge: UiBridge, scroll: ScrollState) {
                         onClick = { bridge.dashEditing.value = !editing },
                         mod = Modifier.a11y(if (editing) R.string.dash_edit_done else R.string.dash_desc_edit)
                             .semantics { testTag = "top_edit" },
-                    ) { if (editing) Ico.X(size = 24.dp, tint = Tok.ink) else Ico.Grid(size = 24.dp, tint = Tok.ink) }
+                    ) { if (editing) Ico.X(size = 24.dp, tint = focusTokens.ink) else Ico.Grid(size = 24.dp, tint = focusTokens.ink) }
                 }
                 Route.Tasks -> Spacer(Modifier.size(48.dp))
                 is Route.TaskList -> {

@@ -82,9 +82,4 @@ internal fun Lang.toDomain(): com.focus.app.domain.model.Lang =
     runCatching { com.focus.app.domain.model.Lang.valueOf(name) }
         .getOrDefault(com.focus.app.domain.model.Lang.SYSTEM)
 
-internal fun com.focus.app.domain.model.ThemeMode.toCore(): ThemeMode =
-    runCatching { ThemeMode.valueOf(name) }.getOrDefault(ThemeMode.LIGHT)
 
-internal fun ThemeMode.toDomain(): com.focus.app.domain.model.ThemeMode =
-    runCatching { com.focus.app.domain.model.ThemeMode.valueOf(name) }
-        .getOrDefault(com.focus.app.domain.model.ThemeMode.LIGHT)

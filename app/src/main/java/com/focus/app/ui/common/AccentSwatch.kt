@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
 
 /**
  * 强调色色板（三屏共用：Onboarding 选色 / 外观主题色 / 设置弹层主题色）。
@@ -49,11 +49,11 @@ internal fun AccentSwatch(
     haptics: Boolean = true,
     selectedRingColor: Color = LocalPalette.current.accentDark,
     selectedRingWidth: Float = 6f,
-    innerRingColor: Color = Tok.card,
+    innerRingColor: Color = focusTokens.card,
     innerRingWidth: Float = 3f,
     innerPaddingDp: Float = 0f,
     baseBorderWidth: Float = 0f,
-    baseBorderColor: Color = Tok.hair,
+    baseBorderColor: Color = focusTokens.hair,
     check: @Composable (() -> Unit)? = null,
 ) {
     val swatchHaptics = rememberHaptics()

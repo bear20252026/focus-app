@@ -2,6 +2,7 @@ package com.focus.app.core
 
 import com.focus.app.domain.model.Lang as DomainLang
 import com.focus.app.domain.model.ThemeMode as DomainThemeMode
+import com.focus.app.ui.theme.AccentColor
 
 /**
  * 设置域 facade：休息时长 / 主题 / 语言 / 目标 / 周起始 / 提醒 / 图标，

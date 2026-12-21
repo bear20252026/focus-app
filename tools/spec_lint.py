@@ -44,8 +44,6 @@ REGISTERED = [
     ("core/DataModels.kt", "Foundation"),
     ("core/DataAggregations.kt", "Foundation"),
     ("core/DataFormat.kt", "Foundation"),
-    ("core/DesignSystem.kt", "Foundation"),
-    ("core/DesignTokens.kt", "Foundation"),
     ("core/ModelAdapters.kt", "Foundation"),
     ("core/LauncherIcon.kt", "Foundation"),
     ("core/LocaleHelper.kt", "Foundation"),
@@ -56,7 +54,6 @@ REGISTERED = [
     ("core/OverlayFacade.kt", "Foundation"),
     ("core/PanicFlags.kt", "Foundation"),
     ("core/QuoteRotation.kt", "Foundation"),
-    ("core/QuotesEn.kt", "Foundation"),
     ("core/ServiceDecision.kt", "Foundation"),
     ("core/ServicePolicy.kt", "Foundation"),
     ("core/SessionUiState.kt", "Foundation"),
@@ -66,7 +63,6 @@ REGISTERED = [
     ("core/TaskRepository.kt", "Foundation"),
     ("core/TaskSession.kt", "Foundation"),
     ("core/TasksFab.kt", "Foundation"),
-    ("core/Theme.kt", "Foundation"),
     ("core/TimelineLayout.kt", "Foundation"),
     ("domain/timer/TimerCoordinator.kt", "Foundation"),
     ("domain/timer/TimerCheckpointStore.kt", "Foundation"),
@@ -93,7 +89,8 @@ REGISTERED = [
     ("data/repository/RoomActivityRepository.kt", "Foundation"),
     ("data/repository/DataStoreSettingsRepository.kt", "Foundation"),
     ("core/TimerSession.kt", "Foundation"),
-    ("core/Tokens.kt", "Foundation"),
+    ("domain/model/Quote.kt", "Foundation"),
+    ("domain/usecase/QuoteCatalog.kt", "Foundation"),
     ("ui/common/Atoms.kt", "Foundation"),
     ("ui/common/Glass.kt", "Foundation"),
     ("ui/common/GlassBackdrop.kt", "Foundation"),
@@ -114,6 +111,12 @@ REGISTERED = [
     ("ui/common/FocusSegmentedControl.kt", "Foundation"),
     ("ui/common/FocusSheetScaffold.kt", "Foundation"),
     ("ui/common/AccentSwatch.kt", "Foundation"),
+    ("ui/theme/FocusTheme.kt", "Foundation"),
+    ("ui/theme/FocusColors.kt", "Foundation"),
+    ("ui/theme/FocusGlass.kt", "Foundation"),
+    ("ui/theme/FocusTypography.kt", "Foundation"),
+    ("ui/theme/FocusSpacing.kt", "Foundation"),
+    ("ui/theme/FocusShapes.kt", "Foundation"),
     ("ui/screens/ActCardLabels.kt", "D"),
     ("ui/screens/ActivityExtras.kt", "D"),
     ("ui/screens/ActivityParts.kt", "D"),
@@ -386,7 +389,7 @@ COLOR_RE = [
     re.compile(r"Color\(0x[0-9a-fA-F]+"),
     re.compile(r'"#[0-9A-Fa-f]{6,8}"'),
 ]
-COLOR_ALLOWED = {"core/Tokens.kt", "core/Theme.kt", "core/State.kt", "core/DesignSystem.kt", "ui/common/Atoms.kt"}
+COLOR_ALLOWED = {"core/State.kt", "ui/theme/FocusColors.kt", "ui/theme/FocusGlass.kt", "ui/common/Atoms.kt"}
 # §3.2b 逃生舱：一屏专用的一次性品牌色，允许以文件顶部 `private val` 命名常量声明。
 COLOR_DECL_RE = re.compile(r"^\s*private val \w+\s*(:\s*Color)?\s*=\s*Color\(0x[0-9a-fA-F]+\)\s*$")
 
@@ -467,7 +470,7 @@ def rule_hardcoded_motion():
     rule = "5 写死动效"
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        if rel == "core/Tokens.kt":
+        if rel in ("ui/theme/FocusGlass.kt", "ui/theme/FocusTypography.kt", "ui/theme/FocusTheme.kt"):
             continue
         for lineno, raw in code_lines(path):
             if _is_comment_line(raw):
@@ -907,6 +910,9 @@ def check_cjk_lines(rel: str, lines: list[str]) -> None:
         if rel == "core/LocaleHelper.kt":
             for lit in LOCALE_DATE_PATTERNS:
                 code = code.replace(lit, "")
+        # 本地化引言目录（#13 §1.7）：ZH/EN 文案是唯一允许携带 CJK 字符串的领域素材文件。
+        if rel == "domain/usecase/QuoteCatalog.kt":
+            continue
         if CJK_RE.search(code):
             if is_internal_context(code):
                 continue  # 内部异常 / 日志消息，允许中文（口径见上方注释）
@@ -1069,6 +1075,9 @@ def check_letter_spacing_lines(rel: str, lines: list[str]) -> None:
     """对给定源码行序列跑规则 20，命中即追加到 findings。"""
     rule = "20 letterSpacing 收口"
     if not ui_relative(rel):
+        return
+    # ui/theme 是排版令牌树本身：字距档位在令牌源内定义，不受 ui 层直写字距约束。
+    if rel.startswith("ui/theme/"):
         return
     for lineno, raw in enumerate(lines, start=1):
         # 允许消费 Type.letterSpacing(lang) / Type.spacing(...) 这类令牌入口；

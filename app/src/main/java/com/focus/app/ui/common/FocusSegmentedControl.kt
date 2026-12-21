@@ -20,8 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.focusTokens
 
 /** 分段控件外观变体：白底卡片选中 / 主题色实心选中。 */
 internal enum class SegmentedVariant { WhiteCard, AccentFill }
@@ -49,7 +49,7 @@ internal fun FocusSegmentedControl(
     variant: SegmentedVariant = SegmentedVariant.WhiteCard,
     haptics: Boolean = true,
     maxLines: Int = 1,
-    unselectedContentColor: Color = Tok.ink,
+    unselectedContentColor: Color = focusTokens.ink,
     spacingDp: Float = 0f,
 ) {
     val segHaptics = rememberHaptics()
@@ -57,7 +57,7 @@ internal fun FocusSegmentedControl(
     Row(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (variant == SegmentedVariant.AccentFill) Tok.chipBg else Tok.panelDeep)
+            .background(if (variant == SegmentedVariant.AccentFill) focusTokens.chipBg else focusTokens.panelDeep)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacingDp.dp),
@@ -76,7 +76,7 @@ internal fun FocusSegmentedControl(
                         ) else Modifier,
                     )
                     .clip(RoundedCornerShape(50))
-                    .background(if (on) Tok.card else Color.Transparent)
+                    .background(if (on) focusTokens.card else Color.Transparent)
                 SegmentedVariant.AccentFill -> Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (on) palette.accent else Color.Transparent)
@@ -98,14 +98,14 @@ internal fun FocusSegmentedControl(
                     label,
                     fontSize = if (variant == SegmentedVariant.AccentFill) 12.sp else 15.sp,
                     fontWeight = when {
-                        variant == SegmentedVariant.AccentFill && on -> Tok.w700
-                        on -> Tok.w600
-                        else -> Tok.w400
+                        variant == SegmentedVariant.AccentFill && on -> focusTokens.w700
+                        on -> focusTokens.w600
+                        else -> focusTokens.w400
                     },
                     color = when {
                         variant == SegmentedVariant.AccentFill && on -> palette.onAccent
-                        variant == SegmentedVariant.AccentFill -> Tok.sub
-                        on -> Tok.ink
+                        variant == SegmentedVariant.AccentFill -> focusTokens.sub
+                        on -> focusTokens.ink
                         else -> unselectedContentColor
                     },
                     maxLines = maxLines,

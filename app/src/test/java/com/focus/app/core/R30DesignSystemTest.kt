@@ -1,5 +1,8 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.ThemeMode
+import com.focus.app.ui.theme.*
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,11 +53,11 @@ class R30DesignSystemTest {
         assertTrue(dark.dark)
         assertEquals(Color.White, light.tint)
         assertEquals(Color(0xFF1C1C1E), dark.tint)
-        // 描边高光 / 接触阴影 alpha：浅 0.85/0.10，深 0.20/0.13。
+        // 方向高光 / 环境边 / 投影 alpha（#13 §5.1(5)）：浅 0.85/0.08/0.10，深 0.24/0.06/0.35。
         assertEquals(0.85f, light.rimAlpha, 1e-6f)
-        assertEquals(0.20f, dark.rimAlpha, 1e-6f)
+        assertEquals(0.24f, dark.rimAlpha, 1e-6f)
         assertEquals(0.10f, light.shadowAlpha, 1e-6f)
-        assertEquals(0.13f, dark.shadowAlpha, 1e-6f)
+        assertEquals(0.35f, dark.shadowAlpha, 1e-6f)
         assertNotEquals(light.navInactive, dark.navInactive)
         assertNotEquals(light.pulseOverlay, dark.pulseOverlay)
         // 静态半径 / 偏移 / 阴影色两端一致。

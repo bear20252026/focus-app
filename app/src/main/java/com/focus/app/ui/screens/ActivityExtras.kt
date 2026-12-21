@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.Tok
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.common.FocusSheetScaffold
 import com.focus.app.ui.common.CircleBtn
 import com.focus.app.ui.common.Ico
@@ -78,9 +78,9 @@ internal fun SheetHeadRow(title: String, onClose: () -> Unit) {
             onClick = onClose,
             mod = Modifier.a11y(R.string.common_close),
             size = 44.dp,
-        ) { Ico.X(size = 22.dp, tint = Tok.ink) }
+        ) { Ico.X(size = 22.dp, tint = focusTokens.ink) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(title, fontSize = 20.sp, fontWeight = Tok.w700, color = Tok.ink)
+            Text(title, fontSize = 20.sp, fontWeight = focusTokens.w700, color = focusTokens.ink)
         }
         Box(Modifier.size(44.dp))
     }

@@ -1,5 +1,8 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.ThemeMode
+import com.focus.app.ui.theme.*
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

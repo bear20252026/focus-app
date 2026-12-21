@@ -31,12 +31,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.LocalPalette
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.MonthExtra
 import com.focus.app.core.Repo
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
 import com.focus.app.core.isoToMs
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
@@ -83,12 +83,12 @@ internal fun YearOverviewScreen(
                 top = 12.dp + 46.dp + 12.dp,
                 start = 16.dp,
                 end = 16.dp,
-                bottom = Tok.screenPadBottomNoNav,
+                bottom = focusTokens.screenPadBottomNoNav,
             ),
     ) {
         Text(
             stringResource(R.string.act_year_title, year),
-            fontSize = Tok.h1, fontWeight = Tok.w900, color = Tok.ink,
+            fontSize = focusTokens.h1, fontWeight = focusTokens.w900, color = focusTokens.ink,
             letterSpacing = Type.letterSpacing(st.lang),
             modifier = Modifier.padding(bottom = 10.dp),
         )
@@ -114,60 +114,60 @@ internal fun YearOverviewScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             names[monthIdx],
-                            fontSize = 20.sp, fontWeight = Tok.w700,
+                            fontSize = 20.sp, fontWeight = focusTokens.w700,
                             color = LocalPalette.current.accent,
                         )
                         Text(
                             ctx.resources.getQuantityString(
                                 R.plurals.act_active_days, extra.activeDays, extra.activeDays,
                             ),
-                            style = tnumStyle, fontSize = 13.sp, color = Tok.sub,
+                            style = tnumStyle, fontSize = 13.sp, color = focusTokens.sub,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             extra.sessions.toString(), style = tnumStyle,
-                            fontSize = 16.sp, fontWeight = Tok.w700, color = Tok.ink,
+                            fontSize = 16.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                         )
                         Text(
                             LocaleHelper.durationMin(ctx, minutesMonth), style = tnumStyle,
-                            fontSize = 13.sp, color = Tok.sub,
+                            fontSize = 13.sp, color = focusTokens.sub,
                         )
                     }
-                    Ico.ChevronDown(size = 20.dp, tint = Tok.sub)
+                    Ico.ChevronDown(size = 20.dp, tint = focusTokens.sub)
                 }
 
                 if (expanded) {
                     // 两列月度统计：Focus 时段 / 专注时间；趋势对比上月，不再写死绿色上箭头。
                     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.act_stat_focus_session), fontSize = 14.sp, color = Tok.sub)
+                            Text(stringResource(R.string.act_stat_focus_session), fontSize = 14.sp, color = focusTokens.sub)
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     extra.sessions.toString(), style = tnumStyle,
-                                    fontSize = 26.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                    fontSize = 26.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                                 )
                                 if (sessionDelta.hasBaseline) TrendBadge(sessionDelta.trend)
                             }
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.act_stat_focus_time), fontSize = 14.sp, color = Tok.sub)
+                            Text(stringResource(R.string.act_stat_focus_time), fontSize = 14.sp, color = focusTokens.sub)
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     LocaleHelper.durationMin(ctx, minutesMonth), style = tnumStyle,
-                                    fontSize = 26.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                    fontSize = 26.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                                 )
                                 if (secDelta.hasBaseline) TrendBadge(secDelta.trend)
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.line))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.line))
 
                     if (dayExtras.isEmpty()) {
                         Text(
                             stringResource(R.string.act_year_empty),
-                            fontSize = Tok.body, color = Tok.sub,
+                            fontSize = focusTokens.body, color = focusTokens.sub,
                             modifier = Modifier.padding(vertical = 18.dp, horizontal = 4.dp),
                         )
                     } else {
@@ -181,7 +181,7 @@ internal fun YearOverviewScreen(
                                     Modifier.fillMaxWidth()
                                         .padding(vertical = 2.dp)
                                         .clip(rowShape)
-                                        .background(if (highlighted) Tok.chipBg else Color.Transparent)
+                                        .background(if (highlighted) focusTokens.chipBg else Color.Transparent)
                                         .clickable {
                                             bridge.actSelectedMs.value = ms
                                             st.pop()
@@ -192,35 +192,35 @@ internal fun YearOverviewScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             "${dayInfo.month}/${dayInfo.dayOfMonth} ${LocaleHelper.dayName(st.lang, ms)}",
-                                            fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                            fontSize = 15.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             stringResource(R.string.act_stat_focus_session),
-                                            fontSize = 13.sp, color = Tok.sub,
+                                            fontSize = 13.sp, color = focusTokens.sub,
                                             modifier = Modifier.padding(top = 6.dp),
                                         )
                                         Text(
                                             stringResource(R.string.act_stat_focus_time),
-                                            fontSize = 13.sp, color = Tok.sub,
+                                            fontSize = 13.sp, color = focusTokens.sub,
                                             modifier = Modifier.padding(top = 2.dp),
                                         )
                                     }
                                     Column(Modifier.width(96.dp)) {
                                         Text(
                                             day.sessions.toString(), style = tnumStyle,
-                                            fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                            fontSize = 15.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                                         )
                                         Text(
                                             LocaleHelper.durationMin(ctx, day.minutes), style = tnumStyle,
-                                            fontSize = 15.sp, fontWeight = Tok.w700, color = Tok.ink,
+                                            fontSize = 15.sp, fontWeight = focusTokens.w700, color = focusTokens.ink,
                                             modifier = Modifier.padding(top = 16.dp),
                                         )
                                     }
-                                    Chevron(color = Tok.chev, size = 16.dp)
+                                    Chevron(color = focusTokens.chev, size = 16.dp)
                                 }
                                 if (idx < dayExtras.lastIndex) {
-                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(Tok.line))
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(focusTokens.line))
                                 }
                             }
                         }

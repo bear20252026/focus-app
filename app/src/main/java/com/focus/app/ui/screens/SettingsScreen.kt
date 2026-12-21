@@ -41,11 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Lang
+import com.focus.app.domain.model.Lang
 import com.focus.app.core.Route
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Palette
-import com.focus.app.core.Tok
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Palette
+import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.common.BottomSheetHost
 import com.focus.app.ui.common.Card
 import com.focus.app.ui.common.Chevron
@@ -93,10 +93,10 @@ internal fun SettingsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
-                .background(Tok.bg),
+                .background(focusTokens.bg),
         ) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(Tok.line))
+                Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(focusTokens.line))
             }
             // 表头高度恒定：紧凑 / 非紧凑态共用同一按钮高度与上下间距，避免翻过 56dp 阈值时
             // 表头尺寸跳变把可滚动内容顶动，导致 compact 在阈值附近来回震荡。
@@ -109,10 +109,10 @@ internal fun SettingsScreen(
                 onClick = { st.pop() },
                 mod = Modifier.a11y(R.string.common_close),
                 size = 52.dp,
-            ) { Ico.X(tint = Tok.ink) }
+            ) { Ico.X(tint = focusTokens.ink) }
             if (compact) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.set_title), fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink)
+                        Text(stringResource(R.string.set_title), fontSize = focusTokens.h2, fontWeight = focusTokens.w700, color = focusTokens.ink)
                     }
                     Box(Modifier.size(52.dp))
                 } else {
@@ -120,20 +120,20 @@ internal fun SettingsScreen(
                 }
             }
             // 分隔线槽位恒定 1dp：非紧凑态透明保留，表头整体高度不随 compact 翻转变化。
-            Box(Modifier.fillMaxWidth().height(1.dp).background(if (compact) Tok.line else Color.Transparent))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(if (compact) focusTokens.line else Color.Transparent))
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(scroll)
                     .padding(
-                        PaddingValues(top = if (compact) 14.dp else 4.dp, start = Tok.screenPadH,
-                            end = Tok.screenPadH, bottom = Tok.screenPadBottomNoNav),
+                        PaddingValues(top = if (compact) 14.dp else 4.dp, start = focusTokens.screenPadH,
+                            end = focusTokens.screenPadH, bottom = focusTokens.screenPadBottomNoNav),
                     ),
             ) {
             if (!compact) {
                 Text(
-                    stringResource(R.string.set_title), fontSize = Tok.setTtl, fontWeight = Tok.w800,
-                    color = Tok.ink,
+                    stringResource(R.string.set_title), fontSize = focusTokens.setTtl, fontWeight = focusTokens.w800,
+                    color = focusTokens.ink,
                     modifier = Modifier.padding(top = 6.dp, bottom = 22.dp),
                 )
             }
@@ -205,13 +205,13 @@ internal fun SettingsPopups(st: AppState, bridge: UiBridge) {
 @Composable
 private fun GroupHeader(text: String) {
     // R25：分组标题与白卡左缘对齐（20dp 页面网格，不再额外 start=4dp 造成视觉错位）。
-    Text(text, fontSize = Tok.fsSub, fontWeight = Tok.w600, color = Tok.sub,
+    Text(text, fontSize = focusTokens.fsSub, fontWeight = focusTokens.w600, color = focusTokens.sub,
         modifier = Modifier.padding(start = 0.dp, top = 4.dp, bottom = 10.dp))
 }
 
 @Composable
 private fun SetGroup(content: @Composable ColumnScope.() -> Unit) {
-    Card(mod = Modifier.fillMaxWidth().padding(bottom = 16.dp), radius = Tok.cardRadius,
+    Card(mod = Modifier.fillMaxWidth().padding(bottom = 16.dp), radius = focusTokens.cardRadius,
         pad = PaddingValues(0.dp), content = content)
 }
 
@@ -231,9 +231,9 @@ private fun SetRow(
             Box(Modifier.padding(start = 12.dp).size(36.dp).clip(CircleShape).background(bg),
                 Alignment.Center) { icon() }
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(stringResource(label), fontSize = 17.sp, color = Tok.ink,
+                Text(stringResource(label), fontSize = 17.sp, color = focusTokens.ink,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                sub?.let { Text(stringResource(it), fontSize = 12.sp, color = Tok.sub,
+                sub?.let { Text(stringResource(it), fontSize = 12.sp, color = focusTokens.sub,
                     modifier = Modifier.padding(top = 3.dp)) }
             }
             if (check) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -241,13 +241,13 @@ private fun SetRow(
                 Box(Modifier.padding(start = 4.dp)) { Chevron() }
             } else trailing()
         }
-        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Tok.panel))
+        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(focusTokens.panel))
     }
 }
 
 @Composable
 private fun GoalValue(st: AppState) {
-    Text(stringResource(R.string.set_goal_value, st.goal), fontSize = 16.sp, color = Tok.sub)
+    Text(stringResource(R.string.set_goal_value, st.goal), fontSize = 16.sp, color = focusTokens.sub)
 }
 
 @Composable
@@ -259,14 +259,14 @@ private fun NotificationSwitch(st: AppState) {
         colors = SwitchDefaults.colors(
             checkedTrackColor = palette.accent,
             checkedThumbColor = palette.onAccent,
-            uncheckedTrackColor = Tok.panelDeep,
+            uncheckedTrackColor = focusTokens.panelDeep,
         ),
     )
 }
 
 @Composable
 private fun AppearanceSwatch(st: AppState) {
-    Box(Modifier.size(22.dp).clip(CircleShape).background(st.palette.accent))
+    Box(Modifier.size(22.dp).clip(CircleShape).background(LocalPalette.current.accentColor))
 }
 
 @Composable
@@ -282,7 +282,7 @@ private fun LangRow(st: AppState) {
             stringResource(R.string.set_language),
             Modifier.padding(start = 48.dp).weight(1f),
             fontSize = 17.sp,
-            color = Tok.ink,
+            color = focusTokens.ink,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -312,7 +312,7 @@ private fun AboutSheet(st: AppState, onClose: () -> Unit) {
     SettingsSheet(onClose, R.string.set_about_detail) {
         Text(
             stringResource(R.string.set_about_body, version, code),
-            fontSize = 16.sp, color = Tok.ink,
+            fontSize = 16.sp, color = focusTokens.ink,
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         )
     }
@@ -325,7 +325,7 @@ private fun VersionFooter() {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
     }
     Text(
-        stringResource(R.string.set_version, version), fontSize = 12.sp, color = Tok.sub,
+        stringResource(R.string.set_version, version), fontSize = 12.sp, color = focusTokens.sub,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )

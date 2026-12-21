@@ -37,14 +37,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.AppState
-import com.focus.app.core.Lang
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Palette
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Palette
 import com.focus.app.core.Repo
 import com.focus.app.core.Route
 import com.focus.app.core.Task
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.isoToMs
 import com.focus.app.core.shiftDay
@@ -156,7 +156,7 @@ internal fun TaskDetail(
         Text(
             stringResource(R.string.detail_activity),
             fontSize = 15.sp,
-            color = Tok.sub,
+            color = focusTokens.sub,
             modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp),
         )
         DraftActivityCard(st, existing?.id)
@@ -191,7 +191,7 @@ internal fun TaskDetail(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.tasks_delete_task),
-                        color = Tok.danger, fontSize = 16.sp, fontWeight = Tok.w600,
+                        color = focusTokens.danger, fontSize = 16.sp, fontWeight = focusTokens.w600,
                     )
                 }
             }
@@ -206,18 +206,18 @@ internal fun TaskDetail(
                     .fillMaxSize()
                     .padding(top = 26.dp)
                     .clip(RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp))
-                    .background(Tok.bg)
+                    .background(focusTokens.bg)
                     .imePadding()
                     .verticalScroll(scroll)
                     .padding(
                         top = 12.dp,
-                        start = Tok.screenPadH,
-                        end = Tok.screenPadH,
-                        bottom = Tok.screenPadBottomNoNav,
+                        start = focusTokens.screenPadH,
+                        end = focusTokens.screenPadH,
+                        bottom = focusTokens.screenPadBottomNoNav,
                     ),
             ) {
                 Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(Tok.line))
+                    Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(focusTokens.line))
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -225,20 +225,20 @@ internal fun TaskDetail(
                 ) {
                     val closeDesc = stringResource(R.string.common_close)
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape).background(Tok.card)
-                            .border(1.dp, Tok.hair, CircleShape)
+                        Modifier.size(46.dp).clip(CircleShape).background(focusTokens.card)
+                            .border(1.dp, focusTokens.hair, CircleShape)
                             .semantics { contentDescription = closeDesc }
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 if (draftDirty) confirmDiscard = true else st.pop()
                             },
                         contentAlignment = Alignment.Center,
-                    ) { Ico.X(size = 20.dp, tint = Tok.ink) }
+                    ) { Ico.X(size = 20.dp, tint = focusTokens.ink) }
                     Text(
                         stringResource(R.string.detail_new_title),
                         Modifier.weight(1f),
-                        fontSize = Tok.h2,
-                        fontWeight = Tok.w700,
-                        color = Tok.ink,
+                        fontSize = focusTokens.h2,
+                        fontWeight = focusTokens.w700,
+                        color = focusTokens.ink,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     val okDesc = stringResource(R.string.sheet_ok_desc)
@@ -246,7 +246,7 @@ internal fun TaskDetail(
                         Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(if (canSave) palette.accent else Tok.hair)
+                            .background(if (canSave) palette.accent else focusTokens.hair)
                             .semantics { contentDescription = okDesc }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -255,7 +255,7 @@ internal fun TaskDetail(
                             ) { save() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Ico.Check(size = 20.dp, tint = if (canSave) palette.onAccent else Tok.faintStrong)
+                        Ico.Check(size = 20.dp, tint = if (canSave) palette.onAccent else focusTokens.faintStrong)
                     }
                 }
                 FormBody()
@@ -265,11 +265,11 @@ internal fun TaskDetail(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         stringResource(R.string.tasks_discard_title),
-                        fontSize = Tok.h2, fontWeight = Tok.w700, color = Tok.ink,
+                        fontSize = focusTokens.h2, fontWeight = focusTokens.w700, color = focusTokens.ink,
                     )
                     Text(
                         stringResource(R.string.tasks_discard_body),
-                        fontSize = Tok.body, color = Tok.sub,
+                        fontSize = focusTokens.body, color = focusTokens.sub,
                     )
                     Row(
                         Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -298,9 +298,9 @@ internal fun TaskDetail(
                 .imePadding()
                 .padding(
                     top = 12.dp,
-                    start = Tok.screenPadH,
-                    end = Tok.screenPadH,
-                    bottom = Tok.screenPadBottomNoNav,
+                    start = focusTokens.screenPadH,
+                    end = focusTokens.screenPadH,
+                    bottom = focusTokens.screenPadBottomNoNav,
                 ),
         ) {
             // 顶栏：返回 / 详情 / 工具条 / 保存钮（.dhead）
@@ -323,21 +323,21 @@ private fun DetailActionPill(
 ) {
     val palette = LocalPalette.current
     val filled = accent && !danger
-    val bg = if (filled) palette.accent else Tok.card
+    val bg = if (filled) palette.accent else focusTokens.card
     val fg = when {
-        danger -> Tok.danger
+        danger -> focusTokens.danger
         filled -> palette.onAccent
-        else -> Tok.ink
+        else -> focusTokens.ink
     }
     Box(
         Modifier
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
-            .then(if (!filled) Modifier.border(1.dp, Tok.hair, RoundedCornerShape(999.dp)) else Modifier)
+            .then(if (!filled) Modifier.border(1.dp, focusTokens.hair, RoundedCornerShape(999.dp)) else Modifier)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(label, fontSize = 15.sp, fontWeight = Tok.w600, color = fg)
+        Text(label, fontSize = 15.sp, fontWeight = focusTokens.w600, color = fg)
     }
 }
 
@@ -355,12 +355,12 @@ private fun DetailHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // R18：返回圆钮已提升到 AppShell 浮层，这里留等宽占位保持标题对齐。
-        Spacer(Modifier.size(Tok.btnSize))
+        Spacer(Modifier.size(focusTokens.btnSize))
         Text(
             stringResource(R.string.detail_title),
             fontSize = 20.sp,
-            fontWeight = Tok.w700,
-            color = Tok.ink,
+            fontWeight = focusTokens.w700,
+            color = focusTokens.ink,
             letterSpacing = Type.letterSpacing(lang),
         )
         Spacer(Modifier.weight(1f))
@@ -368,7 +368,7 @@ private fun DetailHeader(
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(if (canSave) palette.accent else Tok.hair)
+                .background(if (canSave) palette.accent else focusTokens.hair)
                 .semantics { contentDescription = saveDesc }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -379,7 +379,7 @@ private fun DetailHeader(
         ) {
             Ico.Check(
                 size = 20.dp,
-                tint = if (canSave) palette.onAccent else Tok.faintStrong,
+                tint = if (canSave) palette.onAccent else focusTokens.faintStrong,
             )
         }
     }
@@ -399,7 +399,7 @@ private fun DetailChips(
         Text(
             stringResource(R.string.detail_chip_due),
             fontSize = 15.sp,
-            color = Tok.sub,
+            color = focusTokens.sub,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )
         val dueLabel = draft.due?.let { iso ->
