@@ -41,7 +41,7 @@ sealed interface DashboardAction {
  * 仪表板 ViewModel（#13 §4.5）。
  *
  * 读侧经 `container.taskRepository` / `container.settingsRepository` 的可观察流组合；
- * 写侧在协程内调领域仓库挂起方法，不经 `AppState` 门面。
+ * 写侧在协程内调领域仓库挂起方法，不经旧全局门面。
  */
 class DashboardViewModel(
     private val container: AppContainer,
@@ -88,7 +88,7 @@ class DashboardViewModel(
 }
 
 /**
- * 仪表板无状态屏（#13 §4.5）：只接收快照与回调，不持有 `AppState` / `UiBridge`。
+ * 仪表板无状态屏（#13 §4.5）：只接收快照与回调，不持有旧全局门面或可变标志桥接。
  * 真实渲染由后续切片从 `ui/screens/Dashboard.kt` 迁入本组件。
  */
 @Composable
