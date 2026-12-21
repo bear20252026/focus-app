@@ -115,6 +115,9 @@ internal fun AppShell(
 
     // 浮层临时 UI 态桥接：气泡菜单由外壳持有，触发控件（内容层）与弹层（浮层）同读一份。
     val bridge = remember { UiBridge() }
+    // 玻璃浮层栈控制器：一次性弹起容器（sheet / 气泡 / 确认胶囊 / 详情弹层）入栈管理；
+    // 草稿态仍归各特性 VM，不进栈。随外壳收尾逐步替换 bridge 上的等价开关。
+    val overlayController = remember { OverlayController() }
     // 注册桥接浮层钩子：core `canGoBack()` 经此接口读 shell 浮层态（core 不反向依赖 shell）。
     st.overlayBridge = bridge
 
@@ -131,6 +134,7 @@ internal fun AppShell(
         when {
             st.timerOpen -> st.closeTimer()
             st.actSheet != ActSheet.NONE -> st.closeActSheet()
+            overlayController.dismissTop() -> Unit
             bridge.dismissTopmost() -> Unit
             // 添加活动草稿有改动：与页内关闭钮一致，先弹「放弃更改」确认，不直接丢稿。
             st.route is Route.ActivityAdd && bridge.addDirty.value -> bridge.discardAsked.value = true
