@@ -61,6 +61,10 @@ import com.focus.app.ui.feature.settings.ThemeSheet
 import com.focus.app.ui.feature.settings.AboutSheet
 import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.settings.SettingsAction
+import com.focus.app.ui.feature.timer.TimerViewModel
+import com.focus.app.ui.feature.timer.TimerAction
+import com.focus.app.ui.feature.timer.TimerScreen
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.screens.TaskListPopups
 import com.focus.app.ui.screens.parts.ActivityHeaderBand
 
@@ -93,6 +97,14 @@ internal fun GlassOverlayLayer(
             else -> settingsVm.onAction(action)
         }
     }
+
+    // 计时域特性 VM（#18）：状态流来自协调器，动作转发协调器方法。
+    val timerVm: TimerViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val timerState by timerVm.uiState.collectAsState()
+    val onTimerAction: (TimerAction) -> Unit = { timerVm.onAction(it) }
+    val onTimerNavigate: (FocusRoute) -> Unit = { _ -> Unit }
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
@@ -123,7 +135,7 @@ internal fun GlassOverlayLayer(
             }
         }
 
-        if (st.timerOpen && !captureMode) TimerSheet(st)
+        if (st.timerOpen && !captureMode) TimerScreen(timerState, onTimerAction, onTimerNavigate)
 
         // R27 活动页「添加卡片」二级 Sheet：仅编辑态点右上 + 打开；关闭仅收起 Sheet（留在编辑态）。
         if (st.route is Route.Activity && bridge.actEditing.value && bridge.actAddSheetOpen.value) {
