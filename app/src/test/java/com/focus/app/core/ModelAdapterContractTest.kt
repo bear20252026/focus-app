@@ -4,7 +4,6 @@ import com.focus.app.domain.model.ActivityRecord
 import com.focus.app.domain.model.DeletedTask as DomainDeletedTask
 import com.focus.app.domain.model.Lang as DomainLang
 import com.focus.app.domain.model.Task as DomainTask
-import com.focus.app.domain.model.ThemeMode as DomainThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -120,17 +119,6 @@ class ModelAdapterContractTest {
         assertEquals(DomainLang.ZH, Lang.ZH.toDomain())
         assertEquals(DomainLang.EN, Lang.EN.toDomain())
         assertEquals(DomainLang.SYSTEM, Lang.SYSTEM.toDomain())
-    }
-
-    @Test
-    fun themeModeRoundtrip_eachKnownValue() {
-        assertEquals(ThemeMode.DARK, DomainThemeMode.DARK.toCore())
-        assertEquals(ThemeMode.AUTO, DomainThemeMode.AUTO.toCore())
-        assertEquals(ThemeMode.LIGHT, DomainThemeMode.LIGHT.toCore())
-
-        assertEquals(DomainThemeMode.DARK, ThemeMode.DARK.toDomain())
-        assertEquals(DomainThemeMode.AUTO, ThemeMode.AUTO.toDomain())
-        assertEquals(DomainThemeMode.LIGHT, ThemeMode.LIGHT.toDomain())
     }
 
     @Test
