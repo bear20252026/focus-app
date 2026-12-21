@@ -2,7 +2,7 @@
 """R27 主题色审计：UI 层禁止硬编码主题蓝/Blue；Color(0x...) 仅允许在 ui/theme 令牌树内。
 
 #13 §1.6 / WO-4：所有颜色字面量唯一来源为 `ui/theme/*`（FocusColors / FocusGlass 等）；
-feature / screens / shell / common 不得再写裸 `Color(0x...)`。ui/theme 目录内的私有
+feature / screens / shell / components / glass 不得再写裸 `Color(0x...)`。ui/theme 目录内的私有
 语义常量属于令牌树本身，不参与本审计。
 """
 import pathlib, re, sys

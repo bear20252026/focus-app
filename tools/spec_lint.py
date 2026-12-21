@@ -511,7 +511,7 @@ def rule_duplicate():
             for rel, lineno in locs:
                 add(rule, "FAIL", rel, lineno,
                     f"冻结组件 {name} 定义了 {len(locs)} 次（重复实现）。",
-                    "删除本处副本，复用 Atoms.kt / 对应 shell 文件中的唯一实现；缺能力先改清单。")
+                    "删除本处副本，复用 components/FocusCard.kt / 对应 shell 文件中的唯一实现；缺能力先改清单。")
 
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
@@ -522,11 +522,11 @@ def rule_duplicate():
             if "clip(CircleShape)" in raw and not in_common:
                 add(rule, "WARN", rel, lineno,
                     "手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。",
-                    "优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。")
+                    "优先复用 components/FocusCard.kt 的 CircleBtn；若确为装饰圆形，在 components 层沉淀为通用组件。")
             if "RoundedCornerShape(26" in raw:
                 add(rule, "WARN", rel, lineno,
                     "写死 26dp 圆角，疑似自造卡片。",
-                    "复用 Atoms.kt 的 Card；圆角令牌收口到 Tokens.kt。")
+                    "复用 components/FocusCard.kt 的 Card；圆角令牌收口到 ui/theme 令牌。")
         if "background(Color.White)" in text and "clickable(" in text:
             add(rule, "WARN", rel, 0,
                 "白底 + clickable 组合，疑似自造可点卡片/行。",

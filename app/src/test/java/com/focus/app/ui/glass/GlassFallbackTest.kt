@@ -1,6 +1,7 @@
 package com.focus.app.ui.glass
 
 import androidx.compose.ui.graphics.Color
+import com.focus.app.ui.components.HintBarSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
