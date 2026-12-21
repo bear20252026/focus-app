@@ -153,6 +153,17 @@ REGISTERED = [
     ("ui/shell/TopBars.kt", "Shell"),
     ("ui/shell/UiBridge.kt", "Shell"),
     ("ui/shell/parts/TimerSheetParts.kt", "Shell"),
+    # WO-5：浮层控制器 / 浮层层 / 特性 ViewModel 与无状态屏
+    ("ui/shell/OverlayController.kt", "Shell"),
+    ("ui/shell/GlassOverlayLayer.kt", "Shell"),
+    ("ui/navigation/NavTarget.kt", "Shell"),
+    ("ui/feature/dashboard/DashboardFeature.kt", "B"),
+    ("ui/feature/tasks/TasksFeature.kt", "C"),
+    ("ui/feature/activity/ActivityFeature.kt", "D"),
+    ("ui/feature/timer/TimerFeature.kt", "Foundation"),
+    ("ui/feature/settings/SettingsFeature.kt", "E"),
+    ("ui/feature/search/SearchFeature.kt", "C"),
+    ("ui/feature/onboarding/OnboardingFeature.kt", "A"),
 ]
 
 # 合法拆分文件（基础层为压缩行数而拆分，不算未登记）
@@ -196,6 +207,8 @@ DEP_WHITELIST = {
     "androidx.activity:activity-compose",
     "androidx.lifecycle:lifecycle-runtime-compose",
     "androidx.lifecycle:lifecycle-viewmodel-compose",
+    "androidx.lifecycle:lifecycle-viewmodel-ktx",
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate",
     "androidx.compose.ui:ui",
     "androidx.compose.ui:ui-tooling-preview",
     "androidx.compose.foundation:foundation",
