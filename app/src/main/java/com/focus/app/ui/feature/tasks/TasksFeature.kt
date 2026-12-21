@@ -5,9 +5,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import com.focus.app.core.Repo
 import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
+import com.focus.app.core.TasksFab
 import com.focus.app.core.localDateIso
+import com.focus.app.core.shiftDay
 import com.focus.app.domain.model.DeletedTask
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.Task
@@ -31,6 +34,7 @@ data class TaskDraft(
     val note: String = "",
     val due: String? = null,
     val slot: String? = null,
+    val segments: Int = 0,
     val minutes: Int = 25,
     val plannedMinutes: Int = 0,
 )
@@ -48,6 +52,7 @@ class TaskDraftStore(private val handle: SavedStateHandle) {
             note = handle.get<String>(KEY_NOTE) ?: "",
             due = handle.get<String>(KEY_DUE),
             slot = handle.get<String>(KEY_SLOT),
+            segments = handle.get<Int>(KEY_SEGMENTS) ?: 0,
             minutes = handle.get<Int>(KEY_MINUTES) ?: 25,
             plannedMinutes = handle.get<Int>(KEY_PLANNED) ?: 0,
         )
@@ -58,6 +63,7 @@ class TaskDraftStore(private val handle: SavedStateHandle) {
         handle[KEY_NOTE] = draft.note
         handle[KEY_DUE] = draft.due
         handle[KEY_SLOT] = draft.slot
+        handle[KEY_SEGMENTS] = draft.segments
         handle[KEY_MINUTES] = draft.minutes
         handle[KEY_PLANNED] = draft.plannedMinutes
     }
@@ -75,11 +81,19 @@ class TaskDraftStore(private val handle: SavedStateHandle) {
         private const val KEY_NOTE = "draft_note"
         private const val KEY_DUE = "draft_due"
         private const val KEY_SLOT = "draft_slot"
+        private const val KEY_SEGMENTS = "draft_segments"
         private const val KEY_MINUTES = "draft_minutes"
         private const val KEY_PLANNED = "draft_planned"
-        val KEYS: List<String> = listOf(KEY_ID, KEY_TITLE, KEY_NOTE, KEY_DUE, KEY_SLOT, KEY_MINUTES, KEY_PLANNED)
+        val KEYS: List<String> = listOf(
+            KEY_ID, KEY_TITLE, KEY_NOTE, KEY_DUE, KEY_SLOT,
+            KEY_SEGMENTS, KEY_MINUTES, KEY_PLANNED,
+        )
     }
 }
+
+/** 单任务在活动记录中的派生统计（时段数 / 专注分钟，由记录现算，不写死）。 */
+@Immutable
+data class TaskStat(val segments: Int, val focusMin: Int)
 
 /** 任务页不可变快照。 */
 @Immutable
@@ -87,6 +101,7 @@ data class TasksUiState(
     val active: List<Task> = emptyList(),
     val deleted: List<DeletedTask> = emptyList(),
     val today: String = "",
+    val tomorrow: String = "",
     val lang: Lang = Lang.SYSTEM,
     val zone: ZoneId = ZoneId.systemDefault(),
     /** 各分类计数；DELETED 走回收站列表。 */
@@ -94,11 +109,29 @@ data class TasksUiState(
     /** 各分类过滤 + 排序后的活动任务；DELETED 不在此表（读 [deleted]）。 */
     val lists: Map<TaskKind, List<Task>> = emptyMap(),
     val sortByKind: Map<TaskKind, SortMode> = emptyMap(),
+    /** 当前所处的任务子页分类。 */
+    val listKind: TaskKind = TaskKind.ALL,
+    /** 详情页目标任务 id；null 表示新建草稿。 */
+    val detailId: String? = null,
+    /** 详情页对应的既有任务；null 为新建。 */
+    val detailTask: Task? = null,
+    /** 详情底部弹层：`due` / `alloc` / `dur`；null 关闭。 */
+    val detailSub: String? = null,
+    /** 刚软删条目（撤销胶囊）；null 关闭。 */
+    val pendingTrashId: String? = null,
+    /** 刚标记完成条目（撤销胶囊）；null 关闭。 */
+    val pendingDoneId: String? = null,
+    val shortBreakMin: Int = 5,
+    val longBreakMin: Int = 20,
+    val weekStart: Int = 0,
+    /** 单任务派生统计（key = 任务 id）。 */
+    val taskStats: Map<String, TaskStat> = emptyMap(),
     val draft: TaskDraft = TaskDraft(),
 )
 
 /** 任务页动作。 */
 sealed interface TasksAction {
+    data class SelectListKind(val kind: TaskKind) : TasksAction
     data class ToggleDone(val id: String) : TasksAction
     data class SoftDelete(val id: String) : TasksAction
     data class Restore(val id: String) : TasksAction
@@ -108,6 +141,12 @@ sealed interface TasksAction {
     data class Reorder(val orderedIds: List<String>) : TasksAction
     data class OpenList(val kind: TaskKind) : TasksAction
     data class OpenDetail(val id: String?) : TasksAction
+    data class StartNewTask(val dueSeed: String?) : TasksAction
+    data object CloseDetail : TasksAction
+    data class OpenDetailSub(val sheet: String?) : TasksAction
+    data class StartFocus(val taskId: String) : TasksAction
+    data class SetShortBreakMin(val min: Int) : TasksAction
+    data class SetLongBreakMin(val min: Int) : TasksAction
     data class UpdateDraft(val draft: TaskDraft) : TasksAction
     data object SaveDraft : TasksAction
     data object DiscardDraft : TasksAction
@@ -148,34 +187,86 @@ class TasksViewModel(
 ) : ViewModel() {
 
     private val taskRepo = container.taskRepository
+    private val activityRepo = container.activityRepository
     private val settingsRepo = container.settingsRepository
     private val clock = container.clock
     private val draftStore = TaskDraftStore(savedStateHandle)
 
     private val _sortByKind = MutableStateFlow<Map<TaskKind, SortMode>>(emptyMap())
+    private val _listKind = MutableStateFlow(TaskKind.ALL)
+    private val _detailId = MutableStateFlow<String?>(null)
+    private val _detailSub = MutableStateFlow<String?>(null)
+    private val _pendingTrashId = MutableStateFlow<String?>(null)
+    private val _pendingDoneId = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<TasksUiState> = combine(
         taskRepo.observeActiveTasks(),
         taskRepo.observeDeletedTasks(),
+        activityRepo.observeRecords(0L, Long.MAX_VALUE),
         settingsRepo.settings,
         _sortByKind,
-    ) { active, deleted, settings, sortByKind ->
-        val today = localDateIso(clock.nowMs(), clock.zone())
+        _listKind,
+        _detailId,
+        _detailSub,
+        _pendingTrashId,
+        _pendingDoneId,
+    ) { arrays ->
+        @Suppress("UNCHECKED_CAST")
+        val active = arrays[0] as List<Task>
+        @Suppress("UNCHECKED_CAST")
+        val deleted = arrays[1] as List<DeletedTask>
+        @Suppress("UNCHECKED_CAST")
+        val records = arrays[2] as List<com.focus.app.domain.model.ActivityRecord>
+        @Suppress("UNCHECKED_CAST")
+        val settings = arrays[3] as com.focus.app.domain.model.FocusSettings
+        @Suppress("UNCHECKED_CAST")
+        val sortByKind = arrays[4] as Map<TaskKind, SortMode>
+        @Suppress("UNCHECKED_CAST")
+        val listKind = arrays[5] as TaskKind
+        @Suppress("UNCHECKED_CAST")
+        val detailId = arrays[6] as String?
+        @Suppress("UNCHECKED_CAST")
+        val detailSub = arrays[7] as String?
+        @Suppress("UNCHECKED_CAST")
+        val pendingTrashId = arrays[8] as String?
+        @Suppress("UNCHECKED_CAST")
+        val pendingDoneId = arrays[9] as String?
+
+        val zone = clock.zone()
+        val today = localDateIso(clock.nowMs(), zone)
         val counts = TaskKind.entries.associateWith { kind ->
             TasksFilters.count(active, deleted.size, kind, today)
         }
         val lists = TaskKind.entries.filter { it != TaskKind.DELETED }.associateWith { kind ->
             TasksFilters.sort(TasksFilters.filter(active, kind, today), sortByKind[kind] ?: SortMode.MANUAL)
         }
+        val detailTask = active.firstOrNull { it.id == detailId }
+        val taskStats = records
+            .filter { it.taskId != null }
+            .groupBy { it.taskId ?: "" }
+            .mapValues { (_, recs) ->
+                TaskStat(segments = recs.size, focusMin = recs.sumOf { it.sec } / 60)
+            }
         TasksUiState(
             active = active,
             deleted = deleted,
             today = today,
+            tomorrow = shiftDay(today, 1, zone),
             lang = settings.lang,
-            zone = clock.zone(),
+            zone = zone,
             counts = counts,
             lists = lists,
             sortByKind = sortByKind,
+            listKind = listKind,
+            detailId = detailId,
+            detailTask = detailTask,
+            detailSub = detailSub,
+            pendingTrashId = pendingTrashId,
+            pendingDoneId = pendingDoneId,
+            shortBreakMin = settings.shortBreakMin,
+            longBreakMin = settings.longBreakMin,
+            weekStart = settings.weekStart,
+            taskStats = taskStats,
             draft = draftStore.draft,
         )
     }.stateIn(
@@ -187,32 +278,122 @@ class TasksViewModel(
     fun onAction(action: TasksAction) {
         viewModelScope.launch {
             when (action) {
-                is TasksAction.ToggleDone -> taskRepo.toggleDone(action.id)
-                is TasksAction.SoftDelete -> taskRepo.softDelete(action.id)
-                is TasksAction.Restore -> taskRepo.restore(action.id)
+                is TasksAction.SelectListKind -> _listKind.value = action.kind
+                is TasksAction.ToggleDone -> {
+                    val wasDone = uiState.value.active
+                        .firstOrNull { it.id == action.id }?.done ?: false
+                    taskRepo.toggleDone(action.id)
+                    _pendingDoneId.value = if (!wasDone) action.id else null
+                }
+                is TasksAction.SoftDelete -> {
+                    taskRepo.softDelete(action.id)
+                    _pendingTrashId.value = action.id
+                }
+                is TasksAction.Restore -> {
+                    taskRepo.restore(action.id)
+                    _pendingTrashId.value = null
+                }
                 is TasksAction.Purge -> taskRepo.purge(action.id)
                 TasksAction.ClearTrash -> taskRepo.clearTrash()
                 is TasksAction.SetSort -> _sortByKind.value =
                     _sortByKind.value + (action.kind to action.mode)
                 is TasksAction.Reorder -> taskRepo.reorder(action.orderedIds)
-                is TasksAction.OpenList, is TasksAction.OpenDetail -> Unit // 导航由屏幕 onNavigate 处理
-                is TasksAction.UpdateDraft -> draftStore.setDraft(action.draft)
-                TasksAction.SaveDraft -> {
-                    val draft = draftStore.draft
-                    val task = Task(
-                        id = draft.taskId ?: UUID.randomUUID().toString(),
-                        title = draft.title.trim(),
-                        note = draft.note,
-                        due = draft.due,
-                        slot = draft.slot,
-                        minutes = draft.minutes,
-                        plannedMinutes = draft.plannedMinutes,
-                    )
-                    taskRepo.upsert(task)
-                    draftStore.clear()
+                is TasksAction.OpenDetail -> {
+                    _detailId.value = action.id
+                    seedDraft(action.id)
                 }
+                is TasksAction.StartNewTask -> {
+                    _detailId.value = null
+                    seedNewDraft(action.dueSeed)
+                }
+                TasksAction.CloseDetail -> {
+                    draftStore.clear()
+                    _detailId.value = null
+                    _detailSub.value = null
+                }
+                is TasksAction.OpenDetailSub -> _detailSub.value = action.sheet
+                is TasksAction.StartFocus -> {
+                    container.timerCoordinator.setLinkedTask(action.taskId)
+                    container.timerCoordinator.openTimer()
+                    container.timerCoordinator.toggleStartPause()
+                }
+                is TasksAction.SetShortBreakMin -> settingsRepo.updateBreakDurations(action.min, uiState.value.longBreakMin)
+                is TasksAction.SetLongBreakMin -> settingsRepo.updateBreakDurations(uiState.value.shortBreakMin, action.min)
+                is TasksAction.UpdateDraft -> draftStore.setDraft(action.draft)
+                TasksAction.SaveDraft -> saveDraft()
                 TasksAction.DiscardDraft -> draftStore.clear()
+                is TasksAction.OpenList -> Unit // 导航由屏幕 onNavigate 处理
             }
         }
+    }
+
+    /** 进入详情：以既有任务回填草稿；无任务保持空草稿。 */
+    private fun seedDraft(id: String?) {
+        val existing = uiState.value.active.firstOrNull { it.id == id }
+        if (existing != null) {
+            draftStore.setDraft(
+                TaskDraft(
+                    taskId = existing.id,
+                    title = existing.title,
+                    note = existing.note,
+                    due = existing.due,
+                    slot = existing.slot,
+                    segments = existing.segments,
+                    minutes = existing.minutes,
+                    plannedMinutes = existing.plannedMinutes,
+                ),
+            )
+        }
+    }
+
+    /** 新建草稿：按来源页种子预填到期日；不写其他字段。 */
+    private fun seedNewDraft(dueSeed: String?) {
+        val zone = clock.zone()
+        val today = localDateIso(clock.nowMs(), zone)
+        draftStore.setDraft(
+            TaskDraft(
+                taskId = null,
+                due = TasksFab.seedDue(today, dueSeed, zone),
+                minutes = 25,
+            ),
+        )
+    }
+
+    private suspend fun saveDraft() {
+        val draft = draftStore.draft
+        val trimmed = draft.title.trim()
+        val existing = uiState.value.detailTask
+        val planned = Repo.clampPlannedMinutes(draft.plannedMinutes)
+        if (existing != null) {
+            taskRepo.upsert(
+                Task(
+                    id = existing.id,
+                    title = trimmed,
+                    note = draft.note,
+                    due = draft.due,
+                    slot = draft.slot,
+                    segments = draft.segments,
+                    minutes = draft.minutes,
+                    plannedMinutes = planned,
+                    done = existing.done,
+                    deleted = existing.deleted,
+                    color = existing.color,
+                ),
+            )
+        } else {
+            taskRepo.upsert(
+                Task(
+                    id = draft.taskId ?: UUID.randomUUID().toString(),
+                    title = trimmed,
+                    note = draft.note,
+                    due = draft.due,
+                    slot = draft.slot,
+                    segments = draft.segments,
+                    minutes = draft.minutes,
+                    plannedMinutes = planned,
+                ),
+            )
+        }
+        draftStore.clear()
     }
 }

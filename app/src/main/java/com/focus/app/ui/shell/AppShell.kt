@@ -70,7 +70,6 @@ import com.focus.app.ui.feature.onboarding.OnboardingAction
 import com.focus.app.ui.screens.DashboardScreen
 import com.focus.app.ui.screens.ActivityScreen
 import com.focus.app.ui.screens.parts.ActivityHeaderBand
-import com.focus.app.ui.screens.TaskListScreen
 import com.focus.app.ui.feature.settings.SettingsScreen as FeatureSettingsScreen
 import com.focus.app.ui.feature.settings.AppearanceScreen as FeatureAppearanceScreen
 import com.focus.app.ui.feature.settings.AccentScreen as FeatureAccentScreen
@@ -81,9 +80,10 @@ import com.focus.app.ui.feature.search.SearchScreen as FeatureSearchScreen
 import com.focus.app.ui.feature.search.SearchViewModel
 import com.focus.app.ui.feature.search.SearchAction
 import com.focus.app.ui.feature.tasks.TasksScreen as FeatureTasksScreen
+import com.focus.app.ui.feature.tasks.TasksListScreen
+import com.focus.app.ui.feature.tasks.TasksDetailScreen
 import com.focus.app.ui.feature.tasks.TasksViewModel
 import com.focus.app.ui.feature.tasks.TasksAction
-import com.focus.app.ui.screens.TaskDetail
 import com.focus.app.ui.screens.parts.YearOverviewScreen
 import com.focus.app.ui.screens.ActivityAddScreen
 import com.focus.app.ui.screens.parts.ActivityShareSheet
@@ -325,6 +325,19 @@ private fun ScreenContentLayer(
         rebound.snapTo(0f)
     }
 
+    // 路由 → 任务 VM：同步当前子页分类；进入详情回填草稿 / 新建草稿。
+    LaunchedEffect(route) {
+        when (route) {
+            is Route.TaskList -> tasksVm.onAction(TasksAction.SelectListKind(route.kind))
+            is Route.Detail -> if (route.isNew) {
+                tasksVm.onAction(TasksAction.StartNewTask(route.dueSeed))
+            } else {
+                tasksVm.onAction(TasksAction.OpenDetail(route.taskId))
+            }
+            else -> Unit
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -399,12 +412,12 @@ private fun ScreenContentLayer(
                         Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
                         Route.Tasks -> FeatureTasksScreen(tasksState, onTasksAction, onSettingsNavigate)
                         Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
-                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = slotScroll)
+                        is Route.TaskList -> TasksListScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
                         Route.Settings -> FeatureSettingsScreen(settingsState, onSettingsAction, onSettingsNavigate, scroll = slotScroll)
                         Route.Appearance -> FeatureAppearanceScreen(settingsState, onSettingsAction, onSettingsNavigate)
                         Route.Accent -> FeatureAccentScreen(settingsState, onSettingsAction, onSettingsNavigate)
                         Route.Search -> FeatureSearchScreen(searchState, onSearchAction, onSettingsNavigate)
-                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
+                        is Route.Detail -> TasksDetailScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
                         Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)
                         Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
