@@ -54,13 +54,9 @@ import com.focus.app.ui.components.NonModalOverlay
 import com.focus.app.ui.feature.activity.AddActivityPopups
 import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
-import com.focus.app.ui.feature.activity.AddCardSheet
 import com.focus.app.ui.feature.activity.AddReadingSheet
 import com.focus.app.ui.feature.activity.ActivityShareScreen
 import com.focus.app.ui.screens.DetailPopups
-import com.focus.app.ui.feature.settings.SessionSheet
-import com.focus.app.ui.feature.settings.ThemeSheet
-import com.focus.app.ui.feature.settings.AboutSheet
 import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.feature.timer.TimerViewModel
@@ -92,9 +88,12 @@ internal fun GlassOverlayLayer(
     val settingsState by settingsVm.uiState.collectAsState()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->
         when (action) {
-            SettingsAction.OpenSessionSheet -> bridge.setSheet.value = SetSheet.Session
-            SettingsAction.OpenThemeSheet -> bridge.setSheet.value = SetSheet.Theme
-            SettingsAction.OpenAboutSheet -> bridge.setSheet.value = SetSheet.About
+            SettingsAction.OpenSessionSheet ->
+                controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.SESSION))
+            SettingsAction.OpenThemeSheet ->
+                controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.THEME))
+            SettingsAction.OpenAboutSheet ->
+                controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.ABOUT))
             SettingsAction.NavigateBack -> st.pop()
             else -> settingsVm.onAction(action)
         }
@@ -122,6 +121,22 @@ internal fun GlassOverlayLayer(
             controller.replaceTop(GlassOverlay.TimerSheet)
         } else {
             controller.dismiss { it is GlassOverlay.TimerSheet }
+        }
+    }
+
+    // 活动「添加卡片」二级 Sheet：编辑态 + addCardOpen 入控制器栈；否则收起。
+    LaunchedEffect(actState.editing, actState.addCardOpen, st.route) {
+        if (st.route is Route.Activity && actState.editing && actState.addCardOpen) {
+            controller.replaceTop(GlassOverlay.ActivityAddCardSheet)
+        } else {
+            controller.dismiss { it is GlassOverlay.ActivityAddCardSheet }
+        }
+    }
+
+    // 离开设置路由：收起控制器内的设置弹层。
+    LaunchedEffect(st.route) {
+        if (st.route !is Route.Settings) {
+            controller.dismiss { it is GlassOverlay.SettingsModal }
         }
     }
 
@@ -169,13 +184,9 @@ internal fun GlassOverlayLayer(
             }
         }
 
-        // 控制器栈浮层（计时面板等已接入特性）：按栈序渲染，回调路由所属 VM / 控制器。
+        // 控制器栈浮层（计时面板 / 设置弹层 / 活动添加卡片 Sheet 等已接入特性）：按栈序渲染，
+        // 回调路由所属 VM / 控制器。
         GlassOverlayLayer(controller, overlayHost, overlayCallbacks)
-
-        // R27 活动页「添加卡片」二级 Sheet：仅编辑态点右上 + 打开；关闭仅收起 Sheet（留在编辑态）。
-        if (st.route is Route.Activity && actState.editing && actState.addCardOpen) {
-            AddCardSheet(actState, onActAction) { onActAction(ActivityAction.CloseAddCardSheet) }
-        }
 
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。
         when (st.actSheet) {
@@ -196,18 +207,6 @@ internal fun GlassOverlayLayer(
                 onAction = actVm::onAction,
                 onNavigate = { _ -> Unit },
             )
-            Route.Settings -> when (bridge.setSheet.value) {
-                SetSheet.Session -> SessionSheet(settingsState, onSettingsAction) {
-                    bridge.setSheet.value = SetSheet.None
-                }
-                SetSheet.Theme -> ThemeSheet(settingsState, onSettingsAction) {
-                    bridge.setSheet.value = SetSheet.None
-                }
-                SetSheet.About -> AboutSheet(settingsState) {
-                    bridge.setSheet.value = SetSheet.None
-                }
-                SetSheet.None -> Unit
-            }
             else -> Unit
         }
 

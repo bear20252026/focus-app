@@ -202,7 +202,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value, addSave, onScrollProbe)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, overlayController, activityHeaderHeight.value, addSave, onScrollProbe)
                 }
             }
             if (backdrop != null) {
@@ -244,6 +244,7 @@ private fun ScreenContentLayer(
     captureMode: Boolean,
     startScroll: Int,
     bridge: UiBridge,
+    controller: OverlayController,
     activityHeaderHeight: Dp,
     onAddSave: () -> Unit,
     onScrollProbe: (Int) -> Unit,
@@ -262,9 +263,12 @@ private fun ScreenContentLayer(
             SettingsAction.OpenAppearance -> st.push(Route.Appearance)
             SettingsAction.OpenAccent -> st.push(Route.Accent)
             SettingsAction.OpenActivity -> st.setTab(Route.Activity)
-            SettingsAction.OpenSessionSheet -> bridge.setSheet.value = SetSheet.Session
-            SettingsAction.OpenThemeSheet -> bridge.setSheet.value = SetSheet.Theme
-            SettingsAction.OpenAboutSheet -> bridge.setSheet.value = SetSheet.About
+            SettingsAction.OpenSessionSheet ->
+                controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.SESSION))
+            SettingsAction.OpenThemeSheet ->
+                controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.THEME))
+            SettingsAction.OpenAboutSheet ->
+                controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.ABOUT))
             SettingsAction.NavigateBack -> st.pop()
             else -> settingsVm.onAction(action)
         }

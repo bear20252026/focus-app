@@ -118,6 +118,7 @@ private fun OverlaySlot(
             val state = host.activityState
             if (state != null) {
                 AddCardSheet(state, host.onActivityAction) {
+                    host.onActivityAction(ActivityAction.CloseAddCardSheet)
                     callbacks.onDismiss(overlay)
                 }
             } else {
