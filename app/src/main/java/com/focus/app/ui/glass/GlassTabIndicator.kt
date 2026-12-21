@@ -3,6 +3,7 @@ package com.focus.app.ui.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +23,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.focus.app.ui.theme.LocalFocusGlass
 import com.focus.app.ui.theme.Motion
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * R27 底栏选中片「水滴 / 果冻」纯函数（无 Compose 依赖，JVM 单测直接锁定）。
@@ -73,6 +76,7 @@ internal object TabJelly {
  * @param count tab 总数；[selected] 当前槽位；[from] 过渡起点槽位（静止时与 selected 相同）。
  * @param morph 0..1 过渡进度（读 lambda 值，勿在组合期直接读 Animatable.value）。
  * @param pulse 0..1 水光强度（1=刚切换峰值，0=常态）。
+ * @param running 过渡 / 脉冲动画是否仍在运行（morphAnim.isRunning || pulseAnim.isRunning）；色散仅在此期间开启。
  */
 @Composable
 internal fun GlassTabIndicator(
@@ -82,6 +86,7 @@ internal fun GlassTabIndicator(
     from: Int = selected,
     mod: Modifier = Modifier,
     pulse: () -> Float = { 0f },
+    running: () -> Boolean = { false },
 ) {
     val density = LocalDensity.current
     var containerW by remember { mutableStateOf(0) }
@@ -93,10 +98,11 @@ internal fun GlassTabIndicator(
     val baseW = slotW * (1f - padFrac * 2f)
     val shape = RoundedCornerShape(999.dp)
 
-    // 色散只在过渡 / 脉冲期间开启；静止态关闭，避免静态彩虹噪点。
-    // 经 derivedStateOf 派生：不在组合期直接读动画值，动画帧只触发快照失效，不重组调用方。
+    // 色散只在过渡 / 脉冲动画运行期间开启；静止态关闭，避免静态彩虹噪点。
+    // §5.2：caActive 由 morphAnim.isRunning || pulseAnim.isRunning 经 derivedStateOf 派生，
+    // 不在组合期读取 morph()/pulse() 的数值快照；动画帧只触发快照失效，不重组调用方。
     val caActive by remember {
-        derivedStateOf { morph() > 0.01f || pulse() > 0.01f }
+        derivedStateOf { running() }
     }
     Box(mod.onGloballyPositioned { containerW = it.size.width }) {
         if (containerW > 0) {

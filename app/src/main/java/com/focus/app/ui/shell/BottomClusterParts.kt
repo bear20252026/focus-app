@@ -190,7 +190,8 @@ internal fun NavCircleBtn(
     }
 }
 
-/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。 */
+/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。
+ *  §5.2：恢复 GlassSurface 并显式填满父槽（父槽 `.size(smallBtn)`），避免 wrap-content 缩玻璃面。 */
 @Composable
 internal fun CompactNavButton(
     st: AppState,
@@ -202,16 +203,17 @@ internal fun CompactNavButton(
     val palette = LocalPalette.current
     val iconTint = palette.accent
     val label = stringResource(labelRes)
-    Box(
-        Modifier
+    GlassSurface(
+        mod = Modifier
             .semantics {
                 this.testTag = testTag
                 contentDescription = label
             }
-            .clip(CircleShape)
             .clickable(onClick = onClick)
             .fillMaxSize(),
-        contentAlignment = Alignment.Center,
+        shape = CircleShape,
+        role = GlassRole.SmallButton,
+        base = focusTokens.glassBase,
     ) {
         when (activeTab) {
             Tab.DASHBOARD -> Ico.Home(tint = iconTint)

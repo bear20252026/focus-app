@@ -178,16 +178,17 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
     // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。
     val selectedIdx = st.route.tab()?.ordinal ?: 0
-    var prevIdx by remember { mutableStateOf(selectedIdx) }
+    var fromIdx by remember { mutableStateOf(selectedIdx) }
     val morphAnim = remember { Animatable(1f) }
     // R27 水光脉冲：切换瞬间 1→0（约 360ms 回落）；与 morphAnim 并行、共用同一个 LaunchedEffect。
     // 两个 Animatable 都只在 graphicsLayer lambda 里读取 → 动画帧不重组整条底栏。
     // 再次切 Tab / 离开底栏时 LaunchedEffect 取消会同时停掉两条动画（结构化并发）。
     val pulseAnim = remember { Animatable(0f) }
     LaunchedEffect(selectedIdx) {
-        if (selectedIdx != prevIdx) {
-            // 修复：动画期间 prevIdx 保持旧槽位（from），选中片才从旧位滑到新位；
-            // morph 落位完成后再把起点槽位对齐到选中槽位。脉冲与位移动画并行（结构化并发）。
+        if (selectedIdx != fromIdx) {
+            // §5.2：动画期间 fromIdx 保持旧槽位（from），选中片才从旧位滑到新位；
+            // 仅在 morphAnim.animateTo(1f) 落位完成之后，再把起点槽位对齐到选中槽位。
+            // 脉冲与位移动画并行（结构化并发）。
             morphAnim.snapTo(0f)
             pulseAnim.snapTo(1f)
             launch {
@@ -200,7 +201,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     stiffness = UiMotion.tabStiffness,
                 ),
             )
-            prevIdx = selectedIdx
+            fromIdx = selectedIdx
         }
     }
 
@@ -246,6 +247,9 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val capBottomEff = maxOf(capBottom, barsBottomDp + 8.dp)
     // R18：计时相关状态（timerLeftSec / timerProgress / timerRunning / timerMode / timerTaskId）
     // 全部下沉到胶囊内部的叶子组件读取，顶部不再读取；整秒跳动时仅重绘时间文字与圆环。
+    // §5.2：会话进行中 / 暂停中才展开计时胶囊；空闲态不再在底栏上方堆叠第二颗悬浮胶囊，
+    // 快速开始入口收进底栏（导航行 / 仪表板 CTA）。
+    val sessionActive = st.timerRunning || st.timerLeftSec < st.timerTotalSec || st.timerTaskId.isNotEmpty()
 
     val clusterShadow = hair(0.1f)
     val clusterBorder = hair(0.03f)
@@ -279,12 +283,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Tab.ACTIVITY -> R.string.nav_activity
                 }
                 Box(
-                    Modifier
-                        .size(smallBtn)
-                        .shadow(6.dp, CircleShape, ambientColor = clusterShadow, spotColor = clusterShadow)
-                        .clip(CircleShape)
-                        .background(focusTokens.glassBase)
-                        .border(1.dp, if (focusTokens.isDark) focusTokens.line else Color.White.copy(alpha = 0.8f), CircleShape),
+                    Modifier.size(smallBtn),
                 ) {
                     CompactNavButton(
                         st = st,
@@ -316,9 +315,10 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         count = 3,
                         selected = selectedIdx,
                         morph = { morphAnim.value },
-                        from = prevIdx,
+                        from = fromIdx,
                         pulse = { pulseAnim.value },
                         mod = Modifier.fillMaxSize(),
+                        running = { morphAnim.isRunning || pulseAnim.isRunning },
                     )
                     Row(
                         Modifier.fillMaxSize(),
@@ -392,7 +392,8 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
             }
         }
 
-        // ---- 计时胶囊：外层不裁剪，圆环可在胶囊上下溢出 ----
+        // ---- 计时胶囊：外层不裁剪，圆环可在胶囊上下溢出；仅会话进行中 / 暂停中展开（§5.2） ----
+        if (sessionActive) {
         Box(
             Modifier
                 .align(Alignment.BottomStart)
@@ -483,6 +484,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 innerSize = innerSize,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp),
             )
+        }
         }
     }
 }

@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * 核心侧纯文案格式化（与 Compose 无关，便于纯 JVM 单测）。
- * 口径：Locale.ROOT，防非 ASCII 数字方言；屏幕层分钟-of-day 文案见 [com.focus.app.ui.common.clockMinOfDay]。
+ * 口径：Locale.ROOT，防非 ASCII 数字方言；屏幕层分钟-of-day 文案见 [com.focus.app.ui.components.clockMinOfDay]。
  */
 
 /** 计时器 mm:ss，与语言无关；核心侧唯一格式化出口。 */

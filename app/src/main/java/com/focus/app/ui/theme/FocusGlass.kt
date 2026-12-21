@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 internal data class FocusGlassTokens(
     val dark: Boolean,
     val tint: Color,
+    /** STATIC 档（API 24–30）兜底罩色：浅色 White，深色 #1E1F24。 */
+    val staticTint: Color,
     val base: Color,
     val indicatorRest: Color,
     val indicatorBorder: Color,
@@ -41,6 +43,7 @@ internal data class FocusGlassTokens(
         fun from(dark: Boolean): FocusGlassTokens = FocusGlassTokens(
             dark = dark,
             tint = if (dark) Color(0xFF1C1C1E) else Color.White,
+            staticTint = if (dark) Color(0xFF1E1F24) else Color.White,
             base = if (dark) Color(0x991C1C1E) else Color(0x73FFFFFF),
             indicatorRest = if (dark) Color(0x26FFFFFF) else Color(0x66FFFFFF),
             indicatorBorder = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.78f),

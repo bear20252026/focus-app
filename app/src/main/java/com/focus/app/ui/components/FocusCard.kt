@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -124,8 +125,9 @@ internal fun Card(
     )
 }
 
-/** 白色圆形按钮（cbtn）：46×46、圆 50%，按压 0.96；R27 白底 + 1dp 细描边 + 轻投影
- *  （原先 GlassSurface 透明底在浅灰页面上几乎看不见圆钮）。`desc` 为无障碍标签。 */
+/** 白色圆形按钮（cbtn）：48×48、圆 50%，按压 0.96；§5.2 恢复 GlassSurface，显式 [size]
+ *  防止 wrap-content 把玻璃面量缩到图标尺寸；白底 + 1dp 细高光边 + 轻投影由玻璃面统一提供。
+ *  `desc` 为无障碍标签。 */
 @Composable
 internal fun CircleBtn(
     onClick: () -> Unit,
@@ -135,15 +137,22 @@ internal fun CircleBtn(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val scale = pressScale(interaction, Motion.pressScale)
     Box(
         mod.size(size).scale(scale)
-            .shadow(2.dp, CircleShape, ambientColor = hair(0.08f), spotColor = hair(0.08f))
-            .clip(CircleShape).background(focusTokens.card).border(1.dp, focusTokens.hair, CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) {
+        GlassSurface(
+            mod = Modifier.fillMaxSize(),
+            shape = CircleShape,
+            role = GlassRole.SmallButton,
+            base = focusTokens.card,
+            state = if (pressed) GlassState.Pressed else GlassState.Idle,
+        ) { content() }
+    }
 }
 
 /** 胶囊：50% 圆角，底色可覆盖；`onClick` 非空时挂统一按压反馈。 */
@@ -335,8 +344,8 @@ internal fun SheetHead(
 
 /**
  * 全局唯一的悬浮新建按钮（FAB）。**任何屏幕都不许再自己画一个**。
- * R27：62dp 实心蓝圆（去除 GlassSurface wrap-content 只量到 28dp 图标导致 FAB 变小的问题），
- * 白色加号 30dp、accent 柔光投影 + 1dp 白色细高光边，按压 0.95；与搜索圆钮同轴对齐。
+ * §5.2：恢复 GlassSurface 并显式 [size]，避免 wrap-content 把玻璃面量缩到加号图标尺寸；
+ * 62dp 实心蓝圆，白色加号 30dp、玻璃面统一提供柔光投影 + 1dp 细高光边，按压 0.95；与搜索圆钮同轴对齐。
  */
 @Composable
 internal fun FocusFab(
@@ -353,15 +362,6 @@ internal fun FocusFab(
     Box(
         mod.size(size)
             .scale(scale)
-            .shadow(
-                elevation = 10.dp,
-                shape = CircleShape,
-                ambientColor = pal.accentShadow,
-                spotColor = pal.accentShadow,
-            )
-            .clip(CircleShape)
-            .background(pal.accent)
-            .border(1.dp, pal.onAccent.copy(alpha = 0.35f), CircleShape)
             .semantics { if (desc != null) contentDescription = desc }
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 fabHaptics.click()
@@ -369,6 +369,14 @@ internal fun FocusFab(
             }),
         contentAlignment = Alignment.Center,
     ) {
-        Ico.Plus(size = 30.dp, tint = pal.onAccent)
+        GlassSurface(
+            mod = Modifier.fillMaxSize(),
+            shape = CircleShape,
+            role = GlassRole.SmallButton,
+            base = pal.accent,
+            state = if (pressed) GlassState.Pressed else GlassState.Idle,
+        ) {
+            Ico.Plus(size = 30.dp, tint = pal.onAccent)
+        }
     }
 }

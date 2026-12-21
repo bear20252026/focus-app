@@ -34,19 +34,23 @@ concurrency:
 
 jobs:
   screenshots:
-    name: emulator screenshots (API 34, glass=${{ matrix.glass-tier }})
+    name: emulator screenshots (API ${{ matrix.api-level }}, glass=${{ matrix.glass-tier }})
     runs-on: ubuntu-latest
     # 全量双档 + 模拟器启动留硬熔断；脚本内 adb/dump/screencap 已带 timeout + 重试。
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        # auto：按系统版本自选档位（API 34 → AGSL）；static：强制复现 <31 降级档，
-        # 核验自绘白罩 + 1dp 亮暗描边 + 高光带，禁止纯灰块。
+        # 出图矩阵（#13 §5.1 / §5.2）：
+        # - API 34：auto（按版本自选 → AGSL）+ static（强制复现 <31 降级档），浅/深各一遍；
+        # - API 30：static（真实 <31 设备），浅/深各一遍，核验自绘白/暗罩 + 1dp 亮暗描边
+        #   + 高光带，禁止纯灰块。
         # 判别实验轮（run 49448381054, sha f7deefa）曾临时收成 [static] 单档，结论见
         # docs/evidence/shots_nav_rewrite.md §9；实验结束已恢复双档。
-        # R16 集成分支出图轮临时收成 [auto] 单档省一半时间；合 main 前恢复双档。
-        glass-tier: [auto, static]
+        include:
+          - { api-level: 34, glass-tier: auto }
+          - { api-level: 34, glass-tier: static }
+          - { api-level: 30, glass-tier: static }
 
     env:
       GLASS_TIER: ${{ matrix.glass-tier }}
@@ -132,7 +136,7 @@ jobs:
           R27_ONLY: ${{ github.event.inputs.mode == 'r27' && '1' || '' }}
           GOLDEN_ONLY: ${{ github.event.inputs.mode == 'golden' && '1' || '' }}
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
           # 关闭 runner 自带的动画关闭预步骤：它在 boot 后立刻下发
@@ -202,7 +206,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-shots-${{ matrix.glass-tier }}
+          name: emulator-shots-${{ matrix.api-level }}-${{ matrix.glass-tier }}
           path: shots/
           if-no-files-found: error
           retention-days: 14

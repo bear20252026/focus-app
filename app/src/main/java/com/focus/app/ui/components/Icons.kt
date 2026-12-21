@@ -1,11 +1,21 @@
 package com.focus.app.ui.components
 
 
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.focus.app.R
 
 /** 全部图标；Vector Drawable 几何见 res/drawable/ic_*.xml，资源映射见 [GlyphRes]，屏幕层只准调用本对象。 */
 internal object Ico {
@@ -116,22 +126,6 @@ internal object Ico {
     @Composable fun Sofa(size: Dp = 22.dp, tint: Color = LocalContentColor.current, desc: String? = null) =
         Glyph(size, tint, GlyphRes.map.getValue("Sofa"), desc)
 }
-
-
-
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.runtime.Composable
-import com.focus.app.R
 
 /** 一个图层：[res] 为 res/drawable 下的 Vector Drawable；[fixed] = true 表示颜色已烤进 XML，
  *  不再随调用方 tint 重绘（固定白 / 固定主题色）；false 表示运行时用 tint 上色。 */

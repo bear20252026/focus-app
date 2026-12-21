@@ -17,17 +17,20 @@ import androidx.compose.ui.unit.dp
 // ---------- effects 计划（纯函数，便于单测与防回退） ----------
 
 /** 玻璃表面按顺序施加到身后采样画面的效果算子。 */
-internal enum class GlassOp { COLOR_FILTER, BLUR, LENS }
+internal enum class GlassOp { BLUR, VIBRANCY, LENS, COLOR_FILTER }
 
 /**
  * 档位 → 效果序列（纯函数，不依赖 Compose 运行时，可在 JVM 单测中断言顺序）。
  *
- * - AGSL / BLUR：先染色（tint），再背景模糊，最后透镜折射；顺序固定。
- * - STATIC（<31，无 RenderEffect / 运行时着色器）：只做染色 tint，不含 BLUR / LENS；
+ * §5.1 管线顺序：背景模糊 → 色彩饱和度（vibrancy）→ AGSL 凸面透镜折射 → 后模糊 tint。
+ * - AGSL（API 33+）：BLUR → VIBRANCY → LENS → COLOR_FILTER。
+ * - BLUR（API 31–32）：BLUR → VIBRANCY → COLOR_FILTER（无运行时着色器透镜）。
+ * - STATIC（<31，无 RenderEffect / 运行时着色器）：只做 COLOR_FILTER tint；
  *   层次由高光 / 阴影补足，基底透明仍透出身后内容。
  */
 internal fun glassOps(tier: GlassTier): List<GlassOp> = when (tier) {
-    GlassTier.AGSL, GlassTier.BLUR -> listOf(GlassOp.COLOR_FILTER, GlassOp.BLUR, GlassOp.LENS)
+    GlassTier.AGSL -> listOf(GlassOp.BLUR, GlassOp.VIBRANCY, GlassOp.LENS, GlassOp.COLOR_FILTER)
+    GlassTier.BLUR -> listOf(GlassOp.BLUR, GlassOp.VIBRANCY, GlassOp.COLOR_FILTER)
     GlassTier.STATIC -> listOf(GlassOp.COLOR_FILTER)
 }
 
@@ -61,38 +64,54 @@ internal fun Shape.toBackdropSafe(): Shape = when {
 internal fun colorLuminance(c: Color): Float =
     (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue).coerceIn(0f, 1f)
 
-// ---------- R30 真玻璃 tint 配方（不再 pre-blur 乳白 washout） ----------
+// ---------- §5.1 后模糊 tint 配方（post-blur tint，不再 pre-blur 乳白 washout） ----------
 
-/** 浅色 tint alpha 下界（含）：clear 档最透。 */
-internal const val TINT_ALPHA_LIGHT_MIN: Float = 0.38f
+/** 浅色 clear 档（小圆钮 / 选中片）tint alpha 下界（含）。 */
+internal const val TINT_ALPHA_LIGHT_CLEAR_MIN: Float = 0.14f
 
-/** 浅色 tint alpha 上界（含）：regular 档最实。 */
-internal const val TINT_ALPHA_LIGHT_MAX: Float = 0.55f
+/** 浅色 clear 档 tint alpha 上界（含）。 */
+internal const val TINT_ALPHA_LIGHT_CLEAR_MAX: Float = 0.22f
+
+/** 浅色 bar / capsule 档（顶栏胶囊 / 底栏 pill / 计时胶囊）tint alpha 下界（含）。 */
+internal const val TINT_ALPHA_LIGHT_BAR_MIN: Float = 0.26f
+
+/** 浅色 bar / capsule 档 tint alpha 上界（含）。 */
+internal const val TINT_ALPHA_LIGHT_BAR_MAX: Float = 0.32f
 
 /** 深色 obsidian tint alpha 下界（含）。 */
-internal const val TINT_ALPHA_DARK_MIN: Float = 0.50f
+internal const val TINT_ALPHA_DARK_MIN: Float = 0.38f
 
 /** 深色 obsidian tint alpha 上界（含）。 */
-internal const val TINT_ALPHA_DARK_MAX: Float = 0.64f
+internal const val TINT_ALPHA_DARK_MAX: Float = 0.48f
 
 /** STATIC 档（<31，无模糊 / 透镜）浅色自绘 tint 基准 alpha。 */
-internal const val STATIC_TINT_LIGHT: Float = 0.55f
+internal const val STATIC_TINT_LIGHT: Float = 0.78f
 
 /** STATIC 档深色自绘 tint 基准 alpha。 */
-internal const val STATIC_TINT_DARK: Float = 0.64f
+internal const val STATIC_TINT_DARK: Float = 0.84f
 
 /** 按压态在基准 tint 上的 alpha 补偿（封顶配方上界）。 */
 internal const val PRESSED_TINT_BONUS: Float = 0.03f
 
+/** vibrancy 饱和度增益：浅色 1.45（§5.1(2)）。 */
+internal const val VIBRANCY_SATURATION_LIGHT: Float = 1.45f
+
+/** vibrancy 饱和度增益：深色 1.35（§5.1(2)）。 */
+internal const val VIBRANCY_SATURATION_DARK: Float = 1.35f
+
 /** 采样缺失兜底罩 alpha（低 alpha tint，不压暗身后内容）。 */
 internal const val FALLBACK_TINT_ALPHA: Float = 0.22f
+
+/** clear 档用途：小圆钮 / 底栏选中片。 */
+internal fun GlassRole.isClearRole(): Boolean =
+    this == GlassRole.SmallButton || this == GlassRole.TabIndicator
 
 /**
  * tint alpha 纯函数（不依赖 Compose 运行时，可在 JVM 单测中断言）。
  *
- * 口径：
- * - AGSL / BLUR 档跟随用途档 [role] 的浅色 / 深色配方 alpha；
- * - STATIC 档无模糊 / 透镜，抬到 [STATIC_TINT_LIGHT] / [STATIC_TINT_DARK] 保证可读性；
+ * §5.1 口径：
+ * - AGSL / BLUR 档跟随用途档 [role]：浅色 clear 0.14–0.22、bar/capsule 0.26–0.32；深色 0.38–0.48；
+ * - STATIC 档无模糊 / 透镜，抬到 [STATIC_TINT_LIGHT] 0.78 / [STATIC_TINT_DARK] 0.84 保证可读性；
  * - 按压态在基准上 +[PRESSED_TINT_BONUS]，结果钳制在对应主题配方区间内。
  */
 internal fun glassTintAlpha(
@@ -101,16 +120,15 @@ internal fun glassTintAlpha(
     role: GlassRole,
     dark: Boolean,
 ): Float {
-    val base = when {
-        tier == GlassTier.STATIC -> if (dark) STATIC_TINT_DARK else STATIC_TINT_LIGHT
-        dark -> role.tintAlphaDark
-        else -> role.tintAlphaLight
+    if (tier == GlassTier.STATIC) {
+        return if (dark) STATIC_TINT_DARK else STATIC_TINT_LIGHT
     }
+    val base = if (dark) role.tintAlphaDark else role.tintAlphaLight
     val pressed = if (state == GlassState.Pressed) base + PRESSED_TINT_BONUS else base
-    val (lo, hi) = if (dark) {
-        TINT_ALPHA_DARK_MIN to TINT_ALPHA_DARK_MAX
-    } else {
-        TINT_ALPHA_LIGHT_MIN to TINT_ALPHA_LIGHT_MAX
+    val (lo, hi) = when {
+        dark -> TINT_ALPHA_DARK_MIN to TINT_ALPHA_DARK_MAX
+        role.isClearRole() -> TINT_ALPHA_LIGHT_CLEAR_MIN to TINT_ALPHA_LIGHT_CLEAR_MAX
+        else -> TINT_ALPHA_LIGHT_BAR_MIN to TINT_ALPHA_LIGHT_BAR_MAX
     }
     return pressed.coerceIn(lo, hi)
 }

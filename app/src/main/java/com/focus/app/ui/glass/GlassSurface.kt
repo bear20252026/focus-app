@@ -39,6 +39,7 @@ import com.focus.app.ui.theme.Motion
 import com.focus.app.ui.theme.LocalFocusGlass
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.colorFilter
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
@@ -54,7 +55,7 @@ import kotlin.math.roundToInt
  *   `Modifier.layerBackdrop(backdrop)` 挂到内容层 Box 上，内容最终画面被录进该采样层；
  * - 同一个实例通过 [LocalBackdrop] 下传给浮层与所有 [GlassSurface]；
  * - [GlassSurface] 内部用 `Modifier.drawBackdrop(...)` 对身后采样画面按 [shape] 裁剪后做
- *   effects：先低 alpha tint → 背景模糊 → 透镜折射。模糊 / 折射作用于**身后采样**，不是自己的子内容。
+ *   §5.1 管线：背景模糊 → vibrancy 饱和度 → AGSL 凸面透镜 → 后模糊 tint。模糊 / 折射作用于**身后采样**，不是自己的子内容。
  *
  * 三档渐进降级（见 [GlassTier]），另加 [GlassConfig.forceTier] 供测试 / 出图强制降级。
  *
@@ -101,10 +102,10 @@ enum class GlassState {
  * @param lensWidth 折射透镜带宽 / 折射量（dp，px 交给 lens）
  * @param lensHeight 折射透镜带高度（dp）；渲染时强制 ≤ 形状最小圆角，防止折射破形
  * @param chromaticAberration 边缘色散开关（TabIndicator 仅在切换 / 拖拽时开启）
- * @param tintAlphaLight 浅色 tint 基准 alpha（0.38–0.55）
- * @param tintAlphaDark 深色 obsidian tint 基准 alpha（0.50–0.64）
- * @param rimHi 浅色顶/左亮边高光 alpha（0.75–0.90）
- * @param rimLo 浅色底/右低光边 alpha（0.25–0.35）
+ * @param tintAlphaLight 浅色后模糊 tint 基准 alpha（clear 0.14–0.22；bar/capsule 0.26–0.32）
+ * @param tintAlphaDark 深色 obsidian tint 基准 alpha（0.38–0.48）
+ * @param rimHi 浅色顶/左亮边高光 alpha（0.85）
+ * @param rimLo 浅色底/右低光边 alpha（0.08）
  */
 internal enum class GlassRole(
     val blurDp: Dp,
@@ -116,17 +117,17 @@ internal enum class GlassRole(
     val rimHi: Float,
     val rimLo: Float,
 ) {
-    /** ≤56dp 小圆钮（FAB / 搜索 / 头像 / 把手）：blur 10 / lens 10 / 浅色 tint 0.45。 */
-    SmallButton(10.dp, 10.dp, 10.dp, false, 0.45f, 0.55f, 0.82f, 0.30f),
+    /** ≤56dp 小圆钮（FAB / 搜索 / 头像 / 把手）：blur 10 / lens 10 / clear 浅色 tint 0.18。 */
+    SmallButton(10.dp, 10.dp, 10.dp, false, 0.18f, 0.42f, 0.85f, 0.08f),
 
-    /** 顶栏胶囊 / 底栏 pill：blur 14 / lens 20 / 浅色 tint 0.50。 */
-    Bar(14.dp, 20.dp, 20.dp, false, 0.50f, 0.60f, 0.86f, 0.32f),
+    /** 顶栏胶囊 / 底栏 pill：blur 14 / lens 20 / bar 浅色 tint 0.29。 */
+    Bar(14.dp, 20.dp, 20.dp, false, 0.29f, 0.42f, 0.85f, 0.08f),
 
-    /** 胶囊类（计时胶囊 / HintBar / 气泡底板 / Sheet 面板）：blur 12 / lens 16 / 浅色 tint 0.47。 */
-    Capsule(12.dp, 16.dp, 16.dp, false, 0.47f, 0.58f, 0.84f, 0.30f),
+    /** 胶囊类（计时胶囊 / HintBar / 气泡底板 / Sheet 面板）：blur 12 / lens 16 / capsule 浅色 tint 0.28。 */
+    Capsule(12.dp, 16.dp, 16.dp, false, 0.28f, 0.42f, 0.85f, 0.08f),
 
-    /** 底栏选中片：lens(10,14) + 切换/拖拽时色散；无背景模糊；clear 档浅色 tint 0.38。 */
-    TabIndicator(0.dp, 10.dp, 14.dp, true, 0.38f, 0.50f, 0.78f, 0.28f),
+    /** 底栏选中片：lens(10,14) + 切换/拖拽时色散；无背景模糊；clear 档浅色 tint 0.16。 */
+    TabIndicator(0.dp, 10.dp, 14.dp, true, 0.16f, 0.42f, 0.85f, 0.08f),
 }
 
 /**
@@ -208,6 +209,7 @@ internal fun GlassSurface(
     val demoted = glassDemoteBase(base)
     val effTintColor = when {
         tint != Color.White -> tint
+        tier == GlassTier.STATIC -> glass.staticTint
         demoted -> base
         else -> glass.tint
     }
@@ -233,22 +235,28 @@ internal fun GlassSurface(
             // 形状已在组合期过 [toBackdropSafe] 收口为绝对圆角，尺寸为 0 / 无限约束时不会再算 NaN。
             shape = { safeShape },
             effects = {
-                // ① 低 alpha tint（R30 真玻璃；不再 pre-blur 乳白 washout）
-                colorFilter(ColorFilter.tint(effTintColor.copy(alpha = tintAlpha), BlendMode.SrcOver))
-
-                // ② 背景模糊（作用于身后采样；半径 px，Clamp 边缘）
+                // §5.1 管线顺序：背景模糊 → vibrancy 饱和度 → AGSL 凸面透镜 → 后模糊 tint。
+                // ① 背景模糊（作用于身后采样；半径 px，Clamp 边缘）
                 if (GlassOp.BLUR in ops && blurPx > 0f) {
                     blur(blurPx, TileMode.Clamp)
                 }
 
-                // ③ 透镜折射：高度压到 ≤ 形状最小圆角，防止破形；lens 参数一律 px。
+                // ② vibrancy：饱和度增益，让身后颜色透出而不是发灰（浅 1.45 / 深 1.35）。
+                if (GlassOp.VIBRANCY in ops) {
+                    colorControls(saturation = if (dark) VIBRANCY_SATURATION_DARK else VIBRANCY_SATURATION_LIGHT)
+                }
+
+                // ③ AGSL 透镜折射：高度压到 ≤ 形状最小圆角，防止破形；depthEffect = true；lens 参数一律 px。
                 if (GlassOp.LENS in ops && size.width.isFinite() && size.height.isFinite() && size.minDimension > 0f) {
                     val outline = safeShape.createOutline(size, LayoutDirection.Ltr, this)
                     val minR = runCatching { outline.minCornerRadiusPx() }.getOrDefault(0f).coerceAtLeast(0f)
                     val h = lensHeightPx.coerceAtMost(minR)
                     // lens(refractionHeight, refractionAmount, depthEffect, chromaticAberration)
-                    lens(h, lensWidthPx, false, ca)
+                    lens(h, lensWidthPx, depthEffect = true, chromaticAberration = ca)
                 }
+
+                // ④ 后模糊 tint：压在 blur / vibrancy / lens 之后，不再 pre-blur 乳白 washout。
+                colorFilter(ColorFilter.tint(effTintColor.copy(alpha = tintAlpha), BlendMode.SrcOver))
             },
             // 细高光描边（随形状圆角）；深色压到低透明白，不再是 0.9f 刺眼白环。
             highlight = {
