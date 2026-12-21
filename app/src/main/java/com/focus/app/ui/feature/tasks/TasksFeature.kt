@@ -95,6 +95,14 @@ class TaskDraftStore(private val handle: SavedStateHandle) {
 @Immutable
 data class TaskStat(val segments: Int, val focusMin: Int)
 
+/** 排序气泡菜单快照：所属子页 [kind] 与当前排序 [current]。 */
+@Immutable
+data class TaskSortMenu(val kind: TaskKind, val current: SortMode)
+
+/** 回收站条目操作弹层快照：待恢复 / 彻底删除目标 [taskId] + 展示 [title]。 */
+@Immutable
+data class TaskDeletedAction(val taskId: String, val title: String)
+
 /** 任务页不可变快照。 */
 @Immutable
 data class TasksUiState(
@@ -127,6 +135,12 @@ data class TasksUiState(
     /** 单任务派生统计（key = 任务 id）。 */
     val taskStats: Map<String, TaskStat> = emptyMap(),
     val draft: TaskDraft = TaskDraft(),
+    /** 排序气泡菜单；null 关闭。 */
+    val sortMenu: TaskSortMenu? = null,
+    /** 清空回收站二次确认是否展开。 */
+    val confirmClearTrash: Boolean = false,
+    /** 回收站条目恢复 / 彻底删除目标；null 关闭。 */
+    val actionFor: TaskDeletedAction? = null,
 )
 
 /** 任务页动作。 */
@@ -150,6 +164,18 @@ sealed interface TasksAction {
     data class UpdateDraft(val draft: TaskDraft) : TasksAction
     data object SaveDraft : TasksAction
     data object DiscardDraft : TasksAction
+
+    /** 打开排序气泡菜单（[kind] 所属子页，[current] 当前排序）。 */
+    data class OpenSortMenu(val kind: TaskKind, val current: SortMode) : TasksAction
+    data object CloseSortMenu : TasksAction
+    /** 选中排序：写排序并收起菜单。 */
+    data class PickSort(val kind: TaskKind, val mode: SortMode) : TasksAction
+    data object OpenClearTrashConfirm : TasksAction
+    data object CloseClearTrashConfirm : TasksAction
+    /** 确认清空回收站并收起确认胶囊。 */
+    data object ConfirmClearTrash : TasksAction
+    data class OpenDeletedTask(val taskId: String, val title: String) : TasksAction
+    data object CloseDeletedTask : TasksAction
 }
 
 /**
@@ -198,6 +224,9 @@ class TasksViewModel(
     private val _detailSub = MutableStateFlow<String?>(null)
     private val _pendingTrashId = MutableStateFlow<String?>(null)
     private val _pendingDoneId = MutableStateFlow<String?>(null)
+    private val _sortMenu = MutableStateFlow<TaskSortMenu?>(null)
+    private val _confirmClearTrash = MutableStateFlow(false)
+    private val _actionFor = MutableStateFlow<TaskDeletedAction?>(null)
 
     val uiState: StateFlow<TasksUiState> = combine(
         taskRepo.observeActiveTasks(),
@@ -210,6 +239,9 @@ class TasksViewModel(
         _detailSub,
         _pendingTrashId,
         _pendingDoneId,
+        _sortMenu,
+        _confirmClearTrash,
+        _actionFor,
     ) { arrays ->
         @Suppress("UNCHECKED_CAST")
         val active = arrays[0] as List<Task>
@@ -231,6 +263,12 @@ class TasksViewModel(
         val pendingTrashId = arrays[8] as String?
         @Suppress("UNCHECKED_CAST")
         val pendingDoneId = arrays[9] as String?
+        @Suppress("UNCHECKED_CAST")
+        val sortMenu = arrays[10] as TaskSortMenu?
+        @Suppress("UNCHECKED_CAST")
+        val confirmClearTrash = arrays[11] as Boolean
+        @Suppress("UNCHECKED_CAST")
+        val actionFor = arrays[12] as TaskDeletedAction?
 
         val zone = clock.zone()
         val today = localDateIso(clock.nowMs(), zone)
@@ -268,6 +306,9 @@ class TasksViewModel(
             weekStart = settings.weekStart,
             taskStats = taskStats,
             draft = draftStore.draft,
+            sortMenu = sortMenu,
+            confirmClearTrash = confirmClearTrash,
+            actionFor = actionFor,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -292,8 +333,12 @@ class TasksViewModel(
                 is TasksAction.Restore -> {
                     taskRepo.restore(action.id)
                     _pendingTrashId.value = null
+                    _actionFor.value = null
                 }
-                is TasksAction.Purge -> taskRepo.purge(action.id)
+                is TasksAction.Purge -> {
+                    taskRepo.purge(action.id)
+                    _actionFor.value = null
+                }
                 TasksAction.ClearTrash -> taskRepo.clearTrash()
                 is TasksAction.SetSort -> _sortByKind.value =
                     _sortByKind.value + (action.kind to action.mode)
@@ -312,6 +357,22 @@ class TasksViewModel(
                     _detailSub.value = null
                 }
                 is TasksAction.OpenDetailSub -> _detailSub.value = action.sheet
+                is TasksAction.OpenSortMenu ->
+                    _sortMenu.value = TaskSortMenu(action.kind, action.current)
+                TasksAction.CloseSortMenu -> _sortMenu.value = null
+                is TasksAction.PickSort -> {
+                    _sortByKind.value = _sortByKind.value + (action.kind to action.mode)
+                    _sortMenu.value = null
+                }
+                TasksAction.OpenClearTrashConfirm -> _confirmClearTrash.value = true
+                TasksAction.CloseClearTrashConfirm -> _confirmClearTrash.value = false
+                TasksAction.ConfirmClearTrash -> {
+                    taskRepo.clearTrash()
+                    _confirmClearTrash.value = false
+                }
+                is TasksAction.OpenDeletedTask ->
+                    _actionFor.value = TaskDeletedAction(action.taskId, action.title)
+                TasksAction.CloseDeletedTask -> _actionFor.value = null
                 is TasksAction.StartFocus -> {
                     container.timerCoordinator.setLinkedTask(action.taskId)
                     container.timerCoordinator.openTimer()
