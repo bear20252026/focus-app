@@ -67,7 +67,9 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.focus.app.ui.feature.onboarding.OnboardingScreen as FeatureOnboardingScreen
 import com.focus.app.ui.feature.onboarding.OnboardingViewModel
 import com.focus.app.ui.feature.onboarding.OnboardingAction
-import com.focus.app.ui.screens.DashboardScreen
+import com.focus.app.ui.feature.dashboard.DashboardViewModel
+import com.focus.app.ui.feature.dashboard.DashboardAction
+import com.focus.app.ui.feature.dashboard.DashboardScreen
 import com.focus.app.ui.screens.ActivityScreen
 import com.focus.app.ui.screens.parts.ActivityHeaderBand
 import com.focus.app.ui.feature.settings.SettingsScreen as FeatureSettingsScreen
@@ -311,6 +313,22 @@ private fun ScreenContentLayer(
             else -> tasksVm.onAction(action)
         }
     }
+
+    // 仪表板域特性 VM（#18）。
+    val dashVm: DashboardViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val dashState by dashVm.uiState.collectAsState()
+    val onDashAction: (DashboardAction) -> Unit = { action ->
+        when (action) {
+            DashboardAction.OpenTimer -> st.openTimer()
+            is DashboardAction.OpenTask -> st.push(Route.Detail(action.id, false))
+            DashboardAction.OpenSearch -> st.push(Route.Search)
+            DashboardAction.AddTask -> st.push(Route.Detail(null, true))
+            else -> dashVm.onAction(action)
+        }
+    }
+    val onDashNavigate: (FocusRoute) -> Unit = { _ -> Unit }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val edgePx = with(density) { UiMotion.edgeZone.toPx() }
     var widthPx by remember { mutableStateOf(1) }
@@ -409,7 +427,7 @@ private fun ScreenContentLayer(
                 ) {
                     when (current) {
                         Route.Onboarding -> FeatureOnboardingScreen(onboardingState, onOnboardingAction, onSettingsNavigate, scroll = slotScroll)
-                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
+                        Route.Dashboard -> DashboardScreen(dashState, onDashAction, onDashNavigate, scroll = slotScroll)
                         Route.Tasks -> FeatureTasksScreen(tasksState, onTasksAction, onSettingsNavigate)
                         Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
                         is Route.TaskList -> TasksListScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
