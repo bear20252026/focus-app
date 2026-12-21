@@ -6,6 +6,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.focus.app.ui.feature.activity.ActivityAction
+import com.focus.app.ui.feature.activity.ActivityUiState
+import com.focus.app.ui.feature.activity.AddCardSheet
+import com.focus.app.ui.feature.settings.SettingsAction
+import com.focus.app.ui.feature.settings.SettingsUiState
+import com.focus.app.ui.feature.settings.AboutSheet
+import com.focus.app.ui.feature.settings.SessionSheet
+import com.focus.app.ui.feature.settings.ThemeSheet
+import com.focus.app.ui.feature.tasks.TasksAction
+import com.focus.app.ui.feature.tasks.TasksUiState
+import com.focus.app.ui.feature.timer.TimerAction
+import com.focus.app.ui.feature.timer.TimerUiState
+import com.focus.app.ui.feature.timer.TimerScreen
+import com.focus.app.ui.navigation.FocusRoute
 
 /**
  * 浮层动作回调到拥有该浮层的特性 ViewModel（#13 §4.4 / §4.5）。
@@ -22,14 +36,31 @@ interface GlassOverlayCallbacks {
 }
 
 /**
+ * 浮层宿主数据：把各特性 VM 的不可变快照与动作派发器汇总成一份，供浮层槽位组合读取。
+ * 未接入特性的字段为 null；对应槽位在宿主就绪后再挂载真实渲染。
+ */
+internal data class OverlayHost(
+    val timerState: TimerUiState? = null,
+    val onTimerAction: (TimerAction) -> Unit = {},
+    val settingsState: SettingsUiState? = null,
+    val onSettingsAction: (SettingsAction) -> Unit = {},
+    val activityState: ActivityUiState? = null,
+    val onActivityAction: (ActivityAction) -> Unit = {},
+    val tasksState: TasksUiState? = null,
+    val onTasksAction: (TasksAction) -> Unit = {},
+    val onNavigate: (FocusRoute) -> Unit = {},
+)
+
+/**
  * 玻璃浮层层（#13 §4.4）：与内容层兄弟节点，订阅 [OverlayController.stack] 按栈序渲染。
  *
  * 层级序即返回键优先级：栈顶浮层先收，依次向内；浮层全关后才回退 sheet / 路由 / 标签页。
  * 本层只负责浮层采样与回调分发；具体玻璃 sheet / 气泡 / 确认胶囊的渲染由各特性屏提供。
  */
 @Composable
-fun GlassOverlayLayer(
+internal fun GlassOverlayLayer(
     controller: OverlayController,
+    host: OverlayHost,
     callbacks: GlassOverlayCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -37,31 +68,86 @@ fun GlassOverlayLayer(
 
     Box(modifier.fillMaxSize()) {
         stack.forEach { overlay ->
-            OverlaySlot(overlay, callbacks)
+            OverlaySlot(overlay, host, callbacks)
         }
     }
 }
 
 /**
- * 单个浮层槽位。占位分发：WO-5 骨架阶段按浮层类型把激活 / 关闭事件回调给所属 VM；
- * 后续切片迁入既有 sheet / 气泡渲染器（计时面板、排序菜单、回收站操作、活动菜单、
- * 添加卡片、放弃更改胶囊、设置弹层）时，在本槽位内组合玻璃表面。
+ * 单个浮层槽位：按浮层类型把激活 / 关闭事件回调给所属 VM，并组合对应特性屏渲染器。
+ * 已接入特性：计时面板、设置弹层（时段 / 主题 / 关于）、活动「添加卡片」二级 Sheet。
+ * 待接入：任务排序菜单 / 清空回收站确认 / 回收站条目操作、活动「更多」菜单、放弃更改胶囊。
  */
 @Composable
 private fun OverlaySlot(
     overlay: GlassOverlay,
+    host: OverlayHost,
     callbacks: GlassOverlayCallbacks,
 ) {
     when (overlay) {
-        is GlassOverlay.TimerSheet -> Unit
-        is GlassOverlay.TaskSortMenu -> Unit
-        is GlassOverlay.ConfirmClearTrash -> Unit
-        is GlassOverlay.DeletedTaskSheet -> Unit
-        GlassOverlay.ActivityMoreMenu -> Unit
-        GlassOverlay.ActivityAddCardSheet -> Unit
-        GlassOverlay.DiscardChangesPill -> Unit
-        is GlassOverlay.SettingsModal -> Unit
+        is GlassOverlay.TimerSheet -> {
+            val state = host.timerState
+            if (state != null) {
+                TimerScreen(state, host.onTimerAction, host.onNavigate)
+            } else {
+                PlaceholderSlot()
+            }
+        }
+
+        is GlassOverlay.TaskSortMenu -> {
+            // 任务排序气泡：待任务特性 VM 提供排序菜单渲染器后挂载；动作经 host.onTasksAction 派发。
+            PlaceholderSlot()
+        }
+
+        is GlassOverlay.ConfirmClearTrash -> {
+            // 清空回收站二次确认胶囊：待任务特性确认胶囊渲染器接入。
+            PlaceholderSlot()
+        }
+
+        is GlassOverlay.DeletedTaskSheet -> {
+            // 回收站条目恢复 / 彻底删除操作弹层：待任务特性弹层渲染器接入。
+            PlaceholderSlot()
+        }
+
+        GlassOverlay.ActivityMoreMenu -> {
+            // 活动顶栏「更多」气泡菜单：待活动特性菜单渲染器抽取接入。
+            PlaceholderSlot()
+        }
+
+        GlassOverlay.ActivityAddCardSheet -> {
+            val state = host.activityState
+            if (state != null) {
+                AddCardSheet(state, host.onActivityAction) {
+                    callbacks.onDismiss(overlay)
+                }
+            } else {
+                PlaceholderSlot()
+            }
+        }
+
+        is GlassOverlay.DiscardChangesPill -> {
+            // 「放弃更改」确认胶囊：待任务 / 活动草稿确认胶囊渲染器接入。
+            PlaceholderSlot()
+        }
+
+        is GlassOverlay.SettingsModal -> {
+            val state = host.settingsState
+            if (state != null) {
+                val close: () -> Unit = { callbacks.onDismiss(overlay) }
+                when (overlay.sheet) {
+                    SettingsSheetKind.SESSION -> SessionSheet(state, host.onSettingsAction, close)
+                    SettingsSheetKind.THEME -> ThemeSheet(state, host.onSettingsAction, close)
+                    SettingsSheetKind.ABOUT -> AboutSheet(state, close)
+                }
+            } else {
+                PlaceholderSlot()
+            }
+        }
     }
-    // 槽位占位容器：真实玻璃表面渲染在屏幕迁移切片接入。
+}
+
+/** 未接入特性槽位的占位容器：保持层级占位，不拦截触摸。 */
+@Composable
+private fun PlaceholderSlot() {
     Box(Modifier.fillMaxSize())
 }

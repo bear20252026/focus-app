@@ -65,7 +65,6 @@ import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.settings.SettingsAction
 import com.focus.app.ui.feature.timer.TimerViewModel
 import com.focus.app.ui.feature.timer.TimerAction
-import com.focus.app.ui.feature.timer.TimerScreen
 import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.screens.TaskListPopups
 import com.focus.app.ui.feature.activity.ActivityHeaderBand
@@ -83,6 +82,7 @@ internal fun GlassOverlayLayer(
     captureMode: Boolean,
     hideCluster: Boolean,
     bridge: UiBridge,
+    controller: OverlayController,
     onAddSave: () -> Unit,
     onActivityHeaderHeight: (androidx.compose.ui.unit.Dp) -> Unit,
 ) {
@@ -115,6 +115,30 @@ internal fun GlassOverlayLayer(
     val actState by actVm.uiState.collectAsState()
     val onActAction: (ActivityAction) -> Unit = { actVm.onAction(it) }
     val onActNavigate: (FocusRoute) -> Unit = { _ -> Unit }
+
+    // 计时面板：核心 coordinator 态驱动控制器栈，控制器槽位挂载 feature TimerScreen。
+    LaunchedEffect(st.timerOpen, captureMode) {
+        if (st.timerOpen && !captureMode) {
+            controller.replaceTop(GlassOverlay.TimerSheet)
+        } else {
+            controller.dismiss { it is GlassOverlay.TimerSheet }
+        }
+    }
+
+    val overlayHost = OverlayHost(
+        timerState = timerState,
+        onTimerAction = onTimerAction,
+        settingsState = settingsState,
+        onSettingsAction = onSettingsAction,
+        activityState = actState,
+        onActivityAction = onActAction,
+        onNavigate = onTimerNavigate,
+    )
+    val overlayCallbacks = object : GlassOverlayCallbacks {
+        override fun onActivate(overlay: GlassOverlay) {}
+        override fun onDismiss(overlay: GlassOverlay) { controller.dismiss { it == overlay } }
+    }
+
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
@@ -145,7 +169,8 @@ internal fun GlassOverlayLayer(
             }
         }
 
-        if (st.timerOpen && !captureMode) TimerScreen(timerState, onTimerAction, onTimerNavigate)
+        // 控制器栈浮层（计时面板等已接入特性）：按栈序渲染，回调路由所属 VM / 控制器。
+        GlassOverlayLayer(controller, overlayHost, overlayCallbacks)
 
         // R27 活动页「添加卡片」二级 Sheet：仅编辑态点右上 + 打开；关闭仅收起 Sheet（留在编辑态）。
         if (st.route is Route.Activity && actState.editing && actState.addCardOpen) {

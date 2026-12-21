@@ -213,7 +213,7 @@ internal fun AppShell(
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
             // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge, addSave) {
+                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge, overlayController, addSave) {
                     activityHeaderHeight.value = it
                 }
             }

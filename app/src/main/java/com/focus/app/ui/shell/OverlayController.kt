@@ -126,3 +126,12 @@ class OverlayController {
     /** 栈内是否存在任一浮层。 */
     fun hasOverlay(): Boolean = _stack.value.isNotEmpty()
 }
+
+/**
+ * 外壳返回键浮层收起优先级（纯 JVM，可测）：先收控制器栈顶浮层；栈空再回退桥接浮层；
+ * 两者皆空返回 false，由外层继续走 sheet / 路由 / 标签页返回链。
+ *
+ * 与 AppShell `BackHandler` 链一致：计时面板 / 活动 sheet 属核心路由态，先于本判定处理。
+ */
+internal fun shellBackConsumed(controller: OverlayController, bridge: UiBridge): Boolean =
+    controller.dismissTop() || bridge.dismissTopmost()
