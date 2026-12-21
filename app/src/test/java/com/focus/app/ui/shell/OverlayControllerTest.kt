@@ -72,11 +72,12 @@ class OverlayControllerTest {
         assertFalse(c.dismiss { it is GlassOverlay.SettingsModal })
         assertEquals(listOf(trashConfirm, deletedSheet), c.stack.value)
 
-        // 多个匹配时只移除最外层（最后一个）。
+        // 多个匹配时只移除最外层（最后一个）：栈顶 SESSION 弹层被收，THEME 弹层保留。
         c.show(settingsModal)
         c.show(GlassOverlay.SettingsModal(SettingsSheetKind.SESSION))
         assertTrue(c.dismiss { it is GlassOverlay.SettingsModal })
-        assertEquals(2, c.stack.value.size)
+        assertEquals(3, c.stack.value.size)
+        assertEquals(settingsModal, c.top)
     }
 
     @Test
