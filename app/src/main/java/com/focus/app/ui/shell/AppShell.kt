@@ -122,6 +122,12 @@ internal fun AppShell(
     st.overlayBridge = bridge
 
     val route = st.route
+    // 外壳导航 / 瞬态持有者：先与 `st` 镜像双写，后续 turns 逐步把路由读取切到本持有者。
+    val shell = remember { FocusShell(st.route) }
+    val navPush: (Route) -> Unit = { st.push(it); shell.push(it) }
+    val navPop: () -> Unit = { st.pop(); shell.pop() }
+    val navTab: (Route) -> Unit = { st.setTab(it); shell.selectTab(it) }
+
     // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
     // 滚动状态的回收不在此处做：转场中出屏槽位仍在组合/布局，提前清掉其 ScrollState
     // 会让再次切回时新建状态与仍在出屏旧槽位脱节；改为槽位销毁时回收（见 ScreenContentLayer）。
@@ -138,7 +144,7 @@ internal fun AppShell(
             bridge.dismissTopmost() -> Unit
             // 添加活动草稿有改动：与页内关闭钮一致，先弹「放弃更改」确认，不直接丢稿。
             st.route is Route.ActivityAdd && bridge.addDirty.value -> bridge.discardAsked.value = true
-            else -> st.pop()
+            else -> navPop()
         }
     }
 
@@ -183,7 +189,7 @@ internal fun AppShell(
             detail,
         )
         when (result) {
-            is RecordResult.Accepted -> st.pop()
+            is RecordResult.Accepted -> navPop()
             is RecordResult.Rejected -> st.showHint(result.reason)
         }
     }
@@ -202,7 +208,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, overlayController, activityHeaderHeight.value, addSave, onScrollProbe)
+                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, overlayController, activityHeaderHeight.value, addSave, onScrollProbe, navPush, navTab, navPop)
                 }
             }
             if (backdrop != null) {
@@ -248,6 +254,9 @@ private fun ScreenContentLayer(
     activityHeaderHeight: Dp,
     onAddSave: () -> Unit,
     onScrollProbe: (Int) -> Unit,
+    navPush: (Route) -> Unit,
+    navTab: (Route) -> Unit,
+    navPop: () -> Unit,
 ) {
     val route = st.route
     val density = LocalDensity.current
@@ -260,24 +269,24 @@ private fun ScreenContentLayer(
     val settingsState by settingsVm.uiState.collectAsState()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->
         when (action) {
-            SettingsAction.OpenAppearance -> st.push(Route.Appearance)
-            SettingsAction.OpenAccent -> st.push(Route.Accent)
-            SettingsAction.OpenActivity -> st.setTab(Route.Activity)
+            SettingsAction.OpenAppearance -> navPush(Route.Appearance)
+            SettingsAction.OpenAccent -> navPush(Route.Accent)
+            SettingsAction.OpenActivity -> navTab(Route.Activity)
             SettingsAction.OpenSessionSheet ->
                 controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.SESSION))
             SettingsAction.OpenThemeSheet ->
                 controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.THEME))
             SettingsAction.OpenAboutSheet ->
                 controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.ABOUT))
-            SettingsAction.NavigateBack -> st.pop()
+            SettingsAction.NavigateBack -> navPop()
             else -> settingsVm.onAction(action)
         }
     }
     val onSettingsNavigate: (FocusRoute) -> Unit = { target ->
         when (target) {
-            FocusRoute.Activity -> st.setTab(Route.Activity)
-            FocusRoute.Appearance -> st.push(Route.Appearance)
-            FocusRoute.Accent -> st.push(Route.Accent)
+            FocusRoute.Activity -> navTab(Route.Activity)
+            FocusRoute.Appearance -> navPush(Route.Appearance)
+            FocusRoute.Accent -> navPush(Route.Accent)
             else -> Unit
         }
     }
@@ -289,8 +298,8 @@ private fun ScreenContentLayer(
     val searchState by searchVm.uiState.collectAsState()
     val onSearchAction: (SearchAction) -> Unit = { action ->
         when (action) {
-            is SearchAction.OpenTask -> st.push(Route.Detail(action.id, false))
-            SearchAction.NavigateBack -> st.pop()
+            is SearchAction.OpenTask -> navPush(Route.Detail(action.id, false))
+            SearchAction.NavigateBack -> navPop()
             else -> searchVm.onAction(action)
         }
     }
@@ -304,9 +313,17 @@ private fun ScreenContentLayer(
         when (action) {
             OnboardingAction.Finish -> {
                 onboardingVm.onAction(action)
-                st.setTab(Route.Dashboard)
+                navTab(Route.Dashboard)
             }
             else -> onboardingVm.onAction(action)
+        }
+    }
+
+    // 冷启动对账：设置晚到 emission 已标记完成引导、且仍在 Onboarding 根页、栈为空时，回 Dashboard；
+    // 与 core State.kt 内收集器同口径，后续 turns 随 State.kt 退役一并收口到本外壳。
+    LaunchedEffect(onboardingState.onboarded) {
+        if (onboardingState.onboarded && st.route is Route.Onboarding && st.backStackList.isEmpty()) {
+            navTab(Route.Dashboard)
         }
     }
 
@@ -317,8 +334,8 @@ private fun ScreenContentLayer(
     val tasksState by tasksVm.uiState.collectAsState()
     val onTasksAction: (TasksAction) -> Unit = { action ->
         when (action) {
-            is TasksAction.OpenList -> st.push(Route.TaskList(action.kind))
-            is TasksAction.OpenDetail -> st.push(Route.Detail(action.id, false))
+            is TasksAction.OpenList -> navPush(Route.TaskList(action.kind))
+            is TasksAction.OpenDetail -> navPush(Route.Detail(action.id, false))
             else -> tasksVm.onAction(action)
         }
     }
@@ -331,9 +348,9 @@ private fun ScreenContentLayer(
     val onDashAction: (DashboardAction) -> Unit = { action ->
         when (action) {
             DashboardAction.OpenTimer -> st.openTimer()
-            is DashboardAction.OpenTask -> st.push(Route.Detail(action.id, false))
-            DashboardAction.OpenSearch -> st.push(Route.Search)
-            DashboardAction.AddTask -> st.push(Route.Detail(null, true))
+            is DashboardAction.OpenTask -> navPush(Route.Detail(action.id, false))
+            DashboardAction.OpenSearch -> navPush(Route.Search)
+            DashboardAction.AddTask -> navPush(Route.Detail(null, true))
             else -> dashVm.onAction(action)
         }
     }
@@ -346,16 +363,16 @@ private fun ScreenContentLayer(
     val actState by actVm.uiState.collectAsState()
     val onActAction: (ActivityAction) -> Unit = { action ->
         when (action) {
-            is ActivityAction.OpenTask -> st.push(Route.Detail(action.id, false))
+            is ActivityAction.OpenTask -> navPush(Route.Detail(action.id, false))
             ActivityAction.OpenShare -> st.openActSheet(com.focus.app.core.ActSheet.SHARE)
             ActivityAction.OpenAdd -> bridge.actMenuOpen.value = true
-            ActivityAction.OpenYearOverview -> st.push(Route.YearOverview)
+            ActivityAction.OpenYearOverview -> navPush(Route.YearOverview)
             else -> actVm.onAction(action)
         }
     }
     val onActNavigate: (FocusRoute) -> Unit = { target ->
         when (target) {
-            FocusRoute.Activity -> st.pop()
+            FocusRoute.Activity -> navPop()
             else -> Unit
         }
     }
@@ -468,7 +485,7 @@ private fun ScreenContentLayer(
                         is Route.Detail -> TasksDetailScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
                         Route.YearOverview -> YearOverviewScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
                         Route.ActivityAdd -> AddActivityScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
-                        Route.ActivityShare -> ActivityShareScreen(actState, onActAction, onActNavigate) { st.pop() }
+                        Route.ActivityShare -> ActivityShareScreen(actState, onActAction, onActNavigate) { navPop() }
                     }
                 }
                 // 旧页暗幕：仅压暗本槽位，不挂全局遮罩，不拦截入屏层手势。
@@ -516,7 +533,7 @@ private fun ScreenContentLayer(
                             if (commit) {
                                 dragOffset.floatValue = 0f
                                 scope.launch { rebound.snapTo(0f) }
-                                backDispatcher?.onBackPressed() ?: st.pop()
+                                backDispatcher?.onBackPressed() ?: navPop()
                             } else {
                                 scope.launch {
                                     rebound.snapTo(dragOffset.floatValue)
