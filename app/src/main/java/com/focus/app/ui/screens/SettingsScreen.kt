@@ -266,7 +266,7 @@ private fun NotificationSwitch(st: AppState) {
 
 @Composable
 private fun AppearanceSwatch(st: AppState) {
-    Box(Modifier.size(22.dp).clip(CircleShape).background(LocalPalette.current.accentColor))
+    Box(Modifier.size(22.dp).clip(CircleShape).background(LocalPalette.current.accent))
 }
 
 @Composable

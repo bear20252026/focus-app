@@ -80,12 +80,20 @@ val LocalPalette = staticCompositionLocalOf<Palette> { error("Palette not provid
 /** 强调色分组：季节性 3 / 默认 10（含石墨 / 银灰中性色）/ 柔和 7，共 20 色。 */
 enum class AccentGroup { SEASONAL, DEFAULT, SOFT }
 
+private fun hexToColor(hex: String): Color {
+    val h = hex.removePrefix("#")
+    val r = h.substring(0, 2).toInt(16)
+    val g = h.substring(2, 4).toInt(16)
+    val b = h.substring(4, 6).toInt(16)
+    return Color(r, g, b)
+}
+
 data class AccentColor(val hex: String, val group: AccentGroup) {
     /** 按当前明暗标志重建板：深色下 accentMid/Ring/Light 混向暗卡 #1C1C1E。 */
     fun palette(dark: Boolean): Palette = Palette.of(hex, dark = dark)
 
     /** 原始 hex 对应纯色（swatch / 预览用；不经过明暗混合）。 */
-    val accentColor: Color get() = Color(hex)
+    val accentColor: Color get() = hexToColor(hex)
 }
 
 object AccentColors {

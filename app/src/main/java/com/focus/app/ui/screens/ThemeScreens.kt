@@ -47,6 +47,7 @@ import com.focus.app.ui.theme.AccentGroup
 import com.focus.app.core.AppState
 import com.focus.app.core.LauncherIcon
 import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Palette
 import com.focus.app.domain.model.ThemeMode
 import com.focus.app.ui.theme.ThemeTokens
 import com.focus.app.ui.theme.focusTokens
@@ -300,7 +301,7 @@ internal fun AccentScreen(st: AppState) {
 @Composable
 private fun RowScope.ThemeAccentSwatch(mod: Modifier, hex: String, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val fill = com.focus.app.core.Palette.of(hex).accent
+    val fill = Palette.of(hex, dark = false).accent
     val hexBody = hex.removePrefix("#")
     val isMonochrome = hexBody.equals("FFFFFF", true) || hexBody.equals("000000", true)
     AccentSwatch(

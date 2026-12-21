@@ -3,6 +3,7 @@ package com.focus.app.core
 import android.content.Context
 import android.content.res.Configuration
 import com.focus.app.R
+import com.focus.app.domain.model.Lang as DomainLang
 import java.io.File
 import java.text.SimpleDateFormat
 import java.time.ZoneId
@@ -10,8 +11,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** 语言选择；SYSTEM 跟随系统。 */
-enum class Lang { SYSTEM, ZH, EN }
+/** 语言选择；SYSTEM 跟随系统。与 [DomainLang] 同一枚举（#13 §1.6 单一类型树）。 */
+typealias Lang = DomainLang
 
 /**
  * 语言与本地化唯一入口。屏幕层禁止自行拼日期、星期、时长文案（DEV_SPEC §9.3）。
