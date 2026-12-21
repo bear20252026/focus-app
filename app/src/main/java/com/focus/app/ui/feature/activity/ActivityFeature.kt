@@ -6,8 +6,23 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import com.focus.app.core.DateRange
+import com.focus.app.core.DayBucket
+import com.focus.app.core.KindStat
+import com.focus.app.core.MonthExtra
+import com.focus.app.core.Record
+import com.focus.app.core.Repo
+import com.focus.app.core.Stats
+import com.focus.app.core.Summary
+import com.focus.app.core.Task
+import com.focus.app.core.TimelineSegment
+import com.focus.app.core.isoWeekdayIndex
+import com.focus.app.core.localDateIso
+import com.focus.app.core.shiftDay
+import com.focus.app.core.toCore
 import com.focus.app.domain.model.ActivityCompareFlags
 import com.focus.app.domain.model.ActivityRecord
+import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.RecordResult
 import com.focus.app.ui.navigation.FocusRoute
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -72,18 +88,51 @@ class AddActivityDraftStore(private val handle: SavedStateHandle) {
     }
 }
 
-/** 活动页不可变快照。 */
+/** 添加活动页浮层形态：无 / 类型菜单 / 开始滚轮 / 结束滚轮 / 关联任务选择。 */
+enum class AddOverlay { NONE, KIND_MENU, WHEEL_START, WHEEL_END, TASK_MENU }
+
+/** 活动页不可变快照。纯数据、无 Compose / Android 框架引用；统计由核心纯函数在观察到的记录上现算。 */
 @Immutable
 data class ActivityUiState(
     val records: List<ActivityRecord> = emptyList(),
-    val cardOrder: List<String> = emptyList(),
+    val tasks: List<Task> = emptyList(),
+    val goal: Int = Repo.GOAL_DEFAULT,
+    val actOrder: List<String> = emptyList(),
     val compareFlags: ActivityCompareFlags = ActivityCompareFlags(),
     val selectedMs: Long? = null,
+    val nowMs: Long = 0L,
+    val nowIso: String = "",
+    val weekdayIndex: Int = 0,
+    val lang: Lang = Lang.SYSTEM,
+    val zone: ZoneId = ZoneId.systemDefault(),
+    val editing: Boolean = false,
     val draft: AddActivityDraft = AddActivityDraft(),
     val hint: String? = null,
-)
+    val summary: Summary = emptySummary(),
+    val prevSummary: Summary = emptySummary(),
+    val timeline: List<TimelineSegment> = emptyList(),
+    val weekBuckets: List<DayBucket> = emptyList(),
+    val monthExtras: List<MonthExtra> = emptyList(),
+    val recentRange: DateRange = DateRange.WEEK,
+    val recentStats: Stats = Stats(0, 0, 0),
+    val recentBuckets: List<DayBucket> = emptyList(),
+    val allSummary: Summary = emptySummary(),
+    val lastFocusTaskId: String? = null,
+    val overlay: AddOverlay = AddOverlay.NONE,
+    val dirty: Boolean = false,
+    val discardAsked: Boolean = false,
+) {
+    companion object {
+        fun emptySummary(): Summary = Summary(
+            focus = KindStat(0, 0),
+            short = KindStat(0, 0),
+            long = KindStat(0, 0),
+            reading = KindStat(0, 0),
+        )
+    }
+}
 
-/** 活动页动作。 */
+/** 活动页动作；UI 只上送意图，VM 经领域仓库执行。 */
 sealed interface ActivityAction {
     data class DeleteRecord(val id: String) : ActivityAction
     data class SelectDate(val ms: Long?) : ActivityAction
@@ -94,11 +143,27 @@ sealed interface ActivityAction {
     data class UpdateDraft(val draft: AddActivityDraft) : ActivityAction
     data object SaveDraft : ActivityAction
     data object DiscardDraft : ActivityAction
+    data object EnterEdit : ActivityAction
+    data object ExitEdit : ActivityAction
+    data class SelectRecentRange(val range: DateRange) : ActivityAction
+    data class SetOverlay(val overlay: AddOverlay) : ActivityAction
+    data class PickKind(val kind: String) : ActivityAction
+    data class SetStart(val ms: Long) : ActivityAction
+    data class SetEnd(val ms: Long) : ActivityAction
+    data class SetTaskId(val taskId: String?) : ActivityAction
+    data object AddWorkRow : ActivityAction
+    data class RemoveWorkRow(val index: Int) : ActivityAction
+    data object OpenAdd : ActivityAction
+    data object OpenShare : ActivityAction
+    data class OpenTask(val id: String) : ActivityAction
+    data object OpenYearOverview : ActivityAction
 }
 
 /**
- * 活动 / 记录 ViewModel（#13 §4.5）。读侧组合记录流与设置卡片编排；
- * 写侧经领域仓库挂起方法；添加活动草稿由 [AddActivityDraftStore] 绑定 SavedStateHandle。
+ * 活动 / 记录 ViewModel（#13 §4.5）。
+ *
+ * 读侧组合活动记录流、活动任务流与设置流；聚合复用核心纯函数（[Repo]）在映射后的核心记录上现算；
+ * 写侧在协程内调领域仓库挂起方法；添加活动草稿由 [AddActivityDraftStore] 绑定 SavedStateHandle。
  */
 class ActivityViewModel(
     private val container: AppContainer,
@@ -106,25 +171,95 @@ class ActivityViewModel(
 ) : ViewModel() {
 
     private val activityRepo = container.activityRepository
+    private val taskRepo = container.taskRepository
     private val settingsRepo = container.settingsRepository
+    private val clock = container.clock
     private val draftStore = AddActivityDraftStore(savedStateHandle)
 
-    private val _selectedMs = MutableStateFlow<Long?>(null)
+    /** 会话内临时态（选中日期 / 编辑态 / 区间 / 浮层 / 脏标记）合并为单一流，避免超出 combine 类型 arity。 */
+    private data class TransientState(
+        val selectedMs: Long? = null,
+        val editing: Boolean = false,
+        val recentRange: DateRange = DateRange.WEEK,
+        val overlay: AddOverlay = AddOverlay.NONE,
+        val dirty: Boolean = false,
+        val discardAsked: Boolean = false,
+    )
+
+    private val transient = MutableStateFlow(TransientState())
     private val _hint = MutableStateFlow<String?>(null)
+
+    private fun updateTransient(block: TransientState.() -> TransientState) {
+        transient.value = transient.value.block()
+    }
 
     val uiState: StateFlow<ActivityUiState> = combine(
         activityRepo.observeRecords(0L, Long.MAX_VALUE),
+        taskRepo.observeActiveTasks(),
         settingsRepo.settings,
-        _selectedMs,
-        _hint,
-    ) { records, settings, selectedMs, hint ->
+        transient,
+    ) { records, tasks, settings, t ->
+        val zone = clock.zone()
+        val nowMs = clock.nowMs()
+        val today = localDateIso(nowMs, zone)
+        val coreRecords = records.map { it.toCore() }
+        val selectedIso = t.selectedMs?.let { localDateIso(it, zone) } ?: today
+        val prevIso = shiftDay(selectedIso, -1, zone)
+
+        val summary = Repo.summarize(coreRecords) {
+            Repo.inRange(it, DateRange.TODAY, selectedIso, zone)
+        }
+        val prevSummary = Repo.summarize(coreRecords) {
+            Repo.inRange(it, DateRange.TODAY, prevIso, zone)
+        }
+        val timeline = Repo.timelineToday(coreRecords, selectedIso, zone)
+        val weekBuckets = Repo.alignedWeekMinutes(coreRecords, today, zone, settings.weekStart)
+        val monthExtras = Repo.monthExtras(coreRecords, today.substring(0, 4).toIntOrNull() ?: 0, zone)
+        val recentStats = if (t.recentRange == DateRange.WEEK) {
+            Repo.alignedWeekStats(coreRecords, today, zone, settings.weekStart)
+        } else {
+            Repo.rangeStats(coreRecords, t.recentRange, today, zone)
+        }
+        val recentBuckets = if (t.recentRange == DateRange.WEEK) {
+            Repo.alignedWeekMinutes(coreRecords, today, zone, settings.weekStart)
+        } else {
+            Repo.dailyBucketMinutes(coreRecords, t.recentRange, today, zone)
+        }
+        val allSummary = Repo.summarize(coreRecords) {
+            Repo.inRange(it, DateRange.ALL, today, zone)
+        }
+        val lastFocusTaskId = coreRecords.lastOrNull {
+            it.kind == Record.KIND_FOCUS && Repo.plausible(it)
+        }?.taskId
+
         ActivityUiState(
             records = records,
-            cardOrder = settings.actOrder,
+            tasks = tasks.map { it.toCore() },
+            goal = settings.dailyGoal.coerceAtLeast(1),
+            actOrder = settings.actOrder,
             compareFlags = settings.compareFlags,
-            selectedMs = selectedMs,
+            selectedMs = t.selectedMs,
+            nowMs = nowMs,
+            nowIso = today,
+            weekdayIndex = isoWeekdayIndex(selectedIso),
+            lang = settings.lang,
+            zone = zone,
+            editing = t.editing,
             draft = draftStore.draft,
-            hint = hint,
+            hint = _hint.value,
+            summary = summary,
+            prevSummary = prevSummary,
+            timeline = timeline,
+            weekBuckets = weekBuckets,
+            monthExtras = monthExtras,
+            recentRange = t.recentRange,
+            recentStats = recentStats,
+            recentBuckets = recentBuckets,
+            allSummary = allSummary,
+            lastFocusTaskId = lastFocusTaskId,
+            overlay = t.overlay,
+            dirty = t.dirty,
+            discardAsked = t.discardAsked,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -136,7 +271,7 @@ class ActivityViewModel(
         viewModelScope.launch {
             when (action) {
                 is ActivityAction.DeleteRecord -> activityRepo.delete(action.id)
-                is ActivityAction.SelectDate -> _selectedMs.value = action.ms
+                is ActivityAction.SelectDate -> updateTransient { copy(selectedMs = action.ms) }
                 is ActivityAction.SetCompareFlags ->
                     settingsRepo.updateActivityCards(settingsRepo.settings.value.actOrder, action.flags)
                 is ActivityAction.AddCard -> {
@@ -157,34 +292,94 @@ class ActivityViewModel(
                     settingsRepo.updateActivityCards(action.order, current.compareFlags)
                 }
                 is ActivityAction.UpdateDraft -> draftStore.setDraft(action.draft)
-                ActivityAction.SaveDraft -> {
-                    val draft = draftStore.draft
-                    val detail = draft.detailRows.map { it.trim() }.filter { it.isNotEmpty() }
-                        .joinToString("\n")
-                    val record = ActivityRecord(
-                        id = UUID.randomUUID().toString(),
-                        kind = draft.kind,
-                        label = draft.label,
-                        taskId = draft.taskId,
-                        startMs = draft.startMs,
-                        endMs = draft.endMs,
-                        sec = ((draft.endMs - draft.startMs).coerceAtLeast(0) / 1000).toInt(),
-                        detail = detail.ifEmpty { null },
+                ActivityAction.SaveDraft -> saveDraft()
+                ActivityAction.DiscardDraft -> {
+                    draftStore.clear()
+                    updateTransient { copy(dirty = false, discardAsked = false) }
+                }
+                ActivityAction.EnterEdit -> updateTransient { copy(editing = true) }
+                ActivityAction.ExitEdit -> updateTransient { copy(editing = false) }
+                is ActivityAction.SelectRecentRange -> updateTransient { copy(recentRange = action.range) }
+                is ActivityAction.SetOverlay -> updateTransient { copy(overlay = action.overlay) }
+                is ActivityAction.PickKind -> {
+                    val base = draftStore.draft
+                    val next = base.copy(kind = action.kind)
+                    // 休息类不允许关联任务：切换出 Focus 时清掉已选任务，避免脏 taskId 残留。
+                    draftStore.setDraft(
+                        if (action.kind != Record.KIND_FOCUS) next.copy(taskId = null) else next,
                     )
-                    when (val result = activityRepo.addValidated(record)) {
-                        is RecordResult.Accepted -> draftStore.clear()
-                        is RecordResult.Rejected -> _hint.value = result.reason
+                    updateTransient { copy(overlay = AddOverlay.NONE, dirty = true) }
+                }
+                is ActivityAction.SetStart -> {
+                    val base = draftStore.draft
+                    var end = base.endMs
+                    if (end <= action.ms) end = action.ms + 60_000L
+                    draftStore.setDraft(base.copy(startMs = action.ms, endMs = end))
+                    updateTransient { copy(dirty = true) }
+                }
+                is ActivityAction.SetEnd -> {
+                    val base = draftStore.draft
+                    var end = action.ms
+                    if (end <= base.startMs) end = base.startMs + 60_000L
+                    draftStore.setDraft(base.copy(endMs = end))
+                    updateTransient { copy(dirty = true) }
+                }
+                is ActivityAction.SetTaskId -> {
+                    draftStore.setDraft(draftStore.draft.copy(taskId = action.taskId))
+                    updateTransient { copy(dirty = true) }
+                }
+                ActivityAction.AddWorkRow -> {
+                    val rows = draftStore.draft.detailRows.toMutableList()
+                    rows.add("")
+                    draftStore.setDraft(draftStore.draft.copy(detailRows = rows))
+                    updateTransient { copy(dirty = true) }
+                }
+                is ActivityAction.RemoveWorkRow -> {
+                    val rows = draftStore.draft.detailRows.toMutableList()
+                    if (rows.size > 1 && action.index in rows.indices) {
+                        rows.removeAt(action.index)
+                        draftStore.setDraft(draftStore.draft.copy(detailRows = rows))
+                        updateTransient { copy(dirty = true) }
                     }
                 }
-                ActivityAction.DiscardDraft -> draftStore.clear()
+                ActivityAction.OpenAdd,
+                ActivityAction.OpenShare,
+                is ActivityAction.OpenTask,
+                ActivityAction.OpenYearOverview -> Unit // 导航 / 跳转由外壳 onNavigate 兑现
             }
+        }
+    }
+
+    /** 落库当前草稿：闸门放行清空草稿，拒绝则保留页内提示原因。 */
+    private suspend fun saveDraft() {
+        val draft = draftStore.draft
+        val detail = draft.detailRows.map { it.trim() }.filter { it.isNotEmpty() }
+            .joinToString("\n")
+        val record = ActivityRecord(
+            id = UUID.randomUUID().toString(),
+            kind = draft.kind,
+            label = draft.label,
+            taskId = draft.taskId,
+            startMs = draft.startMs,
+            endMs = draft.endMs,
+            sec = ((draft.endMs - draft.startMs).coerceAtLeast(0) / 1000).toInt(),
+            detail = detail.ifEmpty { null },
+        )
+        when (val result = activityRepo.addValidated(record)) {
+            is RecordResult.Accepted -> {
+                draftStore.clear()
+                updateTransient { copy(dirty = false, discardAsked = false) }
+            }
+            is RecordResult.Rejected -> _hint.value = result.reason
         }
     }
 }
 
-/** 活动页无状态屏；真实渲染由后续切片从 `ui/screens/ActivityScreen.kt` / `AddActivity.kt` 迁入。 */
+/**
+ * 活动页无状态屏；真实渲染由后续切片从 `ui/screens/ActivityScreen.kt` / `AddActivity.kt` 迁入。
+ */
 @Composable
-fun ActivityScreen(
+internal fun ActivityScreen(
     state: ActivityUiState,
     onAction: (ActivityAction) -> Unit,
     onNavigate: (FocusRoute) -> Unit,

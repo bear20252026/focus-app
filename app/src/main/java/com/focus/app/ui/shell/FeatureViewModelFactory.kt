@@ -8,6 +8,7 @@ import com.focus.app.ui.feature.onboarding.OnboardingViewModel
 import com.focus.app.ui.feature.search.SearchViewModel
 import com.focus.app.ui.feature.settings.SettingsViewModel
 import com.focus.app.ui.feature.tasks.TasksViewModel
+import com.focus.app.ui.feature.activity.ActivityViewModel
 
 /**
  * 特性 VM 共享工厂：按 VM 类型注入 [AppContainer] 与空 [SavedStateHandle]。
@@ -24,6 +25,7 @@ internal class FeatureViewModelFactory(
             SearchViewModel::class.java -> SearchViewModel(container, SavedStateHandle())
             OnboardingViewModel::class.java -> OnboardingViewModel(container, SavedStateHandle())
             TasksViewModel::class.java -> TasksViewModel(container, SavedStateHandle())
+            ActivityViewModel::class.java -> ActivityViewModel(container, SavedStateHandle())
             else -> error("Unknown ViewModel: ${modelClass.name}")
         }
         return vm as T
