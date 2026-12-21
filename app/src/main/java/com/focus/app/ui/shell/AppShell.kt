@@ -68,7 +68,6 @@ import com.focus.app.ui.feature.onboarding.OnboardingScreen as FeatureOnboarding
 import com.focus.app.ui.feature.onboarding.OnboardingViewModel
 import com.focus.app.ui.feature.onboarding.OnboardingAction
 import com.focus.app.ui.screens.DashboardScreen
-import com.focus.app.ui.screens.TasksOverviewScreen
 import com.focus.app.ui.screens.ActivityScreen
 import com.focus.app.ui.screens.parts.ActivityHeaderBand
 import com.focus.app.ui.screens.TaskListScreen
@@ -81,6 +80,9 @@ import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.feature.search.SearchScreen as FeatureSearchScreen
 import com.focus.app.ui.feature.search.SearchViewModel
 import com.focus.app.ui.feature.search.SearchAction
+import com.focus.app.ui.feature.tasks.TasksScreen as FeatureTasksScreen
+import com.focus.app.ui.feature.tasks.TasksViewModel
+import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.screens.TaskDetail
 import com.focus.app.ui.screens.parts.YearOverviewScreen
 import com.focus.app.ui.screens.ActivityAddScreen
@@ -296,6 +298,19 @@ private fun ScreenContentLayer(
             else -> onboardingVm.onAction(action)
         }
     }
+
+    // 任务域特性 VM（#18）。
+    val tasksVm: TasksViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val tasksState by tasksVm.uiState.collectAsState()
+    val onTasksAction: (TasksAction) -> Unit = { action ->
+        when (action) {
+            is TasksAction.OpenList -> st.push(Route.TaskList(action.kind))
+            is TasksAction.OpenDetail -> st.push(Route.Detail(action.id, false))
+            else -> tasksVm.onAction(action)
+        }
+    }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val edgePx = with(density) { UiMotion.edgeZone.toPx() }
     var widthPx by remember { mutableStateOf(1) }
@@ -382,7 +397,7 @@ private fun ScreenContentLayer(
                     when (current) {
                         Route.Onboarding -> FeatureOnboardingScreen(onboardingState, onOnboardingAction, onSettingsNavigate, scroll = slotScroll)
                         Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
-                        Route.Tasks -> TasksOverviewScreen(st)
+                        Route.Tasks -> FeatureTasksScreen(tasksState, onTasksAction, onSettingsNavigate)
                         Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
                         is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = slotScroll)
                         Route.Settings -> FeatureSettingsScreen(settingsState, onSettingsAction, onSettingsNavigate, scroll = slotScroll)

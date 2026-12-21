@@ -1,6 +1,5 @@
 package com.focus.app.ui.feature.tasks
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -8,15 +7,17 @@ import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
 import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
+import com.focus.app.core.localDateIso
 import com.focus.app.domain.model.DeletedTask
+import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.Task
-import com.focus.app.ui.navigation.FocusRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -85,8 +86,14 @@ class TaskDraftStore(private val handle: SavedStateHandle) {
 data class TasksUiState(
     val active: List<Task> = emptyList(),
     val deleted: List<DeletedTask> = emptyList(),
+    val today: String = "",
+    val lang: Lang = Lang.SYSTEM,
+    val zone: ZoneId = ZoneId.systemDefault(),
+    /** 各分类计数；DELETED 走回收站列表。 */
+    val counts: Map<TaskKind, Int> = emptyMap(),
+    /** 各分类过滤 + 排序后的活动任务；DELETED 不在此表（读 [deleted]）。 */
+    val lists: Map<TaskKind, List<Task>> = emptyMap(),
     val sortByKind: Map<TaskKind, SortMode> = emptyMap(),
-    val query: String = "",
     val draft: TaskDraft = TaskDraft(),
 )
 
@@ -99,10 +106,36 @@ sealed interface TasksAction {
     data object ClearTrash : TasksAction
     data class SetSort(val kind: TaskKind, val mode: SortMode) : TasksAction
     data class Reorder(val orderedIds: List<String>) : TasksAction
+    data class OpenList(val kind: TaskKind) : TasksAction
     data class OpenDetail(val id: String?) : TasksAction
     data class UpdateDraft(val draft: TaskDraft) : TasksAction
     data object SaveDraft : TasksAction
     data object DiscardDraft : TasksAction
+}
+
+/**
+ * 任务分类纯谓词 / 排序（不依赖 Compose / Android，口径与 core 任务仓库逐字对齐）。
+ * TODAY 口径 = 今天到期 **或已逾期**（`!done && due <= today`）；DUE = 未来到期。
+ */
+internal object TasksFilters {
+
+    fun filter(tasks: List<Task>, kind: TaskKind, today: String): List<Task> = when (kind) {
+        TaskKind.ALL -> tasks
+        TaskKind.TODAY -> tasks.filter { !it.done && it.due != null && it.due <= today }
+        TaskKind.DUE -> tasks.filter { !it.done && it.due != null && it.due > today }
+        TaskKind.DONE -> tasks.filter { it.done }
+        TaskKind.DELETED -> emptyList()
+    }
+
+    fun sort(list: List<Task>, mode: SortMode): List<Task> = when (mode) {
+        SortMode.NAME -> list.sortedBy { it.title }
+        SortMode.EARLIEST -> list.sortedBy { it.due ?: "9999" }
+        SortMode.LATEST -> list.reversed()
+        SortMode.MANUAL -> list
+    }
+
+    fun count(tasks: List<Task>, deletedCount: Int, kind: TaskKind, today: String): Int =
+        if (kind == TaskKind.DELETED) deletedCount else filter(tasks, kind, today).size
 }
 
 /**
@@ -115,22 +148,34 @@ class TasksViewModel(
 ) : ViewModel() {
 
     private val taskRepo = container.taskRepository
+    private val settingsRepo = container.settingsRepository
+    private val clock = container.clock
     private val draftStore = TaskDraftStore(savedStateHandle)
 
     private val _sortByKind = MutableStateFlow<Map<TaskKind, SortMode>>(emptyMap())
-    private val _query = MutableStateFlow("")
 
     val uiState: StateFlow<TasksUiState> = combine(
         taskRepo.observeActiveTasks(),
         taskRepo.observeDeletedTasks(),
+        settingsRepo.settings,
         _sortByKind,
-        _query,
-    ) { active, deleted, sort, query ->
+    ) { active, deleted, settings, sortByKind ->
+        val today = localDateIso(clock.nowMs(), clock.zone())
+        val counts = TaskKind.entries.associateWith { kind ->
+            TasksFilters.count(active, deleted.size, kind, today)
+        }
+        val lists = TaskKind.entries.filter { it != TaskKind.DELETED }.associateWith { kind ->
+            TasksFilters.sort(TasksFilters.filter(active, kind, today), sortByKind[kind] ?: SortMode.MANUAL)
+        }
         TasksUiState(
             active = active,
             deleted = deleted,
-            sortByKind = sort,
-            query = query,
+            today = today,
+            lang = settings.lang,
+            zone = clock.zone(),
+            counts = counts,
+            lists = lists,
+            sortByKind = sortByKind,
             draft = draftStore.draft,
         )
     }.stateIn(
@@ -150,7 +195,7 @@ class TasksViewModel(
                 is TasksAction.SetSort -> _sortByKind.value =
                     _sortByKind.value + (action.kind to action.mode)
                 is TasksAction.Reorder -> taskRepo.reorder(action.orderedIds)
-                is TasksAction.OpenDetail -> Unit // 导航由屏幕 onNavigate 处理
+                is TasksAction.OpenList, is TasksAction.OpenDetail -> Unit // 导航由屏幕 onNavigate 处理
                 is TasksAction.UpdateDraft -> draftStore.setDraft(action.draft)
                 TasksAction.SaveDraft -> {
                     val draft = draftStore.draft
@@ -170,14 +215,4 @@ class TasksViewModel(
             }
         }
     }
-}
-
-/** 任务页无状态屏；真实渲染由后续切片从 `ui/screens/TaskListScreens.kt` / `TaskDetail.kt` 迁入。 */
-@Composable
-fun TasksScreen(
-    state: TasksUiState,
-    onAction: (TasksAction) -> Unit,
-    onNavigate: (FocusRoute) -> Unit,
-) {
-    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier)
 }

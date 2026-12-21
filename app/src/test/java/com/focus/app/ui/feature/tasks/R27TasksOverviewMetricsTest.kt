@@ -1,4 +1,4 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.feature.tasks
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

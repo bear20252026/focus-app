@@ -1,7 +1,6 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.feature.tasks
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -30,11 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.AppState
-import com.focus.app.ui.theme.LsRole
-import com.focus.app.core.Route
 import com.focus.app.core.TaskKind
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.theme.FocusSpacing
+import com.focus.app.ui.theme.LsRole
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
 import com.focus.app.ui.components.Chevron
@@ -70,15 +68,15 @@ object TaskOverviewMetrics {
 
 /** 任务总览：顶栏人像钮、2×2 统计卡、已删除入口；FAB 由外壳浮层统一挂载。 */
 @Composable
-internal fun TasksOverviewScreen(
-    st: AppState,
+fun TasksScreen(
+    state: TasksUiState,
+    onAction: (TasksAction) -> Unit,
+    onNavigate: (FocusRoute) -> Unit,
     mod: Modifier = Modifier,
 ) {
-    // R21-C：顶栏设置钮已提升到外壳 GlassOverlayLayer（TopActionsOverlay，采样外壳录制层）；
-    // 屏内录制子树无玻璃消费者，不再自建屏内录制层（预算 0，见 SafeBackdrop.innerBackdropBudget）。
     // R25：按用户要求取消整页上下滚动——本页只有 2×2 统计卡 + 已删除入口，整页一屏可完整容纳，
     // 可滚余量≈0 的拖动只会带来无意义回弹/overscroll。内容固定、不响应垂直滑动；
-    // 子页 TaskList 列表仍各自可滚。外壳传入的 scroll 不再下发到本屏（compact 恒为未滚动）。
+    // 子页 TaskList 列表仍各自可滚。
     Column(
         mod.fillMaxSize()
             .fillMaxWidth()
@@ -90,60 +88,60 @@ internal fun TasksOverviewScreen(
                 bottom = focusTokens.screenPadBottom,
             ),
     ) {
-                Text(
-                stringResource(R.string.tasks_title),
-                fontSize = focusTokens.h1,
-                lineHeight = 43.2.sp,
-                fontWeight = focusTokens.w900,
-                letterSpacing = Type.spacing(LsRole.H1),
-                color = focusTokens.ink,
-                // 标题与卡片纵向间距取整：上 8dp、下 20dp（旧稿 7.6 / 19.9 已归一为整数）。
-                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+        Text(
+            stringResource(R.string.tasks_title),
+            fontSize = focusTokens.h1,
+            lineHeight = 43.2.sp,
+            fontWeight = focusTokens.w900,
+            letterSpacing = Type.spacing(LsRole.H1),
+            color = focusTokens.ink,
+            // 标题与卡片纵向间距取整：上 8dp、下 20dp（旧稿 7.6 / 19.9 已归一为整数）。
+            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+        )
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp)) {
+            StatCard(
+                count = state.counts[TaskKind.TODAY] ?: 0,
+                bg = cardBrush(focusTokens.cardTodayTop, focusTokens.cardTodayBottom),
+                icon = { Ico.Star(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
+                label = stringResource(R.string.tasks_card_today),
+                onClick = { onAction(TasksAction.OpenList(TaskKind.TODAY)) },
+                mod = Modifier.weight(1f),
             )
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp)) {
-                StatCard(
-                    count = st.count(TaskKind.TODAY),
-                    bg = cardBrush(focusTokens.cardTodayTop, focusTokens.cardTodayBottom),
-                    icon = { Ico.Star(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
-                    label = stringResource(R.string.tasks_card_today),
-                    onClick = { st.push(Route.TaskList(TaskKind.TODAY)) },
-                    mod = Modifier.weight(1f),
-                )
-                StatCard(
-                    count = st.count(TaskKind.DUE),
-                    bg = cardBrush(focusTokens.cardDueTop, focusTokens.cardDueBottom),
-                    icon = { Ico.CalDots(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
-                    label = stringResource(R.string.tasks_card_due),
-                    onClick = { st.push(Route.TaskList(TaskKind.DUE)) },
-                    mod = Modifier.weight(1f),
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = TaskOverviewMetrics.CARD_GAP_DP.dp),
-                Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp),
-            ) {
-                StatCard(
-                    count = st.count(TaskKind.ALL),
-                    bg = cardBrush(focusTokens.cardAllTop, focusTokens.cardAllBottom),
-                    // 四卡图标统一 27dp（26–28 区间），锚点左上；与底部标签垂直间距 ≥ 4dp，不压字。
-                    icon = { Ico.Tray(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
-                    label = stringResource(R.string.tasks_card_all),
-                    onClick = { st.push(Route.TaskList(TaskKind.ALL)) },
-                    mod = Modifier.weight(1f),
-                )
-                StatCard(
-                    count = st.count(TaskKind.DONE),
-                    bg = cardBrush(focusTokens.cardDoneTop, focusTokens.cardDoneBottom),
-                    icon = { Ico.CheckCircle(size = TaskOverviewMetrics.CARD_ICON_DP.dp) },
-                    label = stringResource(R.string.tasks_card_done),
-                    onClick = { st.push(Route.TaskList(TaskKind.DONE)) },
-                    mod = Modifier.weight(1f),
-                )
-            }
-            DeletedRow(
-                onClick = { st.push(Route.TaskList(TaskKind.DELETED)) },
-                modifier = Modifier.padding(top = TaskOverviewMetrics.DELETED_TOP_GAP_DP.dp),
+            StatCard(
+                count = state.counts[TaskKind.DUE] ?: 0,
+                bg = cardBrush(focusTokens.cardDueTop, focusTokens.cardDueBottom),
+                icon = { Ico.CalDots(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
+                label = stringResource(R.string.tasks_card_due),
+                onClick = { onAction(TasksAction.OpenList(TaskKind.DUE)) },
+                mod = Modifier.weight(1f),
             )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = TaskOverviewMetrics.CARD_GAP_DP.dp),
+            Arrangement.spacedBy(TaskOverviewMetrics.CARD_GAP_DP.dp),
+        ) {
+            StatCard(
+                count = state.counts[TaskKind.ALL] ?: 0,
+                bg = cardBrush(focusTokens.cardAllTop, focusTokens.cardAllBottom),
+                // 四卡图标统一 27dp（26–28 区间），锚点左上；与底部标签垂直间距 ≥ 4dp，不压字。
+                icon = { Ico.Tray(size = TaskOverviewMetrics.CARD_ICON_DP.dp, tint = Color.White) },
+                label = stringResource(R.string.tasks_card_all),
+                onClick = { onAction(TasksAction.OpenList(TaskKind.ALL)) },
+                mod = Modifier.weight(1f),
+            )
+            StatCard(
+                count = state.counts[TaskKind.DONE] ?: 0,
+                bg = cardBrush(focusTokens.cardDoneTop, focusTokens.cardDoneBottom),
+                icon = { Ico.CheckCircle(size = TaskOverviewMetrics.CARD_ICON_DP.dp) },
+                label = stringResource(R.string.tasks_card_done),
+                onClick = { onAction(TasksAction.OpenList(TaskKind.DONE)) },
+                mod = Modifier.weight(1f),
+            )
+        }
+        DeletedRow(
+            onClick = { onAction(TasksAction.OpenList(TaskKind.DELETED)) },
+            modifier = Modifier.padding(top = TaskOverviewMetrics.DELETED_TOP_GAP_DP.dp),
+        )
     }
 }
 
@@ -177,11 +175,6 @@ private fun DeletedRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * 彩色统计卡：171×98、圆角 26、无边框；三段锚点布局——
- * 图标左上（左 19 / 上 18.6）、数字右上（右 14 / 上 19.7，26sp w700 纯白）、
- * 标签左下（左 19 / 底 15，17sp w500 纯白 95%）。
- */
 /** 135° 极轻渐变：左上→右下，色停 0f/1f，无中间色（§3c）。 */
 private fun cardBrush(top: Color, bottom: Color): Brush = Brush.linearGradient(
     colors = listOf(top, bottom),
