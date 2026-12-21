@@ -664,11 +664,41 @@ tap_node2() {
   tap_node "$en" "$tries"
 }
 
+# 若仍停在引导页（Onboarding 完成标记在进程被杀后未及时落盘时，冷启会复发引导），
+# 按主流程走完三屏引导到仪表板，避免后续底栏 tab 导航在引导页上落空。
+finish_onboarding_if_needed() {
+  local r w
+  dump_xml
+  r="$(_current_route 2>/dev/null || true)"
+  [ "$r" = "Onboarding" ] || return 0
+  echo "[shots] 仍在引导页，自动走完引导到仪表板"
+  tap_node2 "颜色选项" "Color option" || true
+  sleep "$SETTLE_OVERLAY"
+  tap_node2 "下一步" "Next" || true
+  sleep "$SETTLE_OVERLAY"
+  tap_node2 "应用图标选项" "App icon option" || true
+  sleep "$SETTLE_OVERLAY"
+  tap_node2 "下一步" "Next" || true
+  sleep "$SETTLE_OVERLAY"
+  tap_node2 "打开 Focus" "Open Focus" || true
+  sleep "$SETTLE_OVERLAY"
+  for w in 1 2 3 4 5 6 7 8 9 10; do
+    dump_xml
+    _py_has "$STATE_XML" "仪表板" "Dashboard" && return 0
+    sleep 0.5
+  done
+  # 兜底：跳过按钮一步完成引导（finishOnboarding 直接落仪表板并持久化）。
+  tap_node2 "跳过" "Skip" || true
+  sleep "$SETTLE"
+  return 0
+}
+
 # 回主入口：冷启/崩溃/返回失联后 am start 回前台，再重导航。
 go_home() {
   launch_app
   sleep "$SETTLE"
   dismiss_permission_dialog
+  finish_onboarding_if_needed
   dump_xml
 }
 
@@ -708,24 +738,32 @@ tap_tab() {
 import sys, re
 xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 zh, en, ymin = sys.argv[2], sys.argv[3], int(sys.argv[4])
-best = None
+nodes = []
 for m in re.finditer(r'<node\b[^>]*>', xml):
     tag = m.group(0)
     def g(a):
         mm = re.search(a + r'="([^"]*)"', tag)
         return mm.group(1) if mm else ""
-    t, d = g('text'), g('content-desc')
-    if not ((zh and (t == zh or d == zh)) or (en and (t == en or d == en))):
-        continue
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
     if not b:
         continue
     x1, y1, x2, y2 = map(int, b.groups())
-    if (y1 + y2) // 2 < ymin:
-        continue
-    cy = (y1 + y2) // 2
-    if best is None or cy > best[2]:
-        best = ((x1 + x2) // 2, cy, cy)
+    nodes.append(dict(text=g('text'), desc=g('content-desc'),
+                      click=g('clickable'), b=(x1, y1, x2, y2),
+                      cx=(x1 + x2) // 2, cy=(y1 + y2) // 2))
+labels = [n for n in nodes if n['cy'] >= ymin and
+          ((zh and (n['text'] == zh or n['desc'] == zh)) or
+           (en and (n['text'] == en or n['desc'] == en)))]
+best = None
+for L in labels:
+    anc = [n for n in nodes if n['click'] == 'true' and n['cy'] >= ymin
+           and n['b'][0] <= L['cx'] <= n['b'][2] and n['b'][1] <= L['cy'] <= n['b'][3]]
+    if anc:
+        anc.sort(key=lambda n: n['cy'])
+        a = anc[-1]
+        best = (a['cx'], a['cy']); break
+    if best is None or L['cy'] > best[1]:
+        best = (L['cx'], L['cy'])
 if best:
     print(best[0], best[1])
 PYEOF
@@ -814,6 +852,15 @@ _current_route() {
   echo "$r"
 }
 
+# 把子路由归到所属主 tab：TaskList(kind=...) 归 Tasks；避免在任务子页上误判偏离、
+# 触发 force-stop 冷启（子页点 BACK 即可回主 tab，无需杀进程）。
+_route_top() {
+  case "$1" in
+    TaskList*) echo "Tasks" ;;
+    *) echo "$1" ;;
+  esac
+}
+
 # 冷启恢复：am force-stop 后带 START_EXTRA 重新 am start，避免旧进程停在偏离页面。
 cold_restart() {
   echo "[shots] am force-stop $PACKAGE（冷启恢复，携带 START_EXTRA）"
@@ -822,22 +869,24 @@ cold_restart() {
   launch_app
   sleep "$SETTLE"
   dismiss_permission_dialog
+  finish_onboarding_if_needed
   dump_xml
 }
 
 # 导航前路由校验：$1=期望 route。当前不符则 force-stop + 冷启（带 START_EXTRA）恢复后重试 1 次。
 # 探针缺失时返回 0，交由页面指纹兜底，不阻断。
 ensure_route() {
-  local want="$1" i cur
+  local want="$1" i cur top
   for i in 1 2; do
     cur="$(_current_route)"
     if [ -z "$cur" ]; then return 0; fi
-    if [ "$cur" = "$want" ]; then return 0; fi
+    top="$(_route_top "$cur")"
+    if [ "$top" = "$want" ]; then return 0; fi
     echo "[shots] route=$cur（期望 $want），第 $i 次冷启恢复"
     cold_restart
   done
   cur="$(_current_route)"
-  [ "$cur" = "$want" ]
+  [ "$(_route_top "$cur")" = "$want" ]
 }
 
 # 回顶：把当前列表滚回顶部，尝试恢复底部 pill 展开态（紧凑态会隐藏未选中 tab 的标签，
@@ -1227,14 +1276,15 @@ PYEOF
 
 # 单屏滚动冒烟：$1=屏名 $2=导航函数 $3=指纹zh $4=指纹en $5=探针zh $6=探针en $7=短页末段文案(可选) $8=fixed(该页要求不可滚)
 _goto_tab_route() { # $1=期望 route 名 $2=tab zh $3=tab en
-  local want="$1" zh="$2" en="$3" i d r0
+  local want="$1" zh="$2" en="$3" i d r0 top
   for i in 1 2 3; do
     tap_tab "$zh" "$en" >/dev/null 2>&1 || true
     sleep 0.45
     dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
     if [ -n "$d" ]; then
       read -r r0 _ _ _ <<< "$d"
-      if [ "$r0" = "$want" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; fi
+      top="$(_route_top "$r0")"
+      if [ "$top" = "$want" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; fi
     else
       return 0
     fi
@@ -1247,7 +1297,7 @@ _goto_tab_route() { # $1=期望 route 名 $2=tab zh $3=tab en
   dump_xml; d="$(_py_dbg_parse 2>/dev/null || true)"
   if [ -n "$d" ]; then
     read -r r0 _ _ _ <<< "$d"
-    if [ "$r0" = "$want" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; fi
+    if [ "$(_route_top "$r0")" = "$want" ]; then scroll_to_top >/dev/null 2>&1 || true; return 0; fi
   else
     return 0
   fi
