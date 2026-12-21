@@ -88,8 +88,8 @@ import com.focus.app.ui.feature.tasks.TasksListScreen
 import com.focus.app.ui.feature.tasks.TasksDetailScreen
 import com.focus.app.ui.feature.tasks.TasksViewModel
 import com.focus.app.ui.feature.tasks.TasksAction
-import com.focus.app.ui.screens.parts.YearOverviewScreen
 import com.focus.app.ui.feature.activity.AddActivityScreen
+import com.focus.app.ui.feature.activity.YearOverviewScreen
 import com.focus.app.ui.screens.parts.ActivityShareSheet
 
 /**
@@ -346,7 +346,12 @@ private fun ScreenContentLayer(
             else -> actVm.onAction(action)
         }
     }
-    val onActNavigate: (FocusRoute) -> Unit = { _ -> Unit }
+    val onActNavigate: (FocusRoute) -> Unit = { target ->
+        when (target) {
+            FocusRoute.Activity -> st.pop()
+            else -> Unit
+        }
+    }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val edgePx = with(density) { UiMotion.edgeZone.toPx() }
     var widthPx by remember { mutableStateOf(1) }
@@ -454,7 +459,7 @@ private fun ScreenContentLayer(
                         Route.Accent -> FeatureAccentScreen(settingsState, onSettingsAction, onSettingsNavigate)
                         Route.Search -> FeatureSearchScreen(searchState, onSearchAction, onSettingsNavigate)
                         is Route.Detail -> TasksDetailScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll)
-                        Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
+                        Route.YearOverview -> YearOverviewScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
                         Route.ActivityAdd -> AddActivityScreen(actState, onActAction, onActNavigate, scroll = slotScroll)
                         Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
                     }
