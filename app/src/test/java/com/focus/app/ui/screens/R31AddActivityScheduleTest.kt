@@ -5,11 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
-import com.focus.app.ui.screens.parts.scheduleEndsAfterStart
-import com.focus.app.ui.screens.parts.normalizedEndMs
-import com.focus.app.ui.screens.parts.scheduleCrossDay
-import com.focus.app.ui.screens.parts.combineDateAndTime
-import com.focus.app.ui.screens.parts.replaceDateKeepTime
+import com.focus.app.ui.feature.activity.scheduleEndsAfterStart
+import com.focus.app.ui.feature.activity.normalizedEndMs
+import com.focus.app.ui.feature.activity.scheduleCrossDay
+import com.focus.app.ui.feature.activity.combineDateAndTime
+import com.focus.app.ui.feature.activity.replaceDateKeepTime
 
 /**
  * R31 #7-2：添加活动起止日期/时间纯逻辑回归。

@@ -73,7 +73,6 @@ import com.focus.app.ui.feature.dashboard.DashboardScreen
 import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
 import com.focus.app.ui.feature.activity.ActivityScreen
-import com.focus.app.ui.screens.parts.ActivityHeaderBand
 import com.focus.app.ui.feature.settings.SettingsScreen as FeatureSettingsScreen
 import com.focus.app.ui.feature.settings.AppearanceScreen as FeatureAppearanceScreen
 import com.focus.app.ui.feature.settings.AccentScreen as FeatureAccentScreen

@@ -31,7 +31,7 @@ import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
 
 /** 累计（跨周期）卡片键；其余 goal / summary / timeline / week / slots / focusTime 均为按天卡片。 */
-private val PeriodCardKeys = setOf("recent", "task")
+internal val PeriodCardKeys = setOf("recent", "task")
 
 /**
  * 活动页内容区：独立滚动卡片列（无状态屏）。固定前景 Header（顶栏 + 大标题 + 日期条 + 羽化）

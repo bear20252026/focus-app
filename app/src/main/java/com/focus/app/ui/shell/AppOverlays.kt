@@ -54,8 +54,8 @@ import com.focus.app.ui.components.NonModalOverlay
 import com.focus.app.ui.feature.activity.AddActivityPopups
 import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
-import com.focus.app.ui.screens.parts.ActivityAddCardSheet
-import com.focus.app.ui.screens.parts.ActivityAddSheet
+import com.focus.app.ui.feature.activity.AddCardSheet
+import com.focus.app.ui.feature.activity.AddReadingSheet
 import com.focus.app.ui.feature.activity.ActivityShareScreen
 import com.focus.app.ui.screens.DetailPopups
 import com.focus.app.ui.feature.settings.SessionSheet
@@ -68,7 +68,7 @@ import com.focus.app.ui.feature.timer.TimerAction
 import com.focus.app.ui.feature.timer.TimerScreen
 import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.screens.TaskListPopups
-import com.focus.app.ui.screens.parts.ActivityHeaderBand
+import com.focus.app.ui.feature.activity.ActivityHeaderBand
 
 /**
  * 浮层容器（自 [AppShell.kt] 拆出，行为不变）：所有不随内容滚动的控件集中在此，
@@ -114,19 +114,20 @@ internal fun GlassOverlayLayer(
     )
     val actState by actVm.uiState.collectAsState()
     val onActAction: (ActivityAction) -> Unit = { actVm.onAction(it) }
+    val onActNavigate: (FocusRoute) -> Unit = { _ -> Unit }
     Box(Modifier.fillMaxSize()) {
         // 系统状态栏由 MainActivity 的 enableEdgeToEdge 保留可见；浮层顶部控件各自用 statusBarsPadding() 避让。
 
         // R27：活动页「…」入口态（actMenuOpen）透明触点层——不压暗、不挂灰罩；
         // 置于 HeaderBand 之前，空白点击只收起点态，Header 内白色「编辑活动」胶囊仍在上方可点。
-        if (st.route is Route.Activity && bridge.actMenuOpen.value) {
-            NonModalOverlay(onDismiss = { bridge.actMenuOpen.value = false })
+        if (st.route is Route.Activity && actState.menuOpen) {
+            NonModalOverlay(onDismiss = { onActAction(ActivityAction.CloseMenu) })
         }
 
         // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
         // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
         if (st.route is Route.Activity) {
-            ActivityHeaderBand(st, bridge, onHeight = onActivityHeaderHeight)
+            ActivityHeaderBand(actState, onActAction, onActNavigate, onHeight = onActivityHeaderHeight)
         }
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
@@ -147,14 +148,14 @@ internal fun GlassOverlayLayer(
         if (st.timerOpen && !captureMode) TimerScreen(timerState, onTimerAction, onTimerNavigate)
 
         // R27 活动页「添加卡片」二级 Sheet：仅编辑态点右上 + 打开；关闭仅收起 Sheet（留在编辑态）。
-        if (st.route is Route.Activity && bridge.actEditing.value && bridge.actAddSheetOpen.value) {
-            ActivityAddCardSheet(st, bridge) { bridge.actAddSheetOpen.value = false }
+        if (st.route is Route.Activity && actState.editing && actState.addCardOpen) {
+            AddCardSheet(actState, onActAction) { onActAction(ActivityAction.CloseAddCardSheet) }
         }
 
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。
         when (st.actSheet) {
-            ActSheet.ADD -> ActivityAddSheet(st) { st.closeActSheet() }
-            ActSheet.SHARE -> ActivityShareScreen(actState, onActAction, { _ -> Unit }) { st.closeActSheet() }
+            ActSheet.ADD -> AddReadingSheet(actState, onActAction) { st.closeActSheet() }
+            ActSheet.SHARE -> ActivityShareScreen(actState, onActAction, onActNavigate) { st.closeActSheet() }
             ActSheet.NONE -> Unit
         }
 
