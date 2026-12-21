@@ -1,12 +1,10 @@
 package com.focus.app.ui.feature.onboarding
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
-import com.focus.app.ui.navigation.FocusRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +17,8 @@ import kotlinx.coroutines.launch
 data class OnboardingUiState(
     val step: Int = 0,
     val onboarded: Boolean = false,
+    val accentHex: String = "",
+    val appIcon: Int = 0,
 )
 
 /** 引导动作。 */
@@ -26,6 +26,8 @@ sealed interface OnboardingAction {
     data object Next : OnboardingAction
     data object Back : OnboardingAction
     data object Finish : OnboardingAction
+    data class UpdateAccentHex(val hex: String) : OnboardingAction
+    data class UpdateAppIcon(val index: Int) : OnboardingAction
 }
 
 private const val KEY_STEP = "onboard_step"
@@ -47,7 +49,12 @@ class OnboardingViewModel(
         settingsRepo.settings,
         _step,
     ) { settings, step ->
-        OnboardingUiState(step = step, onboarded = settings.onboarded)
+        OnboardingUiState(
+            step = step,
+            onboarded = settings.onboarded,
+            accentHex = settings.accentHex,
+            appIcon = settings.appIcon,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -68,17 +75,15 @@ class OnboardingViewModel(
             }
             OnboardingAction.Finish -> viewModelScope.launch {
                 settingsRepo.markOnboarded()
+                _step.value = 0
+                savedStateHandle[KEY_STEP] = 0
+            }
+            is OnboardingAction.UpdateAccentHex -> viewModelScope.launch {
+                settingsRepo.updateAccentHex(action.hex)
+            }
+            is OnboardingAction.UpdateAppIcon -> viewModelScope.launch {
+                settingsRepo.updateAppIcon(action.index)
             }
         }
     }
-}
-
-/** 引导页无状态屏；真实渲染由后续切片从 `ui/screens/Onboarding.kt` 迁入。 */
-@Composable
-fun OnboardingScreen(
-    state: OnboardingUiState,
-    onAction: (OnboardingAction) -> Unit,
-    onNavigate: (FocusRoute) -> Unit,
-) {
-    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier)
 }

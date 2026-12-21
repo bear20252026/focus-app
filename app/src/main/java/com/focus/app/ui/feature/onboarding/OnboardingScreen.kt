@@ -1,7 +1,8 @@
-package com.focus.app.ui.screens
+package com.focus.app.ui.feature.onboarding
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,13 +48,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.RowScope
 import com.focus.app.R
-import com.focus.app.core.AppState
-import com.focus.app.ui.theme.AccentColors
 import com.focus.app.core.LauncherIcon
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.screens.onbBackVisible
+import com.focus.app.ui.screens.onbNextEnabled
+import com.focus.app.ui.screens.onboardingPreviewRes
+import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.LocalPalette
-import com.focus.app.core.Route
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.AccentSwatch
 import com.focus.app.ui.glass.GlassRole
@@ -64,9 +67,11 @@ import kotlinx.coroutines.delay
 /** 引导页：三步——选主题色 / 选应用图标 / 完成态；可前进或跳过，完成后持久化标记并进仪表板。 */
 @Composable
 internal fun OnboardingScreen(
-    st: AppState,
+    state: OnboardingUiState,
+    onAction: (OnboardingAction) -> Unit,
+    onNavigate: (FocusRoute) -> Unit,
     mod: Modifier = Modifier,
-    scroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
+    scroll: ScrollState = androidx.compose.foundation.rememberScrollState(),
 ) {
     // 应用图标切换成功的 in-app 玻璃胶囊提示（替代已废弃的 Toast.setView()）。
     var toastIcon by remember { mutableStateOf<Int?>(null) }
@@ -85,10 +90,10 @@ internal fun OnboardingScreen(
                 .navigationBarsPadding()
                 .padding(start = 26.dp, end = 26.dp, top = 176.dp),
         ) {
-            when (st.onboardStep) {
-                0 -> ColorStep(st, scroll)
-                1 -> IconStep(st, scroll) { toastIcon = it }
-                else -> DoneStep(st)
+            when (state.step) {
+                0 -> ColorStep(state, scroll, onAction)
+                1 -> IconStep(state, scroll, onAction) { toastIcon = it }
+                else -> DoneStep(state, onAction)
             }
         }
         // 顶部导航行：左上 Back（步骤 1–2）、右上干净玻璃胶囊 Skip。
@@ -100,12 +105,12 @@ internal fun OnboardingScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onbBackVisible(st.onboardStep)) {
-                BackButton { st.setOnboardStep(st.onboardStep - 1) }
+            if (onbBackVisible(state.step)) {
+                BackButton { onAction(OnboardingAction.Back) }
             } else {
                 Box(Modifier.size(48.dp))
             }
-            SkipButton { finishOnboarding(st) }
+            SkipButton { onAction(OnboardingAction.Finish) }
         }
         // in-app 胶囊提示：固定在顶部导航行下方，不依赖系统 Toast。
         toastIcon?.let { icon ->
@@ -142,39 +147,10 @@ internal fun OnboardingScreen(
     }
 }
 
-/** 完成引导：落持久化标记，回仪表板并复位步骤；再次启动不再进引导。 */
-private fun finishOnboarding(st: AppState) {
-    st.markOnboarded()
-    st.setTab(Route.Dashboard)
-    st.setOnboardStep(0)
-}
-
-/** 下一步是否可点：本步内已主动选择任一图标才启用，未选择保持灰色禁用。 */
-internal fun onbNextEnabled(chosen: Int?): Boolean = chosen != null
-
-/** 返回钮是否可见：步骤 0 为首页步不显示返回；步骤 1、2 可回退到上一步。纯逻辑，供 JVM 单测锁定。 */
-internal fun onbBackVisible(step: Int): Boolean = step > 0
-
-/** 下标 → launcher mipmap 资源名（与 Manifest 三个 activity-alias 一一对齐）。 */
-internal fun launcherIconStem(index: Int): String =
-    "ic_launcher_${index.coerceIn(0, LauncherIcon.COUNT - 1) + 1}"
-
-/**
- * 下标 → 引导页预览用纯位图 drawable。
- * Compose painterResource 不支持 adaptive-icon XML（API26+ 下 mipmap-anydpi-v26
- * 会覆盖同名 PNG，解析即 IllegalArgumentException），预览一律走 drawable-nodpi 位图。
- */
-internal fun onboardingPreviewRes(index: Int): Int = when (index.coerceIn(0, 2)) {
-    0 -> R.drawable.ic_onb_1
-    1 -> R.drawable.ic_onb_2
-    else -> R.drawable.ic_onb_3
-}
-
 /** 顶部波浪装饰：accent 主波 + accentMid 副波，纯装饰，不引图片资源。 */
 @Composable
 private fun OnbDeco(mod: Modifier = Modifier) {
     val palette = LocalPalette.current
-    // Canvas 绘制 lambda 为非组合态，所需色值在组合期捕获。
     val cardColor = focusTokens.card
     Canvas(mod) {
         drawRect(cardColor)
@@ -195,9 +171,12 @@ private fun OnbDeco(mod: Modifier = Modifier) {
 
 /** 步骤 0：精选 12 色主题圆点，按 hex 从 [AccentColors.ONBOARDING_SWATCHES] 派生，选中即全局联动。 */
 @Composable
-private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollState) {
+private fun ColorStep(
+    state: OnboardingUiState,
+    scroll: ScrollState,
+    onAction: (OnboardingAction) -> Unit,
+) {
     val colorDesc = stringResource(R.string.onb_color_desc)
-    // B-24：与图标步统一门禁口径——本步内主动选中任一色后「下一步」才启用；未选择保持禁用。
     var chosen by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize()) {
         Column(
@@ -217,22 +196,22 @@ private fun ColorStep(st: AppState, scroll: androidx.compose.foundation.ScrollSt
                             val i = row * 3 + col
                             Swatch(
                                 color.accentColor,
-                                chosen == i || (chosen == null && AccentColors.ofHex(color.hex) == st.themeIndex),
+                                chosen == i || (chosen == null && AccentColors.ofHex(color.hex) == AccentColors.ofHex(state.accentHex)),
                                 colorDesc,
                             ) {
                                 chosen = i
-                                st.setTheme(color)
+                                onAction(OnboardingAction.UpdateAccentHex(color.hex))
                             }
                         }
                     }
                 }
             }
         }
-        OnbDots(st.onboardStep)
+        OnbDots(state.step)
         OnbPill(
             stringResource(R.string.onb_next),
             enabled = onbNextEnabled(chosen),
-        ) { st.setOnboardStep(1) }
+        ) { onAction(OnboardingAction.Next) }
     }
 }
 
@@ -251,13 +230,13 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
 /** 步骤 1：三枚应用图标候选，选中写入全局 appIcon 并即时切换桌面图标。 */
 @Composable
 private fun IconStep(
-    st: AppState,
-    scroll: androidx.compose.foundation.ScrollState,
+    state: OnboardingUiState,
+    scroll: ScrollState,
+    onAction: (OnboardingAction) -> Unit,
     onSwitchToast: (Int) -> Unit,
 ) {
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
     val context = LocalContext.current
-    // 本步内是否已主动选择；未选择时「下一步」保持灰色禁用且不可点。
     var chosen by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
@@ -271,14 +250,14 @@ private fun IconStep(
                 repeat(3) { i ->
                     IconCard(chosen == i, iconDesc, {
                         chosen = i
-                        st.setAppIcon(i)
+                        onAction(OnboardingAction.UpdateAppIcon(i))
                         LauncherIcon.apply(context, i)
                         onSwitchToast(i)
                     }) { AppIcon(i) }
                 }
             }
         }
-        OnbDots(st.onboardStep)
+        OnbDots(state.step)
         Column(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -292,16 +271,12 @@ private fun IconStep(
             OnbPill(
                 stringResource(R.string.onb_next),
                 enabled = onbNextEnabled(chosen),
-            ) { st.setOnboardStep(2) }
+            ) { onAction(OnboardingAction.Next) }
         }
     }
 }
 
-/**
- * 图标候选白圆角方卡（squircle）：卡内居中一枚正圆图标；卡片白底、轻描边与浅阴影。
- * 选中态 = 卡边换成 accentDark 描边（不放大、不打勾）。
- * 阴影先于 clip 绘制（clip=false），圆角不会把投影裁掉。
- */
+/** 图标候选白圆角方卡（squircle）：卡内居中一枚正圆图标；卡片白底、轻描边与浅阴影。 */
 @Composable
 private fun RowScope.IconCard(
     selected: Boolean, desc: String, onClick: () -> Unit, content: @Composable () -> Unit,
@@ -340,7 +315,7 @@ private fun AppIcon(kind: Int) {
 
 /** 步骤 2：完成态，落 Dashboard（tab 语义）。 */
 @Composable
-private fun DoneStep(st: AppState) {
+private fun DoneStep(state: OnboardingUiState, onAction: (OnboardingAction) -> Unit) {
     val palette = LocalPalette.current
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -367,7 +342,7 @@ private fun DoneStep(st: AppState) {
         OnbPill(
             stringResource(R.string.onb_open),
             Modifier.align(Alignment.BottomCenter),
-        ) { finishOnboarding(st) }
+        ) { onAction(OnboardingAction.Finish) }
     }
 }
 

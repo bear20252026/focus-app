@@ -64,7 +64,9 @@ import com.focus.app.ui.glass.GlassConfig
 import com.focus.app.ui.glass.LocalBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.focus.app.ui.screens.OnboardingScreen
+import com.focus.app.ui.feature.onboarding.OnboardingScreen as FeatureOnboardingScreen
+import com.focus.app.ui.feature.onboarding.OnboardingViewModel
+import com.focus.app.ui.feature.onboarding.OnboardingAction
 import com.focus.app.ui.screens.DashboardScreen
 import com.focus.app.ui.screens.TasksOverviewScreen
 import com.focus.app.ui.screens.ActivityScreen
@@ -279,6 +281,21 @@ private fun ScreenContentLayer(
             else -> searchVm.onAction(action)
         }
     }
+
+    // 引导域特性 VM（#18）。
+    val onboardingVm: OnboardingViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val onboardingState by onboardingVm.uiState.collectAsState()
+    val onOnboardingAction: (OnboardingAction) -> Unit = { action ->
+        when (action) {
+            OnboardingAction.Finish -> {
+                onboardingVm.onAction(action)
+                st.setTab(Route.Dashboard)
+            }
+            else -> onboardingVm.onAction(action)
+        }
+    }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val edgePx = with(density) { UiMotion.edgeZone.toPx() }
     var widthPx by remember { mutableStateOf(1) }
@@ -363,7 +380,7 @@ private fun ScreenContentLayer(
                         },
                 ) {
                     when (current) {
-                        Route.Onboarding -> OnboardingScreen(st, scroll = slotScroll)
+                        Route.Onboarding -> FeatureOnboardingScreen(onboardingState, onOnboardingAction, onSettingsNavigate, scroll = slotScroll)
                         Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
                         Route.Tasks -> TasksOverviewScreen(st)
                         Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.focus.app.AppContainer
+import com.focus.app.ui.feature.onboarding.OnboardingViewModel
 import com.focus.app.ui.feature.search.SearchViewModel
 import com.focus.app.ui.feature.settings.SettingsViewModel
 
@@ -20,6 +21,7 @@ internal class FeatureViewModelFactory(
         val vm: ViewModel = when (modelClass) {
             SettingsViewModel::class.java -> SettingsViewModel(container, SavedStateHandle())
             SearchViewModel::class.java -> SearchViewModel(container, SavedStateHandle())
+            OnboardingViewModel::class.java -> OnboardingViewModel(container, SavedStateHandle())
             else -> error("Unknown ViewModel: ${modelClass.name}")
         }
         return vm as T
