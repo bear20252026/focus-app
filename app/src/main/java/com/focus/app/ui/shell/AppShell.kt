@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.focus.app.core.AppState
+import com.focus.app.AppContainer
 import com.focus.app.core.ActSheet
 import com.focus.app.core.RecordResult
 import com.focus.app.core.LocaleHelper
@@ -101,7 +102,9 @@ import com.focus.app.ui.feature.activity.ActivityShareScreen
  */
 @Composable
 internal fun AppShell(
-    st: AppState,
+    container: AppContainer,
+    shell: FocusShell,
+    legacy: AppState,
     /** 出图专用：内容起始滚动偏移（px），仅测试入口传值，生产恒为 0。 */
     startScroll: Int = 0,
     /** 出图专用：隐藏底部簇与计时面板，便于整页长截图拼接。 */
@@ -109,6 +112,10 @@ internal fun AppShell(
     /** 出图专用：滚动探针回调（A-16）；默认 no-op，不在主代码保留静态调试探针状态。 */
     onScrollProbe: (Int) -> Unit = {},
 ) {
+    // 本切片尚未迁出的遗留门面：导航栈方向 / 计时面板 / 活动弹层 / 提示 / 手工记录闸门。
+    // 收口到 Feature VM / shell 后即删除。
+    val st = legacy
+
     // 每个路由一份滚动状态；路由切换后各自保留，回退时位置不丢。
     val scrollRegistry = remember { mutableMapOf<Route, ScrollState>() }
     val scroll = scrollRegistry.getOrPut(st.route) { ScrollState(startScroll) }
@@ -123,7 +130,6 @@ internal fun AppShell(
 
     val route = st.route
     // 外壳导航 / 瞬态持有者：先与 `st` 镜像双写，后续 turns 逐步把路由读取切到本持有者。
-    val shell = remember { FocusShell(st.route) }
     val navPush: (Route) -> Unit = { st.push(it); shell.push(it) }
     val navPop: () -> Unit = { st.pop(); shell.pop() }
     val navTab: (Route) -> Unit = { st.setTab(it); shell.selectTab(it) }
@@ -208,7 +214,7 @@ internal fun AppShell(
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, overlayController, activityHeaderHeight.value, addSave, onScrollProbe, navPush, navTab, navPop)
+                    ScreenContentLayer(container, shell, legacy, scrollRegistry, captureMode, startScroll, bridge, overlayController, activityHeaderHeight.value, addSave, onScrollProbe, navPush, navTab, navPop)
                 }
             }
             if (backdrop != null) {
@@ -220,7 +226,7 @@ internal fun AppShell(
             // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
                 GlassOverlayLayer(
-                    container = requireNotNull(st.container),
+                    container = container,
                     route = route,
                     timerOpen = st.timerOpen,
                     actSheet = st.actSheet,
@@ -261,7 +267,9 @@ internal fun AppShell(
 /** 内容层：按路由分发屏幕，并挂 push 推入转场 + 左缘跟手返回；不再注入外层 verticalScroll。 */
 @Composable
 private fun ScreenContentLayer(
-    st: AppState,
+    container: AppContainer,
+    shell: FocusShell,
+    legacy: AppState,
     scrollRegistry: MutableMap<Route, ScrollState>,
     captureMode: Boolean,
     startScroll: Int,
@@ -274,13 +282,15 @@ private fun ScreenContentLayer(
     navTab: (Route) -> Unit,
     navPop: () -> Unit,
 ) {
+    // 遗留门面：本切片尚未迁出的导航 / 计时 / 活动弹层读取入口（收口后删除）。
+    val st = legacy
     val route = st.route
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
     // 设置域特性 VM（#18）：读侧来自领域仓库，写侧经 VM 持久化；外壳只兑现导航 / 浮层意图。
     val settingsVm: SettingsViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val settingsState by settingsVm.uiState.collectAsState()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->
@@ -309,7 +319,7 @@ private fun ScreenContentLayer(
 
     // 搜索域特性 VM（#18）。
     val searchVm: SearchViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val searchState by searchVm.uiState.collectAsState()
     val onSearchAction: (SearchAction) -> Unit = { action ->
@@ -322,7 +332,7 @@ private fun ScreenContentLayer(
 
     // 引导域特性 VM（#18）。
     val onboardingVm: OnboardingViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val onboardingState by onboardingVm.uiState.collectAsState()
     val onOnboardingAction: (OnboardingAction) -> Unit = { action ->
@@ -345,7 +355,7 @@ private fun ScreenContentLayer(
 
     // 任务域特性 VM（#18）。
     val tasksVm: TasksViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val tasksState by tasksVm.uiState.collectAsState()
     val onTasksAction: (TasksAction) -> Unit = { action ->
@@ -358,7 +368,7 @@ private fun ScreenContentLayer(
 
     // 仪表板域特性 VM（#18）。
     val dashVm: DashboardViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val dashState by dashVm.uiState.collectAsState()
     val onDashAction: (DashboardAction) -> Unit = { action ->
@@ -374,7 +384,7 @@ private fun ScreenContentLayer(
 
     // 活动域特性 VM（#18）。
     val actVm: ActivityViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val actState by actVm.uiState.collectAsState()
     val onActAction: (ActivityAction) -> Unit = { action ->
