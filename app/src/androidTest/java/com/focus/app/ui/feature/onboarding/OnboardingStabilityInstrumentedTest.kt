@@ -45,7 +45,14 @@ class OnboardingStabilityInstrumentedTest {
 
     @Before
     fun waitForFirstFrame() {
-        assertTrue("App 首帧未在 10s 内出现", device.wait(Until.hasObject(By.pkg(ctx.packageName)), 10_000))
+        val desc = ctx.getString(R.string.onb_color_desc)
+        val ok = device.wait(Until.hasObject(By.descContains(desc)), 20_000)
+        if (!ok) {
+            val top = runCatching { device.executeShellCommand("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'") }.getOrDefault("")
+            val log = runCatching { device.executeShellCommand("logcat -d -t 300") }.getOrDefault("")
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            throw AssertionError("引导页未在 20s 内出现($desc)；top=$top\n----LOGCAT----\n" + log.takeLast(12000))
+        }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
