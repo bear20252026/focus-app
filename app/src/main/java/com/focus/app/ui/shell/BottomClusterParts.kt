@@ -40,67 +40,72 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.AppState
-import com.focus.app.core.Lang
-import com.focus.app.core.LsRole
-import com.focus.app.core.LocalPalette
-import com.focus.app.core.Motion
-import com.focus.app.core.Route
-import com.focus.app.core.Tab
-import com.focus.app.core.Tok
-import com.focus.app.core.Type
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.LsRole
+import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.ui.theme.Motion
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.NavTab
+import com.focus.app.ui.theme.focusTokens
+import com.focus.app.ui.theme.Type
 import com.focus.app.core.LocaleHelper
-import com.focus.app.core.tab
-import com.focus.app.ui.common.GlassRole
-import com.focus.app.ui.common.GlassState
-import com.focus.app.ui.common.GlassSurface
-import com.focus.app.ui.common.Ico
-import com.focus.app.ui.common.rememberHaptics
-import com.focus.app.ui.common.tnumStyle
+import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
+import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.components.Ico
+import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.tnumStyle
 
-/** 胶囊时间文字（最小叶子）：只有这里读取 st.timerLeftSec；整秒跳动仅重组本节点。 */
+/** 胶囊时间文字（最小叶子）：整秒跳动仅重组本节点。 */
 @Composable
-internal fun CapsuleClockText(st: AppState, compact: Boolean = false) {
+internal fun CapsuleClockText(leftSec: Int, compact: Boolean = false) {
     Text(
-        text = LocaleHelper.clock(st.timerLeftSec),
+        text = LocaleHelper.clock(leftSec),
         style = tnumStyle,
         // R25 收起态时间文字缩小一档（24sp → 18sp），整体更轻。
-        fontSize = if (compact) 18.sp else Tok.capsuleTime,
-        fontWeight = Tok.w700,
+        fontSize = if (compact) 18.sp else focusTokens.capsuleTime,
+        fontWeight = focusTokens.w700,
         letterSpacing = Type.spacing(LsRole.Clock),
-        color = Tok.ink,
+        color = focusTokens.ink,
         maxLines = 1,
         softWrap = false,
     )
 }
 
-/** 胶囊任务名 / Focus 标签（仅此处读 timerMode / timerTaskId）。 */
+/** 胶囊任务名 / Focus 标签（仅 focus 相位展示）。 */
 @Composable
-internal fun CapsuleTitle(st: AppState) {
-    if (st.timerMode == "focus") {
-        val title = st.taskById(st.timerTaskId)?.title.orEmpty()
+internal fun CapsuleTitle(isFocus: Boolean, taskTitle: String?) {
+    if (isFocus) {
+        val title = taskTitle.orEmpty()
         Text(
             text = if (title.isBlank()) stringResource(R.string.timer_focus) else title,
-            fontSize = Tok.navItemLabel,
-            color = Tok.sub,
+            fontSize = focusTokens.navItemLabel,
+            color = focusTokens.sub,
             maxLines = 1,
         )
     }
 }
 
-/** 胶囊播放/暂停图标（最小叶子）：只读 timerRunning。 */
+/** 胶囊播放/暂停图标（最小叶子）。 */
 @Composable
-internal fun CapsulePlayIcon(st: AppState) {
-    if (st.timerRunning) Ico.Pause(tint = Tok.ink) else Ico.Play(tint = Tok.ink)
+internal fun CapsulePlayIcon(running: Boolean) {
+    if (running) Ico.Pause(tint = focusTokens.ink) else Ico.Play(tint = focusTokens.ink)
 }
 
-/** 胶囊左侧进度圆环 + 白圆（最小叶子）：只在此读取 timerLeftSec / timerMode。 */
+/** 胶囊左侧进度圆环 + 白圆（最小叶子）。 */
 @Composable
-internal fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Modifier = Modifier) {
+internal fun CapsuleRing(
+    leftSec: Int,
+    totalSec: Int,
+    isFocus: Boolean,
+    iconSize: Dp,
+    innerSize: Dp,
+    modifier: Modifier = Modifier,
+    onToggleMode: () -> Unit,
+) {
     val palette = LocalPalette.current
-    val total = st.timerTotalSec.coerceAtLeast(1)
-    val progress = minOf(1f, (total - st.timerLeftSec).toFloat() / total)
-    val isFocus = st.timerMode == "focus"
+    val total = totalSec.coerceAtLeast(1)
+    val progress = minOf(1f, (total - leftSec).toFloat() / total)
     Box(modifier.size(iconSize), contentAlignment = Alignment.Center) {
         // R25 收起态圆环更小（40dp），描边随尺寸减细（6→4dp），不糊边。
         val strokeDp = if (iconSize < 44.dp) 4.dp else 6.dp
@@ -134,7 +139,7 @@ internal fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Mo
         }
         Box(
             Modifier.size(innerSize).clip(CircleShape)
-                .clickable { st.toggleMode() },
+                .clickable(onClick = onToggleMode),
             contentAlignment = Alignment.Center,
         ) {
             GlassSurface(
@@ -142,7 +147,7 @@ internal fun CapsuleRing(st: AppState, iconSize: Dp, innerSize: Dp, modifier: Mo
                 role = GlassRole.SmallButton,
                 base = Color.Transparent,
             ) {
-                if (isFocus) Ico.Lamp(tint = Tok.ink) else Ico.Coffee(tint = Tok.ink)
+                if (isFocus) Ico.Lamp(tint = focusTokens.ink) else Ico.Coffee(tint = focusTokens.ink)
             }
         }
     }
@@ -176,7 +181,7 @@ internal fun NavCircleBtn(
         if (size < 50.dp) {
             // R25 收起态小圆钮（42dp）：实底白圆 + 发丝描边（不再走玻璃采样），彻底消除毛玻璃
             // 拖影 / 发虚糊边；圆角 clip 到自身 CircleShape，边缘干净。
-            Box(Modifier.fillMaxSize().clip(CircleShape).background(Tok.card)
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(focusTokens.card)
                 .border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) { content() }
         } else {
             // 搜索圆钮（62dp）：与计时胶囊同一 Capsule 档玻璃 + 同底色，统一材质语言。
@@ -190,11 +195,11 @@ internal fun NavCircleBtn(
     }
 }
 
-/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。 */
+/** 合并态单圆钮：只画当前 tab 图标；整槽可点（弹出 tab 切换面板），带语义标签。
+ *  §5.2：恢复 GlassSurface 并显式填满父槽（父槽 `.size(smallBtn)`），避免 wrap-content 缩玻璃面。 */
 @Composable
 internal fun CompactNavButton(
-    st: AppState,
-    activeTab: Tab,
+    activeTab: NavTab,
     labelRes: Int,
     testTag: String,
     onClick: () -> Unit,
@@ -202,21 +207,22 @@ internal fun CompactNavButton(
     val palette = LocalPalette.current
     val iconTint = palette.accent
     val label = stringResource(labelRes)
-    Box(
-        Modifier
+    GlassSurface(
+        mod = Modifier
             .semantics {
                 this.testTag = testTag
                 contentDescription = label
             }
-            .clip(CircleShape)
             .clickable(onClick = onClick)
             .fillMaxSize(),
-        contentAlignment = Alignment.Center,
+        shape = CircleShape,
+        role = GlassRole.SmallButton,
+        base = focusTokens.glassBase,
     ) {
         when (activeTab) {
-            Tab.DASHBOARD -> Ico.Home(tint = iconTint)
-            Tab.TASKS -> Ico.Tasks(tint = iconTint)
-            Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+            NavTab.DASHBOARD -> Ico.Home(tint = iconTint)
+            NavTab.TASKS -> Ico.Tasks(tint = iconTint)
+            NavTab.ACTIVITY -> Ico.Bars(tint = iconTint)
         }
     }
 }
@@ -224,15 +230,16 @@ internal fun CompactNavButton(
 /** 展开态单个底部 tab：图标 + 标签；选中图标取 accent，未选中取主题未激活灰；选中底由 GlassTabIndicator 统一绘制。 */
 @Composable
 internal fun NavItem(
-    st: AppState,
-    tab: Tab,
-    target: Route,
+    tab: NavTab,
+    target: FocusRoute,
     labelRes: Int,
     testTag: String,
+    active: Boolean,
+    lang: Lang,
+    onClick: (FocusRoute) -> Unit,
     mod: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    val active = st.route.tab() == tab
     val navHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -243,10 +250,10 @@ internal fun NavItem(
         scale.animateTo(if (pressed) 0.94f else 1f, tween(Motion.pressMs))
     }
 
-    // 未选中灰必须在组合期读主题（Tok.navInactive 按 dark/light 分支），顶层 val 缓存会导致暗色换色失效。
-    val inactiveTint = Tok.navInactive
+    // 未选中灰必须在组合期读主题（focusTokens.navInactive 按 dark/light 分支），顶层 val 缓存会导致暗色换色失效。
+    val inactiveTint = focusTokens.navInactive
     val iconTint = if (active) palette.accent else inactiveTint
-    val gap = if (st.lang == Lang.EN) Tok.navItemGapEn else Tok.navItemGap
+    val gap = if (lang == Lang.EN) focusTokens.navItemGapEn else focusTokens.navItemGap
 
     Box(
         mod
@@ -254,7 +261,7 @@ internal fun NavItem(
             .clip(RoundedCornerShape(50))
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 navHaptics.tick()
-                st.setTab(target)
+                onClick(target)
             })
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -265,16 +272,16 @@ internal fun NavItem(
         ) {
             Box(Modifier.padding(bottom = gap)) {
                 when (tab) {
-                    Tab.DASHBOARD -> Ico.Home(tint = iconTint)
-                    Tab.TASKS -> Ico.Tasks(tint = iconTint)
-                    Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+                    NavTab.DASHBOARD -> Ico.Home(tint = iconTint)
+                    NavTab.TASKS -> Ico.Tasks(tint = iconTint)
+                    NavTab.ACTIVITY -> Ico.Bars(tint = iconTint)
                 }
             }
             Text(
                 text = stringResource(labelRes),
-                fontSize = Tok.navItemLabel,
-                color = if (active) Tok.ink else inactiveTint,
-                fontWeight = if (active) Tok.w600 else Tok.w400,
+                fontSize = focusTokens.navItemLabel,
+                color = if (active) focusTokens.ink else inactiveTint,
+                fontWeight = if (active) focusTokens.w600 else focusTokens.w400,
                 maxLines = 1,
             )
         }
@@ -284,18 +291,17 @@ internal fun NavItem(
 /** 合并态 tab 切换面板行：图标 + 标签；当前 tab 高亮 accent，点击切 tab 并关闭面板。 */
 @Composable
 internal fun TabMenuRow(
-    st: AppState,
-    tab: Tab,
-    target: Route,
+    tab: NavTab,
+    target: FocusRoute,
     labelRes: Int,
     testTag: String,
-    onPick: () -> Unit,
+    active: Boolean,
+    onPick: (FocusRoute) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val active = st.route.tab() == tab
     val rowHaptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
-    val inactiveTint = Tok.navInactive
+    val inactiveTint = focusTokens.navInactive
     val iconTint = if (active) palette.accent else inactiveTint
     val label = stringResource(labelRes)
     Row(
@@ -307,23 +313,22 @@ internal fun TabMenuRow(
             .clip(RoundedCornerShape(16.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = {
                 rowHaptics.tick()
-                st.setTab(target)
-                onPick()
+                onPick(target)
             })
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (tab) {
-            Tab.DASHBOARD -> Ico.Home(tint = iconTint)
-            Tab.TASKS -> Ico.Tasks(tint = iconTint)
-            Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+            NavTab.DASHBOARD -> Ico.Home(tint = iconTint)
+            NavTab.TASKS -> Ico.Tasks(tint = iconTint)
+            NavTab.ACTIVITY -> Ico.Bars(tint = iconTint)
         }
         Text(
             text = stringResource(labelRes),
-            fontSize = Tok.navItemLabel,
-            color = if (active) Tok.ink else inactiveTint,
-            fontWeight = if (active) Tok.w600 else Tok.w400,
+            fontSize = focusTokens.navItemLabel,
+            color = if (active) focusTokens.ink else inactiveTint,
+            fontWeight = if (active) focusTokens.w600 else focusTokens.w400,
             maxLines = 1,
         )
     }

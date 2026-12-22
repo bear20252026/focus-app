@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import org.junit.Rule
 import org.junit.Assert.assertEquals
@@ -15,7 +16,7 @@ import java.time.ZoneId
  *  2. 门面集合对外只读视图：写操作收口到仓库方法，暴露列表随仓库写入即时更新；
  *  3. 记录合法性防御：负时长 / 超 24h 记录不进入统计口径；
  *  4. 周起始锚点：周日 / 周一两种起点本周锚点不同，对齐柱首根柱不同；
- *  5. [TimerController.toggleMode] 委托统一运行态复位：切换后 running=false、累计归零、totalSec 正确。
+ *  5. [TimerCoordinator.toggleMode] 委托统一运行态复位：切换后 running=false、累计归零、totalSec 正确。
  */
 class R21RepoLogicTest {
 
@@ -30,7 +31,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_nameOrder_sortsByTitle() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("乙", estMin = 25)
         repo.create("甲", estMin = 25)
         repo.create("丙", estMin = 25)
@@ -42,7 +43,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_earliestOrder_sortsByDueAscending() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("晚", dueMs = epoch("2026-12-20T09:00:00"))
         repo.create("早", dueMs = epoch("2026-12-14T09:00:00"))
 
@@ -53,7 +54,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_manualOrder_keepsInsertion() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("A", estMin = 25)
         repo.create("B", estMin = 25)
         repo.create("C", estMin = 25)
@@ -64,7 +65,7 @@ class R21RepoLogicTest {
 
     @Test
     fun sortedFor_latestOrder_reversesList() {
-        val repo = TaskRepository(MemoryStore(), clock = clock())
+        val repo = TaskRepository(clock = clock())
         repo.create("A", estMin = 25)
         repo.create("B", estMin = 25)
         // 仓库内顺序为 [B, A]（队首插入）；LATEST 取反 → [A, B]。
@@ -77,7 +78,7 @@ class R21RepoLogicTest {
     @Test
     fun monthExtras_countsSessionsAndActiveDays() {
         val c = clock()
-        val repo = ActivityRepository(MemoryStore(), clock = c)
+        val repo = ActivityRepository(clock = c)
         val base = c.ms
         // 当月两条 focus 同一活跃日；去年一条 focus 不计入 2026 年。
         repo.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
@@ -97,7 +98,7 @@ class R21RepoLogicTest {
 
     @Test
     fun exposedCollectionsAreReadableViewAndFollowRepositoryWrites() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         // 静态类型为只读 List；编译期不可经此句柄 add/remove。
         assertTrue(st.tasks is List<*>)
         assertTrue(st.records is List<*>)
@@ -120,7 +121,7 @@ class R21RepoLogicTest {
     @Test
     fun implausibleRecords_areExcludedFromStats() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val base = c.ms
         st.addRecord(Record("ok", Record.KIND_FOCUS, null, null, base, base + 10 * 60_000L, 600))
         st.addRecord(Record("neg", Record.KIND_FOCUS, null, null, base, base + 60_000L, -30))
@@ -167,7 +168,7 @@ class R21RepoLogicTest {
 
     @Test
     fun toggleMode_resetsRuntimeAndKeepsTaskTotalSec() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addTask(Task(id = "t1", title = "A", minutes = 30))
         st.setTimerTaskId("t1")
         st.setPhase(1) // 进入 focus 相位

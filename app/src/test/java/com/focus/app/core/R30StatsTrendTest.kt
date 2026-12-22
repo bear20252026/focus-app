@@ -102,7 +102,7 @@ class R30StatsTrendTest {
 
     @Test
     fun recordsVersion_bumpsOnWrite_viewIdentityStable() {
-        val repo = ActivityRepository(MemoryStore(), clock = clock())
+        val repo = ActivityRepository(clock = clock())
         val before = repo.recordsVersion
         val view: List<Record> = repo.records
         repo.addRecord(Record(

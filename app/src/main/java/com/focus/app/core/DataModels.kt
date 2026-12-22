@@ -3,7 +3,7 @@ package com.focus.app.core
 import java.time.ZoneId
 
 /**
- * 数据层模型（与 [DataAggregations.kt] / [DataFormat.kt] / [DataMigrations.kt] 同包）。
+ * 数据层模型（与 [DataAggregations.kt] / [DataFormat.kt] 同包）。
  * 生产首启为空数据；原型示例任务 / 记录 / 回收站条目只放在测试 fixtures，不进入生产路径。
  */
 
@@ -150,7 +150,19 @@ data class TimerSnapshot(
 )
 
 /**
- * 可注入的持久化初始数据。测试用 `AppState(clock = FixedClock(...), initial = Fixtures.xxx)`
+ * 自然走完一段相位后的完成事件（core 门面 DTO）；领域事件见
+ * [com.focus.app.domain.timer.PhaseCompletion]。仅相位跑满触发，手动切段不产生事件。
+ */
+data class PhaseCompletion(
+    val completedPhase: Int,
+    val completedKind: String,
+    val nextPhase: Int,
+    val nextKind: String,
+    val seq: Long,
+)
+
+/**
+ * 可注入的持久化初始数据。测试用 会话状态(clock = FixedClock(...), initial = Fixtures.xxx)
  * 把示例数据灌进去；生产路径不传，首启为空。
  */
 data class Persisted(

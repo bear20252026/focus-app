@@ -1,10 +1,6 @@
 package com.focus.app.ui.shell
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,81 +9,89 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import com.focus.app.core.AppState
-import com.focus.app.core.ActSheet
-import com.focus.app.core.RecordResult
-import com.focus.app.core.LocaleHelper
-import com.focus.app.core.Route
-import com.focus.app.core.NavDirection
-import com.focus.app.core.Motion
-import com.focus.app.core.LocalFocusColors
-import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.ScrimDark
-import com.focus.app.ui.common.UiMotion
-import com.focus.app.ui.common.GlassConfig
-import com.focus.app.ui.common.LocalBackdrop
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.focus.app.AppContainer
+import com.focus.app.ui.navigation.ActSheet
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.theme.LocalFocusColors
+import com.focus.app.ui.components.UiMotion
+import com.focus.app.ui.glass.GlassConfig
+import com.focus.app.ui.glass.LocalBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.focus.app.ui.screens.OnboardingScreen
-import com.focus.app.ui.screens.DashboardScreen
-import com.focus.app.ui.screens.TasksOverviewScreen
-import com.focus.app.ui.screens.ActivityScreen
-import com.focus.app.ui.screens.parts.ActivityHeaderBand
-import com.focus.app.ui.screens.TaskListScreen
-import com.focus.app.ui.screens.SettingsScreen
-import com.focus.app.ui.screens.AppearanceScreen
-import com.focus.app.ui.screens.AccentScreen
-import com.focus.app.ui.screens.SearchScreen
-import com.focus.app.ui.screens.TaskDetail
-import com.focus.app.ui.screens.parts.YearOverviewScreen
-import com.focus.app.ui.screens.ActivityAddScreen
-import com.focus.app.ui.screens.parts.ActivityShareSheet
+import com.focus.app.ui.feature.onboarding.OnboardingScreen as FeatureOnboardingScreen
+import com.focus.app.ui.feature.onboarding.OnboardingViewModel
+import com.focus.app.ui.feature.onboarding.OnboardingAction
+import com.focus.app.ui.feature.dashboard.DashboardViewModel
+import com.focus.app.ui.feature.dashboard.DashboardAction
+import com.focus.app.ui.feature.dashboard.DashboardScreen
+import com.focus.app.ui.feature.activity.ActivityViewModel
+import com.focus.app.ui.feature.activity.ActivityAction
+import com.focus.app.ui.feature.activity.ActivityScreen
+import com.focus.app.ui.feature.settings.SettingsScreen as FeatureSettingsScreen
+import com.focus.app.ui.feature.settings.AppearanceScreen as FeatureAppearanceScreen
+import com.focus.app.ui.feature.settings.AccentScreen as FeatureAccentScreen
+import com.focus.app.ui.feature.settings.SettingsViewModel
+import com.focus.app.ui.feature.settings.SettingsAction
+import com.focus.app.ui.feature.search.SearchScreen as FeatureSearchScreen
+import com.focus.app.ui.feature.search.SearchViewModel
+import com.focus.app.ui.feature.search.SearchAction
+import com.focus.app.ui.feature.tasks.TasksScreen as FeatureTasksScreen
+import com.focus.app.ui.feature.tasks.TasksListScreen
+import com.focus.app.ui.feature.tasks.TasksDetailScreen
+import com.focus.app.ui.feature.tasks.TasksViewModel
+import com.focus.app.ui.feature.tasks.TasksAction
+import com.focus.app.ui.feature.timer.TimerViewModel
+import com.focus.app.ui.feature.timer.TimerAction
+import com.focus.app.ui.feature.activity.AddActivityScreen
+import com.focus.app.ui.feature.activity.YearOverviewScreen
+import com.focus.app.ui.feature.activity.ActivityShareScreen
 
 /**
- * 唯一屏幕容器（双层架构）：
- * - [ScreenContentLayer]：内容层，只做路由分发 + 转场，滚动由各屏幕自己持有；
- * - [GlassOverlayLayer]：浮层，状态栏 / 吸顶顶栏 / 底部簇 / FAB / 气泡菜单 / 计时面板 / 提示行。
+ * 唯一屏幕容器（双层架构，WO-6 接入 Navigation Compose）：
+ * - 内容层：[NavHost] 按类型安全 [FocusRoute] 注册全部屏幕，转场由导航框架驱动，
+ *   原生 Predictive Back 在 API 34+ 生效；
+ * - 浮层层 [GlassOverlayLayer]：状态栏 / 吸顶顶栏 / 底部簇 / FAB / 气泡菜单 / 计时面板 / 提示行。
  *
- * 滚动状态按路由注册：路由切换后各自保留，回退时位置不丢；浮层（底栏合并态、吸顶顶栏）
- * 直接读 [ScrollState.value] 驱动。
+ * 导航 / 弹层 / 提示等外壳瞬态由 [FocusShell] 持有（供返回优先级与纯 JVM 单测锁定）；
+ * 真正的返回栈由 [NavHostController] 管理，shell 镜像当前路由供浮层层与探针读取。
+ * 领域状态归各特性 ViewModel 与 `AppContainer` 仓库。
  */
 @Composable
 internal fun AppShell(
-    st: AppState,
+    container: AppContainer,
+    shell: FocusShell,
     /** 出图专用：内容起始滚动偏移（px），仅测试入口传值，生产恒为 0。 */
     startScroll: Int = 0,
     /** 出图专用：隐藏底部簇与计时面板，便于整页长截图拼接。 */
@@ -95,48 +99,89 @@ internal fun AppShell(
     /** 出图专用：滚动探针回调（A-16）；默认 no-op，不在主代码保留静态调试探针状态。 */
     onScrollProbe: (Int) -> Unit = {},
 ) {
+    // 设置域：语言 / 主题等外壳读取入口。
+    val settingsVm: SettingsViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val settingsState by settingsVm.uiState.collectAsState()
+    // 计时域：面板开关经协调器，外壳态镜像到 shell。
+    val timerVm: TimerViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    // 活动域：草稿 / 脏态 / 丢弃确认 / 落库结果归活动 VM。
+    val actVm: ActivityViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val actState by actVm.uiState.collectAsState()
+    // 仪表板域：编辑态供调试探针读取。
+    val dashVm: DashboardViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val dashState by dashVm.uiState.collectAsState()
+
+    // 导航框架：类型安全路由的真正返回栈持有者；shell 同步镜像当前路由供浮层层读取。
+    val navController = rememberNavController()
+
     // 每个路由一份滚动状态；路由切换后各自保留，回退时位置不丢。
-    val scrollRegistry = remember { mutableMapOf<Route, ScrollState>() }
-    val scroll = scrollRegistry.getOrPut(st.route) { ScrollState(startScroll) }
+    val scrollRegistry = remember { mutableMapOf<FocusRoute, ScrollState>() }
+    val route = shell.route
+    val scroll = scrollRegistry.getOrPut(route) { ScrollState(startScroll) }
 
-    // 浮层临时 UI 态桥接：气泡菜单由外壳持有，触发控件（内容层）与弹层（浮层）同读一份。
-    val bridge = remember { UiBridge() }
-    // 注册桥接浮层钩子：core `canGoBack()` 经此接口读 shell 浮层态（core 不反向依赖 shell）。
-    st.overlayBridge = bridge
+    // 玻璃浮层栈控制器：一次性弹起容器（sheet / 气泡 / 确认胶囊 / 详情弹层）入栈管理。
+    val overlayController = remember { OverlayController() }
 
-    val route = st.route
-    // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
-    // 滚动状态的回收不在此处做：转场中出屏槽位仍在组合/布局，提前清掉其 ScrollState
-    // 会让再次切回时新建状态与仍在出屏旧槽位脱节；改为槽位销毁时回收（见 ScreenContentLayer）。
-    LaunchedEffect(route) { bridge.reset() }
+    val navPush: (FocusRoute) -> Unit = { r ->
+        shell.push(r)
+        navController.navigate(r)
+    }
+    val navTab: (FocusRoute) -> Unit = { r ->
+        shell.selectTab(r)
+        navController.navigate(r) {
+            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+    val navPop: () -> Unit = {
+        shell.pop()
+        navController.popBackStack()
+    }
 
-    // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层 / 外壳桥接浮层打开时由应用收掉；
-    // 不再逐路由枚举，Detail / Search / YearOverview / ActivityAdd / ActivityShare 由栈态统一覆盖。
-    // 收浮层优先于弹栈：计时面板 → 活动弹层 → 外壳桥接浮层（气泡 / sheet / 滚轮 / 丢弃确认）→ 路由弹栈。
-    BackHandler(enabled = st.canGoBack()) {
+    // 活动导航 / 弹层意图：分享走外壳 actSheet，更多菜单进活动 VM；其余落库动作转 VM。
+    val onActAction: (ActivityAction) -> Unit = { action ->
+        when (action) {
+            is ActivityAction.OpenTask -> navPush(FocusRoute.TaskDetail(action.id, false))
+            ActivityAction.OpenShare -> shell.openActSheet(ActSheet.SHARE)
+            ActivityAction.OpenAdd -> actVm.onAction(ActivityAction.OpenMenu)
+            ActivityAction.OpenYearOverview -> navPush(FocusRoute.YearOverview)
+            else -> actVm.onAction(action)
+        }
+    }
+
+    // 路由切换后清空残留瞬态弹层 / 编辑态（本地 remember 原本随出屏销毁）。
+    LaunchedEffect(route) { shell.resetTransient() }
+
+    // 系统返回 / Predictive Back / 进程恢复由 NavController 弹栈时，把真实栈顶回写镜像 shell。
+    val navEntry by navController.currentBackStackEntryAsState()
+    val navRoute = navEntry?.let { runCatching { it.toRoute<FocusRoute>() }.getOrNull() }
+    LaunchedEffect(navRoute) {
+        if (navRoute != null && navRoute != shell.route) shell.syncFromNav(navRoute)
+    }
+
+    // 返回优先级（#13 §4.4）：计时面板 → 活动弹层 → 控制器栈浮层 → 导航栈 / 系统返回。
+    // 仅在有浮层 / sheet 打开时拦截；导航栈回退交给 NavController 与系统 Predictive Back，
+    // 不再自写边缘拖拽手势或自定义 BackHandler 阻断返回。
+    BackHandler(enabled = shell.timerSheetOpen || shell.actSheet != ActSheet.NONE || overlayController.hasOverlay()) {
         when {
-            st.timerOpen -> st.closeTimer()
-            st.actSheet != ActSheet.NONE -> st.closeActSheet()
-            bridge.dismissTopmost() -> Unit
-            // 添加活动草稿有改动：与页内关闭钮一致，先弹「放弃更改」确认，不直接丢稿。
-            st.route is Route.ActivityAdd && bridge.addDirty.value -> bridge.discardAsked.value = true
-            else -> st.pop()
+            shell.timerSheetOpen -> {
+                timerVm.onAction(TimerAction.CloseSheet)
+                shell.closeTimer()
+            }
+            shell.actSheet != ActSheet.NONE -> shell.closeActSheet()
+            else -> overlayController.dismissTop()
         }
     }
 
     // 引导 / 设置 / 搜索 / 详情 / 年度概览：原型隐藏导航与计时胶囊（vApp render 同步逻辑）。
-    val hideCluster = route is Route.Onboarding || route is Route.Settings ||
-        route is Route.Search || route is Route.Detail || route is Route.YearOverview ||
-        route is Route.Appearance || route is Route.Accent ||
-        route is Route.ActivityAdd || route is Route.ActivityShare
-
-    // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
-    val ctx = LocalContext.current
-    val localCtx = remember(ctx, st.lang) { LocaleHelper.wrap(ctx, st.lang) }
+    val hideCluster = route is FocusRoute.Onboarding || route is FocusRoute.Settings ||
+        route is FocusRoute.Search || route is FocusRoute.TaskDetail || route is FocusRoute.YearOverview ||
+        route is FocusRoute.Appearance || route is FocusRoute.Accent ||
+        route is FocusRoute.ActivityAdd || route is FocusRoute.ActivityShare
 
     // 计时面板打开时，内容层由 1.0 微缩到 backdropScaleClosed（纯视觉层，不改架构）；关闭反向。
-    val backdropScale by animateFloatAsState(
-        targetValue = if (st.timerOpen) UiMotion.backdropScaleClosed else 1f,
+    val backdropScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (shell.timerSheetOpen) UiMotion.backdropScaleClosed else 1f,
         animationSpec = spring(
             dampingRatio = UiMotion.sheetReboundDamping,
             stiffness = UiMotion.sheetReboundStiffness,
@@ -153,240 +198,296 @@ internal fun AppShell(
     // 活动页固定 Header 浮层（R23 #5 由屏内提升到浮层）：测量整带高度回传内容列顶部占位。
     val activityHeaderHeight = remember { mutableStateOf(0.dp) }
 
-    // 「添加活动」唯一保存入口：默认草稿顶栏保存钮与脏态顶栏 ✓ 共用这一条链路——
-    // 闸门放行才落库并退出；被拒（倒挂 / 非法时长 / 超 24h / 重叠）留在页内并经 showHint 反馈原因。
-    val addSave: () -> Unit = {
-        val detail = bridge.addWorkRows.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
-        val result = st.addManualRecord(
-            bridge.addKind.value,
-            bridge.addStartMs.value,
-            bridge.addEndMs.value,
-            bridge.addTaskId.value,
-            detail,
-        )
-        when (result) {
-            is RecordResult.Accepted -> st.pop()
-            is RecordResult.Rejected -> st.showHint(result.reason)
+    // 「添加活动」唯一保存入口：草稿闸门由活动 VM 兑现（放行落库 / 拒绝留页并提示原因）；
+    // 落库成功后由 [saveSucceeded] 一次性信号驱动退出添加路由。
+    val addSave: () -> Unit = { actVm.onAction(ActivityAction.SaveDraft) }
+
+    // 落库成功：回收一次性标记并退回活动页；被拒留在页内，原因经活动 VM 提示条展示。
+    LaunchedEffect(actState.saveSucceeded) {
+        if (actState.saveSucceeded) {
+            actVm.onAction(ActivityAction.ClearSaveSucceeded)
+            navPop()
+        }
+    }
+
+    // 搜索 / 引导 / 任务 / 仪表板 / 活动特性 VM（与旧 ScreenContentLayer 同构，外壳只兑现导航 / 浮层意图）。
+    val searchVm: SearchViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val searchState by searchVm.uiState.collectAsState()
+    val onSearchAction: (SearchAction) -> Unit = { action ->
+        when (action) {
+            is SearchAction.OpenTask -> navPush(FocusRoute.TaskDetail(action.id, false))
+            SearchAction.NavigateBack -> navPop()
+            else -> searchVm.onAction(action)
+        }
+    }
+
+    val onboardingVm: OnboardingViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val onboardingState by onboardingVm.uiState.collectAsState()
+    val onOnboardingAction: (OnboardingAction) -> Unit = { action ->
+        when (action) {
+            OnboardingAction.Finish -> {
+                onboardingVm.onAction(action)
+                navTab(FocusRoute.Dashboard)
+            }
+            else -> onboardingVm.onAction(action)
+        }
+    }
+
+    // 冷启动对账：设置晚到 emission 已标记完成引导、且仍在 Onboarding 根页、栈为空时，回 Dashboard。
+    LaunchedEffect(onboardingState.onboarded) {
+        if (onboardingState.onboarded && route is FocusRoute.Onboarding && shell.backStack.isEmpty()) {
+            navTab(FocusRoute.Dashboard)
+        }
+    }
+
+    val tasksVm: TasksViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val tasksState by tasksVm.uiState.collectAsState()
+    val onTasksAction: (TasksAction) -> Unit = { action ->
+        when (action) {
+            is TasksAction.OpenList -> navPush(FocusRoute.TaskList(action.kind))
+            is TasksAction.OpenDetail -> navPush(FocusRoute.TaskDetail(action.id, false))
+            else -> tasksVm.onAction(action)
+        }
+    }
+
+    val onDashAction: (DashboardAction) -> Unit = { action ->
+        when (action) {
+            DashboardAction.OpenTimer -> {
+                timerVm.onAction(TimerAction.OpenSheet)
+                shell.openTimer()
+            }
+            is DashboardAction.OpenTask -> navPush(FocusRoute.TaskDetail(action.id, false))
+            DashboardAction.OpenSearch -> navPush(FocusRoute.Search)
+            DashboardAction.AddTask -> navPush(FocusRoute.TaskDetail(null, true))
+            else -> dashVm.onAction(action)
+        }
+    }
+    val onDashNavigate: (FocusRoute) -> Unit = { _ -> Unit }
+
+    val onSettingsAction: (SettingsAction) -> Unit = { action ->
+        when (action) {
+            SettingsAction.OpenAppearance -> navPush(FocusRoute.Appearance)
+            SettingsAction.OpenAccent -> navPush(FocusRoute.Accent)
+            SettingsAction.OpenActivity -> navTab(FocusRoute.Activity)
+            SettingsAction.OpenSessionSheet ->
+                overlayController.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.SESSION))
+            SettingsAction.OpenThemeSheet ->
+                overlayController.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.THEME))
+            SettingsAction.OpenAboutSheet ->
+                overlayController.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.ABOUT))
+            SettingsAction.NavigateBack -> navPop()
+            else -> settingsVm.onAction(action)
+        }
+    }
+    val onSettingsNavigate: (FocusRoute) -> Unit = { target ->
+        when (target) {
+            FocusRoute.Activity -> navTab(FocusRoute.Activity)
+            FocusRoute.Appearance -> navPush(FocusRoute.Appearance)
+            FocusRoute.Accent -> navPush(FocusRoute.Accent)
+            else -> Unit
+        }
+    }
+
+    val onActNavigate: (FocusRoute) -> Unit = { target ->
+        when (target) {
+            FocusRoute.Activity -> navPop()
+            FocusRoute.Settings -> navPush(FocusRoute.Settings)
+            else -> Unit
+        }
+    }
+
+    // 路由 → 任务 VM：同步当前子页分类；进入详情回填草稿 / 新建草稿。
+    LaunchedEffect(route) {
+        when (route) {
+            is FocusRoute.TaskList -> tasksVm.onAction(TasksAction.SelectListKind(route.kind))
+            is FocusRoute.TaskDetail -> if (route.isNew) {
+                tasksVm.onAction(TasksAction.StartNewTask(route.dueSeed))
+            } else {
+                tasksVm.onAction(TasksAction.OpenDetail(route.taskId))
+            }
+            else -> Unit
         }
     }
 
     // 采样源只下发给浮层兄弟子树；内容子树不再回读同一个录制层（见下）。
     val themeBg = LocalFocusColors.current.bg
-    CompositionLocalProvider(LocalContext provides localCtx) {
-        Box(Modifier.fillMaxSize().background(themeBg)) {
-            // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
-            // 保证录进采样层的是缩放后的最终画面，而不是缩放前的原始尺寸。
-            // 关键结构：录制子树内不挂任何 `drawBackdrop` 消费者——内容侧玻璃走
-            // `Glass.kt` 的 source==null 兜底白罩，不再回读本层录制画面，切断
-            // 「录制层 ↔ 消费层」自引用边（H1 成环点）。
-            val contentBox: @Composable () -> Unit = {
-                Box(Modifier.graphicsLayer {
-                    scaleX = backdropScale
-                    scaleY = backdropScale
-                }) {
-                    ScreenContentLayer(st, scrollRegistry, captureMode, startScroll, bridge, activityHeaderHeight.value, addSave, onScrollProbe)
-                }
+    Box(Modifier.fillMaxSize().background(themeBg)) {
+        // 第一层：内容（NavHost 路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
+        // 保证录进采样层的缩放后的最终画面，而不是缩放前的原始尺寸。
+        val contentBox: @Composable () -> Unit = {
+            Box(Modifier.graphicsLayer {
+                scaleX = backdropScale
+                scaleY = backdropScale
+            }) {
+                FocusNavHost(
+                    navController = navController,
+                    startRoute = shell.route,
+                    scrollRegistry = scrollRegistry,
+                    startScroll = startScroll,
+                    activityHeaderHeight = activityHeaderHeight.value,
+                    onSettingsAction = onSettingsAction,
+                    onSettingsNavigate = onSettingsNavigate,
+                    onSearchAction = onSearchAction,
+                    onOnboardingAction = onOnboardingAction,
+                    onTasksAction = onTasksAction,
+                    onDashAction = onDashAction,
+                    onDashNavigate = onDashNavigate,
+                    onActAction = onActAction,
+                    onActNavigate = onActNavigate,
+                    navPush = navPush,
+                    navPop = navPop,
+                    settingsState = settingsState,
+                    searchState = searchState,
+                    onboardingState = onboardingState,
+                    tasksState = tasksState,
+                    dashState = dashState,
+                    actState = actState,
+                )
             }
-            if (backdrop != null) {
-                Box(Modifier.layerBackdrop(backdrop)) { contentBox() }
-            } else {
-                contentBox()
-            }
-            // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
-            // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
-            CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge, addSave) {
-                    activityHeaderHeight.value = it
-                }
-            }
-            // R25 时序压力取证探针（仅 debuggable 构建渲染，release 无影响）：一个 2dp 语义节点，
-            // 把「当前路由 / 该路由 ScrollState 的 value/maxValue/isScrollInProgress / 返回栈深度 /
-            // 编辑态与弹层可见态」写进 content-desc，uiautomator dump 可逐轮读取，定位谁被锁死。
-            val dbgCtx = LocalContext.current
-            val debuggable = remember(dbgCtx) {
-                (dbgCtx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            }
-            if (debuggable) {
-                val cur = scrollRegistry[st.route]
-                val dbg = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
-                Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
-                    // 取证探针保留供 debuggable 构建的 uiautomator dump 读取；从正常无障碍树
-                    // 移除（disabled 节点 TalkBack 不聚焦、不播报），不进用户可读语义。
-                    .clearAndSetSemantics { contentDescription = dbg; disabled() })
-            }
+        }
+        if (backdrop != null) {
+            Box(Modifier.layerBackdrop(backdrop)) { contentBox() }
+        } else {
+            contentBox()
+        }
+        // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
+        // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
+        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            GlassOverlayLayer(
+                container = container,
+                route = route,
+                timerOpen = shell.timerSheetOpen,
+                actSheet = shell.actSheet,
+                hint = actState.hint ?: shell.hint,
+                onClearHint = shell::clearHint,
+                scroll = scroll,
+                captureMode = captureMode,
+                hideCluster = hideCluster,
+                controller = overlayController,
+                onPush = navPush,
+                onPop = navPop,
+                onSelectTab = navTab,
+                onCloseActSheet = shell::closeActSheet,
+                onAddSave = addSave,
+                onActivityHeaderHeight = { activityHeaderHeight.value = it },
+                onActAction = onActAction,
+            )
+        }
+        // R25 时序压力取证探针（仅 debuggable 构建渲染，release 无影响）：一个 2dp 语义节点，
+        // 把「当前路由 / 该路由 ScrollState 的 value/maxValue/isScrollInProgress / 返回栈深度 /
+        // 编辑态与弹层可见态」写进 content-desc，uiautomator dump 可逐轮读取，定位谁被锁死。
+        val dbgCtx = LocalContext.current
+        val debuggable = remember(dbgCtx) {
+            (dbgCtx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        }
+        if (debuggable) {
+            val cur = scrollRegistry[route]
+            val dbg = "dbgstate route=${shell.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${shell.backStack.size} dashEdit=${dashState.editing} actEdit=${actState.editing} actMenu=${actState.menuOpen} addOverlay=${actState.overlay} discard=${actState.discardAsked}"
+            Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
+                // 取证探针保留供 debuggable 构建的 uiautomator dump 读取；从正常无障碍树
+                // 移除（disabled 节点 TalkBack 不聚焦、不播报），不进用户可读语义。
+                .clearAndSetSemantics { contentDescription = dbg; disabled() })
         }
     }
 }
 
-/** 内容层：按路由分发屏幕，并挂 push 推入转场 + 左缘跟手返回；不再注入外层 verticalScroll。 */
+/**
+ * Navigation Compose 内容宿主：每个 [FocusRoute] 条目注册一个屏幕。
+ * 转场：推入 / 退回走水平滑动（推入 + 淡入，退回反向），底部根 tab 走 cross-fade + 微缩放。
+ */
 @Composable
-private fun ScreenContentLayer(
-    st: AppState,
-    scrollRegistry: MutableMap<Route, ScrollState>,
-    captureMode: Boolean,
+private fun FocusNavHost(
+    navController: NavHostController,
+    startRoute: FocusRoute,
+    scrollRegistry: MutableMap<FocusRoute, ScrollState>,
     startScroll: Int,
-    bridge: UiBridge,
     activityHeaderHeight: Dp,
-    onAddSave: () -> Unit,
-    onScrollProbe: (Int) -> Unit,
+    onSettingsAction: (SettingsAction) -> Unit,
+    onSettingsNavigate: (FocusRoute) -> Unit,
+    onSearchAction: (SearchAction) -> Unit,
+    onOnboardingAction: (OnboardingAction) -> Unit,
+    onTasksAction: (TasksAction) -> Unit,
+    onDashAction: (DashboardAction) -> Unit,
+    onDashNavigate: (FocusRoute) -> Unit,
+    onActAction: (ActivityAction) -> Unit,
+    onActNavigate: (FocusRoute) -> Unit,
+    navPush: (FocusRoute) -> Unit,
+    navPop: () -> Unit,
+    settingsState: com.focus.app.ui.feature.settings.SettingsUiState,
+    searchState: com.focus.app.ui.feature.search.SearchUiState,
+    onboardingState: com.focus.app.ui.feature.onboarding.OnboardingUiState,
+    tasksState: com.focus.app.ui.feature.tasks.TasksUiState,
+    dashState: com.focus.app.ui.feature.dashboard.DashboardUiState,
+    actState: com.focus.app.ui.feature.activity.ActivityUiState,
 ) {
-    val route = st.route
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val edgePx = with(density) { UiMotion.edgeZone.toPx() }
-    var widthPx by remember { mutableStateOf(1) }
+    fun slotScroll(route: FocusRoute): ScrollState =
+        scrollRegistry.getOrPut(route) { ScrollState(startScroll) }
 
-    // 跟手位移：dragOffset 由拖拽事件同步累积（非每事件 launch 竞态）；rebound 只在
-    // 松手回弹 / 复位时驱动 Animatable 弹簧动画。
-    val dragOffset = remember { mutableFloatStateOf(0f) }
-    val rebound = remember { Animatable(0f) }
-
-    LaunchedEffect(route) {
-        dragOffset.floatValue = 0f
-        rebound.snapTo(0f)
-    }
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { widthPx = it.size.width },
+    NavHost(
+        navController = navController,
+        startDestination = startRoute,
+        modifier = Modifier.fillMaxSize(),
+        enterTransition = {
+            slideInHorizontally(
+                spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness),
+            ) { it } + fadeIn(tween(0))
+        },
+        exitTransition = {
+            slideOutHorizontally(
+                spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness),
+            ) { -it / 4 } + fadeOut(tween(0))
+        },
+        popEnterTransition = {
+            slideInHorizontally(
+                spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness),
+            ) { -it / 4 } + fadeIn(tween(0))
+        },
+        popExitTransition = {
+            slideOutHorizontally(
+                spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness),
+            ) { it } + fadeOut(tween(0))
+        },
     ) {
-        AnimatedContent(
-            targetState = route,
-            transitionSpec = {
-                when (st.navDirection) {
-                    // PUSH：新进 +100%→0，旧页 0→-25% + 轻微 scrim。
-                    NavDirection.PUSH -> slideInHorizontally(
-                        spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness), { widthPx },
-                    ) + fadeIn(tween(0)) togetherWith
-                        slideOutHorizontally(
-                            spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness), { -widthPx / 4 },
-                        ) + fadeOut(tween(0))
-                    // POP：旧页 0→+100% 退出，父层 -25%→0 归位。
-                    NavDirection.POP -> slideInHorizontally(
-                        spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness), { -widthPx / 4 },
-                    ) + fadeIn(tween(0)) togetherWith
-                        slideOutHorizontally(
-                            spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness), { widthPx },
-                        ) + fadeOut(tween(0))
-                    // TAB：180–220ms 利落 cross-fade + 微缩放。
-                    NavDirection.TAB -> fadeIn(tween(Motion.tabInMs)) +
-                        scaleIn(initialScale = 0.98f, animationSpec = tween(Motion.tabInMs)) togetherWith
-                        fadeOut(tween(Motion.tabInMs)) +
-                        scaleOut(targetScale = 0.98f, animationSpec = tween(Motion.tabInMs))
-                }
-            },
-            label = "route-transition",
-        ) { current ->
-            // 每个转场槽位绑定本槽位路由自己的 ScrollState：转场期间新旧两屏同时组合时，
-            // 不再共用同一个 ScrollState，避免两端 maxValue 互相覆盖 / 滚动值越界卡住。
-            val slotScroll = scrollRegistry.getOrPut(current) { ScrollState(startScroll) }
-            // 槽位销毁即回收：该路由已不在当前屏也不在返回栈 → 它连同 ScrollState 一并丢弃，
-            // 下次进入从顶部新开（切 tab 归零）；返回栈内的路由（push/pop）保留位置。
-            // 必须等槽位真正 dispose 才移除：转场被快速切换打断时旧槽位仍在用旧状态。
-            DisposableEffect(current) {
-                onDispose {
-                    if (current != st.route && current !in st.backStackList) {
-                        scrollRegistry.remove(current)
-                    }
-                }
-            }
-            if (startScroll != 0) {
-                LaunchedEffect(startScroll) { slotScroll.scrollTo(startScroll) }
-            }
-            // 旧页（出屏层）压暗 0.08；新页（入屏层）不挂遮罩。判定：本槽位状态 != 当前路由（转场目标态）。
-            val isOutgoing = current != st.route
-            val scrimAlpha by animateFloatAsState(
-                targetValue = if (isOutgoing) 0.08f else 0f,
-                animationSpec = spring(0.92f, 360f),
-                label = "oldPageScrim",
-            )
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .then(
-                            if (captureMode) Modifier.onGloballyPositioned {
-                                onScrollProbe(slotScroll.value)
-                            } else Modifier,
-                        )
-                        .graphicsLayer {
-                            translationX = if (rebound.isRunning) rebound.value else dragOffset.floatValue
-                        },
-                ) {
-                    when (current) {
-                        Route.Onboarding -> OnboardingScreen(st, scroll = slotScroll)
-                        Route.Dashboard -> DashboardScreen(st, bridge, scroll = slotScroll)
-                        Route.Tasks -> TasksOverviewScreen(st)
-                        Route.Activity -> ActivityScreen(st, bridge, scroll = slotScroll, headerHeight = activityHeaderHeight)
-                        is Route.TaskList -> TaskListScreen(st, current.kind, bridge, scroll = slotScroll)
-                        Route.Settings -> SettingsScreen(st, bridge, scroll = slotScroll)
-                        Route.Appearance -> AppearanceScreen(st)
-                        Route.Accent -> AccentScreen(st)
-                        Route.Search -> SearchScreen(st)
-                        is Route.Detail -> TaskDetail(st, current, bridge, scroll = slotScroll)
-                        Route.YearOverview -> YearOverviewScreen(st, bridge, scroll = slotScroll)
-                        Route.ActivityAdd -> ActivityAddScreen(st, onClose = { st.pop() }, onSave = onAddSave, bridge = bridge)
-                        Route.ActivityShare -> ActivityShareSheet(st, selectedMs = bridge.actSelectedMs.value) { st.pop() }
-                    }
-                }
-                // 旧页暗幕：仅压暗本槽位，不挂全局遮罩，不拦截入屏层手势。
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(ScrimDark.copy(alpha = scrimAlpha)),
-                )
-            }
+        composable<FocusRoute.Onboarding> {
+            FeatureOnboardingScreen(onboardingState, onOnboardingAction, onSettingsNavigate, scroll = slotScroll(FocusRoute.Onboarding))
         }
-
-        // 左缘跟手返回：手势罩收窄为左缘 24dp 窄条（UiMotion.edgeZone），仅窄条内起手；
-        // 窄条之外的区域不再被水平手势拦截。水平位移 1:1 跟手，只平移顶层屏幕露出父层；
-        // 松手判定：位移 > 屏宽 30% 或速度 > 800dp/s 关闭，未达阈值 spring 回弹。
-        // 位移在拖拽事件里同步累积到 dragOffset（不再每事件 scope.launch 写 Animatable 竞态）；
-        // 提交 / 取消两条路径都用弹簧复位 dragOffset——即使本次手势只是关闭 overlay（路由未变，
-        // LaunchedEffect(route) 不触发），屏幕也不会永久偏移。
-        // 速度取自 draggable 的 onDragStopped(velocity: Float)，单位 px/s；
-        // velocityDp = velocityPx / density.density（px/dp）换算成 dp/s，与 closeVelocityDp 比较。
-        // 收栈动作经 OnBackPressedDispatcher 派发：由 BackHandler 按 canGoBack 决定收栈，
-        // 手势层不直接改路由；dispatcher 缺失（纯预览 / 测试）时回退直接 pop。
-        if (st.canGoBack()) {
-            var inEdge by remember { mutableStateOf(false) }
-            val edgeDragState = rememberDraggableState { delta ->
-                if (!inEdge) return@rememberDraggableState
-                dragOffset.floatValue = (dragOffset.floatValue + delta)
-                    .coerceIn(0f, widthPx.toFloat())
-            }
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(UiMotion.edgeZone)
-                    .draggable(
-                        state = edgeDragState,
-                        orientation = Orientation.Horizontal,
-                        onDragStarted = { start -> inEdge = start.x <= edgePx },
-                        onDragStopped = { velocityPx ->
-                            if (!inEdge) return@draggable
-                            val velocityDp = velocityPx / density.density
-                            val commit = ExitDecision.commitHorizontal(
-                                dragOffset.floatValue, widthPx.toFloat(), UiMotion.closeWidthFraction,
-                                velocityDp, UiMotion.closeVelocityDp,
-                            )
-                            if (commit) {
-                                dragOffset.floatValue = 0f
-                                scope.launch { rebound.snapTo(0f) }
-                                backDispatcher?.onBackPressed() ?: st.pop()
-                            } else {
-                                scope.launch {
-                                    rebound.snapTo(dragOffset.floatValue)
-                                    rebound.animateTo(0f, UiMotion.navPush)
-                                }
-                            }
-                        },
-                    ),
-            )
+        composable<FocusRoute.Dashboard> {
+            DashboardScreen(dashState, onDashAction, onDashNavigate, scroll = slotScroll(FocusRoute.Dashboard))
+        }
+        composable<FocusRoute.Tasks> {
+            FeatureTasksScreen(tasksState, onTasksAction, onSettingsNavigate)
+        }
+        composable<FocusRoute.Activity> {
+            ActivityScreen(actState, onActAction, onActNavigate, scroll = slotScroll(FocusRoute.Activity), headerHeight = activityHeaderHeight)
+        }
+        composable<FocusRoute.TaskList> { entry ->
+            val route = entry.toRoute<FocusRoute.TaskList>()
+            TasksListScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll(route))
+        }
+        composable<FocusRoute.Settings> {
+            FeatureSettingsScreen(settingsState, onSettingsAction, onSettingsNavigate, scroll = slotScroll(FocusRoute.Settings))
+        }
+        composable<FocusRoute.Appearance> {
+            FeatureAppearanceScreen(settingsState, onSettingsAction, onSettingsNavigate)
+        }
+        composable<FocusRoute.Accent> {
+            FeatureAccentScreen(settingsState, onSettingsAction, onSettingsNavigate)
+        }
+        composable<FocusRoute.Search> {
+            FeatureSearchScreen(searchState, onSearchAction, onSettingsNavigate)
+        }
+        composable<FocusRoute.TaskDetail> { entry ->
+            val route = entry.toRoute<FocusRoute.TaskDetail>()
+            TasksDetailScreen(tasksState, onTasksAction, onSettingsNavigate, scroll = slotScroll(route))
+        }
+        composable<FocusRoute.YearOverview> {
+            YearOverviewScreen(actState, onActAction, onActNavigate, scroll = slotScroll(FocusRoute.YearOverview))
+        }
+        composable<FocusRoute.ActivityAdd> {
+            AddActivityScreen(actState, onActAction, onActNavigate, scroll = slotScroll(FocusRoute.ActivityAdd))
+        }
+        composable<FocusRoute.ActivityShare> {
+            ActivityShareScreen(actState, onActAction, onActNavigate) { navPop() }
         }
     }
 }

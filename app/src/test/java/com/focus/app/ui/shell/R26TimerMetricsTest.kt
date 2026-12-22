@@ -1,5 +1,6 @@
 package com.focus.app.ui.shell
 
+import com.focus.app.ui.feature.timer.TimerMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

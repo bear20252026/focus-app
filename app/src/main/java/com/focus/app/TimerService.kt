@@ -12,79 +12,89 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import com.focus.app.core.AppState
-import com.focus.app.core.LocaleHelper
 import com.focus.app.core.NotifyBuilder
 import com.focus.app.core.NotificationSpec
-import com.focus.app.core.PhaseCompletion
-import com.focus.app.core.ServiceDecision
-import com.focus.app.core.ServiceDecisionKind
 import com.focus.app.core.ServicePolicy
 import com.focus.app.core.WarnLog
+import com.focus.app.domain.timer.PhaseCompletion
+import com.focus.app.domain.timer.TimerSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * 计时前台服务：
- * - 常驻通知显示当前相位 + 剩余时间；每 5 秒刷新一次（不做每秒自减，剩余仍由时间戳模型重算）；
- * - 相位到点发高优先级通知，渠道开启震动 + 默认提示音；
- * - 进程被系统回收后由 `START_STICKY` 重建，MainActivity 启动时按持久化状态恢复并重启服务。
+ * 计时前台服务（#13 §4.3）：
+ * - `onStartCommand` 先在 5 秒 FGS 窗口内 `startForeground` 挂最小占位通知，再做状态恢复；
+ * - 在 serviceScope 协程里调用 `timerCoordinator.ensureRestored()`：非运行态直接 `stopSelf()`；
+ * - 运行态收集 `timerCoordinator.state` 刷新常驻通知（相位 / 暂停 / 延长变化时更新，
+ *   剩余时长由系统原生 Chronometer 渲染，不做每秒通知 spam）；
+ * - 收集 `timerCoordinator.completions` 发高优先级相位完成提醒（尊重通知开关）；
+ * - START_STICKY 被系统重建时，无 MainActivity 也能从 checkpoint 恢复活跃倒计时。
  *
- * 节奏约束（双驱动口径）：UI 侧 `TimerDriver` 每 200ms 打一次时间戳脉冲只刷新前台面板；
- * 本服务的 5 秒循环只负责常驻通知刷新与相位完成通知，两者不互相依赖、不叠加计时自减。
+ * 计时引擎只存在于进程级 `AppContainer.timerCoordinator`，本服务只读协调器，不持有 Activity / ViewModel。
  */
 class TimerService : Service() {
 
-    // 通知刷新 / 脉冲都跑在主线程：Main.immediate 让首个调度在当前帧立即执行，
-    // 避免跨线程读写 AppState 可观察状态；持久化仍由 FileStore 的 @Synchronized 兜底互斥。
+    // 通知刷新 / 事件收集都跑在主线程：Main.immediate 让首个调度在当前帧立即执行，
+    // 避免跨线程读写协调器状态；持久化由领域仓库在后台协程串行写入。
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var refreshJob: kotlinx.coroutines.Job? = null
+    private var collectorJob: Job? = null
+
+    private lateinit var container: AppContainer
+    private val coordinator get() = container.timerCoordinator
 
     override fun onCreate() {
         super.onCreate()
+        container = (application as FocusApplication).container
         createChannels()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_STOP) {
-            refreshJob?.cancel()
+            collectorJob?.cancel()
             stopSelf()
             return START_NOT_STICKY
         }
-        val st = AppHolder.state
-        val decision = ServiceDecision.decide(
-            statePresent = st != null,
-            timerRunning = st?.timerRunning == true,
-        )
+
         // 顺序硬要求：被 startForegroundService 拉起后，必须在 5 秒内完成前台化，
         // 否则 API 31+ 抛 ForegroundServiceDidNotStartInTimeException；
-        // 因此即便状态为空，也先用最小可用通知 startForeground，之后才判断是否停止。
+        // 因此即便尚未恢复状态，也先用最小可用通知 startForeground，之后才判断是否停止。
         if (ServicePolicy.shouldStartForeground(action)) {
-            startForegroundCompat(
-                buildNotification(if (st != null) statusSpec(st) else placeholderSpec()),
-            )
+            startForegroundCompat(buildNotification(placeholderSpec()))
         }
 
-        if (decision.kind == ServiceDecisionKind.TICK && st != null) {
-            // 重复 start：先取消旧 job 再赋新 job，任意时刻只保留一个刷新循环。
-            refreshJob?.cancel()
-            refreshJob = scope.launch {
-                while (isActive) {
-                    delay(REFRESH_INTERVAL_MS)
-                    refresh()
+        collectorJob?.cancel()
+        collectorJob = scope.launch {
+            // 幂等恢复：进程被回收后由 START_STICKY 重建，无 MainActivity 也能对账 checkpoint。
+            coordinator.ensureRestored()
+            if (!coordinator.state.value.running) {
+                stopSelf()
+                return@launch
+            }
+
+            // 常驻状态通知：状态流驱动刷新；剩余时长挂原生 Chronometer，不做每秒轮询通知。
+            launch {
+                coordinator.state.collect { snapshot ->
+                    if (!snapshot.running) {
+                        stopSelf()
+                        return@collect
+                    }
+                    notifyManager().notify(NOTIF_ID, buildNotification(statusSpec(snapshot)))
                 }
             }
-            return START_STICKY
+
+            // 相位完成事件：只消费协调器抛出的自然完成事件；手动 prev/next/setPhase/finishEarly 不产生事件。
+            launch {
+                coordinator.completions.collect { completion ->
+                    postFinishNotification(completion)
+                }
+            }
         }
-        refreshJob?.cancel()
-        stopSelf()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     /** 按目标 API 选择前台服务类型；API 34+ 声明 specialUse，低版本传 0 由 ServiceCompat 兼容处理。 */
@@ -99,47 +109,34 @@ class TimerService : Service() {
             .onFailure { WarnLog.w(TAG, "startForeground failed: ${it.javaClass.simpleName}") }
     }
 
-    /** 状态尚未就绪时的最小占位通知：保证前台化时通知内容可显示，不依赖 AppState。 */
+    /** 状态尚未就绪时的最小占位通知：保证前台化时通知内容可显示，不依赖计时状态。 */
     private fun placeholderSpec(): NotificationSpec =
         NotifyBuilder.placeholder(
             title = getString(R.string.app_name),
             text = getString(R.string.timer_title),
         )
 
-    private fun refresh() {
-        val st = AppHolder.state ?: run { stopSelf(); return }
-        st.pulse()
-        // 完成通知只消费控制器抛出的自然完成事件：手动 prev/next/setPhase/reset 不产生事件。
-        val completion = st.pollCompletion()
-        if (completion != null) postFinishNotification(st, completion)
-        if (!st.timerRunning) {
-            stopSelf()
-            return
-        }
-        notifyManager().notify(NOTIF_ID, buildNotification(statusSpec(st)))
-    }
-
-    /** 按应用语言包装的上下文：通知文案跟随应用内语言，而不是系统区域。 */
-    private fun themedCtx(st: AppState): Context = LocaleHelper.wrap(this, st.lang)
+    /** 通知上下文：应用内语言由 AppCompatDelegate 落地，服务资源跟随应用配置。 */
+    private fun themedCtx(): Context = this
 
     // ---------- 通知构造 ----------
 
-    private fun statusSpec(st: AppState): NotificationSpec {
-        val ctx = themedCtx(st)
-        val kind = st.phaseKind(st.timerPhase)
-        val nextKind = st.phaseKind((st.timerPhase + 1) % PHASE_COUNT)
-        val endEpochMs = st.now + st.timerLeftSec * 1000L
+    private fun statusSpec(snap: TimerSnapshot): NotificationSpec {
+        val ctx = themedCtx()
+        val kind = coordinator.phaseKind(snap.phaseIndex)
+        val nextKind = coordinator.phaseKind((snap.phaseIndex + 1) % PHASE_COUNT)
+        val endEpochMs = container.clock.nowMs() + snap.leftSec * 1000L
         return NotifyBuilder.status(
             phaseLabel = ctx.getString(phaseRes(kind)),
             nextLabel = ctx.getString(phaseRes(nextKind)),
             nextTextTemplate = ctx.getString(R.string.timer_sub_next),
-            leftSec = st.timerLeftSec,
+            leftSec = snap.leftSec,
             endEpochMs = endEpochMs,
         )
     }
 
-    private fun finishSpec(st: AppState, completion: PhaseCompletion): NotificationSpec {
-        val ctx = themedCtx(st)
+    private fun finishSpec(completion: PhaseCompletion): NotificationSpec {
+        val ctx = themedCtx()
         return NotifyBuilder.finish(
             phaseLabel = ctx.getString(phaseRes(completion.completedKind)),
             nextLabel = ctx.getString(phaseRes(completion.nextKind)),
@@ -169,11 +166,11 @@ class TimerService : Service() {
         return builder.build()
     }
 
-    private fun postFinishNotification(st: AppState, completion: PhaseCompletion) {
+    private fun postFinishNotification(completion: PhaseCompletion) {
         // R29 P1-03：通知开关由设置仓真实持久化；关闭时不再发相位完成提醒弹窗。
-        // 常驻状态通知属前台服务前台化必需，仍按 FGS 要求保留（见 docs/evidence/r29_entry_fixes.md）。
-        if (!st.notifications) return
-        notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(st, completion)))
+        // 常驻状态通知属前台服务前台化必需，仍按 FGS 要求保留。
+        if (!container.coreSettings.notifications) return
+        notifyManager().notify(FINISH_NOTIF_ID, buildNotification(finishSpec(completion)))
     }
 
     private fun openAppPendingIntent(): PendingIntent {
@@ -198,7 +195,6 @@ class TimerService : Service() {
     private fun createChannels() {
         // NotificationChannel / createNotificationChannels 为 API 26 (O) 专属；
         // SDK<O 直接返回，不在低版本解析该类，避免类加载期 NoClassDefFoundError。
-        // 渠道构造整体隔离到 [createChannelsOnO]，并标注 @RequiresApi(O)。
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         createChannelsOnO()
     }
@@ -227,8 +223,8 @@ class TimerService : Service() {
     }
 
     override fun onDestroy() {
-        // 先终止刷新 job，再取消自建作用域，避免销毁后协程残留泄漏。
-        refreshJob?.cancel()
+        // 先终止收集 job，再取消自建作用域，避免销毁后协程残留泄漏。
+        collectorJob?.cancel()
         scope.cancel()
         super.onDestroy()
     }
@@ -240,7 +236,6 @@ class TimerService : Service() {
         private const val NOTIF_ID = 1001
         private const val FINISH_NOTIF_ID = 1002
         private const val PHASE_COUNT = 4
-        private const val REFRESH_INTERVAL_MS = 5_000L
         private const val TAG = "TimerService"
 
         /** 启动计时服务；API 26+ 走前台服务，低版本退回普通服务。 */

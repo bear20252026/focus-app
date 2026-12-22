@@ -1,5 +1,7 @@
 package com.focus.app.core
 
+import com.focus.app.ui.theme.* 
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -104,7 +106,6 @@ class R30WcagPaletteTest {
     @Test
     fun fontFamily_isSystemSansAndAliasKept() {
         assertEquals(FontFamily.Default, AppSans)
-        assertEquals(AppSans, NotoSc)
         assertNotEquals(FontFamily.Serif, AppSans)
     }
 }

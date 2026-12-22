@@ -1,54 +1,71 @@
 package com.focus.app
 
-import com.focus.app.core.AppState
+import com.focus.app.core.ActivityRepository
 import com.focus.app.core.FixedClock
+import com.focus.app.core.SettingsRepository
+import com.focus.app.core.Task
+import com.focus.app.core.TaskRepository
 import com.focus.app.core.epoch
-import org.junit.Assert.assertSame
+import com.focus.app.domain.timer.TestCheckpointStore
+import com.focus.app.domain.timer.TimerCoordinator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 状态所有权回归测试（JVM 可测部分）。
+ * 状态所有权回归测试（#13 §1.4 / §4.1，纯 JVM 可测部分）。
  *
- * 覆盖：
- * - [AppHolder.publish] 是唯一写入入口，镜像与源实例同一引用；
- * - 重复发布覆盖旧镜像；
- * - 服务侧只能通过只读 getter 读取 [AppHolder.state]。
+ * 覆盖新所有权模型：
+ * - 计时引擎是进程级 `AppContainer` 持有的唯一 [TimerCoordinator]；
+ * - 特性 ViewModel / 外壳不构造第二份计时器，读写都落在注入的共享协调器与同一组仓库上；
+ * - 旧的静态镜像 `AppHolder` 已删除，不再存在静态 Activity / 状态桥接。
  *
- * 说明：AppHolder 是进程级单例，「发布前为 null」只在全新进程成立；同一 JVM 测试套件内
- * 方法顺序不保证先于其它发布用例，故不在套件内断言初始 null。
- *
- * 不在 JVM 单测内覆盖的部分（需仪器化 / CI 真机验证，见 docs/evidence/state_ownership.md）：
- * - [AppStateViewModel] 构造依赖 Android [android.app.Application]，纯 JVM 环境无法实例化；
- * - 配置变更 / `recreate()` 后 ViewModelStore 是否原样保留 ViewModel、AppState 是否不重建；
- * - 语言切换后服务与界面状态是否不错位。
+ * 这里直接装配共享仓库与协调器，锁定协调器接收任务绑定 / 运行态；门面委托链路已下沉到特性 VM。
  */
 class AppStateOwnershipTest {
 
-    private fun newState() = AppState(FixedClock(epoch("2026-12-15T10:00:00")))
+    private fun buildHarness(clock: FixedClock): Harness {
+        val settings = SettingsRepository()
+        val tasks = TaskRepository(clock = clock)
+        val activities = ActivityRepository(clock = clock, settings = settings)
+        val coordinator = TimerCoordinator(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            clock = clock,
+            settings = settings,
+            tasks = tasks,
+            activities = activities,
+            checkpoint = TestCheckpointStore(),
+            tickerEnabled = false,
+        )
+        return Harness(tasks, coordinator)
+    }
+
+    private data class Harness(val tasks: TaskRepository, val coordinator: TimerCoordinator)
 
     @Test
-    fun publishMirrorsSameInstanceByIdentity() {
-        val st = newState()
-        AppHolder.publish(st)
-        // 镜像必须是同一引用，而不是拷贝；服务侧读到的就是 ViewModel 持有的容器。
-        assertSame(st, AppHolder.state)
+    fun injectedSharedCoordinatorReceivesToggleAndPhase() {
+        val h = buildHarness(FixedClock(epoch("2026-12-15T10:00:00")))
+
+        // 协调器是注入的共享实例：启停 / 切相位直接作用在它内部状态上。
+        h.coordinator.toggleStartPause()
+        assertTrue(h.coordinator.state.value.running)
+
+        h.coordinator.setPhase(1)
+        assertEquals(1, h.coordinator.state.value.phaseIndex)
     }
 
     @Test
-    fun republishReplacesMirrorWithLatestInstance() {
-        val first = newState()
-        val second = newState()
-        AppHolder.publish(first)
-        AppHolder.publish(second)
-        assertSame(second, AppHolder.state)
-    }
+    fun injectedCoordinatorReceivesTaskLinkAndRunningState() {
+        val h = buildHarness(FixedClock(epoch("2026-12-15T10:00:00")))
 
-    @Test
-    fun serviceSideReadsMirrorThroughReadOnlyGetter() {
-        val st = newState()
-        AppHolder.publish(st)
-        // 模拟 TimerService.refresh() / onStartCommand() 的只读路径：只取 getter，不做赋值。
-        val readByService = AppHolder.state
-        assertSame(st, readByService)
+        h.tasks.addTask(Task(id = "t1", title = "A", minutes = 25))
+        h.coordinator.setLinkedTask("t1")
+        h.coordinator.toggleStartPause()
+
+        assertTrue(h.coordinator.state.value.running)
+        assertEquals("t1", h.coordinator.state.value.linkedTaskId)
     }
 }

@@ -1,7 +1,7 @@
 package com.focus.app.ui.shell
 
 /**
- * R25 导航外壳纯 JVM 状态机模型（可测摘要，规则与 AppShell / UiBridge / BottomCluster 同构）：
+ * R25 导航外壳纯 JVM 状态机模型（可测摘要，规则与 AppShell / OverlayController / BottomCluster 同构）：
  * 路由栈 + tab + 各路由 ScrollState 摘要（value/max/inProgress）+ 浮层集合 + 编辑态 + 手势锁
  * （inEdge / dragX / 转场进度 / prevRoute）+ 旧转场 slot 存活集合。
  *

@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -15,14 +17,15 @@ android {
         applicationId = "com.focus.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "2.0"
+        versionCode = 12
+        versionName = "3.0"
         // androidTest 仪器化测试入口（CI emulator 上跑 connectedDebugAndroidTest）。
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         // 固定 debug 签名：本地与 CI 产出的 debug APK 同签名，覆盖安装无需卸载。
+        // 该 keystore 仅供 debug 构建使用，release 构建绝不引用它。
         val debugConfig = findByName("debug") ?: create("debug")
         debugConfig.apply {
             storeFile = rootProject.file("keystore/focus-debug.jks")
@@ -32,8 +35,8 @@ android {
         }
 
         // Release 签名：仅当四个环境变量/CI Secrets 齐全时才创建 release signingConfig。
-        // 任一缺失则不挂签名配置（release 产出未签名包），且绝不影响 debug 构建与单测。
-        // release 私钥/keystore 只经 CI Secrets 注入临时文件，不写入本仓库。
+        // 任一缺失则不挂签名配置（release 产出未签名包），且绝不回退到 focus-debug.jks，
+        // 也不影响 debug 构建与单测。release 私钥/keystore 只经 CI Secrets 注入临时文件，不入库。
         val releaseKeystoreFile = System.getenv("RELEASE_KEYSTORE_FILE")
         val releaseStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
         val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
@@ -56,11 +59,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            // 开启代码混淆/R8。资源裁剪（shrinkResources）本轮先关闭：需在 release 包
-            // CI 跑通并复核图标、activity-alias、字体等资源未被裁剪后再评估开启。
+            // R8 代码混淆 + 资源裁剪同时开启；keep 规则见 proguard-rules.pro。
             isMinifyEnabled = true
-            isShrinkResources = false
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 仅在 release 签名材料齐全时挂 release 配置；缺失则产出未签名 release 包。
+            // 显式不引用 debug signingConfig，杜绝 release 误用 focus-debug.jks。
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -91,13 +95,30 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("io.github.kyant0:backdrop:2.0.2")
+    // Room：任务 / 回收站 / 活动记录的 SQLite 持久化（WO-3 §1.5 单一持久化源）。
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    // DataStore Preferences：设置 / 布局 / 引导态 / 计时检查点的异步原子持久化。
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
+    // WO-6：Navigation Compose 类型安全路由 + 原生 Predictive Back。
+    implementation("androidx.navigation:navigation-compose:2.10.2")
+    // WO-6：kotlinx-serialization-json（@Serializable 路由序列化器由编译器插件生成）。
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // WO-6：AppCompatDelegate.setApplicationLocales 按应用内语言切换 ZH/EN/SYSTEM。
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    // WO-5：特性 ViewModel + SavedStateHandle 草稿存活（配置变更 / 进程死亡）。
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.9.4")
     // 与 AGP 9.5.3 / Gradle 9.9.3 / compileSdk 37.2 适配的脱糖库（2.1.x 线最新），
     // 为 API 24/25 提供 Instant / LocalDate / ZoneId / ZonedDateTime 等 java.time 实现。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
-    // R31 #5：OrgJsonCodec 走 Android 内置 org.json；纯 JVM 单测 classpath 无该实现，
-    // 引入同名 Maven 实现使 org.json 路径可在 :app:testDebugUnitTest 真跑（含边界 / 非法 JSON / roundtrip）。
-    testImplementation("org.json:json:20240303")
+    // 确定性 StateFlow / 仓库 / 协调器单测：协程测试夹具 + Turbine 流断言。
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("app.cash.turbine:turbine:1.2.0")
     // ---- androidTest 仪器化测试（TimerService / 分享导出 / 基础无障碍） ----
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

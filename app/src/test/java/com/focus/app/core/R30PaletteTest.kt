@@ -1,5 +1,8 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.ThemeMode
+import com.focus.app.ui.theme.*
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,7 +31,7 @@ class R30PaletteTest {
     fun defaultTheme_matchesSettingsRepositoryDefault() {
         assertEquals("#55A5F8", AccentColors.DEFAULT.hex)
         assertEquals(3, AccentColors.ofHex(AccentColors.DEFAULT.hex))
-        val repo = SettingsRepository(MemoryStore())
+        val repo = SettingsRepository()
         assertEquals(3, repo.themeIndex)
         assertEquals(AccentColors.DEFAULT.hex, AccentColors.ALL[repo.themeIndex].hex)
     }
@@ -37,11 +40,6 @@ class R30PaletteTest {
     fun legacyBlackWhite_migrateToVisibleNeutrals() {
         assertEquals("#1F2430", AccentColors.normalizeLegacyHex("#000000"))
         assertEquals("#DDE1E7", AccentColors.normalizeLegacyHex("#FFFFFF"))
-        // 旧存储裸白 → 新表银灰；旧存储裸黑 → 新表石墨。
-        val white = MemoryStore().apply { putString("themeHex", "#FFFFFF") }
-        val black = MemoryStore().apply { putString("themeHex", "#000000") }
-        assertEquals("#DDE1E7", AccentColors.ALL[SettingsRepository(white).themeIndex].hex)
-        assertEquals("#1F2430", AccentColors.ALL[SettingsRepository(black).themeIndex].hex)
     }
 
     @Test

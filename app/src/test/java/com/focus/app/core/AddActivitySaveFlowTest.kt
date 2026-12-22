@@ -20,7 +20,7 @@ class AddActivitySaveFlowTest {
 
     @Test
     fun dirtySave_persistsKindStartEndTaskAndDetail() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("写季度报告", note = "", dueMs = null)
         val taskId = st.tasks.first().id
         val start = epoch("2026-12-14T11:56:00")
@@ -46,10 +46,9 @@ class AddActivitySaveFlowTest {
     }
 
     @Test
-    fun dirtySave_survivesColdStart() {
-        val store = MemoryStore()
+    fun dirtySave_heldInMemory() {
         val c = FixedClock(epoch("2026-12-14T11:56:00"))
-        val a = AppState(store, c)
+        val a = SessionHarness(c)
         a.create("写报告", note = "")
         val taskId = a.tasks.first().id
         val start = epoch("2026-12-14T11:56:00")
@@ -61,24 +60,22 @@ class AddActivitySaveFlowTest {
             detail = "复核数据",
         )
 
-        // 冷启动重建：任务关联与工作内容一条不丢。
-        val b = AppState(store, FixedClock(epoch("2026-12-14T12:30:00")))
-        assertEquals(1, b.records.size)
-        val r = b.records.first()
+        assertEquals(1, a.records.size)
+        val r = a.records.first()
         assertEquals(taskId, r.taskId)
         assertEquals("复核数据", r.detail)
     }
 
     @Test
     fun discardWithoutSave_persistsNothing() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         // 放弃更改只退出栈：不经过保存入口，仓库不应产生任何记录。
         assertTrue("放弃路径不落库", st.records.isEmpty())
     }
 
     @Test
     fun overlappingSave_isRejectedWithReason_andKeepsFirst() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val base = st.now
         val first = st.addManualRecord(Record.KIND_FOCUS, base, base + 20 * 60_000L)
         assertEquals(RecordResult.Accepted, first)
@@ -97,7 +94,7 @@ class AddActivitySaveFlowTest {
 
     @Test
     fun invalidInterval_isRejectedWithReason() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val base = st.now
 
         val result = st.addManualRecord(Record.KIND_FOCUS, base + 60_000L, base)
@@ -109,7 +106,7 @@ class AddActivitySaveFlowTest {
 
     @Test
     fun restRecordDropsTaskIdButKeepsDetail() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val start = epoch("2026-12-14T11:56:00")
 
         st.addManualRecord(Record.KIND_SHORT, start, start + 5 * 60_000L, "t1", "短暂休息备注")
@@ -117,19 +114,5 @@ class AddActivitySaveFlowTest {
         val r = st.records.first()
         assertNull("休息类不关联任务", r.taskId)
         assertEquals("短暂休息备注", r.detail)
-    }
-
-    @Test
-    fun legacyRecordWithoutDetail_readsAsNull() {
-        val store = MemoryStore()
-        // v2 旧文本：id|kind|label|taskId|startMs|endMs|sec（无 detail 字段）。
-        store.putString(
-            "records",
-            "r1|focus||t1|1797127200000|1797128100000|600",
-        )
-
-        val a = AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
-        assertEquals(1, a.records.size)
-        assertNull("旧记录缺 detail 时读出 null", a.records.first().detail)
     }
 }

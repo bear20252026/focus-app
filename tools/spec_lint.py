@@ -29,114 +29,108 @@ RES_ROOT = ROOT / "app" / "src" / "main" / "res"
 # 规范登记文件：(相对 SRC_BASE 路径, owner)
 # R29-E：登记表已与 app/src/main 下全部实际源码文件对齐（含 R27/R28 拆分与本轮新增 facade）。
 REGISTERED = [
-    ("AppHolder.kt", "Foundation"),
-    ("AppStateViewModel.kt", "Foundation"),
+    ("AppContainer.kt", "Foundation"),
+    ("FocusApplication.kt", "Foundation"),
     ("MainActivity.kt", "Foundation"),
+    ("ShellViewModel.kt", "Foundation"),
     ("TimerService.kt", "Foundation"),
     ("core/ActivityDateTitle.kt", "Foundation"),
     ("core/ActivityRepository.kt", "Foundation"),
-    ("core/ActivitySession.kt", "Foundation"),
-    ("core/AppSelectors.kt", "Foundation"),
-    ("core/FocusContainer.kt", "Foundation"),
     ("core/Clock.kt", "Foundation"),
     ("core/CrashLog.kt", "Foundation"),
     ("core/DataModels.kt", "Foundation"),
     ("core/DataAggregations.kt", "Foundation"),
     ("core/DataFormat.kt", "Foundation"),
-    ("core/DataMigrations.kt", "Foundation"),
-    ("core/DesignSystem.kt", "Foundation"),
-    ("core/DesignTokens.kt", "Foundation"),
-    ("core/Json.kt", "Foundation"),
+    ("core/ModelAdapters.kt", "Foundation"),
     ("core/LauncherIcon.kt", "Foundation"),
     ("core/LocaleHelper.kt", "Foundation"),
     ("core/Logger.kt", "Foundation"),
-    ("core/Nav.kt", "Foundation"),
-    ("core/Navigator.kt", "Foundation"),
     ("core/NotifyBuilder.kt", "Foundation"),
-    ("core/OrgJson.kt", "Foundation"),
-    ("core/OverlayFacade.kt", "Foundation"),
     ("core/PanicFlags.kt", "Foundation"),
     ("core/QuoteRotation.kt", "Foundation"),
-    ("core/QuotesEn.kt", "Foundation"),
-    ("core/ReadOnlyList.kt", "Foundation"),
     ("core/ServiceDecision.kt", "Foundation"),
     ("core/ServicePolicy.kt", "Foundation"),
-    ("core/SessionUiState.kt", "Foundation"),
-    ("core/SettingsFacade.kt", "Foundation"),
     ("core/SettingsRepository.kt", "Foundation"),
-    ("core/State.kt", "Foundation"),
-    ("core/Store.kt", "Foundation"),
     ("core/TaskRepository.kt", "Foundation"),
-    ("core/TaskSession.kt", "Foundation"),
     ("core/TasksFab.kt", "Foundation"),
-    ("core/Theme.kt", "Foundation"),
     ("core/TimelineLayout.kt", "Foundation"),
-    ("core/TimerController.kt", "Foundation"),
-    ("core/TimerSession.kt", "Foundation"),
-    ("core/Tokens.kt", "Foundation"),
-    ("ui/common/Atoms.kt", "Foundation"),
-    ("ui/common/Glass.kt", "Foundation"),
-    ("ui/common/GlassBackdrop.kt", "Foundation"),
-    ("ui/common/GlassDraw.kt", "Foundation"),
-    ("ui/common/Glyphs.kt", "Foundation"),
-    ("ui/common/Hint.kt", "Foundation"),
-    ("ui/common/Icons.kt", "Foundation"),
-    ("ui/common/Insets.kt", "Foundation"),
-    ("ui/common/Interactions.kt", "Foundation"),
-    ("ui/common/NonModalOverlay.kt", "Foundation"),
-    ("ui/common/SafeBackdrop.kt", "Foundation"),
-    ("ui/common/TabJelly.kt", "Foundation"),
-    ("ui/common/Weekdays.kt", "Foundation"),
-    ("ui/common/WheelCycle.kt", "Foundation"),
-    ("ui/common/TimeFormat.kt", "Foundation"),
-    ("ui/common/GoalRing.kt", "Foundation"),
-    ("ui/common/FocusWheelPicker.kt", "Foundation"),
-    ("ui/common/FocusSegmentedControl.kt", "Foundation"),
-    ("ui/common/FocusSheetScaffold.kt", "Foundation"),
-    ("ui/common/AccentSwatch.kt", "Foundation"),
-    ("ui/screens/ActCardLabels.kt", "D"),
-    ("ui/screens/ActivityExtras.kt", "D"),
-    ("ui/screens/ActivityParts.kt", "D"),
-    ("ui/screens/ActivityScreen.kt", "D"),
-    ("ui/screens/AddActivity.kt", "D"),
-    ("ui/screens/Dashboard.kt", "B"),
-    ("ui/screens/NewTask.kt", "C"),
-    ("ui/screens/Onboarding.kt", "A"),
-    ("ui/screens/SearchScreen.kt", "C"),
-    ("ui/screens/SettingsScreen.kt", "E"),
-    ("ui/screens/TaskDetail.kt", "C"),
-    ("ui/screens/TaskListScreens.kt", "C"),
-    ("ui/screens/TaskSheets.kt", "C"),
-    ("ui/screens/TasksOverview.kt", "C"),
-    ("ui/screens/ThemeScreens.kt", "E"),
-    ("ui/screens/parts/ActivityAddCardSheet.kt", "D"),
-    ("ui/screens/parts/ActivityExtraCards.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasAddParts.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasOverviewParts.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasParts.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasShareParts.kt", "D"),
-    ("ui/screens/parts/ActivityScreenHeaderParts.kt", "D"),
-    ("ui/screens/parts/ActivityScreenListParts.kt", "D"),
-    ("ui/screens/parts/AddActivityParts.kt", "D"),
-    ("ui/screens/parts/SettingsParts.kt", "E"),
-    ("ui/screens/parts/ShareImageRenderer.kt", "D"),
-    ("ui/screens/parts/TaskSheetsAllocParts.kt", "C"),
-    ("ui/screens/parts/TaskSheetsDueParts.kt", "C"),
-    ("ui/screens/parts/TaskSheetsParts.kt", "C"),
-    ("ui/shell/AppOverlays.kt", "Shell"),
+    ("domain/timer/TimerCoordinator.kt", "Foundation"),
+    ("domain/timer/TimerCheckpointStore.kt", "Foundation"),
+    ("domain/timer/TimerModels.kt", "Foundation"),
+    ("domain/clock/Clock.kt", "Foundation"),
+    ("domain/model/Task.kt", "Foundation"),
+    ("domain/model/ActivityRecord.kt", "Foundation"),
+    ("domain/model/SettingsModels.kt", "Foundation"),
+    ("domain/model/StatsModels.kt", "Foundation"),
+    ("domain/repository/TaskRepository.kt", "Foundation"),
+    ("domain/repository/ActivityRepository.kt", "Foundation"),
+    ("domain/repository/SettingsRepository.kt", "Foundation"),
+    ("domain/usecase/RecordValidator.kt", "Foundation"),
+    ("domain/usecase/StatsCalculator.kt", "Foundation"),
+    ("domain/usecase/TimelineBuilder.kt", "Foundation"),
+    ("data/local/FocusDatabase.kt", "Foundation"),
+    ("data/local/TaskEntity.kt", "Foundation"),
+    ("data/local/TaskDao.kt", "Foundation"),
+    ("data/local/ActivityRecordEntity.kt", "Foundation"),
+    ("data/local/ActivityDao.kt", "Foundation"),
+    ("data/local/SettingsDataStore.kt", "Foundation"),
+    ("data/local/LegacyV3Migrator.kt", "Foundation"),
+    ("data/repository/RoomTaskRepository.kt", "Foundation"),
+    ("data/repository/RoomActivityRepository.kt", "Foundation"),
+    ("data/repository/DataStoreSettingsRepository.kt", "Foundation"),
+    ("domain/model/Quote.kt", "Foundation"),
+    ("domain/usecase/QuoteCatalog.kt", "Foundation"),
+    ("ui/glass/GlassConfig.kt", "Foundation"),
+    ("ui/glass/GlassMath.kt", "Foundation"),
+    ("ui/glass/GlassSurface.kt", "Foundation"),
+    ("ui/glass/GlassTabIndicator.kt", "Foundation"),
+    ("ui/glass/LocalBackdrop.kt", "Foundation"),
+    ("ui/components/FocusCard.kt", "Foundation"),
+    ("ui/components/AccentSwatch.kt", "Foundation"),
+    ("ui/components/FocusSegmentedControl.kt", "Foundation"),
+    ("ui/components/FocusSheetScaffold.kt", "Foundation"),
+    ("ui/components/FocusWheelPicker.kt", "Foundation"),
+    ("ui/components/GoalRing.kt", "Foundation"),
+    ("ui/components/Hint.kt", "Foundation"),
+    ("ui/components/Icons.kt", "Foundation"),
+    ("ui/components/Insets.kt", "Foundation"),
+    ("ui/components/Interactions.kt", "Foundation"),
+    ("ui/components/NonModalOverlay.kt", "Foundation"),
+    ("ui/components/TimeFormat.kt", "Foundation"),
+    ("ui/components/Weekdays.kt", "Foundation"),
+    ("ui/theme/FocusTheme.kt", "Foundation"),
+    ("ui/theme/FocusColors.kt", "Foundation"),
+    ("ui/theme/FocusGlass.kt", "Foundation"),
+    ("ui/theme/FocusTypography.kt", "Foundation"),
+    ("ui/theme/FocusSpacing.kt", "Foundation"),
+    ("ui/theme/FocusShapes.kt", "Foundation"),
+    # WO-5：共享纯类型 / 检查点存储
+    ("core/DayInfo.kt", "Foundation"),
+    ("core/OverlayBridge.kt", "Foundation"),
+    ("core/InMemoryCheckpointStore.kt", "Foundation"),
     ("ui/shell/AppShell.kt", "Shell"),
-    ("ui/shell/BottomCluster.kt", "Shell"),
+    ("ui/shell/BottomDock.kt", "Shell"),
     ("ui/shell/BottomClusterParts.kt", "Shell"),
     ("ui/shell/ShellModel.kt", "Shell"),
-    ("ui/shell/TimerDriver.kt", "Shell"),
-    ("ui/shell/TimerSheet.kt", "Shell"),
     ("ui/shell/TopBars.kt", "Shell"),
-    ("ui/shell/UiBridge.kt", "Shell"),
-    ("ui/shell/parts/TimerSheetParts.kt", "Shell"),
+    # WO-5：浮层控制器 / 浮层层 / 外壳状态持有者 / 特性 ViewModel 工厂
+    ("ui/shell/OverlayController.kt", "Shell"),
+    ("ui/shell/GlassOverlayLayer.kt", "Shell"),
+    ("ui/shell/FocusShell.kt", "Shell"),
+    ("ui/shell/FeatureViewModelFactory.kt", "Shell"),
+    ("ui/navigation/FocusRoute.kt", "Shell"),
+    ("ui/feature/dashboard/DashboardFeature.kt", "B"),
+    ("ui/feature/tasks/TasksFeature.kt", "C"),
+    ("ui/feature/tasks/TaskFormParts.kt", "C"),
+    ("ui/feature/activity/ActivityFeature.kt", "D"),
+    ("ui/feature/timer/TimerFeature.kt", "Foundation"),
+    ("ui/feature/settings/SettingsFeature.kt", "E"),
+    ("ui/feature/search/SearchFeature.kt", "C"),
+    ("ui/feature/onboarding/OnboardingFeature.kt", "A"),
 ]
 
 # 合法拆分文件（基础层为压缩行数而拆分，不算未登记）
-OPTIONAL_SPLIT = ["ui/common/Glyphs.kt"]
+OPTIONAL_SPLIT = []
 
 REGISTERED_MAP = {rel: owner for rel, owner in REGISTERED}
 REGISTERED_SET = set(REGISTERED_MAP)
@@ -176,6 +170,8 @@ DEP_WHITELIST = {
     "androidx.activity:activity-compose",
     "androidx.lifecycle:lifecycle-runtime-compose",
     "androidx.lifecycle:lifecycle-viewmodel-compose",
+    "androidx.lifecycle:lifecycle-viewmodel-ktx",
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate",
     "androidx.compose.ui:ui",
     "androidx.compose.ui:ui-tooling-preview",
     "androidx.compose.foundation:foundation",
@@ -183,9 +179,17 @@ DEP_WHITELIST = {
     "androidx.compose.ui:ui-tooling",
     "androidx.compose:compose-bom",
     "junit:junit",                    # 单测框架，testImplementation
-    # R31 #5：OrgJsonCodec 的 org.json 在纯 JVM 单测 classpath 缺失，引入同名实现供 testDebugUnitTest 真跑
-    "org.json:json",
+    # WO-3：Room（任务 / 回收站 / 活动记录 SQLite）与 DataStore Preferences（设置 / 检查点）
+    "androidx.room:room-runtime",
+    "androidx.room:room-ktx",
+    "androidx.room:room-compiler",
+    "androidx.datastore:datastore-preferences",
     "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+    "app.cash.turbine:turbine",
+    # WO-6：Navigation Compose 类型安全路由 + AppCompatDelegate 应用内语言 + 路由序列化
+    "androidx.navigation:navigation-compose",
+    "androidx.appcompat:appcompat",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json",
     # §1.1 已登记产品级依赖（液态玻璃）；Compose 1.13+ / compileSdk 37+
     "io.github.kyant0:backdrop",
     "io.github.kyant0:shapes",
@@ -200,10 +204,9 @@ DEP_WHITELIST = {
     "androidx.test.uiautomator:uiautomator",
 }
 
-# 禁止出现的依赖坐标关键词
+# 禁止出现的依赖坐标关键词（navigation / serialization 已在 WO-6 白名单放行）
 FORBIDDEN_DEP_PARTS = [
-    "material-icons", "navigation", "hilt", "dagger", "accompanist",
-    "serialization",
+    "material-icons", "hilt", "dagger", "accompanist",
 ]
 
 # §1 版本基线
@@ -356,14 +359,14 @@ def rule_line_count():
 
 
 # ---------------------------------------------------------------------------
-# 规则 3：写死颜色（§3.1），仅 Tokens.kt / State.kt 允许
+# 规则 3：写死颜色（§3.1），仅 Tokens.kt / 颜色令牌文件允许
 # ---------------------------------------------------------------------------
 
 COLOR_RE = [
     re.compile(r"Color\(0x[0-9a-fA-F]+"),
     re.compile(r'"#[0-9A-Fa-f]{6,8}"'),
 ]
-COLOR_ALLOWED = {"core/Tokens.kt", "core/Theme.kt", "core/State.kt", "core/DesignSystem.kt", "ui/common/Atoms.kt"}
+COLOR_ALLOWED = {"ui/theme/FocusColors.kt", "ui/theme/FocusGlass.kt", "ui/components/FocusCard.kt"}
 # §3.2b 逃生舱：一屏专用的一次性品牌色，允许以文件顶部 `private val` 命名常量声明。
 COLOR_DECL_RE = re.compile(r"^\s*private val \w+\s*(:\s*Color)?\s*=\s*Color\(0x[0-9a-fA-F]+\)\s*$")
 
@@ -373,6 +376,10 @@ def rule_hardcoded_color():
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
         if rel in COLOR_ALLOWED:
+            continue
+        # data/ 与 domain/ 下的 "#RRGGBB" 是强调色标识 / 迁移映射常量，不是 Compose 颜色绘制；
+        # 这些文件不引用 Compose Color，不参与写死颜色绘制口径。
+        if rel.startswith("data/") or rel.startswith("domain/"):
             continue
         for lineno, raw in code_lines(path):
             if COLOR_DECL_RE.match(raw):
@@ -440,7 +447,7 @@ def rule_hardcoded_motion():
     rule = "5 写死动效"
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        if rel == "core/Tokens.kt":
+        if rel in ("ui/theme/FocusGlass.kt", "ui/theme/FocusTypography.kt", "ui/theme/FocusTheme.kt"):
             continue
         for lineno, raw in code_lines(path):
             if _is_comment_line(raw):
@@ -483,22 +490,22 @@ def rule_duplicate():
             for rel, lineno in locs:
                 add(rule, "FAIL", rel, lineno,
                     f"冻结组件 {name} 定义了 {len(locs)} 次（重复实现）。",
-                    "删除本处副本，复用 Atoms.kt / 对应 shell 文件中的唯一实现；缺能力先改清单。")
+                    "删除本处副本，复用 components/FocusCard.kt / 对应 shell 文件中的唯一实现；缺能力先改清单。")
 
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
-        in_common = rel.startswith("ui/common/")
+        in_common = rel.startswith("ui/glass/") or rel.startswith("ui/components/")
         lines = code_lines(path)
         text = "\n".join(raw for _, raw in lines)
         for lineno, raw in lines:
             if "clip(CircleShape)" in raw and not in_common:
                 add(rule, "WARN", rel, lineno,
                     "手搓圆形裁剪（clip(CircleShape)），疑似自造圆形按钮/头像。",
-                    "优先复用 Atoms.kt 的 CircleBtn；若确为装饰圆形，在 common 层沉淀为通用组件。")
+                    "优先复用 components/FocusCard.kt 的 CircleBtn；若确为装饰圆形，在 components 层沉淀为通用组件。")
             if "RoundedCornerShape(26" in raw:
                 add(rule, "WARN", rel, lineno,
                     "写死 26dp 圆角，疑似自造卡片。",
-                    "复用 Atoms.kt 的 Card；圆角令牌收口到 Tokens.kt。")
+                    "复用 components/FocusCard.kt 的 Card；圆角令牌收口到 ui/theme 令牌。")
         if "background(Color.White)" in text and "clickable(" in text:
             add(rule, "WARN", rel, 0,
                 "白底 + clickable 组合，疑似自造可点卡片/行。",
@@ -523,7 +530,7 @@ TIMER_WARN_PATTERNS = [
 
 def rule_timer_single():
     rule = "7 计时器单点"
-    timer_drivers = {"core/State.kt", "ui/shell/TimerDriver.kt"}
+    timer_drivers = {"domain/timer/TimerCoordinator.kt"}
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
         in_driver = rel in timer_drivers
@@ -533,13 +540,13 @@ def rule_timer_single():
                     if rx.search(raw):
                         add(rule, "FAIL", rel, lineno,
                             f"组件内自建计时器（{label}），违反计时引擎单点。",
-                            "计时逻辑收口到 State.kt 的 AppState（时间戳 + 总时长重算），组件只读 st.left。")
+                            "计时逻辑收口到 TimerCoordinator（时间戳 + 总时长重算），组件只读状态。")
             if ui_relative(rel):
                 for label, rx in TIMER_WARN_PATTERNS:
                     if rx.search(raw):
                         add(rule, "WARN", rel, lineno,
                             f"ui 层直接取系统时钟（{label}），可能绕开单点计时。",
-                            "时间来源统一走 State.kt；UI 层只消费状态。")
+                            "时间来源统一走 TimerCoordinator / 仓库时钟；UI 层只消费状态。")
 
 
 # ---------------------------------------------------------------------------
@@ -549,12 +556,8 @@ def rule_timer_single():
 RED_LINE_PATTERNS = [
     ("GlobalScope", re.compile(r"\bGlobalScope\b"),
      "禁止 GlobalScope；协程作用域跟随生命周期。", "改用 lifecycleScope / rememberCoroutineScope。"),
-    ("kotlinx.serialization", re.compile(r"import\s+kotlinx\.serialization"),
-     "禁止引入序列化库（tasks 为手写 json 字符串）。", "删除该 import，按 §4 手写拼接。"),
-    ("androidx.navigation", re.compile(r"import\s+androidx\.navigation"),
-     "禁止 navigation-compose；导航栈用 core/Nav.kt 的 Route。", "删除该 import，改用 Nav.kt 密封类。"),
     ("material-icons", re.compile(r"material-icons(-extended)?"),
-     "禁止 material-icons 依赖；图标一律自绘 Ico.*。", "移除该依赖，改用 ui/common/Icons.kt。"),
+     "禁止 material-icons 依赖；图标一律自绘 Ico.*。", "移除该依赖，改用 ui/components/Icons.kt。"),
     ("accompanist", re.compile(r"\baccompanist\b"),
      "禁止 accompanist。", "移除依赖，能力用 Compose 原生实现。"),
     ("dagger", re.compile(r"\bdagger\b"),
@@ -586,7 +589,7 @@ def rule_red_lines():
         if "CompositionLocalProvider" in text and "LocalConfiguration" in text:
             add(rule, "FAIL", rel, 0,
                 "用 CompositionLocalProvider(LocalConfiguration) 硬改 locale（§9.4 禁止）。",
-                "语言切换走 LocaleHelper.wrap + attachBaseContext / activity.recreate()。")
+                "语言切换走 AppCompatDelegate.setApplicationLocales，不在 Compose 树内覆写 Configuration。")
 
 
 # ---------------------------------------------------------------------------
@@ -696,18 +699,15 @@ def rule_key_existence():
                 "AppShell 缺少 BackHandler，返回键无法正确回退。",
                 "在 AppShell 内按 Route 栈注册 BackHandler，处理返回。")
 
-    cluster = SRC_BASE / "ui/shell/BottomCluster.kt"
+    cluster = SRC_BASE / "ui/shell/BottomDock.kt"
     if cluster.exists():
         text = "\n".join(read_lines(cluster) or [])
         if "navigationBars" not in text:
-            add(rule, "FAIL", "ui/shell/BottomCluster.kt", 0,
+            add(rule, "FAIL", "ui/shell/BottomDock.kt", 0,
                 "底部组件未消费 WindowInsets.navigationBars，手势条会遮挡。",
                 "底部区域加 navigationBars insets 内边距。")
 
-    icon_files = [SRC_BASE / "ui/common/Icons.kt"]
-    glyph = SRC_BASE / "ui/common/Glyphs.kt"
-    if glyph.exists():
-        icon_files.append(glyph)
+    icon_files = [SRC_BASE / "ui/components/Icons.kt"]
     combined = []
     for f in icon_files:
         if f.exists():
@@ -715,9 +715,9 @@ def rule_key_existence():
     itext = "\n".join(combined)
     missing = [name for name in ICON_NAMES if not re.search(r"\b" + re.escape(name) + r"\b", itext)]
     if missing:
-        add(rule, "FAIL", "ui/common/Icons.kt", 0,
+        add(rule, "FAIL", "ui/components/Icons.kt", 0,
             f"自绘图标缺 {len(missing)} 个：{', '.join(missing)}。",
-            "按 §5 全表补齐 Ico.<Name>（Canvas/Path，tint 可传）；可拆到 Glyphs.kt。")
+            "按 §5 全表补齐 Ico.<Name>（Canvas/Path，tint 可传）。")
 
 
 # ---------------------------------------------------------------------------
@@ -734,7 +734,7 @@ def rule_persistence_scope():
             if "SharedPreferences" in raw:
                 add(rule, "FAIL", rel, lineno,
                     "ui 层直接使用 SharedPreferences，持久化越界。",
-                    "持久化只允许在 core/State.kt；UI 层通过 AppState 读写。")
+                    "持久化只允许在 core 仓库 / 数据层；UI 层通过特性 VM 与仓库读写。")
 
 
 # ---------------------------------------------------------------------------
@@ -755,7 +755,7 @@ def rule_material_icons():
             if MATERIAL_ICON_RE.search(raw):
                 add(rule, "FAIL", rel, lineno,
                     "引用 material 图标 Icons.*（与自绘 Ico.* 两套混用）。",
-                    "改用 ui/common/Icons.kt 的 Ico.<Name>；不要 import material.icons。")
+                    "改用 ui/components/Icons.kt 的 Ico.<Name>；不要 import material.icons。")
             elif MATERIAL_ICON_ANY_RE.search(raw):
                 add(rule, "FAIL", rel, lineno,
                     "出现 Icons. 限定符，疑似 material 图标引用。",
@@ -880,6 +880,9 @@ def check_cjk_lines(rel: str, lines: list[str]) -> None:
         if rel == "core/LocaleHelper.kt":
             for lit in LOCALE_DATE_PATTERNS:
                 code = code.replace(lit, "")
+        # 本地化引言目录（#13 §1.7）：ZH/EN 文案是唯一允许携带 CJK 字符串的领域素材文件。
+        if rel == "domain/usecase/QuoteCatalog.kt":
+            continue
         if CJK_RE.search(code):
             if is_internal_context(code):
                 continue  # 内部异常 / 日志消息，允许中文（口径见上方注释）
@@ -1043,6 +1046,9 @@ def check_letter_spacing_lines(rel: str, lines: list[str]) -> None:
     rule = "20 letterSpacing 收口"
     if not ui_relative(rel):
         return
+    # ui/theme 是排版令牌树本身：字距档位在令牌源内定义，不受 ui 层直写字距约束。
+    if rel.startswith("ui/theme/"):
+        return
     for lineno, raw in enumerate(lines, start=1):
         # 允许消费 Type.letterSpacing(lang) / Type.spacing(...) 这类令牌入口；
         # 只封禁在 ui 层“直接给字距赋值”的写法（数字或字面量）。
@@ -1073,22 +1079,32 @@ def rule_language_chain():
     main = SRC_BASE / "MainActivity.kt"
     if main.exists():
         text = "\n".join(read_lines(main) or [])
-        if "attachBaseContext" not in text:
+        # WO-6：应用内语言经 AppCompatDelegate.setApplicationLocales 落地；
+        # 旧的 attachBaseContext / Context 覆写链路已移除，出现即违规。
+        if "attachBaseContext" in text:
             add(rule, "FAIL", "MainActivity.kt", 0,
-                "MainActivity 缺少 attachBaseContext，语言包裹未挂载。",
-                "重写 attachBaseContext，调用 LocaleHelper.wrap(baseContext, st.lang)。")
-        if "LocaleHelper" not in text:
+                "MainActivity 仍覆写 attachBaseContext（旧 Context 覆写链路）。",
+                "删除 attachBaseContext；语言改由 AppCompatDelegate.setApplicationLocales 落地。")
+        if "setApplicationLocales" not in text:
             add(rule, "FAIL", "MainActivity.kt", 0,
-                "MainActivity 未引用 LocaleHelper。",
-                "通过 LocaleHelper.wrap 包裹 Context；禁止 Compose 树内硬改 locale。")
+                "MainActivity 未调用 AppCompatDelegate.setApplicationLocales。",
+                "冷启动时按持久化语言 setApplicationLocales(LocaleListCompat)。")
+        if "LocaleHelper.wrap" in text:
+            add(rule, "FAIL", "MainActivity.kt", 0,
+                "MainActivity 仍使用 LocaleHelper.wrap 覆写 Context。",
+                "删除 wrap；应用内语言统一走 AppCompatDelegate。")
 
-    settings = SRC_BASE / "ui/screens/SettingsScreen.kt"
+    settings = SRC_BASE / "ui/feature/settings/SettingsFeature.kt"
     if settings.exists():
         text = "\n".join(read_lines(settings) or [])
-        if "setLang" not in text:
-            add(rule, "FAIL", "ui/screens/SettingsScreen.kt", 0,
-                "设置页缺少语言切换（setLang）调用。",
-                "提供 跟随系统 / 中文 / English 三选一，切换后更新 AppState.lang 并 activity.recreate()。")
+        if "UpdateLang" not in text:
+            add(rule, "FAIL", "ui/feature/settings/SettingsFeature.kt", 0,
+                "设置 VM 缺少语言切换（UpdateLang）动作。",
+                "提供 跟随系统 / 中文 / English 三选一，持久化后经 setApplicationLocales 落地。")
+        if "setApplicationLocales" not in text:
+            add(rule, "FAIL", "ui/feature/settings/SettingsFeature.kt", 0,
+                "设置 VM 切换语言后未调用 setApplicationLocales。",
+                "UpdateLang 持久化后同步 AppCompatDelegate.setApplicationLocales，立即生效。")
 
 
 # ---------------------------------------------------------------------------
@@ -1154,7 +1170,7 @@ def summarize_by_owner():
                 if f["file"] in o["files"]:
                     o["over_limit"].append(f["file"])
 
-    glyph_split = (SRC_BASE / "ui/common/Glyphs.kt").exists()
+    glyph_split = False
     return by, glyph_split
 
 

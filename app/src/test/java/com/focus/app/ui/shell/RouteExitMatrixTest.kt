@@ -1,17 +1,11 @@
 package com.focus.app.ui.shell
 
-import com.focus.app.core.ActSheet
-import com.focus.app.core.AppState
-import com.focus.app.core.DeletedTask
-import com.focus.app.core.FixedClock
-import com.focus.app.core.MemoryStore
-import com.focus.app.core.Route
-import com.focus.app.core.TaskKind
-import com.focus.app.core.epoch
-import com.focus.app.ui.common.ExitDecision
-import com.focus.app.ui.common.UiMotion
-import com.focus.app.ui.screens.AddOverlay
-import com.focus.app.ui.screens.TaskDraft
+import com.focus.app.ui.navigation.ActSheet
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.core.SortMode
+import com.focus.app.domain.model.TaskKind
+import com.focus.app.ui.components.ExitDecision
+import com.focus.app.ui.components.UiMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -26,18 +20,15 @@ import org.junit.Test
  *  - **返回键**：系统 BACK 经 `BackHandler` 拦截，等价调用栈弹栈 / 浮层关闭方法；
  *  - **左缘拖拽返回**：边缘起手跟手，松手按位移 / 速度判定提交或回弹，判定见 [ExitDecision.commitHorizontal]；
  *  - **下滑关闭**：sheet / 面板竖直跟手，松手按位移 / 速度判定，判定见 [ExitDecision.commitSheet]；
- *  - **点遮罩关闭**：遮罩 `onDismiss` 回调接状态清理，断言回调后桥接态 / 路由态归位。
+ *  - **点遮罩关闭**：遮罩 `onDismiss` 回调接状态清理，断言回调后外壳态 / 路由态归位。
  *
+ * 导航 / 计时面板 / 活动弹层开关归 [FocusShell]；一次性弹起容器归 [OverlayController] 栈。
  * 矩阵覆盖：任务子页 / 详情 / 设置 / 搜索 / 年度概览 / 添加活动 / 活动分享路由，
  * 以及计时面板、活动 ADD/SHARE sheet、详情 sheet、设置 sheet、任务气泡、类型菜单 / 滚轮、丢弃确认胶囊。
  */
 class RouteExitMatrixTest {
 
-    private fun state(): AppState {
-        val store = MemoryStore()
-        store.putBoolean("onboarded", true)
-        return AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
-    }
+    private fun shell(): FocusShell = FocusShell(FocusRoute.Dashboard)
 
     // ------------------------------------------------------------------
     // 1. 返回键：每个可退出路由弹栈归位（二级 / 三级逐层回退到归属 tab）
@@ -46,50 +37,50 @@ class RouteExitMatrixTest {
     /** 任务链：Tasks → TaskList → Detail，两次返回回 Tasks。 */
     @Test
     fun backKey_taskChain_popsToTasksTab() {
-        val st = state()
-        st.setTab(Route.Tasks)
+        val shell = shell()
+        shell.selectTab(FocusRoute.Tasks)
 
-        st.push(Route.TaskList(TaskKind.TODAY))
-        st.push(Route.Detail("t1", false))
-        assertTrue(st.canGoBack())
+        shell.push(FocusRoute.TaskList(TaskKind.TODAY))
+        shell.push(FocusRoute.TaskDetail("t1", false))
+        assertTrue(shell.canGoBack(false))
 
-        st.pop()
-        assertEquals(Route.TaskList(TaskKind.TODAY), st.route)
-        st.pop()
-        assertEquals(Route.Tasks, st.route)
-        assertFalse(st.canGoBack())
+        shell.pop()
+        assertEquals(FocusRoute.TaskList(TaskKind.TODAY), shell.route)
+        shell.pop()
+        assertEquals(FocusRoute.Tasks, shell.route)
+        assertFalse(shell.canGoBack(false))
     }
 
     /** 仪表板链：Dashboard → Settings → Search，两次返回回 Dashboard。 */
     @Test
     fun backKey_dashboardChain_popsToDashboard() {
-        val st = state()
-        st.push(Route.Settings)
-        st.push(Route.Search)
+        val shell = shell()
+        shell.push(FocusRoute.Settings)
+        shell.push(FocusRoute.Search)
 
-        st.pop()
-        assertEquals(Route.Settings, st.route)
-        st.pop()
-        assertEquals(Route.Dashboard, st.route)
+        shell.pop()
+        assertEquals(FocusRoute.Settings, shell.route)
+        shell.pop()
+        assertEquals(FocusRoute.Dashboard, shell.route)
     }
 
     /** 活动链：Activity → ActivityAdd → YearOverview → ActivityShare，逐层回 Activity。 */
     @Test
     fun backKey_activityChain_popsToActivityTab() {
-        val st = state()
-        st.setTab(Route.Activity)
+        val shell = shell()
+        shell.selectTab(FocusRoute.Activity)
 
-        st.push(Route.ActivityAdd)
-        st.push(Route.YearOverview)
-        st.push(Route.ActivityShare)
+        shell.push(FocusRoute.ActivityAdd)
+        shell.push(FocusRoute.YearOverview)
+        shell.push(FocusRoute.ActivityShare)
 
-        st.pop()
-        assertEquals(Route.YearOverview, st.route)
-        st.pop()
-        assertEquals(Route.ActivityAdd, st.route)
-        st.pop()
-        assertEquals(Route.Activity, st.route)
-        assertFalse(st.canGoBack())
+        shell.pop()
+        assertEquals(FocusRoute.YearOverview, shell.route)
+        shell.pop()
+        assertEquals(FocusRoute.ActivityAdd, shell.route)
+        shell.pop()
+        assertEquals(FocusRoute.Activity, shell.route)
+        assertFalse(shell.canGoBack(false))
     }
 
     // ------------------------------------------------------------------
@@ -100,16 +91,16 @@ class RouteExitMatrixTest {
     @Test
     fun backKey_taskListEachKind_popsToTasksTab() {
         TaskKind.values().forEach { kind ->
-            val st = state()
-            st.setTab(Route.Tasks)
+            val shell = shell()
+            shell.selectTab(FocusRoute.Tasks)
 
-            st.push(Route.TaskList(kind))
-            assertTrue("$kind 入栈后应可返回", st.canGoBack())
-            assertEquals(Route.TaskList(kind), st.route)
+            shell.push(FocusRoute.TaskList(kind))
+            assertTrue("$kind 入栈后应可返回", shell.canGoBack(false))
+            assertEquals(FocusRoute.TaskList(kind), shell.route)
 
-            st.pop()
-            assertEquals("$kind 弹栈后应回任务总览", Route.Tasks, st.route)
-            assertFalse(st.canGoBack())
+            shell.pop()
+            assertEquals("$kind 弹栈后应回任务总览", FocusRoute.Tasks, shell.route)
+            assertFalse(shell.canGoBack(false))
         }
     }
 
@@ -117,28 +108,28 @@ class RouteExitMatrixTest {
     @Test
     fun backKey_taskListStackEmpty_fallsBackToTasks() {
         TaskKind.values().forEach { kind ->
-            val st = state()
+            val shell = shell()
             // 防御路径：空栈直接落在 TaskList（等价栈被清空后的收束态），pop 走 fallbackRoute。
-            st.setTab(Route.TaskList(kind))
+            shell.selectTab(FocusRoute.TaskList(kind))
 
-            st.pop()
-            assertEquals("$kind 栈空应兜底回 Tasks", Route.Tasks, st.route)
+            shell.pop()
+            assertEquals("$kind 栈空应兜底回 Tasks", FocusRoute.Tasks, shell.route)
         }
     }
 
-    /** 新建草稿详情：`Route.Detail(null, true)`（FAB 入口）入栈可返回，弹栈回任务总览。 */
+    /** 新建草稿详情：`FocusRoute.TaskDetail(null, true)`（FAB 入口）入栈可返回，弹栈回任务总览。 */
     @Test
     fun backKey_newDraftDetail_nullId_isNew_popsToTasksTab() {
-        val st = state()
-        st.setTab(Route.Tasks)
+        val shell = shell()
+        shell.selectTab(FocusRoute.Tasks)
 
-        st.push(Route.Detail(null, true))
-        assertTrue("草稿详情入栈后应可返回", st.canGoBack())
-        assertEquals(Route.Detail(null, true), st.route)
+        shell.push(FocusRoute.TaskDetail(null, true))
+        assertTrue("草稿详情入栈后应可返回", shell.canGoBack(false))
+        assertEquals(FocusRoute.TaskDetail(null, true), shell.route)
 
-        st.pop()
-        assertEquals("草稿详情弹栈后应回任务总览", Route.Tasks, st.route)
-        assertFalse(st.canGoBack())
+        shell.pop()
+        assertEquals("草稿详情弹栈后应回任务总览", FocusRoute.Tasks, shell.route)
+        assertFalse(shell.canGoBack(false))
     }
 
     // ------------------------------------------------------------------
@@ -147,22 +138,23 @@ class RouteExitMatrixTest {
 
     @Test
     fun timerSheet_allExitWays_closeTimer() {
-        val st = state()
+        val shell = shell()
+        val controller = OverlayController()
 
         // 返回键链等价：timerOpen → closeTimer。
-        st.openTimer()
-        assertTrue("计时面板打开后应计入可返回", st.canGoBack())
-        st.closeTimer()
-        assertFalse(st.timerOpen)
+        shell.openTimer()
+        assertTrue("计时面板打开后应计入可返回", shell.canGoBack(controller.hasOverlay()))
+        shell.closeTimer()
+        assertFalse(shell.timerSheetOpen)
 
         // 遮罩点按回调等价：遮罩 onDismiss 即 closeTimer。
-        st.openTimer()
-        val maskDismiss: () -> Unit = { st.closeTimer() }
+        shell.openTimer()
+        val maskDismiss: () -> Unit = { shell.closeTimer() }
         maskDismiss()
-        assertFalse(st.timerOpen)
+        assertFalse(shell.timerSheetOpen)
 
         // 下滑提交：判定为 true 时走 onClose（等价 closeTimer）；位移 / 速度未达则回弹。
-        st.openTimer()
+        shell.openTimer()
         val commit = ExitDecision.commitSheet(
             offsetY = 400f,
             panelHeightPx = 800f,
@@ -171,9 +163,9 @@ class RouteExitMatrixTest {
             closeVelocityDp = UiMotion.sheetCloseVelocityDp,
         )
         assertTrue("下拉超过面板高度 40% 应提交关闭", commit)
-        if (commit) st.closeTimer()
-        assertFalse(st.timerOpen)
-        assertFalse("面板关闭后应放行系统返回", st.canGoBack())
+        if (commit) shell.closeTimer()
+        assertFalse(shell.timerSheetOpen)
+        assertFalse("面板关闭后应放行系统返回", shell.canGoBack(controller.hasOverlay()))
     }
 
     // ------------------------------------------------------------------
@@ -182,170 +174,168 @@ class RouteExitMatrixTest {
 
     @Test
     fun actSheets_allExitWays_closeActSheet() {
-        val st = state()
+        val shell = shell()
         ActSheet.values().filter { it != ActSheet.NONE }.forEach { sheet ->
-            st.openActSheet(sheet)
-            assertTrue("活动弹层打开后应计入可返回", st.canGoBack())
-            assertEquals(sheet, st.actSheet)
+            shell.openActSheet(sheet)
+            assertTrue("活动弹层打开后应计入可返回", shell.canGoBack(false))
+            assertEquals(sheet, shell.actSheet)
 
             // 遮罩点按 / 下滑关闭回调等价：closeActSheet。
-            val dismiss: () -> Unit = { st.closeActSheet() }
+            val dismiss: () -> Unit = { shell.closeActSheet() }
             dismiss()
-            assertEquals(ActSheet.NONE, st.actSheet)
-            assertFalse(st.canGoBack())
+            assertEquals(ActSheet.NONE, shell.actSheet)
+            assertFalse(shell.canGoBack(false))
         }
     }
 
     // ------------------------------------------------------------------
-    // 3b. 活动弹层单一来源（R21-C · #11）：bridge 注册后 actSheet 只存 UiBridge 一份
+    // 3b. 活动弹层单一来源（R21-C · #11）：actSheet 只存 FocusShell 一份
     // ------------------------------------------------------------------
 
     /**
-     * bridge 注册后：`st.openActSheet` 写入 bridge 唯一实例，`st.actSheet` 与
-     * `bridge.actSheet.value` 同源；`hasOverlay()` / `canGoBack()` 同时为真，
-     * `dismissTopmost()` 收起后三者一致归假。
+     * `shell.openActSheet` 写入外壳唯一活动弹层态，`shell.actSheet` 同源；
+     * `canGoBack()` / `hasOverlay()` 同时为真，收起后两者一致归假。
      */
     @Test
-    fun actSheet_bridgeRegistered_singleSource_hasOverlayAndDismissConsistent() {
-        val st = state()
-        val bridge = UiBridge()
-        st.overlayBridge = bridge
+    fun actSheet_singleSource_hasOverlayAndDismissConsistent() {
+        val shell = shell()
+        val controller = OverlayController()
 
-        assertFalse(st.canGoBack())
-        assertFalse(bridge.hasOverlay())
+        assertFalse(shell.canGoBack(controller.hasOverlay()))
 
-        st.openActSheet(ActSheet.ADD)
-        assertTrue("bridge 注册后活动弹层应计入可返回", st.canGoBack())
-        assertTrue("bridge.hasOverlay 应随 actSheet 为真", bridge.hasOverlay())
-        assertEquals(ActSheet.ADD, st.actSheet)
-        assertEquals(ActSheet.ADD, bridge.actSheet.value)
+        shell.openActSheet(ActSheet.ADD)
+        assertTrue("活动弹层应计入可返回", shell.canGoBack(controller.hasOverlay()))
+        assertEquals(ActSheet.ADD, shell.actSheet)
 
-        // 统一收起链：actSheet 在最外层，dismissTopmost 先收它。
-        assertTrue(bridge.dismissTopmost())
-        assertEquals(ActSheet.NONE, st.actSheet)
-        assertEquals(ActSheet.NONE, bridge.actSheet.value)
-        assertFalse(bridge.hasOverlay())
-        assertFalse("弹层全关后应放行系统返回", st.canGoBack())
+        // 统一收起链：活动弹层在外壳态，关闭后浮层栈为空即可放行系统返回。
+        shell.closeActSheet()
+        assertEquals(ActSheet.NONE, shell.actSheet)
+        assertFalse(controller.hasOverlay())
+        assertFalse("弹层全关后应放行系统返回", shell.canGoBack(controller.hasOverlay()))
     }
 
-    /** bridge 未注册（纯测试 / 预览）：本地兜底字段不崩，开 / 关与可返回判定一致。 */
+    /** 未开浮层：本地兜底字段不崩，开 / 关与可返回判定一致。 */
     @Test
-    fun actSheet_bridgeUnregistered_fallbackDoesNotCrash() {
-        val st = state()
-        assertNull(st.overlayBridge)
+    fun actSheet_localFallbackDoesNotCrash() {
+        val shell = shell()
+        assertFalse(shell.canGoBack(false))
 
-        st.openActSheet(ActSheet.SHARE)
-        assertTrue("兜底路径打开活动弹层应计入可返回", st.canGoBack())
-        assertEquals(ActSheet.SHARE, st.actSheet)
+        shell.openActSheet(ActSheet.SHARE)
+        assertTrue("兜底路径打开活动弹层应计入可返回", shell.canGoBack(false))
+        assertEquals(ActSheet.SHARE, shell.actSheet)
 
-        st.closeActSheet()
-        assertEquals(ActSheet.NONE, st.actSheet)
-        assertFalse(st.canGoBack())
+        shell.closeActSheet()
+        assertEquals(ActSheet.NONE, shell.actSheet)
+        assertFalse(shell.canGoBack(false))
     }
 
     // ------------------------------------------------------------------
-    // 4. 外壳桥接浮层：dismissTopmost 按层级收起，顺序锁定
-    //    丢弃确认 → 类型菜单 / 滚轮 → 详情 sheet → 设置 sheet → 任务气泡
+    // 4. 控制器浮层栈：dismissTop 按栈序收起，顺序锁定（LIFO）
     // ------------------------------------------------------------------
 
     @Test
-    fun bridgeOverlays_dismissTopmost_layeredOrder() {
-        val bridge = UiBridge()
+    fun controllerOverlays_dismissTop_layeredOrder() {
+        val controller = OverlayController()
 
-        bridge.discardAsked.value = true
-        bridge.addOverlay.value = AddOverlay.KIND_MENU
-        bridge.detailSub.value = "due"
-        bridge.setSheet.value = SetSheet.Session
-        bridge.showSort.value = true
-        bridge.showDeleteConfirm.value = true
-        bridge.actionFor.value = DeletedTask(id = "d1", title = "待恢复", whenLabel = "昨天")
-        bridge.draft.value = TaskDraft(title = "草稿", note = "备注", due = "2026-12-15", segments = 3, minutes = 25)
+        val discard = GlassOverlay.DiscardChangesPill
+        val kindMenu = GlassOverlay.ActivityMoreMenu
+        val detailSub = GlassOverlay.DeletedTaskSheet("d-detail", "due")
+        val settingsModal = GlassOverlay.SettingsModal(SettingsSheetKind.SESSION)
+        val sortMenu = GlassOverlay.TaskSortMenu(TaskKind.TODAY, SortMode.EARLIEST)
+        val trashConfirm = GlassOverlay.ConfirmClearTrash(1)
+        val actionFor = GlassOverlay.DeletedTaskSheet("d1", "待恢复")
 
-        // ① 丢弃确认胶囊最先收。
-        assertTrue(bridge.dismissTopmost())
-        assertFalse(bridge.discardAsked.value)
-        assertEquals(AddOverlay.KIND_MENU, bridge.addOverlay.value)
+        // 按旧链路顺序入栈；栈序即层级序：栈顶（最外层）为最后入栈的 actionFor，
+        // 返回键先收栈顶，依次向内（LIFO）。
+        controller.show(discard)
+        controller.show(kindMenu)
+        controller.show(detailSub)
+        controller.show(settingsModal)
+        controller.show(sortMenu)
+        controller.show(trashConfirm)
+        controller.show(actionFor)
 
-        // ② 类型菜单 / 时间滚轮。
-        assertTrue(bridge.dismissTopmost())
-        assertEquals(AddOverlay.NONE, bridge.addOverlay.value)
+        // ① 恢复 / 彻底删除气泡在栈顶，最先收。
+        assertTrue(controller.dismissTop())
+        assertEquals(trashConfirm, controller.stack.value.last())
 
-        // ③ 详情底部弹层。
-        assertTrue(bridge.dismissTopmost())
-        assertNull(bridge.detailSub.value)
+        // ② 清空回收站确认气泡。
+        assertTrue(controller.dismissTop())
+        assertEquals(sortMenu, controller.stack.value.last())
+
+        // ③ 任务排序气泡。
+        assertTrue(controller.dismissTop())
+        assertEquals(settingsModal, controller.stack.value.last())
 
         // ④ 设置偏好弹层。
-        assertTrue(bridge.dismissTopmost())
-        assertEquals(SetSheet.None, bridge.setSheet.value)
+        assertTrue(controller.dismissTop())
+        assertEquals(detailSub, controller.stack.value.last())
 
-        // ⑤ 任务排序气泡。
-        assertTrue(bridge.dismissTopmost())
-        assertFalse(bridge.showSort.value)
+        // ⑤ 详情底部弹层。
+        assertTrue(controller.dismissTop())
+        assertEquals(kindMenu, controller.stack.value.last())
 
-        // ⑥ 清空回收站确认气泡。
-        assertTrue(bridge.dismissTopmost())
-        assertFalse(bridge.showDeleteConfirm.value)
+        // ⑥ 类型菜单 / 时间滚轮。
+        assertTrue(controller.dismissTop())
+        assertEquals(discard, controller.stack.value.last())
 
-        // ⑦ 恢复 / 彻底删除气泡。
-        assertTrue(bridge.dismissTopmost())
-        assertNull(bridge.actionFor.value)
+        // ⑦ 丢弃确认胶囊。
+        assertTrue(controller.dismissTop())
+        assertEquals(emptyList<GlassOverlay>(), controller.stack.value)
 
-        // ⑧ 详情草稿不是浮层：dismissTopmost 链不擦草稿（由 reset() 随路由清理），
-        // 浮层全关后返回 false（调用方回退路由弹栈）。
-        assertFalse(bridge.dismissTopmost())
-        assertNotNull(bridge.draft.value)
+        // ⑧ 栈空再收：无可收浮层，返回 false（调用方回退路由弹栈）。
+        assertFalse(controller.dismissTop())
     }
 
     // ------------------------------------------------------------------
-    // 4b. 详情草稿（bridge.draft）退出链：与 detailSub 同生命周期复位
+    // 4b. 详情草稿（控制器外）退出链：草稿不是浮层，Back 不擦草稿
     // ------------------------------------------------------------------
 
     /**
-     * draft 是详情表单草稿（页内输入态，不是浮层）：单次 Back 不得把草稿擦空，
-     * 草稿不计入 hasOverlay，也不在 dismissTopmost 链里；它随路由复位由 reset() 清理。
+     * 草稿（任务 / 添加活动表单草稿）由所属特性 ViewModel 经 SavedStateHandle 持有，不在控制器栈内：
+     * 单次 Back 不计入浮层、也不在 dismissTop 链上；草稿随路由 / 保存由 VM 自身清理。
+     * 这里锁定控制器侧：草稿不入栈，栈空 dismissTop 不擦任何东西；detailSub 才是浮层。
      */
     @Test
-    fun bridgeDraft_notOverlay_backKeepsDraft() {
-        val bridge = UiBridge()
-        assertFalse(bridge.hasOverlay())
+    fun draft_notOverlay_backKeepsDraft() {
+        val controller = OverlayController()
+        assertFalse(controller.hasOverlay())
 
-        bridge.draft.value = TaskDraft(title = "回填", note = "", due = null, segments = 1, minutes = 25)
-        assertFalse("详情草稿不是浮层，不应计入 hasOverlay", bridge.hasOverlay())
-        assertFalse("草稿不在 dismissTopmost 链上", bridge.dismissTopmost())
-        assertNotNull("单次 Back 不应擦除草稿", bridge.draft.value)
+        // 草稿不入栈：栈内不出现任何草稿浮层，栈空 dismissTop 返回 false。
+        assertFalse("草稿不在 dismissTop 链上", controller.dismissTop())
 
         // detailSub 才是浮层：打开计入，收起即清零。
-        bridge.detailSub.value = "due"
-        assertTrue(bridge.hasOverlay())
-        assertTrue(bridge.dismissTopmost())
-        assertNull(bridge.detailSub.value)
-        assertFalse(bridge.hasOverlay())
+        val detailSub = GlassOverlay.DeletedTaskSheet("d-detail", "due")
+        controller.show(detailSub)
+        assertTrue(controller.hasOverlay())
+        assertTrue(controller.dismissTop())
+        assertNull(controller.top)
+        assertFalse(controller.hasOverlay())
     }
 
     // ------------------------------------------------------------------
-    // 4c. 根页桥接浮层：canGoBack 经 OverlayBridge 钩子判定
+    // 4c. 根页控制器浮层：canGoBack 经控制器栈判定
     // ------------------------------------------------------------------
 
     /**
-     * 根页（tab 页栈空）打开 bridge 浮层时，`canGoBack()` 必须先被浮层拦截，
-     * 收掉浮层后才放行系统退出；锁定 core 经 `overlayBridge` 钩子读到 shell 浮层态。
+     * 根页（tab 页栈空）打开控制器浮层时，`canGoBack()` 必须先被浮层拦截，
+     * 收掉浮层后才放行系统退出；锁定外壳经控制器栈读到浮层态。
      */
     @Test
-    fun rootPage_bridgeOverlayOpen_canGoBackTrueAfterDismissFalse() {
-        val st = state()
-        val bridge = UiBridge()
-        st.overlayBridge = bridge
+    fun rootPage_controllerOverlayOpen_canGoBackTrueAfterDismissFalse() {
+        val shell = shell()
+        val controller = OverlayController()
 
         // 根页栈空、无计时面板 / 活动弹层：未开浮层时放行系统退出。
-        assertFalse("根页无浮层应放行系统返回", st.canGoBack())
+        assertFalse("根页无浮层应放行系统返回", shell.canGoBack(controller.hasOverlay()))
 
         // 排序气泡打开：根页返回先收浮层，不直通退出。
-        bridge.showSort.value = true
-        assertTrue("根页 bridge 浮层打开后应计入可返回", st.canGoBack())
+        controller.show(GlassOverlay.TaskSortMenu(TaskKind.TODAY, SortMode.EARLIEST))
+        assertTrue("根页控制器浮层打开后应计入可返回", shell.canGoBack(controller.hasOverlay()))
 
         // 经统一链收起后：浮层全关，回退放行系统退出。
-        assertTrue(bridge.dismissTopmost())
-        assertFalse("浮层收完后应放行系统返回", st.canGoBack())
+        assertTrue(controller.dismissTop())
+        assertFalse("浮层收完后应放行系统返回", shell.canGoBack(controller.hasOverlay()))
     }
 
     // ------------------------------------------------------------------
@@ -353,18 +343,18 @@ class RouteExitMatrixTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun bubbleMaskDismiss_clearsBridgeState() {
-        val bridge = UiBridge()
+    fun bubbleMaskDismiss_clearsControllerState() {
+        val controller = OverlayController()
 
-        bridge.showSort.value = true
-        val sortDismiss: () -> Unit = { bridge.showSort.value = false }
+        controller.show(GlassOverlay.TaskSortMenu(TaskKind.TODAY, SortMode.EARLIEST))
+        val sortDismiss: () -> Unit = { controller.dismissTop() }
         sortDismiss()
-        assertFalse(bridge.showSort.value)
+        assertFalse(controller.hasOverlay())
 
-        bridge.actionFor.value = DeletedTask(id = "d2", title = "待删", whenLabel = "今天")
-        val actionDismiss: () -> Unit = { bridge.actionFor.value = null }
+        controller.show(GlassOverlay.DeletedTaskSheet("d2", "待删"))
+        val actionDismiss: () -> Unit = { controller.dismissTop() }
         actionDismiss()
-        assertNull(bridge.actionFor.value)
+        assertNull(controller.top)
     }
 
     // ------------------------------------------------------------------
@@ -373,19 +363,21 @@ class RouteExitMatrixTest {
 
     @Test
     fun detailAndSettingsSheets_exitWays_clearState() {
-        val bridge = UiBridge()
+        val controller = OverlayController()
 
         // 详情到期日 sheet：遮罩 onDismiss 清 detailSub。
-        bridge.detailSub.value = "due"
-        val dueDismiss: () -> Unit = { bridge.detailSub.value = null }
+        val detailSub = GlassOverlay.DeletedTaskSheet("d-detail", "due")
+        controller.show(detailSub)
+        val dueDismiss: () -> Unit = { controller.dismiss { it == detailSub } }
         dueDismiss()
-        assertNull(bridge.detailSub.value)
+        assertNull(controller.top)
 
         // 设置时段目标 sheet：遮罩 onDismiss 清 setSheet。
-        bridge.setSheet.value = SetSheet.Session
-        val setDismiss: () -> Unit = { bridge.setSheet.value = SetSheet.None }
+        val settingsModal = GlassOverlay.SettingsModal(SettingsSheetKind.SESSION)
+        controller.replaceTop(settingsModal)
+        val setDismiss: () -> Unit = { controller.dismissTop() }
         setDismiss()
-        assertEquals(SetSheet.None, bridge.setSheet.value)
+        assertNull(controller.top)
 
         // 下滑阈值：距离不足且速度不足 → 回弹（不提交）。
         val rebind = ExitDecision.commitSheet(

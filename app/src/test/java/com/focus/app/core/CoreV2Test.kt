@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import org.junit.Rule
 import org.junit.Assert.assertEquals
@@ -35,8 +36,7 @@ class CoreV2Test {
 
     @Test
     fun emptyStateHasZeroTasksRecordsAndDefaultSettings() {
-        val store = MemoryStore()
-        val st = AppState.empty(store, clock())
+        val st = SessionHarness(clock())
         assertTrue(st.tasks.isEmpty())
         assertTrue(st.records.isEmpty())
         assertTrue(st.deleted.isEmpty())
@@ -50,7 +50,7 @@ class CoreV2Test {
     @Test
     fun shortBreakPhaseFinishesAndPersistsShortRecord() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         st.setPhase(2) // short 5 分钟
         st.toggleTimer()
         c.ms += 5 * 60_000L
@@ -67,7 +67,7 @@ class CoreV2Test {
     @Test
     fun longBreakPhaseFinishesAndPersistsLongRecord() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         st.setPhase(3) // long 20 分钟
         st.toggleTimer()
         c.ms += 20 * 60_000L
@@ -81,7 +81,7 @@ class CoreV2Test {
 
     @Test
     fun readingActivityPersistsWithLabel() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addReadingActivity("读书", 30)
 
         assertEquals(1, st.records.size)
@@ -95,7 +95,7 @@ class CoreV2Test {
 
     @Test
     fun summaryAggregatesByKindForDayAndRange() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val today = st.today
         st.addRecord(rec(Record.KIND_FOCUS, today, 600, 1500, taskId = "t1"))
         st.addRecord(rec(Record.KIND_FOCUS, today, 630, 600, taskId = "t1"))
@@ -121,7 +121,7 @@ class CoreV2Test {
     @Test
     fun crudFullFlowCreateCompleteDeleteRestorePurgeRename() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val dueMs = epoch("2026-12-13T10:00:00")
 
         val t = st.create("写报告", "备注", dueMs = dueMs, slot = "morning", estMin = 30)
@@ -159,7 +159,7 @@ class CoreV2Test {
 
     @Test
     fun taskFiltersAndSortFollowClockAndMode() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("今天的事", dueMs = epoch("2026-12-13T09:00:00"))
         st.create("明天的事", dueMs = epoch("2026-12-14T09:00:00"))
 
@@ -172,9 +172,8 @@ class CoreV2Test {
     }
 
     @Test
-    fun settingsRoundTripAcrossColdStart() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+    fun settingsHeldInMemoryAndDrivePhaseTotal() {
+        val a = SessionHarness(clock())
         a.setWeekStart(3)
         a.setNotifications(true)
         a.setShortBreakMin(8)
@@ -182,18 +181,17 @@ class CoreV2Test {
         a.setLang(Lang.EN)
         a.setGoal(7)
 
-        val b = AppState(store, clock())
-        assertEquals(3, b.weekStart)
-        assertTrue(b.notifications)
-        assertEquals(8, b.shortBreakMin)
-        assertEquals(25, b.longBreakMin)
-        assertEquals(Lang.EN, b.lang)
-        assertEquals(7, b.goal)
+        assertEquals(3, a.weekStart)
+        assertTrue(a.notifications)
+        assertEquals(8, a.shortBreakMin)
+        assertEquals(25, a.longBreakMin)
+        assertEquals(Lang.EN, a.lang)
+        assertEquals(7, a.goal)
 
         // 休息时长设置生效到相位总时长。
-        b.setPhase(2)
-        assertEquals(8 * 60, b.timerTotalSec)
-        b.setPhase(3)
-        assertEquals(25 * 60, b.timerTotalSec)
+        a.setPhase(2)
+        assertEquals(8 * 60, a.timerTotalSec)
+        a.setPhase(3)
+        assertEquals(25 * 60, a.timerTotalSec)
     }
 }

@@ -17,7 +17,7 @@ class AddActivityTest {
 
     @Test
     fun focusRecordSavesKindAndDuration() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val start = epoch("2026-12-14T11:56:00")
         val end = epoch("2026-12-14T12:21:00")
         st.addManualRecord(Record.KIND_FOCUS, start, end)
@@ -34,7 +34,7 @@ class AddActivityTest {
 
     @Test
     fun shortAndLongRecordsNeverCarryTaskId() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val start = epoch("2026-12-14T11:56:00")
 
         st.addManualRecord(Record.KIND_SHORT, start, start + 5 * 60_000L)
@@ -50,17 +50,14 @@ class AddActivityTest {
     }
 
     @Test
-    fun manualRecordSurvivesColdStart() {
-        val store = MemoryStore()
+    fun manualRecordHeldInMemory() {
         val c = FixedClock(epoch("2026-12-14T11:56:00"))
-        val a = AppState(store, c)
+        val a = SessionHarness(c)
         val start = epoch("2026-12-14T11:56:00")
         a.addManualRecord(Record.KIND_FOCUS, start, start + 25 * 60_000L)
 
-        // 冷启动重建：记录一条不丢，kind / 时长 / 起止时间一致。
-        val b = AppState(store, FixedClock(epoch("2026-12-14T12:30:00")))
-        assertEquals(1, b.records.size)
-        val r = b.records.first()
+        assertEquals(1, a.records.size)
+        val r = a.records.first()
         assertEquals(Record.KIND_FOCUS, r.kind)
         assertEquals(25 * 60, r.sec)
         assertEquals(start, r.startMs)
@@ -68,7 +65,7 @@ class AddActivityTest {
 
     @Test
     fun recordFeedsActivityTimelineSummaryAndYearOverview() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val start = epoch("2026-12-14T11:56:00")
         // 保存前：当日时间线 / 概要 / 年度专注分钟均为 0。
         assertTrue(st.timelineToday().isEmpty())

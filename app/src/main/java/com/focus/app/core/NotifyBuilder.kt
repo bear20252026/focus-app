@@ -7,7 +7,7 @@ import java.util.Locale
  * 文案模板由服务侧从资源解析后注入；本层只决定通知结构、标志位与剩余时间格式化。
  */
 
-/** 相位文案表；key 与 `TimerController.phaseKind` 返回值一致（focus/short/long/break）。 */
+/** 相位文案表；key 与 `TimerCoordinator.phaseKind` 返回值一致（focus/short/long/break）。 */
 data class PhaseLabels(
     val focus: String,
     val short: String,

@@ -1,4 +1,8 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
+
+import com.focus.app.domain.model.Lang
+import com.focus.app.ui.theme.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,16 +12,15 @@ import org.junit.Test
 
 /**
  * A3 主线闭环证据：六条主流程在状态层真改数据（不是只按压缩放），外加未接入入口的提示触发断言。
- * 纯 JVM：内存存储 + 固定时钟，不依赖 Android Context / 设备。
+ * 纯 JVM：内存状态 + 固定时钟，不依赖 Android Context / 设备；跨冷启动持久化由领域仓库承担。
  */
 class InteractionLoopTest {
 
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
 
     @Test
-    fun createTask_addsTaskToListAndPersists() {
-        val store = MemoryStore()
-        val st = AppState(store, clock())
+    fun createTask_addsTaskToList() {
+        val st = SessionHarness(clock())
 
         val t = st.create("写周报", "周五前交", estMin = 30)
 
@@ -25,15 +28,11 @@ class InteractionLoopTest {
         assertEquals(1, st.count(TaskKind.ALL))
         assertEquals("写周报", st.taskById(t.id)?.title)
         assertEquals(30, st.taskById(t.id)?.minutes)
-
-        // 冷启动重建后仍在（真落库，不是内存临时态）。
-        val restored = AppState(store, clock())
-        assertEquals(1, restored.tasks.size)
     }
 
     @Test
     fun completeTask_flipsDoneAndMovesCount() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("读一章书")
 
         st.complete(t.id)
@@ -47,7 +46,7 @@ class InteractionLoopTest {
 
     @Test
     fun deleteTask_movesToRecycleBin() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("待删除")
 
         st.softDeleteTask(t.id)
@@ -59,7 +58,7 @@ class InteractionLoopTest {
 
     @Test
     fun restoreTask_bringsBackFromBin() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("待恢复")
         st.softDeleteTask(t.id)
 
@@ -71,7 +70,7 @@ class InteractionLoopTest {
 
     @Test
     fun purgeTask_removesFromBinPermanently() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("彻底删除")
         st.softDeleteTask(t.id)
 
@@ -82,31 +81,23 @@ class InteractionLoopTest {
     }
 
     @Test
-    fun switchLanguage_persistsAcrossColdStart() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+    fun switchLanguage_reflectedInMemory() {
+        val a = SessionHarness(clock())
         a.setLang(Lang.EN)
         assertEquals(Lang.EN, a.lang)
-
-        val b = AppState(store, clock())
-        assertEquals(Lang.EN, b.lang)
     }
 
     @Test
-    fun switchTheme_persistsAcrossColdStart() {
-        val store = MemoryStore()
-        val a = AppState(store, clock())
+    fun switchTheme_reflectedInMemory() {
+        val a = SessionHarness(clock())
         a.setTheme(3)
         assertEquals(3, a.themeIndex)
-
-        val b = AppState(store, clock())
-        assertEquals(3, b.themeIndex)
-        assertEquals(AccentColors.ALL[3].palette.accent, b.palette.accent)
+        assertEquals(AccentColors.ALL[3].accentColor, AccentColors.ALL[a.themeIndex].accentColor)
     }
 
     @Test
     fun hint_firesForNotWiredEntryAndClears() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         assertNull(st.hint)
 
         st.showHint("subscription")

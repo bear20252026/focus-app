@@ -1,22 +1,24 @@
 package com.focus.app.core
 
 import androidx.compose.runtime.mutableStateListOf
+import com.focus.app.domain.repository.ActivityRepository as DomainActivityRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * 活动记录仓库：持有全部专注 / 休息 / 读书记录，负责落库与区间聚合查询。
+ * 活动记录内存持有者（UI / 计时引擎的同步读侧）。
  *
- * 持久化格式（C2）：
- * - v3：JSON 数组对象（[JsonCodec]）；
- * - v1：`taskId|startMin|endMin|sec|date`（无 kind）；v2：`id|kind|label|taskId|startMs|endMs|sec`；
- * - 单条解析失败：跳过该条并记日志，整包不崩。
+ * WO-3 起不再持有文件存储 / JSON 编解码；本地闸门（区间 / 时长 / 重叠）与统计口径
+ * 保持不变。生产路径绑定领域仓库：记录先乐观进入本地列表，再在后台转发到领域仓库；
+ * 领域流回灌后以持久化侧为准刷新。纯 JVM / 测试路径不传领域仓库，列表驻留内存。
  */
 class ActivityRepository(
-    private val store: Store,
-    private val codec: JsonCodec = KotlinJsonCodec,
     private val clock: Clock = SystemClock,
     private val settings: SettingsRepository? = null,
-    initial: Persisted? = null,
+    private val initial: Persisted? = null,
+    private val scope: CoroutineScope? = null,
+    private val domain: DomainActivityRepository? = null,
 ) {
     /** 内部可变列表；对外只读视图见 [records]，写操作一律走本仓库方法。 */
     private val _records = mutableStateListOf<Record>()
@@ -28,120 +30,37 @@ class ActivityRepository(
     private var _recordsVersion = 0
     val recordsVersion: Int get() = _recordsVersion
 
-    /** 对外只读视图：稳定包装对象，读操作转发到源状态列表（保留 Compose 订阅）；运行期不可经此句柄 add/remove，强转 MutableList 被拒。 */
-    private val recordsView: List<Record> by lazy { readOnlyView(_records) { _recordsVersion } }
-
-    val records: List<Record> get() = recordsView
+    /** 对外暴露同一份可变列表的只读视图；句柄身份稳定，写入经仓库方法。 */
+    val records: List<Record> get() = _records
 
     init {
         if (initial != null) {
             _records.addAll(initial.records)
-        } else {
-            restoreRecords()
         }
+        bindDomain()
     }
 
-    private fun recordToObj(r: Record): JsonObj = mapOf(
-        "id" to r.id,
-        "kind" to r.kind,
-        "label" to r.label,
-        "taskId" to r.taskId,
-        "startMs" to r.startMs,
-        "endMs" to r.endMs,
-        "sec" to r.sec,
-        "detail" to r.detail,
-    )
-
-    private fun num(o: JsonObj, key: String, def: Long): Long =
-        (o[key] as? Number)?.toLong() ?: def
-
-    private fun objToRecord(o: JsonObj, index: Int): Record? {
-        val id = (o["id"] as? String).orEmpty().ifEmpty { "r$index" }
-        return Record(
-            id = id,
-            kind = (o["kind"] as? String)?.ifEmpty { Record.KIND_FOCUS } ?: Record.KIND_FOCUS,
-            label = o["label"] as? String,
-            taskId = o["taskId"] as? String,
-            startMs = num(o, "startMs", 0L),
-            endMs = num(o, "endMs", 0L),
-            sec = (o["sec"] as? Number)?.toInt() ?: 0,
-            detail = (o["detail"] as? String)?.ifEmpty { null },
-        )
-    }
-
-    private fun persistRecords() {
-        store.putString("records", codec.encodeArray(_records.map(::recordToObj)))
-        store.putString("schema", Repo.SCHEMA_VERSION)
-    }
-
-    private fun restoreRecords() {
-        val raw = store.getString("records") ?: return
-        val v3 = runCatching { codec.decodeArray(raw) }.getOrNull()
-        if (v3 != null) {
-            v3.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { _records.add(it) } }
-            return
-        }
-        if (looksLikeJson(raw)) {
-            // JSON 载荷解析失败：绝不落回 legacy `|` 解析器（会把整包读空并覆写为 []）。
-            // 先回退 .bak；主备都坏则隔离损坏文件，保留现场供排查，不用空列表覆盖。
-            val backup = store.getBackupString("records")
-            val bakParsed = backup?.let { runCatching { codec.decodeArray(it) }.getOrNull() }
-            if (bakParsed != null) {
-                bakParsed.forEachIndexed { i, obj -> objToRecord(obj, i)?.let { _records.add(it) } }
-                return
+    /** 订阅领域流：宽区间回灌全部记录。 */
+    private fun bindDomain() {
+        val repo = domain ?: return
+        val s = scope ?: return
+        s.launch {
+            repo.observeRecords(0L, Long.MAX_VALUE).collect { list ->
+                _records.clear()
+                _records.addAll(list.map { it.toCore() })
             }
-            store.quarantine("records")
-            WarnLog.w(TAG, "records JSON 主备均损坏，已隔离损坏文件")
-            return
         }
-        // 旧 v1/v2：逐行 `|` 分隔迁移；坏行跳过并记日志，好行保留，整包不清空。
-        val zone = clock.zone()
-        _records.addAll(decodeLinesLenient(raw) { line, i -> decodeLegacyRecord(line, zone, i) })
-        persistRecords()
-        store.putString("schema", Repo.SCHEMA_VERSION)
     }
-
-    /** v1：taskId|startMin|endMin|sec|date；v2：7 字段。缺字段给默认值；多余字段 / 坏日期拒绝该行。 */
-    private fun decodeLegacyRecord(line: String, zone: java.time.ZoneId, index: Int): Record? {
-        val f = line.split("|", limit = 8)
-        if (f.size == 5) {
-            val taskId = f[0].ifEmpty { null }
-            val startMin = f[1].toIntOrNull() ?: 0
-            val endMin = f[2].toIntOrNull() ?: 0
-            val sec = f[3].toIntOrNull() ?: 0
-            val date = f[4].ifEmpty { today }
-            val startMs = runCatching { isoToMs(date, zone) }.getOrNull() ?: return null
-            val endMs = runCatching { isoToMs(date, zone) }.getOrNull() ?: return null
-            return Record(
-                id = "v1-$index", kind = Record.KIND_FOCUS, label = null, taskId = taskId,
-                startMs = startMs, endMs = endMs, sec = sec,
-            )
-        }
-        if (f.size != 7) return null
-        return Record(
-            id = f[0].ifEmpty { "r$index" },
-            kind = f[1].ifEmpty { Record.KIND_FOCUS },
-            label = f[2].ifEmpty { null },
-            taskId = f[3].ifEmpty { null },
-            startMs = f[4].toLongOrNull() ?: 0L,
-            endMs = f[5].toLongOrNull() ?: 0L,
-            sec = f[6].toIntOrNull() ?: 0,
-        )
-    }
-
-    /** 周起始日（0=周日 … 6=周六）：优先读设置仓库，直读 Store 仅为无设置注入的测试兜底。 */
-    private val weekStart: Int
-        get() = settings?.weekStart ?: store.getInt("weekStart", 0)
 
     // ---------- 变更 ----------
     /**
-     * 新增记录并即时持久化。写入闸门（产品口径，定版于 R23-P2）：
+     * 新增记录并即时入本地列表。写入闸门（产品口径，定版于 R23-P2）：
      * - 区间倒挂（`endMs <= startMs`）、空时长（`sec <= 0`）、时长 > 24h：拒绝入库并 WarnLog；
      * - 与既有记录区间相交：**拒绝新记录**，保留先写入的前者。选择「写入拒绝」而非「统计去重」，
      *   重叠时段不会在任意聚合口径里被重复计数；相邻相切（既有 end == 新 start）不算重叠，放行。
      *
-     * @return [RecordResult.Accepted] 已落库；[RecordResult.Rejected] 未入库，[RecordResult.Rejected.reason]
-     *   为稳定提示键，调用方应留在页内经 `showHint` 反馈原因。
+     * @return [RecordResult.Accepted] 已入本地列表；[RecordResult.Rejected] 未入库，
+     *   [RecordResult.Rejected.reason] 为稳定提示键。
      */
     fun addRecord(r: Record): RecordResult {
         recordValid(r)?.let { return it }
@@ -151,7 +70,7 @@ class ActivityRepository(
         }
         _records.add(r)
         _recordsVersion++
-        persistRecords()
+        forward { addValidated(r.toDomain()) }
         return RecordResult.Accepted
     }
 
@@ -245,7 +164,7 @@ class ActivityRepository(
     fun weekBars(): List<Int> = Repo.weekBars(_records, today, clock.zone())
 
     /**
-     * 按周起始日对齐的本周 7 根柱：周起始日取自设置仓库同一 Store 键 `weekStart`（0=周日 … 6=周六）。
+     * 按周起始日对齐的本周 7 根柱：周起始日取自设置仓库同一偏好（0=周日 … 6=周六）。
      * 现有活动页柱图仍走滚动口径 [weekBars]；本入口供周起始偏好接线使用。
      */
     fun alignedWeekBars(): List<DayBucket> =
@@ -292,7 +211,16 @@ class ActivityRepository(
     fun rangeStartIso(range: DateRange): String =
         Repo.rangeStartIso(range, today, clock.zone())
 
+    /** 周起始日（0=周日 … 6=周六）：优先读设置仓库，无设置注入时默认周日。 */
+    private val weekStart: Int get() = settings?.weekStart ?: 0
+
     private val today: String get() = localDateIso(clock.nowMs(), clock.zone())
+
+    private fun forward(action: suspend DomainActivityRepository.() -> Unit) {
+        val repo = domain ?: return
+        val s = scope ?: return
+        s.launch { action(repo) }
+    }
 
     private fun newRecordId(): String = UUID.randomUUID().toString()
 

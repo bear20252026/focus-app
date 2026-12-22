@@ -1,4 +1,7 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.ActSheet
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,28 +18,26 @@ import org.junit.Test
  */
 class NavigationStackTest {
 
-    private fun state(): AppState {
-        val store = MemoryStore()
-        store.putBoolean("onboarded", true)
-        return AppState(store, FixedClock(epoch("2026-12-13T10:00:00")))
+    private fun state(): SessionHarness {
+        return SessionHarness(FixedClock(epoch("2026-12-13T10:00:00")), onboarded = true)
     }
 
     /** 断言一：深度 1（Dashboard → TaskList(TODAY)）：1 次返回回 tab，第 2 次放行。 */
     @Test
     fun depth1_dashboardToList_onceBackToTab_secondReleases() {
         val st = state()
-        assertEquals(Route.Dashboard, st.route)
+        assertEquals(FocusRoute.Dashboard, st.route)
 
-        st.push(Route.TaskList(TaskKind.TODAY))
+        st.push(FocusRoute.TaskList(TaskKind.TODAY))
         assertTrue(st.canGoBack())
-        assertEquals(Route.TaskList(TaskKind.TODAY), st.route)
+        assertEquals(FocusRoute.TaskList(TaskKind.TODAY), st.route)
 
         st.pop() // 第 1 次返回：TaskList -> Dashboard
-        assertEquals(Route.Dashboard, st.route)
+        assertEquals(FocusRoute.Dashboard, st.route)
         assertFalse(st.canGoBack()) // 第 2 次：栈空，放行系统退出
 
         st.pop() // 防御：tab 页栈空再 pop 不应改动路由
-        assertEquals(Route.Dashboard, st.route)
+        assertEquals(FocusRoute.Dashboard, st.route)
         assertFalse(st.canGoBack())
     }
 
@@ -44,41 +45,41 @@ class NavigationStackTest {
     @Test
     fun depth2_tasksToListToDetail_twoPopsBackToTab_thirdReleases() {
         val st = state()
-        st.setTab(Route.Tasks)
+        st.setTab(FocusRoute.Tasks)
 
-        st.push(Route.TaskList(TaskKind.TODAY))
-        st.push(Route.Detail("t1", false))
+        st.push(FocusRoute.TaskList(TaskKind.TODAY))
+        st.push(FocusRoute.TaskDetail("t1", false))
         assertTrue(st.canGoBack())
 
         st.pop() // 1: Detail -> TaskList
-        assertEquals(Route.TaskList(TaskKind.TODAY), st.route)
+        assertEquals(FocusRoute.TaskList(TaskKind.TODAY), st.route)
         assertTrue(st.canGoBack())
 
         st.pop() // 2: TaskList -> Tasks tab
-        assertEquals(Route.Tasks, st.route)
+        assertEquals(FocusRoute.Tasks, st.route)
         assertFalse(st.canGoBack()) // 3: 放行系统
 
         st.pop() // 防御：栈空 tab 页不动
-        assertEquals(Route.Tasks, st.route)
+        assertEquals(FocusRoute.Tasks, st.route)
     }
 
     /** 断言三-A：深度 3（Tasks → TaskList → Detail → Search）：3 次逐层回 tab，第 4 次放行。 */
     @Test
     fun depth3_tasksChain_threePopsBackToTab_fourthReleases() {
         val st = state()
-        st.setTab(Route.Tasks)
+        st.setTab(FocusRoute.Tasks)
 
-        st.push(Route.TaskList(TaskKind.TODAY))
-        st.push(Route.Detail("t1", false))
-        st.push(Route.Search)
+        st.push(FocusRoute.TaskList(TaskKind.TODAY))
+        st.push(FocusRoute.TaskDetail("t1", false))
+        st.push(FocusRoute.Search)
         assertTrue(st.canGoBack())
 
         st.pop() // 1: Search -> Detail
-        assertEquals(Route.Detail("t1", false), st.route)
+        assertEquals(FocusRoute.TaskDetail("t1", false), st.route)
         st.pop() // 2: Detail -> TaskList
-        assertEquals(Route.TaskList(TaskKind.TODAY), st.route)
+        assertEquals(FocusRoute.TaskList(TaskKind.TODAY), st.route)
         st.pop() // 3: TaskList -> Tasks tab
-        assertEquals(Route.Tasks, st.route)
+        assertEquals(FocusRoute.Tasks, st.route)
         assertFalse(st.canGoBack()) // 4: 放行系统
     }
 
@@ -86,19 +87,19 @@ class NavigationStackTest {
     @Test
     fun depth3_activityChain_threePopsBackToTab() {
         val st = state()
-        st.setTab(Route.Activity)
+        st.setTab(FocusRoute.Activity)
 
-        st.push(Route.ActivityAdd)
-        st.push(Route.YearOverview)
-        st.push(Route.Search)
+        st.push(FocusRoute.ActivityAdd)
+        st.push(FocusRoute.YearOverview)
+        st.push(FocusRoute.Search)
         assertTrue(st.canGoBack())
 
         st.pop() // 1: Search -> YearOverview
-        assertEquals(Route.YearOverview, st.route)
+        assertEquals(FocusRoute.YearOverview, st.route)
         st.pop() // 2: YearOverview -> ActivityAdd
-        assertEquals(Route.ActivityAdd, st.route)
+        assertEquals(FocusRoute.ActivityAdd, st.route)
         st.pop() // 3: ActivityAdd -> Activity tab
-        assertEquals(Route.Activity, st.route)
+        assertEquals(FocusRoute.Activity, st.route)
         assertFalse(st.canGoBack())
     }
 
@@ -106,18 +107,18 @@ class NavigationStackTest {
     @Test
     fun setTab_clearsStack_backReleases() {
         val st = state()
-        st.setTab(Route.Tasks)
-        st.push(Route.TaskList(TaskKind.ALL))
-        st.push(Route.Detail("t2", false))
+        st.setTab(FocusRoute.Tasks)
+        st.push(FocusRoute.TaskList(TaskKind.ALL))
+        st.push(FocusRoute.TaskDetail("t2", false))
         assertTrue(st.canGoBack())
 
-        st.setTab(Route.Activity) // 子页内切 tab：清栈 + 清 prev
-        assertEquals(Route.Activity, st.route)
+        st.setTab(FocusRoute.Activity) // 子页内切 tab：清栈 + 清 prev
+        assertEquals(FocusRoute.Activity, st.route)
         assertTrue(st.backStackList.isEmpty())
         assertFalse(st.canGoBack())
 
         st.pop() // 防御：栈空不动
-        assertEquals(Route.Activity, st.route)
+        assertEquals(FocusRoute.Activity, st.route)
     }
 
     /** 浮层打开同样计入可返回：计时面板 / 活动弹层各占一次拦截，关闭后放行。 */

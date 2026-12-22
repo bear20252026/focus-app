@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +19,7 @@ class TaskFilterTrashTest {
 
     private fun clock() = FixedClock(epoch("2026-12-14T10:00:00"))
 
-    private fun todayTask(st: AppState, title: String, due: String, done: Boolean = false): Task {
+    private fun todayTask(st: SessionHarness, title: String, due: String, done: Boolean = false): Task {
         val dueMs = isoToMs(due, st.clock.zone())
         val t = st.create(title, note = "", dueMs = dueMs, estMin = 25)
         if (done) st.toggleTaskDone(t.id)
@@ -27,7 +28,7 @@ class TaskFilterTrashTest {
 
     @Test
     fun todayFilter_includesTodayAndOverdue_excludesDoneAndTomorrow() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val today = st.today
         val yesterday = LocalDate.parse(today).minusDays(1).toString()
         val tomorrow = LocalDate.parse(today).plusDays(1).toString()
@@ -51,7 +52,7 @@ class TaskFilterTrashTest {
 
     @Test
     fun softDeleteMovesToTrash_restoreKeepsDone() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = todayTask(st, "要删除的任务", st.today, done = true)
 
         st.softDeleteTask(t.id)
@@ -68,7 +69,7 @@ class TaskFilterTrashTest {
 
     @Test
     fun purgeRemovesOnlyTrashedTask() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val keep = todayTask(st, "保留", st.today)
         val gone = todayTask(st, "删除", st.today)
 
@@ -81,7 +82,7 @@ class TaskFilterTrashTest {
 
     @Test
     fun clearDeletedEmptiesTrash() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val a = todayTask(st, "甲", st.today)
         val b = todayTask(st, "乙", st.today)
         st.softDeleteTask(a.id)
@@ -94,7 +95,7 @@ class TaskFilterTrashTest {
 
     @Test
     fun predicates_matchTodayOrOverdueRule() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val today = st.today
         val yesterday = LocalDate.parse(today).minusDays(1).toString()
 

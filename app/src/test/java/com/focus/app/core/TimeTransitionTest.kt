@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import org.junit.Rule
 import org.junit.Assert.assertEquals
@@ -15,7 +16,7 @@ class TimeTransitionTest {
     @Test
     fun crossYearDateDerivation() {
         val clock = FixedClock(epoch("2026-12-31T23:59:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         assertEquals("2026-12-31", st.today)
         assertEquals(2026, st.nowDate.year)
         assertEquals(12, st.nowDate.month)
@@ -33,7 +34,7 @@ class TimeTransitionTest {
     @Test
     fun crossMonthWithoutYear() {
         val clock = FixedClock(epoch("2026-03-31T23:59:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         assertEquals(3, st.nowDate.month)
         clock.ms = epoch("2026-04-01T00:01:00")
         assertEquals(4, st.nowDate.month)
@@ -43,7 +44,7 @@ class TimeTransitionTest {
     @Test
     fun taskGroupingFollowsToday() {
         val clock = FixedClock(epoch("2026-12-31T23:59:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addTask(Task(id = "a", title = "A", due = "2026-12-31"))
         st.addTask(Task(id = "b", title = "B", due = "2027-01-02"))
         assertEquals(1, st.count(TaskKind.TODAY))
@@ -58,7 +59,7 @@ class TimeTransitionTest {
     @Test
     fun activityRangesFollowToday() {
         val clock = FixedClock(epoch("2026-12-31T23:59:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("x", 700, 710, 600, "2026-12-31"))
         assertEquals(1, st.rangeStats(DateRange.MONTH).sessions)
         assertEquals(1, st.rangeStats(DateRange.TODAY).sessions)
@@ -74,7 +75,7 @@ class TimeTransitionTest {
     @Test
     fun weekBarsAggregateRealRecordsTodayFirst() {
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("x", 700, 725, 1500, "2026-12-13"))
         st.addRecord(Record("y", 100, 110, 600, "2026-12-12"))
         val week = st.weekBars()
@@ -87,7 +88,7 @@ class TimeTransitionTest {
     @Test
     fun yearMonthsAggregateRealRecords() {
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("x", 700, 725, 1500, "2026-12-31")) // 25 min
         st.addRecord(Record("y", 100, 110, 600, "2026-11-30")) // 10 min
         val months2026 = st.yearMonths(2026)

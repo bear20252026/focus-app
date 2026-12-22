@@ -1,7 +1,7 @@
 package com.focus.app
 
-import com.focus.app.ui.screens.parts.ShareCardKind
-import com.focus.app.ui.screens.parts.shareCardSpecFor
+import com.focus.app.ui.feature.activity.ShareCardKind
+import com.focus.app.ui.feature.activity.shareCardSpecFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

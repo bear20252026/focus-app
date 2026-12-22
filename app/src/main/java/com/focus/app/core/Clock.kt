@@ -9,16 +9,13 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * 唯一时间源。生产代码只能从 [AppState.clock] 取时间，禁止再直接调用
+ * 唯一时间源。生产代码只能从 clock 取时间，禁止再直接调用
  * `System.currentTimeMillis()` / `Date()`；测试通过 [FixedClock] 注入固定时间。
+ *
+ * 继承领域层 [com.focus.app.domain.clock.Clock]，使既有 core 时钟可直接注入
+ * 领域仓库（WO-3 §4.2）；接口方法签名与领域时钟保持一致。
  */
-interface Clock {
-    /** 当前时刻（epoch 毫秒）。 */
-    fun nowMs(): Long
-
-    /** 所属时区；默认跟随系统。 */
-    fun zone(): ZoneId = ZoneId.systemDefault()
-}
+interface Clock : com.focus.app.domain.clock.Clock
 
 /** 生产时钟：包装系统墙钟。 */
 object SystemClock : Clock {

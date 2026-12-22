@@ -18,7 +18,7 @@ class NowDateDerivationTest {
 
     @Test fun fields_share_single_timestamp() {
         val clock = FixedClock(epoch("2026-12-17T08:30:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         val day = st.nowDate
 
         assertEquals(epoch("2026-12-17T08:30:00"), day.ms)
@@ -34,7 +34,7 @@ class NowDateDerivationTest {
 
     @Test fun midnight_rollover_keeps_fields_consistent() {
         val clock = FixedClock(epoch("2026-12-31T23:59:59"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         val before = st.nowDate
         assertEquals("2026-12-31", before.iso)
         assertEquals(2026, before.year)

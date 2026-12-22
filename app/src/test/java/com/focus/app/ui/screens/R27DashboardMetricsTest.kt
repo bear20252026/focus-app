@@ -1,5 +1,6 @@
 package com.focus.app.ui.screens
 
+import com.focus.app.ui.feature.dashboard.DashboardMetrics
 import com.focus.app.ui.shell.BottomClusterMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

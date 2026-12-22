@@ -1,5 +1,8 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.ThemeMode
+import com.focus.app.ui.theme.*
+
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,8 +12,8 @@ import org.junit.Test
 
 class R27ThemeTest {
     @Test fun modeResolvesOrthogonallyToAccent() {
-        val blue = AccentColors.ALL[AccentColors.ofHex("#55A5F8")].palette
-        val purple = AccentColors.ALL[AccentColors.ofHex("#7E17ED")].palette
+        val blue = AccentColors.ALL[AccentColors.ofHex("#55A5F8")].palette(dark = false)
+        val purple = AccentColors.ALL[AccentColors.ofHex("#7E17ED")].palette(dark = false)
         val light = ThemeTokens.light().resolve(ThemeMode.LIGHT, true)
         val dark = ThemeTokens.light().resolve(ThemeMode.DARK, false)
         assertFalse(light.dark)
@@ -26,8 +29,8 @@ class R27ThemeTest {
         assertFalse(ThemeMode.LIGHT.isDark(true))
         // 同一个 mode 下 accent 独立变化，不影响 mode 判定
         assertNotEquals(blue.accent, purple.accent)
-        assertEquals(blue.accent, AccentColors.ALL[3].palette.accent)
-        assertEquals(purple.accent, AccentColors.ALL[4].palette.accent)
+        assertEquals(blue.accent, AccentColors.ALL[3].palette(dark = false).accent)
+        assertEquals(purple.accent, AccentColors.ALL[4].palette(dark = false).accent)
     }
 
     @Test fun accentGridCountsAndGroups() {
@@ -44,25 +47,18 @@ class R27ThemeTest {
         assertEquals(AccentColors.ofHex("#55a5f8"), AccentColors.ofHex("#55A5F8"))
     }
 
-    @Test fun themeModeAndAccentPersistAcrossRestart() {
-        val store = MemoryStore()
-        val repo = SettingsRepository(store)
+    @Test fun themeModeAndAccentHeldInMemory() {
+        val repo = SettingsRepository()
         repo.setTheme(AccentColors.ofHex("#7E17ED"))
         repo.setThemeMode(ThemeMode.DARK)
         repo.setPreventSleep(true)
-        val reopened = SettingsRepository(store)
-        assertEquals("#7E17ED", AccentColors.ALL[reopened.themeIndex].hex)
-        assertEquals(ThemeMode.DARK, reopened.themeMode)
-        assertTrue(reopened.preventSleep)
-        // 旧版本仅存 theme 索引（0=蓝）时的迁移；旧索引 1 仍对位 #7E17ED。
-        val legacy = MemoryStore()
-        legacy.putInt("theme", 1)
-        assertEquals("#7E17ED", AccentColors.ALL[SettingsRepository(legacy).themeIndex].hex)
+        assertEquals("#7E17ED", AccentColors.ALL[repo.themeIndex].hex)
+        assertEquals(ThemeMode.DARK, repo.themeMode)
+        assertTrue(repo.preventSleep)
     }
 
-    @Test fun setThemeByHexAndColor_persistAndMatchPalette() {
-        val store = MemoryStore()
-        val repo = SettingsRepository(store)
+    @Test fun setThemeByHexAndColor_matchPalette() {
+        val repo = SettingsRepository()
         repo.setTheme("#EC6865")
         assertEquals("#EC6865", AccentColors.ALL[repo.themeIndex].hex)
         repo.setTheme(AccentColors.forHex("#55A5F8"))

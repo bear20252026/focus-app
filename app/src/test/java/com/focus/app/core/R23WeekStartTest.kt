@@ -13,7 +13,7 @@ class R23WeekStartTest {
 
     @Test
     fun alignedWeekBars_forwardsToRepository_followsWeekStart() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addRecord(Record("sun", Record.KIND_FOCUS, null, null,
             epoch("2026-12-13T09:00:00"), epoch("2026-12-13T09:30:00"), 30 * 60))
 

@@ -15,7 +15,7 @@ class TimerLinkageTest {
 
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
 
-    private fun focusTask(st: AppState, id: String = "t1") {
+    private fun focusTask(st: SessionHarness, id: String = "t1") {
         st.addTask(Task(id = id, title = "A", minutes = 25))
         st.setTimerTaskId(id)
         st.setPhase(1) // focus 25 分钟 = 1500s
@@ -24,7 +24,7 @@ class TimerLinkageTest {
     @Test
     fun finishedFocusSessionSyncsRecordsMinutesSegmentsBarsAndYear() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         focusTask(st)
 
         val todayMinutesBefore = st.minutes(DateRange.TODAY)
@@ -68,7 +68,7 @@ class TimerLinkageTest {
     @Test
     fun pauseResumeKeepsTotalElapsedCorrect() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         focusTask(st)
         val total = st.timerTotalSec
 
@@ -88,7 +88,7 @@ class TimerLinkageTest {
     @Test
     fun earlyStopRecordsActualElapsedSeconds() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         focusTask(st)
         st.toggleTimer()
         c.ms += 3 * 60_000L + 20_000L // 只跑 3 分 20 秒就提前结束
@@ -102,7 +102,7 @@ class TimerLinkageTest {
     @Test
     fun tickAdvancesOnlyOnWholeSecondChangeWhileRunning() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         focusTask(st)
 
         // 暂停态：再多次脉冲也不得推进 timerTick（R18 整秒节流）。
