@@ -1,8 +1,7 @@
 package com.focus.app.core
 
 import android.content.Intent
-import com.focus.app.ui.screens.parts.buildShareSpec
-import com.focus.app.ui.screens.parts.monthExtras
+import com.focus.app.ui.feature.activity.buildShareSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,7 +18,7 @@ class ActivityExtrasTest {
 
     @Test
     fun addReadingActivityPersistsReadingRecord() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addReadingActivity("读一章书", 25)
 
         assertEquals(1, st.records.size)
@@ -41,7 +40,7 @@ class ActivityExtrasTest {
 
     @Test
     fun blankReadingActivityIsIgnored() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addReadingActivity("   ", 25)
         assertTrue(st.records.isEmpty())
     }
@@ -49,7 +48,7 @@ class ActivityExtrasTest {
     @Test
     fun yearOverviewAggregateComesFromCoreYearMonths() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val base = c.ms
         // 1 月 20 分钟、6 月 30 分钟、12 月 10 分钟（测试 fixtures 注入，屏幕层不写死数字）
         st.addRecord(Record("y1", Record.KIND_FOCUS, null, null,
@@ -87,14 +86,14 @@ class ActivityExtrasTest {
     @Test
     fun monthExtrasCountSessionsAndActiveDaysFromRecords() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val base = c.ms
         st.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
         st.addRecord(Record("b", Record.KIND_FOCUS, null, null, base + 20 * 60_000L, base + 40 * 60_000L, 20 * 60))
         st.addRecord(Record("c", Record.KIND_FOCUS, null, null,
             base - 320L * 86_400_000L, base - 320L * 86_400_000L + 15 * 60_000L, 15 * 60))
 
-        val extras = monthExtras(st, st.nowDate.year)
+        val extras = st.monthExtras(st.nowDate.year)
         val cur = st.nowDate.month - 1
         assertEquals(2, extras[cur].sessions)
         assertEquals(1, extras[cur].activeDays)

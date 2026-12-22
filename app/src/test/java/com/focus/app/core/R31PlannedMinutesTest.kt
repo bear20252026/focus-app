@@ -16,14 +16,14 @@ class R31PlannedMinutesTest {
 
     @Test
     fun plannedMinutesHeldInMemory() {
-        val a = AppState(clock())
+        val a = SessionHarness(clock())
         a.addTask(Task(id = "t1", title = "写报告", minutes = 25, plannedMinutes = 90))
         assertEquals(90, a.tasks.first().plannedMinutes)
     }
 
     @Test
     fun deletedTaskSnapshotKeepsPlannedMinutes() {
-        val a = AppState(clock())
+        val a = SessionHarness(clock())
         a.addTask(Task(id = "t1", title = "A", minutes = 25, plannedMinutes = 75))
         a.softDeleteTask("t1")
 

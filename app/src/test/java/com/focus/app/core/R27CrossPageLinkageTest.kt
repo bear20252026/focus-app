@@ -18,7 +18,7 @@ class R27CrossPageLinkageTest {
     val tz = FixedTimezoneRule()
 
     private val zone: ZoneId get() = TEST_ZONE
-    private fun state() = AppState(FixedClock(epoch("2026-12-17T10:00:00")))
+    private fun state() = SessionHarness(FixedClock(epoch("2026-12-17T10:00:00")))
 
     @Test fun taskMutationsFlowToAllDerivedListsAndCounts() {
         val st = state()

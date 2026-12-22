@@ -20,7 +20,6 @@ import android.view.WindowManager
 import androidx.compose.ui.platform.LocalView
 import com.focus.app.core.CrashLog
 import com.focus.app.ui.theme.FocusTheme
-import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.isDark
 import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
@@ -30,8 +29,8 @@ import com.focus.app.ui.shell.AppShell
 /** 入口：语言覆盖 → 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
 class MainActivity : ComponentActivity() {
 
-    /** 状态容器的生命周期所有者；配置变更 / recreate() 后由 ViewModelStore 原样保留。 */
-    private val vm: AppStateViewModel by viewModels()
+    /** 外壳容器的生命周期所有者；配置变更 / recreate() 后由 ViewModelStore 原样保留。 */
+    private val vm: ShellViewModel by viewModels()
 
     /** API 33+ 运行期申请通知权限；结果无需处理，拒绝时仅不发提醒。 */
     private val notifPermissionLauncher = registerForActivityResult(
@@ -64,13 +63,13 @@ class MainActivity : ComponentActivity() {
         GlassConfig.applyTierFromSystemProperty()
         GlassConfig.applyBackdropFromIntent(intent?.extras)
         GlassConfig.applyBackdropFromSystemProperty()
-        // 状态容器由 ViewModel 持有；计时引擎复用容器内共享的 TimerCoordinator，
-        // 不再经静态镜像发布，也不在组合层另建轮询驱动。
-        val st = vm.state
+        // 设置 / 计时态直接读容器内共享仓库与 TimerCoordinator，不再经 core 门面。
+        val settings = vm.container.settingsRepository.settings.value
+        val timerRunning = vm.container.timerCoordinator.state.value.running
         // 冷启首帧前按已保存 themeMode + 系统暗色解析栏图标明暗，避免深色主题首帧白闪。
         val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val coldDark = st.themeMode.isDark(sysDark)
+        val coldDark = settings.themeMode.isDark(sysDark)
         // 真·边到边：系统状态栏 / 导航栏保留可见；不再隐藏系统栏、不再自绘假状态栏。
         enableEdgeToEdge(
             statusBarStyle = if (coldDark) SystemBarStyle.dark(Color.TRANSPARENT)
@@ -82,21 +81,21 @@ class MainActivity : ComponentActivity() {
         // 冷启动对账：reconcile 在 IO 线程经单一锁串行化，不在主线程做 PackageManager IPC；
         // selected 直接取 settings 的 appIcon（单一数据源）。一致时内部短路 0 次写，
         // 仅在不一致（多余启用 / 缺失 / 遗留双启用）时才把非 selected 别名强制 DISABLED。
-        runCatching { LauncherIcon.reconcile(this, st.appIcon) }
-        // 杀进程重启恢复由下方单一 LaunchedEffect(st.timerRunning) 统一 start/stop，
+        runCatching { LauncherIcon.reconcile(this, settings.appIcon) }
+        // 杀进程重启恢复由下方单一 LaunchedEffect(timerRunning) 统一 start/stop，
         // 此处不再重复 start，避免双次拉起前台服务。
         setContent {
-            val sysDark = isSystemInDarkTheme()
-            val dark = st.themeMode.isDark(sysDark)
+            val sysDarkTheme = isSystemInDarkTheme()
+            val dark = settings.themeMode.isDark(sysDarkTheme)
             FocusTheme(
-                mode = st.themeMode,
-                systemDark = sysDark,
-                accentHex = AccentColors.ALL[st.themeIndex].hex,
+                mode = settings.themeMode,
+                systemDark = sysDarkTheme,
+                accentHex = settings.accentHex,
             ) {
                 val view = LocalView.current
-                LaunchedEffect(dark, st.preventSleep) {
+                LaunchedEffect(dark, settings.preventSleep) {
                     val win = (view.context as? Activity)?.window
-                    if (st.preventSleep) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (settings.preventSleep) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 LaunchedEffect(dark) {
@@ -107,11 +106,11 @@ class MainActivity : ComponentActivity() {
                         else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
                     )
                 }
-                LaunchedEffect(st.timerRunning) {
-                    if (st.timerRunning) TimerService.start(this@MainActivity)
+                LaunchedEffect(timerRunning) {
+                    if (timerRunning) TimerService.start(this@MainActivity)
                     else TimerService.stop(this@MainActivity)
                 }
-                AppShell(st)
+                AppShell(container = vm.container, shell = vm.shell)
             }
         }
     }

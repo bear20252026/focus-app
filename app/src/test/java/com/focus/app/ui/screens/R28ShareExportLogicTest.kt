@@ -5,14 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.focus.app.ui.screens.parts.shareCardSpecFor
-import com.focus.app.ui.screens.parts.shareImageDisplayName
-import com.focus.app.ui.screens.parts.isShareImageName
-import com.focus.app.ui.screens.parts.shareImageDeleteIndices
-import com.focus.app.ui.screens.parts.usesScopedMediaStore
-import com.focus.app.ui.screens.parts.SHARE_SELECTION
-import com.focus.app.ui.screens.parts.SHARE_SELECTION_ARG
-import com.focus.app.ui.screens.parts.SHARE_RELATIVE_PATH
+import com.focus.app.ui.feature.activity.shareCardSpecFor
+import com.focus.app.ui.feature.activity.shareImageDisplayName
+import com.focus.app.ui.feature.activity.isShareImageName
+import com.focus.app.ui.feature.activity.shareImageDeleteIndices
+import com.focus.app.ui.feature.activity.usesScopedMediaStore
+import com.focus.app.ui.feature.activity.SHARE_SELECTION
+import com.focus.app.ui.feature.activity.SHARE_SELECTION_ARG
+import com.focus.app.ui.feature.activity.SHARE_RELATIVE_PATH
 
 /** R28 分享导出纯逻辑单测：命名 / LIKE selection / 保留最新 12 张 / API 29 门控 / 四页规格。 */
 class R28ShareExportLogicTest {

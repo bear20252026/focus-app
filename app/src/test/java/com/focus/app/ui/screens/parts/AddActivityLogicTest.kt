@@ -4,9 +4,9 @@ import org.junit.Test
 import com.focus.app.core.epoch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import com.focus.app.ui.screens.parts.actualDurationMinutes
-import com.focus.app.ui.screens.parts.accumulateMinutes
-import com.focus.app.ui.screens.parts.DragMove
+import com.focus.app.ui.feature.activity.actualDurationMinutes
+import com.focus.app.ui.feature.activity.accumulateMinutes
+import com.focus.app.ui.feature.activity.DragMove
 
 /**
  * R30 P1-D 线「添加活动」纯逻辑回归锁（不依赖 Compose / Android）。

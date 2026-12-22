@@ -1,115 +1,99 @@
 package com.focus.app.ui.shell
 
 import com.focus.app.core.ActSheet
-import com.focus.app.core.DeletedTask
-import com.focus.app.core.Record
-import com.focus.app.ui.screens.AddOverlay
-import com.focus.app.ui.screens.TaskDraft
+import com.focus.app.core.Route
+import com.focus.app.core.SortMode
+import com.focus.app.core.TaskKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 外壳桥接弹层态复位契约（纯 JVM，不依赖 Compose 运行时 / Android Context）。
+ * 外壳瞬态浮层态复位契约（纯 JVM，不依赖 Compose 运行时 / Android Context）。
  *
- * 背景：任务子页 / 详情 / 添加活动 / 设置的弹层开关原先记在各屏本地 `remember`，出屏即销毁；
- * 迁入外壳 [UiBridge] 后，路由切换必须由 `AppShell` 的 `LaunchedEffect(route) { bridge.reset() }`
- * 等价复位。本测试锁定：reset() 必须清掉**全部**弹层字段，不允许只收一部分；
- * 任一后续新增弹层态若漏进 reset()，这里会直接红。
+ * 背景：旧 `UiBridge` 自持全部弹层 / 草稿字段，路由切换由 `reset()` 统一复位。#18 拆分后：
+ * - 外壳瞬态编辑态 / 气泡 / 计时面板 / 活动弹层归 [FocusShell]，路由切换由 [FocusShell.resetTransient] 复位；
+ * - 一次性弹起容器（sheet / 气泡 / 确认胶囊）归 [OverlayController] 栈，路由切换由 [OverlayController.clear] 复位；
+ * - 表单草稿（任务草稿 / 添加活动草稿及其 kind / 时间 / 关联任务 / 工作内容行）归所属特性 ViewModel，
+ *   经 SavedStateHandle 存活，不在外壳复位链内（持久化 / 回填契约见 TaskDraftSavedStateTest /
+ *   AddActivityDraftSavedStateTest）。
+ *
+ * 本测试锁定：复位必须清掉外壳侧**全部**瞬态浮层 / 编辑开关与整段浮层栈，不允许只收一部分。
  */
 class UiBridgeResetTest {
 
-    /** 把桥接所有弹层字段置成「已展开 / 非默认」的脏状态。 */
-    private fun seedOpen(bridge: UiBridge) {
-        bridge.dashEditing.value = true
-        bridge.actSelectedMs.value = 1_700_000_000_000L
-        bridge.showSort.value = true
-        bridge.showDeleteConfirm.value = true
-        bridge.actionFor.value = DeletedTask(id = "t-del", title = "待恢复", whenLabel = "昨天")
-        bridge.detailSub.value = "due"
-        bridge.draft.value = TaskDraft(title = "草稿", note = "备注", due = "2026-12-15", segments = 3, minutes = 25)
-        bridge.addOverlay.value = AddOverlay.KIND_MENU
-        bridge.discardAsked.value = true
-        bridge.addKind.value = Record.KIND_SHORT
-        bridge.addDirty.value = true
-        bridge.addStartMs.value = 1_700_000_000_000L
-        bridge.addEndMs.value = 1_700_000_900_000L
-        bridge.addTaskId.value = "t-1"
-        bridge.addWorkRows.clear()
-        bridge.addWorkRows.add("第一行草稿")
-        bridge.addWorkRows.add("")
-        bridge.actSheet.value = ActSheet.ADD
-        bridge.setSheet.value = SetSheet.Session
+    private val sortMenu = GlassOverlay.TaskSortMenu(TaskKind.TODAY, SortMode.EARLIEST)
+    private val trashConfirm = GlassOverlay.ConfirmClearTrash(3)
+    private val settingsModal = GlassOverlay.SettingsModal(SettingsSheetKind.SESSION)
+
+    /** 把外壳瞬态开关与控制器浮层栈全部置成「已展开 / 非默认」脏状态。 */
+    private fun seedOpen(shell: FocusShell, controller: OverlayController) {
+        shell.toggleDashEditing()
+        shell.setActMenu(true)
+        shell.setActEditing(true)
+        shell.setAddCardOpen(true)
+        shell.setDirty(true)
+        shell.setDiscardAsked(true)
+        shell.setTimerSheet(true)
+        shell.openActSheet(ActSheet.ADD)
+        controller.show(sortMenu)
+        controller.show(trashConfirm)
+        controller.show(settingsModal)
     }
 
-    /** 复位后逐字段断言：任务子页三态、详情两态、添加活动六态、设置一态全部回到关闭 / 默认。 */
+    /** 复位后逐字段断言：编辑态 / 气泡 / 丢弃确认 / 计时面板 / 活动弹层回到关闭 / 默认，浮层栈清空。 */
     @Test
     fun reset_clearsEveryPopupField() {
-        val bridge = UiBridge()
-        seedOpen(bridge)
+        val shell = FocusShell(Route.Activity)
+        val controller = OverlayController()
+        seedOpen(shell, controller)
 
-        bridge.reset()
+        shell.resetTransient()
+        controller.clear()
 
-        // 活动页选中日期是跨页保留态（进分享页 / 从年概览返回仍落在原日期），reset 不清空。
-        assertEquals(1_700_000_000_000L, bridge.actSelectedMs.value)
-        assertFalse("仪表板编辑态必须复位", bridge.dashEditing.value)
-        // 任务子页（TaskList）
-        assertFalse("排序浮层必须复位", bridge.showSort.value)
-        assertFalse("清空回收站确认浮层必须复位", bridge.showDeleteConfirm.value)
-        assertNull("恢复 / 彻底删除浮层目标必须复位", bridge.actionFor.value)
-        // 任务详情（Detail）
-        assertNull("详情底部弹层必须复位", bridge.detailSub.value)
-        assertNull("详情草稿必须复位", bridge.draft.value)
-        // 添加活动（ActivityAdd）
-        assertEquals(AddOverlay.NONE, bridge.addOverlay.value)
-        assertFalse("放弃更改胶囊必须复位", bridge.discardAsked.value)
-        assertEquals(Record.KIND_FOCUS, bridge.addKind.value)
-        assertFalse("脏标记必须复位", bridge.addDirty.value)
-        assertEquals(0L, bridge.addStartMs.value)
-        assertEquals(0L, bridge.addEndMs.value)
-        assertNull("关联任务必须复位", bridge.addTaskId.value)
-        assertEquals("工作内容草稿必须复位", listOf(""), bridge.addWorkRows)
-        // 活动弹层（Activity / Share）
-        assertEquals(ActSheet.NONE, bridge.actSheet.value)
-        // 设置（Settings）
-        assertEquals(SetSheet.None, bridge.setSheet.value)
+        // 外壳编辑态 / 气泡 / 草稿脏标记 / 丢弃确认
+        assertFalse("仪表板编辑态必须复位", shell.dashEditing)
+        assertFalse("活动更多菜单态必须复位", shell.actMenuOpen)
+        assertFalse("活动编辑态必须复位", shell.actEditing)
+        assertFalse("添加卡片二级 Sheet 态必须复位", shell.addCardOpen)
+        assertFalse("草稿脏标记必须复位", shell.dirty)
+        assertFalse("放弃更改确认态必须复位", shell.discardAsked)
+        // 计时面板 / 活动弹层
+        assertFalse("计时面板必须复位", shell.timerSheetOpen)
+        assertEquals(ActSheet.NONE, shell.actSheet)
+        // 控制器浮层栈整段清空
+        assertTrue("复位后控制器浮层栈应为空", controller.stack.value.isEmpty())
+        assertFalse(controller.hasOverlay())
     }
 
     /**
-     * 路由场景：任务总览 → 进「今日」子页（期间可展开任意气泡）→ 返回总览。
-     * 外壳在路由切换时调用的复位钩子就是 [UiBridge.reset]；这里模拟该链路，
-     * 断言返回后桥接不留任何展开态（遮罩宿主再挂回总览时不会读到脏状态）。
+     * 路由场景：任务总览 → 进「今日」子页（期间可展开任意气泡 / sheet）→ 返回总览。
+     * 外壳在路由切换时调用的复位钩子即 [FocusShell.resetTransient] 与 [OverlayController.clear]；
+     * 这里模拟该链路，断言返回后外壳不留任何展开态（遮罩宿主再挂回总览时不会读到脏状态）。
      */
     @Test
     fun enterTaskListThenBack_bridgeHasNoOpenPopup() {
-        val bridge = UiBridge()
+        val shell = FocusShell(Route.Tasks)
+        val controller = OverlayController()
 
-        // 进子页前：先把各弹层触发态全部置脏，模拟子页内操作过气泡 / 滚轮 / 确认框。
-        seedOpen(bridge)
+        // 进子页前：先把各瞬态开关 / 浮层置脏，模拟子页内操作过气泡 / 滚轮 / 确认框。
+        seedOpen(shell, controller)
 
         // 路由切换（AppShell LaunchedEffect(route) 触发的等价复位）。
-        bridge.reset()
+        shell.resetTransient()
+        controller.clear()
 
-        // 任务子页三态
-        assertFalse(bridge.showSort.value)
-        assertFalse(bridge.showDeleteConfirm.value)
-        assertNull(bridge.actionFor.value)
-        // 详情两态
-        assertNull(bridge.detailSub.value)
-        assertNull(bridge.draft.value)
-        // 添加活动六态
-        assertEquals(AddOverlay.NONE, bridge.addOverlay.value)
-        assertFalse(bridge.discardAsked.value)
-        assertEquals(Record.KIND_FOCUS, bridge.addKind.value)
-        assertFalse(bridge.addDirty.value)
-        assertEquals(0L, bridge.addStartMs.value)
-        assertEquals(0L, bridge.addEndMs.value)
-        assertNull("关联任务必须复位", bridge.addTaskId.value)
-        assertEquals("工作内容草稿必须复位", listOf(""), bridge.addWorkRows)
-        // 活动弹层一态
-        assertEquals(ActSheet.NONE, bridge.actSheet.value)
-        // 设置一态
-        assertEquals(SetSheet.None, bridge.setSheet.value)
+        // 外壳瞬态开关
+        assertFalse(shell.dashEditing)
+        assertFalse(shell.actMenuOpen)
+        assertFalse(shell.actEditing)
+        assertFalse(shell.addCardOpen)
+        assertFalse(shell.dirty)
+        assertFalse(shell.discardAsked)
+        assertFalse(shell.timerSheetOpen)
+        assertEquals(ActSheet.NONE, shell.actSheet)
+        // 控制器浮层栈
+        assertTrue(controller.stack.value.isEmpty())
     }
 }

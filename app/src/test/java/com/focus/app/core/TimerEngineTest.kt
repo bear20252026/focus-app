@@ -12,7 +12,7 @@ class TimerEngineTest {
     @Test
     fun phaseAdvancesAutomaticallyAndKeepsRunning() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         assertEquals(1, st.timerPhase) // 新装默认 Focus
         assertEquals(25 * 60, st.timerTotalSec)
         st.toggleTimer()
@@ -28,7 +28,7 @@ class TimerEngineTest {
     @Test
     fun backgroundCalibrationByStartTimestamp() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         st.setPhase(1) // focus 25 分钟
         st.toggleTimer()
 
@@ -40,7 +40,7 @@ class TimerEngineTest {
     @Test
     fun pauseFreezesElapsedAndResumeContinues() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         st.setPhase(0) // break 5 分钟 = 300s
         st.toggleTimer()
         c.ms += 120_000L
@@ -57,7 +57,7 @@ class TimerEngineTest {
 
     @Test
     fun addMinutesExtendsAndCustomDurationResets() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.setPhase(0) // break 5 分钟 = 300s
         st.addMinutes(10)
         assertEquals(300 + 600, st.timerTotalSec)
@@ -69,7 +69,7 @@ class TimerEngineTest {
     @Test
     fun focusFinishRecordsSessionWithTodayDate() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         st.addTask(Task(id = "t1", title = "A", minutes = 25))
         st.setTimerTaskId("t1")
         st.setPhase(1)
@@ -84,7 +84,7 @@ class TimerEngineTest {
 
     @Test
     fun nextPrevCyclePhases() {
-        val st = AppState(clock()) // 默认 phase 1（focus）
+        val st = SessionHarness(clock()) // 默认 phase 1（focus）
         st.next()
         assertEquals(2, st.timerPhase)
         st.next()
@@ -103,7 +103,7 @@ class TimerEngineTest {
     @Test
     fun shortAndLongPhasesAlsoRecordActualElapsed() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
 
         st.setPhase(2) // 短暂休息 5 分钟
         st.toggleTimer()
@@ -125,7 +125,7 @@ class TimerEngineTest {
     @Test
     fun skipRecordsActualElapsedThenAdvance() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         st.addTask(Task(id = "t1", title = "A", minutes = 25))
         st.setTimerTaskId("t1")
         st.setPhase(1) // focus

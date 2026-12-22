@@ -156,6 +156,25 @@ class SettingsRepository(
         forward { updateActivityCards(_actOrder, compareFlags()) }
     }
 
+    /** 新增活动卡片（仅合法键、去重）。 */
+    fun addActCard(key: String) {
+        if (key in ACT_ALL_CARD_KEYS && key !in _actOrder) setActOrder(_actOrder + key)
+    }
+
+    fun removeActCard(key: String) = setActOrder(_actOrder.filter { it != key })
+
+    /** 活动卡片顺序移动（纯列表交换，越界钳制）。 */
+    fun moveActCard(key: String, dir: Int) {
+        val idx = _actOrder.indexOf(key)
+        if (idx < 0) return
+        val j = (idx + dir).coerceIn(0, _actOrder.lastIndex)
+        if (j == idx) return
+        val list = _actOrder.toMutableList()
+        val item = list.removeAt(idx)
+        list.add(j, item)
+        setActOrder(list)
+    }
+
     private var _actCompareWeek by mutableStateOf(true)
     val actCompareWeek: Boolean get() = _actCompareWeek
     fun setActCompareWeek(v: Boolean) {

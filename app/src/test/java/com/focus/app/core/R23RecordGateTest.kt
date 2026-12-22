@@ -16,7 +16,7 @@ class R23RecordGateTest {
 
     @Test
     fun reversedInterval_isRejected() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val base = st.now
         st.addManualRecord(Record.KIND_FOCUS, base + 60_000L, base) // 起止倒挂
         assertEquals(0, st.records.size)
@@ -24,7 +24,7 @@ class R23RecordGateTest {
 
     @Test
     fun nonPositiveAndOverlongSec_isRejected() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val base = st.now
         st.addRecord(Record("zero", Record.KIND_FOCUS, null, null, base, base + 60_000L, 0))
         st.addRecord(Record("overlong", Record.KIND_FOCUS, null, null,
@@ -34,7 +34,7 @@ class R23RecordGateTest {
 
     @Test
     fun overlappingSecondRecord_isRejected_keepsFirst() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val base = st.now
         st.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
         st.addRecord(Record("b", Record.KIND_FOCUS, null, null,
@@ -46,7 +46,7 @@ class R23RecordGateTest {
 
     @Test
     fun adjacentTouchingRecords_areAllowed() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val base = st.now
         st.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
         st.addRecord(Record("b", Record.KIND_FOCUS, null, null,

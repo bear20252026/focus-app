@@ -32,7 +32,7 @@ class ActivityRangeBarsTest {
     @Test
     fun last10_exactlyTenBars_oldestFirstWindow() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("a", 300, 310, 600, "2026-12-16"))
 
         val buckets = st.dailyBuckets(DateRange.LAST_10)
@@ -46,7 +46,7 @@ class ActivityRangeBarsTest {
     @Test
     fun month_excludesPreviousAndNextMonth() {
         val clock = FixedClock(epoch("2026-03-31T23:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("a", 300, 310, 600, "2026-03-31"))
         st.addRecord(Record("b", 300, 310, 600, "2026-02-28"))
         st.addRecord(Record("c", 300, 310, 600, "2026-04-01"))
@@ -69,7 +69,7 @@ class ActivityRangeBarsTest {
     @Test
     fun week_sevenBars_oldestFirst() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("x", 700, 725, 1500, "2026-12-16"))
         st.addRecord(Record("y", 100, 110, 600, "2026-12-15"))
 
@@ -84,7 +84,7 @@ class ActivityRangeBarsTest {
     @Test
     fun nonFocusRecords_notCountedInBars() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("s", 300, 310, 300, "2026-12-16").copy(kind = Record.KIND_SHORT))
         st.addRecord(Record("r", 300, 310, 600, "2026-12-16").copy(kind = Record.KIND_READING))
 
@@ -96,16 +96,16 @@ class ActivityRangeBarsTest {
     @Test
     fun barWidthAndLabelDensityAdaptToBucketCount() {
         // 7 天：宽柱 + 全标签；10 天：中柱 + 全标签；本月：细柱 + 稀疏标签（首尾 + 每 5 天）。
-        assertEquals(0, com.focus.app.ui.screens.barWidthMode(7))
-        assertEquals(1, com.focus.app.ui.screens.barWidthMode(10))
-        assertEquals(2, com.focus.app.ui.screens.barWidthMode(31))
-        assertEquals(2, com.focus.app.ui.screens.barWidthMode(28))
-        assertTrue(com.focus.app.ui.screens.barLabelVisible(10, 3))
-        assertFalse(com.focus.app.ui.screens.barLabelVisible(31, 3))
-        assertTrue(com.focus.app.ui.screens.barLabelVisible(31, 0))
-        assertTrue(com.focus.app.ui.screens.barLabelVisible(31, 4)) // 第 5 天
-        assertTrue(com.focus.app.ui.screens.barLabelVisible(31, 30)) // 末位
-        val shown = (0 until 31).count { com.focus.app.ui.screens.barLabelVisible(31, it) }
+        assertEquals(0, com.focus.app.ui.feature.activity.barWidthMode(7))
+        assertEquals(1, com.focus.app.ui.feature.activity.barWidthMode(10))
+        assertEquals(2, com.focus.app.ui.feature.activity.barWidthMode(31))
+        assertEquals(2, com.focus.app.ui.feature.activity.barWidthMode(28))
+        assertTrue(com.focus.app.ui.feature.activity.barLabelVisible(10, 3))
+        assertFalse(com.focus.app.ui.feature.activity.barLabelVisible(31, 3))
+        assertTrue(com.focus.app.ui.feature.activity.barLabelVisible(31, 0))
+        assertTrue(com.focus.app.ui.feature.activity.barLabelVisible(31, 4)) // 第 5 天
+        assertTrue(com.focus.app.ui.feature.activity.barLabelVisible(31, 30)) // 末位
+        val shown = (0 until 31).count { com.focus.app.ui.feature.activity.barLabelVisible(31, it) }
         assertTrue("本月应稀疏显示标签，实际 $shown", shown <= 9)
     }
 }

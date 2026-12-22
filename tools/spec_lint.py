@@ -30,15 +30,12 @@ RES_ROOT = ROOT / "app" / "src" / "main" / "res"
 # R29-E：登记表已与 app/src/main 下全部实际源码文件对齐（含 R27/R28 拆分与本轮新增 facade）。
 REGISTERED = [
     ("AppContainer.kt", "Foundation"),
-    ("AppStateViewModel.kt", "Foundation"),
     ("FocusApplication.kt", "Foundation"),
     ("MainActivity.kt", "Foundation"),
+    ("ShellViewModel.kt", "Foundation"),
     ("TimerService.kt", "Foundation"),
     ("core/ActivityDateTitle.kt", "Foundation"),
     ("core/ActivityRepository.kt", "Foundation"),
-    ("core/ActivitySession.kt", "Foundation"),
-    ("core/AppSelectors.kt", "Foundation"),
-    ("core/FocusContainer.kt", "Foundation"),
     ("core/Clock.kt", "Foundation"),
     ("core/CrashLog.kt", "Foundation"),
     ("core/DataModels.kt", "Foundation"),
@@ -51,17 +48,12 @@ REGISTERED = [
     ("core/Nav.kt", "Foundation"),
     ("core/Navigator.kt", "Foundation"),
     ("core/NotifyBuilder.kt", "Foundation"),
-    ("core/OverlayFacade.kt", "Foundation"),
     ("core/PanicFlags.kt", "Foundation"),
     ("core/QuoteRotation.kt", "Foundation"),
     ("core/ServiceDecision.kt", "Foundation"),
     ("core/ServicePolicy.kt", "Foundation"),
-    ("core/SessionUiState.kt", "Foundation"),
-    ("core/SettingsFacade.kt", "Foundation"),
     ("core/SettingsRepository.kt", "Foundation"),
-    ("core/State.kt", "Foundation"),
     ("core/TaskRepository.kt", "Foundation"),
-    ("core/TaskSession.kt", "Foundation"),
     ("core/TasksFab.kt", "Foundation"),
     ("core/TimelineLayout.kt", "Foundation"),
     ("domain/timer/TimerCoordinator.kt", "Foundation"),
@@ -88,7 +80,6 @@ REGISTERED = [
     ("data/repository/RoomTaskRepository.kt", "Foundation"),
     ("data/repository/RoomActivityRepository.kt", "Foundation"),
     ("data/repository/DataStoreSettingsRepository.kt", "Foundation"),
-    ("core/TimerSession.kt", "Foundation"),
     ("domain/model/Quote.kt", "Foundation"),
     ("domain/usecase/QuoteCatalog.kt", "Foundation"),
     ("ui/glass/GlassConfig.kt", "Foundation"),
@@ -115,44 +106,29 @@ REGISTERED = [
     ("ui/theme/FocusTypography.kt", "Foundation"),
     ("ui/theme/FocusSpacing.kt", "Foundation"),
     ("ui/theme/FocusShapes.kt", "Foundation"),
-    ("ui/screens/ActCardLabels.kt", "D"),
-    ("ui/screens/ActivityExtras.kt", "D"),
-    ("ui/screens/ActivityParts.kt", "D"),
-    ("ui/screens/ActivityScreen.kt", "D"),
-    ("ui/screens/AddActivity.kt", "D"),
-    ("ui/screens/Dashboard.kt", "B"),
-    ("ui/screens/NewTask.kt", "C"),
-    ("ui/screens/Onboarding.kt", "A"),
-    ("ui/screens/SearchScreen.kt", "C"),
-    ("ui/screens/SettingsScreen.kt", "E"),
-    ("ui/screens/TaskDetail.kt", "C"),
-    ("ui/screens/TaskListScreens.kt", "C"),
-    ("ui/screens/TaskSheets.kt", "C"),
-    ("ui/screens/TasksOverview.kt", "C"),
-    ("ui/screens/ThemeScreens.kt", "E"),
-    ("ui/screens/parts/ActivityAddCardSheet.kt", "D"),
-    ("ui/screens/parts/ActivityExtraCards.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasAddParts.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasOverviewParts.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasParts.kt", "D"),
-    ("ui/screens/parts/ActivityExtrasShareParts.kt", "D"),
-    ("ui/screens/parts/ActivityScreenHeaderParts.kt", "D"),
-    ("ui/screens/parts/ActivityScreenListParts.kt", "D"),
-    ("ui/screens/parts/AddActivityParts.kt", "D"),
-    ("ui/screens/parts/SettingsParts.kt", "E"),
-    ("ui/screens/parts/ShareImageRenderer.kt", "D"),
-    ("ui/screens/parts/TaskSheetsAllocParts.kt", "C"),
-    ("ui/screens/parts/TaskSheetsDueParts.kt", "C"),
-    ("ui/screens/parts/TaskSheetsParts.kt", "C"),
-    ("ui/shell/AppOverlays.kt", "Shell"),
+    # WO-5：共享纯类型 / 检查点存储
+    ("core/DayInfo.kt", "Foundation"),
+    ("core/OverlayBridge.kt", "Foundation"),
+    ("core/InMemoryCheckpointStore.kt", "Foundation"),
     ("ui/shell/AppShell.kt", "Shell"),
     ("ui/shell/BottomDock.kt", "Shell"),
     ("ui/shell/BottomClusterParts.kt", "Shell"),
     ("ui/shell/ShellModel.kt", "Shell"),
-    ("ui/shell/TimerSheet.kt", "Shell"),
     ("ui/shell/TopBars.kt", "Shell"),
-    ("ui/shell/UiBridge.kt", "Shell"),
-    ("ui/shell/parts/TimerSheetParts.kt", "Shell"),
+    # WO-5：浮层控制器 / 浮层层 / 外壳状态持有者 / 特性 ViewModel 工厂
+    ("ui/shell/OverlayController.kt", "Shell"),
+    ("ui/shell/GlassOverlayLayer.kt", "Shell"),
+    ("ui/shell/FocusShell.kt", "Shell"),
+    ("ui/shell/FeatureViewModelFactory.kt", "Shell"),
+    ("ui/navigation/NavTarget.kt", "Shell"),
+    ("ui/feature/dashboard/DashboardFeature.kt", "B"),
+    ("ui/feature/tasks/TasksFeature.kt", "C"),
+    ("ui/feature/tasks/TaskFormParts.kt", "C"),
+    ("ui/feature/activity/ActivityFeature.kt", "D"),
+    ("ui/feature/timer/TimerFeature.kt", "Foundation"),
+    ("ui/feature/settings/SettingsFeature.kt", "E"),
+    ("ui/feature/search/SearchFeature.kt", "C"),
+    ("ui/feature/onboarding/OnboardingFeature.kt", "A"),
 ]
 
 # 合法拆分文件（基础层为压缩行数而拆分，不算未登记）
@@ -196,6 +172,8 @@ DEP_WHITELIST = {
     "androidx.activity:activity-compose",
     "androidx.lifecycle:lifecycle-runtime-compose",
     "androidx.lifecycle:lifecycle-viewmodel-compose",
+    "androidx.lifecycle:lifecycle-viewmodel-ktx",
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate",
     "androidx.compose.ui:ui",
     "androidx.compose.ui:ui-tooling-preview",
     "androidx.compose.foundation:foundation",
@@ -380,14 +358,14 @@ def rule_line_count():
 
 
 # ---------------------------------------------------------------------------
-# 规则 3：写死颜色（§3.1），仅 Tokens.kt / State.kt 允许
+# 规则 3：写死颜色（§3.1），仅 Tokens.kt / 颜色令牌文件允许
 # ---------------------------------------------------------------------------
 
 COLOR_RE = [
     re.compile(r"Color\(0x[0-9a-fA-F]+"),
     re.compile(r'"#[0-9A-Fa-f]{6,8}"'),
 ]
-COLOR_ALLOWED = {"core/State.kt", "ui/theme/FocusColors.kt", "ui/theme/FocusGlass.kt", "ui/components/FocusCard.kt"}
+COLOR_ALLOWED = {"ui/theme/FocusColors.kt", "ui/theme/FocusGlass.kt", "ui/components/FocusCard.kt"}
 # §3.2b 逃生舱：一屏专用的一次性品牌色，允许以文件顶部 `private val` 命名常量声明。
 COLOR_DECL_RE = re.compile(r"^\s*private val \w+\s*(:\s*Color)?\s*=\s*Color\(0x[0-9a-fA-F]+\)\s*$")
 
@@ -551,7 +529,7 @@ TIMER_WARN_PATTERNS = [
 
 def rule_timer_single():
     rule = "7 计时器单点"
-    timer_drivers = {"core/State.kt", "domain/timer/TimerCoordinator.kt"}
+    timer_drivers = {"domain/timer/TimerCoordinator.kt"}
     for path in all_kt_files():
         rel = str(path.relative_to(SRC_BASE))
         in_driver = rel in timer_drivers
@@ -561,13 +539,13 @@ def rule_timer_single():
                     if rx.search(raw):
                         add(rule, "FAIL", rel, lineno,
                             f"组件内自建计时器（{label}），违反计时引擎单点。",
-                            "计时逻辑收口到 State.kt 的 AppState（时间戳 + 总时长重算），组件只读 st.left。")
+                            "计时逻辑收口到 TimerCoordinator（时间戳 + 总时长重算），组件只读状态。")
             if ui_relative(rel):
                 for label, rx in TIMER_WARN_PATTERNS:
                     if rx.search(raw):
                         add(rule, "WARN", rel, lineno,
                             f"ui 层直接取系统时钟（{label}），可能绕开单点计时。",
-                            "时间来源统一走 State.kt；UI 层只消费状态。")
+                            "时间来源统一走 TimerCoordinator / 仓库时钟；UI 层只消费状态。")
 
 
 # ---------------------------------------------------------------------------
@@ -759,7 +737,7 @@ def rule_persistence_scope():
             if "SharedPreferences" in raw:
                 add(rule, "FAIL", rel, lineno,
                     "ui 层直接使用 SharedPreferences，持久化越界。",
-                    "持久化只允许在 core/State.kt；UI 层通过 AppState 读写。")
+                    "持久化只允许在 core 仓库 / 数据层；UI 层通过特性 VM 与仓库读写。")
 
 
 # ---------------------------------------------------------------------------
@@ -1119,7 +1097,7 @@ def rule_language_chain():
         if "setLang" not in text:
             add(rule, "FAIL", "ui/screens/SettingsScreen.kt", 0,
                 "设置页缺少语言切换（setLang）调用。",
-                "提供 跟随系统 / 中文 / English 三选一，切换后更新 AppState.lang 并 activity.recreate()。")
+                "提供 跟随系统 / 中文 / English 三选一，切换后更新仓库语言并 activity.recreate()。")
 
 
 # ---------------------------------------------------------------------------

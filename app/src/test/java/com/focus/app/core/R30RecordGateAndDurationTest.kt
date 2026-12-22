@@ -13,7 +13,7 @@ class R30RecordGateAndDurationTest {
 
     @Test
     fun readingActivityReturnsAcceptedOrRejectedWithReason() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val ok = st.addReadingActivity("读书", 30)
         assertTrue(ok is RecordResult.Accepted)
         assertEquals(1, st.records.size)
@@ -26,7 +26,7 @@ class R30RecordGateAndDurationTest {
 
     @Test
     fun missingTaskIdIsClearedInsteadOfLeftDangling() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addTask(Task(id = "t1", title = "A", minutes = 25))
         st.setTimerTaskId("t1")
         assertEquals("t1", st.timerTaskId)
@@ -37,7 +37,7 @@ class R30RecordGateAndDurationTest {
 
     @Test
     fun focusDurationUsesTaskMinutesAndClampsUpperBound() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addTask(Task(id = "t1", title = "A", minutes = 999))
         st.setTimerTaskId("t1")
         st.setPhase(1)
@@ -51,7 +51,7 @@ class R30RecordGateAndDurationTest {
 
     @Test
     fun freshInstallOpensOnFocusPhase() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         assertEquals(1, st.timerPhase)
         assertEquals("focus", st.phaseKind(st.timerPhase))
     }

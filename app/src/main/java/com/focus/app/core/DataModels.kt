@@ -162,7 +162,7 @@ data class PhaseCompletion(
 )
 
 /**
- * 可注入的持久化初始数据。测试用 `AppState(clock = FixedClock(...), initial = Fixtures.xxx)`
+ * 可注入的持久化初始数据。测试用 会话状态(clock = FixedClock(...), initial = Fixtures.xxx)
  * 把示例数据灌进去；生产路径不传，首启为空。
  */
 data class Persisted(

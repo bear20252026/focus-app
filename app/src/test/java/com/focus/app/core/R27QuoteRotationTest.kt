@@ -90,7 +90,7 @@ class R27QuoteRotationTest {
     }
 
     @Test fun app_state_quote_memoized_per_instance() {
-        val state = AppState(clock())
+        val state = SessionHarness(clock())
         val first = state.quote
         assertSame(QuoteCatalog.quotes(state.lang)[0], first)
         repeat(5) { assertSame(first, state.quote) }

@@ -1,5 +1,6 @@
 package com.focus.app.ui.screens
 
+import com.focus.app.ui.feature.activity.goalAchieved
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

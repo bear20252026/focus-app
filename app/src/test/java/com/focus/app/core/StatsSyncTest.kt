@@ -8,7 +8,7 @@ import org.junit.Test
 /** 增 / 勾完成 / 删除 / 恢复 / 彻底清除后，计数与列表即时同步；统计全部来自真实记录。 */
 class StatsSyncTest {
 
-    private fun state() = AppState(FixedClock(epoch("2026-12-13T10:00:00")))
+    private fun state() = SessionHarness(FixedClock(epoch("2026-12-13T10:00:00")))
 
     @Test
     fun addTaskShowsInCountsAndList() {

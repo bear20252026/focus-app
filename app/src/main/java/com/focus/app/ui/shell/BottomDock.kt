@@ -48,13 +48,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import com.focus.app.R
-import com.focus.app.core.AppState
-import com.focus.app.ui.theme.LocalPalette
+import com.focus.app.domain.model.Lang
+import com.focus.app.domain.timer.PhaseKind
+import com.focus.app.ui.feature.timer.TimerUiState
+import com.focus.app.ui.feature.timer.TimerAction
 import com.focus.app.ui.theme.Motion
 import com.focus.app.core.Route
 import com.focus.app.core.Tab
 import com.focus.app.ui.theme.focusTokens
-import com.focus.app.core.tab
 import com.focus.app.ui.glass.GlassRole
 import com.focus.app.ui.glass.GlassSurface
 import com.focus.app.ui.glass.GlassTabIndicator
@@ -158,8 +159,16 @@ internal fun clusterStateFor(scroll: Int, threshold: Int, hysteresis: Int, wasCo
     if (wasCompact) scroll > threshold - hysteresis else scroll > threshold
 
 @Composable
-internal fun BottomCluster(st: AppState, scroll: ScrollState) {
-    val palette = LocalPalette.current
+internal fun BottomCluster(
+    selectedTab: Tab,
+    lang: Lang,
+    timerState: TimerUiState,
+    onTimerAction: (TimerAction) -> Unit,
+    taskTitleFor: (String) -> String?,
+    onSelectTab: (Route) -> Unit,
+    onOpenSearch: () -> Unit,
+    scroll: ScrollState,
+) {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
     // 滞回阈值锁：进入收起越过 threshold；退回展开需落到 threshold - hysteresis 以下，
@@ -175,9 +184,18 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
         derivedStateOf { clusterStateFor(scroll.value, thresholdInt, hysteresisPx, last).also { last = it } }
     }
 
+    // 计时快照：整段会话进行中 / 暂停中才展开胶囊；空闲态不再在底栏上方堆叠第二颗悬浮胶囊。
+    val snap = timerState.snapshot
+    val leftSec = snap.leftSec
+    val totalSec = snap.totalSec
+    val running = snap.running
+    val linkedTaskId = snap.linkedTaskId
+    val isFocus = snap.phaseKind == PhaseKind.FOCUS
+    val sessionActive = running || leftSec < totalSec || linkedTaskId != null
+
     // 液态选中片：morph 0=旧 tab → 1=落新 tab，spring(damping 0.76 / stiffness 350) 平滑滑入，
     // 位置插值 + 中段拉伸 + 落位回弹，禁止淡入淡出跨位。
-    val selectedIdx = st.route.tab()?.ordinal ?: 0
+    val selectedIdx = selectedTab.ordinal
     var fromIdx by remember { mutableStateOf(selectedIdx) }
     val morphAnim = remember { Animatable(1f) }
     // R27 水光脉冲：切换瞬间 1→0（约 360ms 回落）；与 morphAnim 并行、共用同一个 LaunchedEffect。
@@ -245,11 +263,6 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
     val barsBottomDp = with(density) { barsBottom.toDp() }
     val navBottomEff = maxOf(navBottom, barsBottomDp + 4.dp)
     val capBottomEff = maxOf(capBottom, barsBottomDp + 8.dp)
-    // R18：计时相关状态（timerLeftSec / timerProgress / timerRunning / timerMode / timerTaskId）
-    // 全部下沉到胶囊内部的叶子组件读取，顶部不再读取；整秒跳动时仅重绘时间文字与圆环。
-    // §5.2：会话进行中 / 暂停中才展开计时胶囊；空闲态不再在底栏上方堆叠第二颗悬浮胶囊，
-    // 快速开始入口收进底栏（导航行 / 仪表板 CTA）。
-    val sessionActive = st.timerRunning || st.timerLeftSec < st.timerTotalSec || st.timerTaskId.isNotEmpty()
 
     val clusterShadow = hair(0.1f)
     val clusterBorder = hair(0.03f)
@@ -286,7 +299,6 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     Modifier.size(smallBtn),
                 ) {
                     CompactNavButton(
-                        st = st,
                         activeTab = activeTab,
                         labelRes = activeLabel,
                         testTag = "compact_nav",
@@ -328,16 +340,28 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         // R30：每个 tab 槽位 weight(1f) 等分宽度，指示器与 tab 中心在 ZH/EN 下锁定同一坐标系；
                         // 整槽可点（不再只点内部图标/文字）。
                         NavItem(
-                            st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard,
-                            testTag = "tab_dashboard", mod = Modifier.weight(1f),
+                            Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard,
+                            testTag = "tab_dashboard",
+                            active = selectedTab == Tab.DASHBOARD,
+                            lang = lang,
+                            onClick = onSelectTab,
+                            mod = Modifier.weight(1f),
                         )
                         NavItem(
-                            st, Tab.TASKS, Route.Tasks, R.string.nav_tasks,
-                            testTag = "tab_tasks", mod = Modifier.weight(1f),
+                            Tab.TASKS, Route.Tasks, R.string.nav_tasks,
+                            testTag = "tab_tasks",
+                            active = selectedTab == Tab.TASKS,
+                            lang = lang,
+                            onClick = onSelectTab,
+                            mod = Modifier.weight(1f),
                         )
                         NavItem(
-                            st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity,
-                            testTag = "tab_activity", mod = Modifier.weight(1f),
+                            Tab.ACTIVITY, Route.Activity, R.string.nav_activity,
+                            testTag = "tab_activity",
+                            active = selectedTab == Tab.ACTIVITY,
+                            lang = lang,
+                            onClick = onSelectTab,
+                            mod = Modifier.weight(1f),
                         )
                     }
                 }
@@ -349,7 +373,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                 contentDescription = searchDesc
             }) {
                 NavCircleBtn(
-                    onClick = { st.push(Route.Search) },
+                    onClick = onOpenSearch,
                     size = smallBtn,
                     shadow = if (compact) hair(0.06f) else clusterShadow,
                     border = clusterBorder,
@@ -378,14 +402,17 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                     base = focusTokens.glassBase,
                 ) {
                     Column(Modifier.padding(vertical = 10.dp)) {
-                        TabMenuRow(st, Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, "tab_dashboard") {
-                            tabMenuOpen = false
+                        TabMenuRow(Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, "tab_dashboard",
+                            active = selectedTab == Tab.DASHBOARD) {
+                            onSelectTab(it); tabMenuOpen = false
                         }
-                        TabMenuRow(st, Tab.TASKS, Route.Tasks, R.string.nav_tasks, "tab_tasks") {
-                            tabMenuOpen = false
+                        TabMenuRow(Tab.TASKS, Route.Tasks, R.string.nav_tasks, "tab_tasks",
+                            active = selectedTab == Tab.TASKS) {
+                            onSelectTab(it); tabMenuOpen = false
                         }
-                        TabMenuRow(st, Tab.ACTIVITY, Route.Activity, R.string.nav_activity, "tab_activity") {
-                            tabMenuOpen = false
+                        TabMenuRow(Tab.ACTIVITY, Route.Activity, R.string.nav_activity, "tab_activity",
+                            active = selectedTab == Tab.ACTIVITY) {
+                            onSelectTab(it); tabMenuOpen = false
                         }
                     }
                 }
@@ -436,7 +463,7 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         indication = null,
                     ) {
                         haptics.click()
-                        st.openTimer()
+                        onTimerAction(TimerAction.OpenSheet)
                     }
                 Column(
                     Modifier
@@ -446,15 +473,17 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .then(bodyModifier),
                     horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
-                    CapsuleClockText(st, compact = compact)
-                    if (!compact) CapsuleTitle(st)
+                    CapsuleClockText(leftSec, compact = compact)
+                    if (!compact) CapsuleTitle(isFocus, taskTitleFor(linkedTaskId.orEmpty()))
                 }
 
                 if (!compact) {
                     Box(
                         Modifier.size(48.dp)
                             .a11y(R.string.timer_dots_desc)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.openTimer() },
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                onTimerAction(TimerAction.OpenSheet)
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.width(34.dp).height(40.dp), contentAlignment = Alignment.Center) {
@@ -467,11 +496,11 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
                         .size(48.dp)
                         .semantics { testTag = "timer_play"; role = Role.Button }
                         .clip(CircleShape)
-                        .clickable { haptics.click(); st.toggleTimer() },
+                        .clickable { haptics.click(); onTimerAction(TimerAction.ToggleStartPause) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(playSize), contentAlignment = Alignment.Center) {
-                        CapsulePlayIcon(st)
+                        CapsulePlayIcon(running)
                     }
                 }
                 }
@@ -479,10 +508,13 @@ internal fun BottomCluster(st: AppState, scroll: ScrollState) {
 
             // 圆环 + 白圆，垂直居中、上下溢出胶囊边界。
             CapsuleRing(
-                st = st,
+                leftSec = leftSec,
+                totalSec = totalSec,
+                isFocus = isFocus,
                 iconSize = iconSize,
                 innerSize = innerSize,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp),
+                onToggleMode = { onTimerAction(TimerAction.ToggleMode) },
             )
         }
         }

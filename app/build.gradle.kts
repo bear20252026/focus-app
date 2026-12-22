@@ -98,6 +98,11 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     // DataStore Preferences：设置 / 布局 / 引导态 / 计时检查点的异步原子持久化。
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+    // WO-5：特性 ViewModel + SavedStateHandle 草稿存活（配置变更 / 进程死亡）。
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.9.4")
     // 与 AGP 9.5.3 / Gradle 9.9.3 / compileSdk 37.2 适配的脱糖库（2.1.x 线最新），
     // 为 API 24/25 提供 Instant / LocalDate / ZoneId / ZonedDateTime 等 java.time 实现。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")

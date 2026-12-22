@@ -16,7 +16,7 @@ typealias Lang = DomainLang
 
 /**
  * 语言与本地化唯一入口。屏幕层禁止自行拼日期、星期、时长文案（DEV_SPEC §9.3）。
- * 时间优先传毫秒数（来自 [AppState.now]）；旧的 [Date] 重载仅为待迁移屏幕保留。
+ * 时间优先传毫秒数（来自 now）；旧的 [Date] 重载仅为待迁移屏幕保留。
  */
 object LocaleHelper {
 
@@ -29,7 +29,7 @@ object LocaleHelper {
     /**
      * 读取已保存语言（B-12 单一来源）：以 Store 文件快照 `filesDir/focus/lang` 为准，
      * 旧 SharedPreferences 仅作 v1/v2 迁移回退；未保存时跟随系统（默认 SYSTEM）。
-     * attachBaseContext 早于 AppState 构造，直接读文件盘面，与仓库落库口径一致。
+     * attachBaseContext 早于外壳状态构造，直接读文件盘面，与仓库落库口径一致。
      */
     fun readSavedLang(ctx: Context): Lang {
         val fileValue = runCatching {
