@@ -16,13 +16,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.focus.app.ui.screens.parts.buildShareSpec
-import com.focus.app.ui.screens.parts.usesScopedMediaStore
-import com.focus.app.ui.screens.parts.needsLegacyStoragePermission
-import com.focus.app.ui.screens.parts.ShareImageTarget
-import com.focus.app.ui.screens.parts.decideShareImageTarget
-import com.focus.app.ui.screens.parts.persistShareImage
-import com.focus.app.ui.screens.parts.persistShareImageToCache
+import com.focus.app.ui.feature.activity.buildShareSpec
+import com.focus.app.ui.feature.activity.usesScopedMediaStore
+import com.focus.app.ui.feature.activity.needsLegacyStoragePermission
+import com.focus.app.ui.feature.activity.ShareImageTarget
+import com.focus.app.ui.feature.activity.decideShareImageTarget
+import com.focus.app.ui.feature.activity.persistShareImage
+import com.focus.app.ui.feature.activity.persistShareImageToCache
 
 /**
  * 仪器化回归：分享导出真实落库路径。
