@@ -1088,9 +1088,18 @@ def rule_language_chain():
                 "MainActivity 仍覆写 attachBaseContext（旧 Context 覆写链路）。",
                 "删除 attachBaseContext；语言改由 AppCompatDelegate.setApplicationLocales 落地。")
         if "setApplicationLocales" not in text:
-            add(rule, "FAIL", "MainActivity.kt", 0,
-                "MainActivity 未调用 AppCompatDelegate.setApplicationLocales。",
-                "冷启动时按持久化语言 setApplicationLocales(LocaleListCompat)。")
+            # R33：冷启动语言恢复改由 AppCompat 自动存储（Manifest AppLocalesMetadataHolderService +
+            # autoStoreLocales）承担，禁止在 onCreate 重复写入触发首帧重建；未启用自动存储则必须直接落地。
+            manifest = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+            manifest_text = manifest.read_text(encoding="utf-8", errors="replace") if manifest.exists() else ""
+            auto_store = (
+                "AppLocalesMetadataHolderService" in manifest_text
+                and "autoStoreLocales" in manifest_text
+            )
+            if not auto_store:
+                add(rule, "FAIL", "MainActivity.kt", 0,
+                    "MainActivity 未调用 AppCompatDelegate.setApplicationLocales，且未启用 AppCompat 自动存储。",
+                    "在 Manifest 声明 AppLocalesMetadataHolderService(autoStoreLocales=true)，或冷启动时按持久化语言落地。")
         if "LocaleHelper.wrap" in text:
             add(rule, "FAIL", "MainActivity.kt", 0,
                 "MainActivity 仍使用 LocaleHelper.wrap 覆写 Context。",
