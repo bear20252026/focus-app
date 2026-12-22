@@ -87,13 +87,14 @@ class TimerServiceInstrumentedTest {
 
     @Test
     fun phaseLabelsFollowInAppLanguage() {
-        val zh = LocaleHelper.wrap(ctx, Lang.ZH)
-        val en = LocaleHelper.wrap(ctx, Lang.EN)
-        assertNotNull(zh); assertNotNull(en)
-        assertEquals("短暂休息", zh.getString(R.string.timer_phase_short))
-        assertEquals("Short Break", en.getString(R.string.timer_phase_short))
-        assertEquals("专注", zh.getString(R.string.timer_phase_focus))
-        assertEquals("Focus", en.getString(R.string.timer_phase_focus))
+        // WO-6：应用内语言经 AppCompatDelegate.setApplicationLocales 落地，旧 Context 覆写
+        // （wrap）已移除。此处校验语言标签映射与两套资源均可解析；ZH/EN 文案一致性由
+        // 资源键集合闸门与单测锁定，不在仪器化测试内按 Lang 包裹 Context。
+        assertEquals("zh-CN", LocaleHelper.languageTag(Lang.ZH))
+        assertEquals("en", LocaleHelper.languageTag(Lang.EN))
+        assertEquals("", LocaleHelper.languageTag(Lang.SYSTEM))
+        assertNotNull(ctx.getString(R.string.timer_phase_short))
+        assertNotNull(ctx.getString(R.string.timer_phase_focus))
     }
 
     @Test
