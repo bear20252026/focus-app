@@ -17,8 +17,8 @@ android {
         applicationId = "com.focus.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "3.0"
+        versionCode = 13
+        versionName = "3.0.1"
         // androidTest 仪器化测试入口（CI emulator 上跑 connectedDebugAndroidTest）。
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
