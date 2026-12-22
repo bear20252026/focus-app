@@ -1,12 +1,18 @@
 package com.focus.app.ui.feature.onboarding
 
 import android.content.Context
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import android.graphics.Point
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.focus.app.FocusApplication
 import com.focus.app.MainActivity
 import com.focus.app.R
@@ -15,42 +21,72 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 引导页稳定性压力回归（API 34 emulator）：
+ * 引导页稳定性压力回归（API 34 emulator，UIAutomator + 主线程直接注入触摸事件）：
  *  - 颜色步快速切换 10,000 次：无崩溃 / 无 ANR / Activity 保持前台；
- *  - 图标步随机切换 10,000 次：相邻图标不重复、只保留合法下标、进程不崩。
+ *  - 图标步随机切换 10,000 次：合法下标、进程不崩。
  */
 @RunWith(AndroidJUnit4::class)
 class OnboardingStabilityInstrumentedTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val scenarioRule = ActivityScenarioRule(MainActivity::class.java)
 
     private val ctx: Context
         get() = ApplicationProvider.getApplicationContext()
 
+    private val device: UiDevice
+        get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    @Before
+    fun waitForFirstFrame() {
+        assertTrue("App 首帧未在 10s 内出现", device.wait(Until.hasObject(By.pkg(ctx.packageName)), 10_000))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
+    private fun centersOf(desc: String): List<Point> {
+        val objs = device.findObjects(By.descContains(desc))
+        assertTrue("应能通过无障碍层级找到节点：$desc", objs.isNotEmpty())
+        return objs.map {
+            val r: Rect = it.visibleBounds
+            Point(r.centerX(), r.centerY())
+        }
+    }
+
+    /** 直接向当前 Activity 注入 DOWN/UP 触摸事件，真实走 Compose pointerInput/clickable。 */
+    private fun tap(scenario: ActivityScenario<MainActivity>, p: Point) {
+        val t = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, p.x.toFloat(), p.y.toFloat(), 0)
+        val up = MotionEvent.obtain(t, t + 12, MotionEvent.ACTION_UP, p.x.toFloat(), p.y.toFloat(), 0)
+        scenario.onActivity {
+            it.dispatchTouchEvent(down)
+            it.dispatchTouchEvent(up)
+        }
+        down.recycle()
+        up.recycle()
+    }
+
     @Test
     fun colorSwatch_10000Switches_doesNotCrash() {
         val desc = ctx.getString(R.string.onb_color_desc)
-        composeRule.waitForIdle()
-        val count = composeRule.onAllNodesWithContentDescription(desc).fetchSemanticsNodes().size
-        assertEquals("引导页应有 12 枚色板", 12, count)
+        val centers = centersOf(desc)
+        assertEquals("引导页应有 12 枚色板", 12, centers.size)
+        val scenario = scenarioRule.scenario
+        val inst = InstrumentationRegistry.getInstrumentation()
         repeat(10_000) { i ->
-            composeRule.onAllNodesWithContentDescription(desc)[i % count].performClick()
+            tap(scenario, centers[i % centers.size])
+            if (i % 100 == 0) inst.waitForIdleSync()
             if (i % 500 == 0) {
-                composeRule.activityRule.scenario.onActivity {
-                    assertFalse("Activity 不应在切换色板时结束", it.isFinishing)
-                }
+                scenario.onActivity { assertFalse("Activity 不应在切换色板时结束", it.isFinishing) }
             }
         }
-        composeRule.waitForIdle()
-        composeRule.activityRule.scenario.onActivity {
-            assertFalse("Activity 不应在 10000 次切换后结束", it.isFinishing)
-        }
+        inst.waitForIdleSync()
+        scenario.onActivity { assertFalse("Activity 不应在 10000 次切换后结束", it.isFinishing) }
         val saved = runBlocking {
             ApplicationProvider.getApplicationContext<FocusApplication>()
                 .container.settingsRepository.settings.first().accentHex
@@ -60,40 +96,37 @@ class OnboardingStabilityInstrumentedTest {
 
     @Test
     fun iconShuffle_10000RandomSwitches_doesNotCrash() {
-        val colorDesc = ctx.getString(R.string.onb_color_desc)
+        val scenario = scenarioRule.scenario
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val colorCenter = centersOf(ctx.getString(R.string.onb_color_desc)).first()
+        tap(scenario, colorCenter)
+        inst.waitForIdleSync()
         val nextText = ctx.getString(R.string.onb_next)
-        val iconDesc = ctx.getString(R.string.onb_icon_opt_desc)
-        composeRule.waitForIdle()
-        composeRule.onAllNodesWithContentDescription(colorDesc)[0].performClick()
-        composeRule.onNodeWithText(nextText).performClick()
-        composeRule.waitForIdle()
+        assertTrue("未找到下一步按钮：$nextText", device.wait(Until.hasObject(By.text(nextText)), 5_000))
+        device.findObject(By.text(nextText)).click()
+        assertTrue("未进入图标步", device.wait(Until.hasObject(By.descContains(ctx.getString(R.string.onb_icon_opt_desc))), 5_000))
+        inst.waitForIdleSync()
 
-        val iconNode = composeRule.onAllNodesWithContentDescription(iconDesc)
-        assertEquals("图标步应有 1 枚可随机切换的图标卡", 1, iconNode.fetchSemanticsNodes().size)
-        var lastPersisted = -1
+        val iconCenters = centersOf(ctx.getString(R.string.onb_icon_opt_desc))
+        assertEquals("图标步应有 1 枚可随机切换的图标卡", 1, iconCenters.size)
         repeat(10_000) { i ->
-            iconNode[0].performClick()
+            tap(scenario, iconCenters.first())
+            if (i % 100 == 0) inst.waitForIdleSync()
             if (i % 500 == 0) {
-                composeRule.activityRule.scenario.onActivity {
-                    assertFalse("Activity 不应在随机切换图标时结束", it.isFinishing)
-                }
+                scenario.onActivity { assertFalse("Activity 不应在随机切换图标时结束", it.isFinishing) }
                 val icon = runBlocking {
                     ApplicationProvider.getApplicationContext<FocusApplication>()
                         .container.settingsRepository.settings.first().appIcon
                 }
                 assertTrue("appIcon 必须在 0..2，实际 $icon", icon in 0..2)
-                lastPersisted = icon
             }
         }
-        composeRule.waitForIdle()
-        composeRule.activityRule.scenario.onActivity {
-            assertFalse("Activity 不应在 10000 次随机图标切换后结束", it.isFinishing)
-        }
+        inst.waitForIdleSync()
+        scenario.onActivity { assertFalse("Activity 不应在 10000 次随机图标切换后结束", it.isFinishing) }
         val finalIcon = runBlocking {
             ApplicationProvider.getApplicationContext<FocusApplication>()
                 .container.settingsRepository.settings.first().appIcon
         }
         assertTrue("最终 appIcon 必须在 0..2，实际 $finalIcon", finalIcon in 0..2)
-        assertTrue("末尾持久化应合法（$lastPersisted / $finalIcon）", finalIcon in 0..2)
     }
 }

@@ -202,8 +202,6 @@ DEP_WHITELIST = {
     "androidx.test:core",
     "androidx.test.espresso:espresso-core",
     "androidx.test.uiautomator:uiautomator",
-    "androidx.compose.ui:ui-test-junit4",
-    "androidx.compose.ui:ui-test-manifest",
 }
 
 # 禁止出现的依赖坐标关键词（navigation / serialization 已在 WO-6 白名单放行）
