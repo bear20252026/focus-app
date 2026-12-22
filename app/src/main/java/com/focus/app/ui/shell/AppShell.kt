@@ -34,8 +34,10 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -126,7 +128,10 @@ internal fun AppShell(
     }
     val navTab: (FocusRoute) -> Unit = { r ->
         shell.selectTab(r)
-        navController.navigate(r) { launchSingleTop = true }
+        navController.navigate(r) {
+            popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+            launchSingleTop = true
+        }
     }
     val navPop: () -> Unit = {
         shell.pop()
@@ -146,6 +151,13 @@ internal fun AppShell(
 
     // 路由切换后清空残留瞬态弹层 / 编辑态（本地 remember 原本随出屏销毁）。
     LaunchedEffect(route) { shell.resetTransient() }
+
+    // 系统返回 / Predictive Back / 进程恢复由 NavController 弹栈时，把真实栈顶回写镜像 shell。
+    val navEntry by navController.currentBackStackEntryAsState()
+    val navRoute = navEntry?.let { runCatching { it.toRoute<FocusRoute>() }.getOrNull() }
+    LaunchedEffect(navRoute) {
+        if (navRoute != null && navRoute != shell.route) shell.syncFromNav(navRoute)
+    }
 
     // 返回优先级（#13 §4.4）：计时面板 → 活动弹层 → 控制器栈浮层 → 导航栈 / 系统返回。
     // 仅在有浮层 / sheet 打开时拦截；导航栈回退交给 NavController 与系统 Predictive Back，
@@ -279,6 +291,7 @@ internal fun AppShell(
     val onActNavigate: (FocusRoute) -> Unit = { target ->
         when (target) {
             FocusRoute.Activity -> navPop()
+            FocusRoute.Settings -> navPush(FocusRoute.Settings)
             else -> Unit
         }
     }

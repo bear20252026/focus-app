@@ -78,4 +78,21 @@ class FocusShellTest {
         assertEquals(listOf(FocusRoute.Activity), shell.backStack)
         assertEquals("提示", shell.hint)
     }
+
+    @Test
+    fun `syncFromNav mirrors system back pop to previous route`() {
+        val shell = FocusShell(FocusRoute.Activity)
+        shell.push(FocusRoute.Settings)
+        shell.syncFromNav(FocusRoute.Activity)
+        assertEquals(FocusRoute.Activity, shell.route)
+        assertTrue(shell.backStack.isEmpty())
+    }
+
+    @Test
+    fun `syncFromNav replaces stack when restored destination is outside mirror`() {
+        val shell = FocusShell(FocusRoute.Onboarding)
+        shell.syncFromNav(FocusRoute.TaskDetail("t1", false))
+        assertEquals(FocusRoute.TaskDetail("t1", false), shell.route)
+        assertTrue(shell.backStack.isEmpty())
+    }
 }

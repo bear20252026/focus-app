@@ -103,6 +103,21 @@ internal class FocusShell(initial: FocusRoute = FocusRoute.Activity) {
     }
 
     /**
+     * 以 NavHostController 的返回栈为准回写镜像状态（系统 Predictive Back / 进程重建恢复）。
+     * 目标在本地镜像栈内则裁剪到该层，否则清空镜像栈；避免双栈漂移。
+     */
+    fun syncFromNav(target: FocusRoute) {
+        if (target == route) return
+        val index = _backStack.indexOf(target)
+        if (index >= 0) {
+            while (_backStack.size > index) _backStack.removeAt(_backStack.lastIndex)
+        } else {
+            _backStack.clear()
+        }
+        this.route = target
+    }
+
+    /**
      * 返回键是否需要被应用收掉：真栈非空，或附加浮层（计时面板 / 活动弹层 / 控制器栈）打开。
      * 判定与旧 core `Navigator.canGoBack` 同口径。
      */
