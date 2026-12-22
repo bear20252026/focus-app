@@ -60,6 +60,7 @@ import com.focus.app.ui.glass.GlassSurface
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.Pill
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 /** 引导页：三步——选主题色 / 选应用图标 / 完成态；可前进或跳过，完成后持久化标记并进仪表板。 */
 @Composable
@@ -224,7 +225,10 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
     )
 }
 
-/** 步骤 1：三枚应用图标候选，选中写入全局 appIcon 并即时切换桌面图标。 */
+/**
+ * 步骤 1：单枚大图标卡，每次点击从当前图标之外的另外两枚中**等概率随机**切换
+ * （连续两次绝不重复），同步写入全局 appIcon、即时切换桌面 alias 并更新预览。
+ */
 @Composable
 private fun IconStep(
     state: OnboardingUiState,
@@ -235,24 +239,30 @@ private fun IconStep(
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
     val context = LocalContext.current
     var chosen by remember { mutableStateOf<Int?>(null) }
+    val shown = chosen ?: state.appIcon.coerceIn(0, LauncherIcon.COUNT - 1)
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             StepTitle(stringResource(R.string.onb_title_icon))
-            MiniIconPreview(chosen)
+            MiniIconPreview(shown)
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                repeat(3) { i ->
-                    IconCard(chosen == i, iconDesc, {
-                        chosen = i
-                        onAction(OnboardingAction.UpdateAppIcon(i))
-                        LauncherIcon.apply(context, i)
-                        onSwitchToast(i)
-                    }) { AppIcon(i) }
-                }
+                IconCard(chosen != null, iconDesc, {
+                    val next = randomOtherIcon(chosen ?: state.appIcon)
+                    chosen = next
+                    onAction(OnboardingAction.UpdateAppIcon(next))
+                    LauncherIcon.apply(context, next)
+                    onSwitchToast(next)
+                }, Modifier.size(112.dp)) { AppIcon(shown) }
             }
+            Text(
+                stringResource(R.string.onb_icon_shuffle_hint),
+                fontSize = focusTokens.fsSub, color = focusTokens.sub, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            )
         }
         OnbDots(state.step)
         Column(
@@ -273,17 +283,27 @@ private fun IconStep(
     }
 }
 
-/** 图标候选白圆角方卡（squircle）：卡内居中一枚正圆图标；卡片白底、轻描边与浅阴影。 */
+/**
+ * 纯函数：从 [current] 之外的其余图标里等概率随机选一枚；非法下标先归一到 0..2。
+ * 单测锁定「相邻两次绝不重复」以及多次采样三枚均可到达。
+ */
+internal fun randomOtherIcon(current: Int, random: Random = Random.Default): Int {
+    val cur = current.coerceIn(0, LauncherIcon.COUNT - 1)
+    val pick = random.nextInt(LauncherIcon.COUNT - 1)
+    return if (pick >= cur) pick + 1 else pick
+}
+
+/** 随机图标白圆角方卡（squircle）：卡内居中一枚正圆图标；卡片白底、轻描边与浅阴影。 */
 @Composable
-private fun RowScope.IconCard(
-    selected: Boolean, desc: String, onClick: () -> Unit, content: @Composable () -> Unit,
+private fun IconCard(
+    selected: Boolean, desc: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     val interaction = remember { MutableInteractionSource() }
     val cardShape = RoundedCornerShape(focusTokens.cardRadius)
     Box(
-        Modifier
-            .weight(1f)
+        modifier
             .aspectRatio(1f)
             .shadow(8.dp, cardShape, clip = false, ambientColor = focusTokens.line, spotColor = focusTokens.line)
             .clip(cardShape)

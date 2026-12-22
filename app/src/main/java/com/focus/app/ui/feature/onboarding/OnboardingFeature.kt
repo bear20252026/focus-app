@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +46,20 @@ class OnboardingViewModel(
     private val settingsRepo = container.settingsRepository
     private val _step = MutableStateFlow(savedStateHandle.get<Int>(KEY_STEP) ?: 0)
 
+    // 高频连点保护：颜色 / 图标点击进入 CONFLATED 通道，单一协程串行写 DataStore。
+    // 一万次快速切换只保留最新待落盘值，避免堆积一万个写协程导致卡顿 / ANR。
+    private val pendingAccent = Channel<String>(Channel.CONFLATED)
+    private val pendingIcon = Channel<Int>(Channel.CONFLATED)
+
+    init {
+        viewModelScope.launch {
+            for (hex in pendingAccent) settingsRepo.updateAccentHex(hex)
+        }
+        viewModelScope.launch {
+            for (index in pendingIcon) settingsRepo.updateAppIcon(index)
+        }
+    }
+
     val uiState: StateFlow<OnboardingUiState> = combine(
         settingsRepo.settings,
         _step,
@@ -78,12 +93,8 @@ class OnboardingViewModel(
                 _step.value = 0
                 savedStateHandle[KEY_STEP] = 0
             }
-            is OnboardingAction.UpdateAccentHex -> viewModelScope.launch {
-                settingsRepo.updateAccentHex(action.hex)
-            }
-            is OnboardingAction.UpdateAppIcon -> viewModelScope.launch {
-                settingsRepo.updateAppIcon(action.index)
-            }
+            is OnboardingAction.UpdateAccentHex -> pendingAccent.trySend(action.hex)
+            is OnboardingAction.UpdateAppIcon -> pendingIcon.trySend(action.index)
         }
     }
 }

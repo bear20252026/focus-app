@@ -13,9 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import android.view.WindowManager
 import androidx.compose.ui.platform.LocalView
@@ -23,7 +23,6 @@ import com.focus.app.core.CrashLog
 import com.focus.app.ui.theme.FocusTheme
 import com.focus.app.ui.theme.isDark
 import com.focus.app.core.LauncherIcon
-import com.focus.app.core.LocaleHelper
 import com.focus.app.ui.glass.GlassConfig
 import com.focus.app.ui.shell.AppShell
 
@@ -40,8 +39,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 冷启动：把持久化的应用内语言落到 AppCompatDelegate（早于 setContent 读资源）。
-        applyAppLocale(vm.container.settingsRepository.settings.value.lang)
+        // 应用内语言由 AppCompatDelegate 持久化存储（Manifest autoStoreLocales + API33+ 系统 LocaleManager）
+        // 自动恢复，仅在用户切换语言时显式写入；绝不在 onCreate 重复写入，避免首帧重建导致闪退。
         CrashLog.showLastIfAny(this)
         // 熔断判定必须先于任何 Compose 绘制：上次若因玻璃圆角 NaN 崩溃，本次直接跳过采样绘制，
         // 保证「至少能启动」。升级到新版本会自动解除熔断重试。
@@ -73,17 +72,21 @@ class MainActivity : AppCompatActivity() {
         // 杀进程重启恢复由下方单一 LaunchedEffect(timerRunning) 统一 start/stop，
         // 此处不再重复 start，避免双次拉起前台服务。
         setContent {
+            // 持续观察设置与计时态：引导页/设置页切换颜色、主题、语言或开始计时后即时全局联动。
+            val liveSettings by vm.container.settingsRepository.settings.collectAsState()
+            val timerState by vm.container.timerCoordinator.state.collectAsState()
+            val timerRunning = timerState.running
             val sysDarkTheme = isSystemInDarkTheme()
-            val dark = settings.themeMode.isDark(sysDarkTheme)
+            val dark = liveSettings.themeMode.isDark(sysDarkTheme)
             FocusTheme(
-                mode = settings.themeMode,
+                mode = liveSettings.themeMode,
                 systemDark = sysDarkTheme,
-                accentHex = settings.accentHex,
+                accentHex = liveSettings.accentHex,
             ) {
                 val view = LocalView.current
-                LaunchedEffect(dark, settings.preventSleep) {
+                LaunchedEffect(dark, liveSettings.preventSleep) {
                     val win = (view.context as? Activity)?.window
-                    if (settings.preventSleep) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (liveSettings.preventSleep) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 LaunchedEffect(dark) {
@@ -115,11 +118,4 @@ class MainActivity : AppCompatActivity() {
         if (!granted) notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    /** 按已选语言应用应用内语言；SYSTEM 传空标签，跟随系统语言解析。 */
-    private fun applyAppLocale(lang: com.focus.app.domain.model.Lang) {
-        val tag = LocaleHelper.languageTag(lang)
-        AppCompatDelegate.setApplicationLocales(
-            LocaleListCompat.forLanguageTags(tag.ifBlank { null }),
-        )
-    }
 }

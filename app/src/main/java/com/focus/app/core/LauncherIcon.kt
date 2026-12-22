@@ -4,10 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -35,6 +37,13 @@ object LauncherIcon {
 
     /** 串行化所有 alias 读写：并发切换排队执行，后写不覆盖先写的组件状态。 */
     private val lock = Mutex()
+
+    /**
+     * 请求合并队列（CONFLATED）：连点 / 随机图标快速切换只保留最新目标，
+     * 单一 IO worker 串行落 PackageManager，避免为每次点击新建协程 / 堆积大量 IPC 写。
+     */
+    private val requests = Channel<Pair<Context, Int>>(Channel.CONFLATED)
+    private val workerStarted = AtomicBoolean(false)
 
     /** 一次切换计划中的单步：[index] 为 alias 下标，[enabled] 为目标状态。 */
     data class SwitchStep(val index: Int, val enabled: Boolean)
@@ -189,31 +198,43 @@ object LauncherIcon {
      * 不会在下次启动误弹「应用崩溃」对话框。
      */
     fun apply(context: Context, index: Int) {
+        enqueue(context, index)
+    }
+
+    /** 合并入队：同一时刻只保留最新目标，由唯一 worker 串行执行并保证幂等。 */
+    private fun enqueue(context: Context, index: Int) {
         val appCtx = context.applicationContext ?: context
+        ensureWorker()
+        requests.trySend(appCtx to index.coerceIn(0, COUNT - 1))
+    }
+
+    private fun ensureWorker() {
+        if (!workerStarted.compareAndSet(false, true)) return
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            lock.withLock {
-                runCatching {
-                    retireLegacyPrefs(appCtx)
-                    val target = index.coerceIn(0, COUNT - 1)
-                    val effective = readEffectiveSet(appCtx)
-                    if (effective == setOf(target)) return@withLock
+            for ((appCtx, target) in requests) {
+                lock.withLock {
+                    runCatching {
+                        retireLegacyPrefs(appCtx)
+                        val effective = readEffectiveSet(appCtx)
+                        if (effective == setOf(target)) return@withLock
 
-                    applySteps(appCtx, target, planSwitch(effective, target))
+                        applySteps(appCtx, target, planSwitch(effective, target))
 
-                    // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
-                    var verified = readEffectiveSet(appCtx) == setOf(target)
-                    if (!verified) {
-                        delay(300)
-                        forceOnlyTarget(appCtx, target)
-                        verified = readEffectiveSet(appCtx) == setOf(target)
-                    }
-                    if (!verified) {
-                        recordDiag(
-                            appCtx,
-                            IllegalStateException("alias $target 切换后生效集合=${readEffectiveSet(appCtx)}，期望仅 {$target}"),
-                        )
-                    }
-                }.onFailure { recordDiag(appCtx, it) }
+                        // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
+                        var verified = readEffectiveSet(appCtx) == setOf(target)
+                        if (!verified) {
+                            delay(300)
+                            forceOnlyTarget(appCtx, target)
+                            verified = readEffectiveSet(appCtx) == setOf(target)
+                        }
+                        if (!verified) {
+                            recordDiag(
+                                appCtx,
+                                IllegalStateException("alias $target 切换后生效集合=${readEffectiveSet(appCtx)}，期望仅 {$target}"),
+                            )
+                        }
+                    }.onFailure { recordDiag(appCtx, it) }
+                }
             }
         }
     }
@@ -261,21 +282,7 @@ object LauncherIcon {
      * 与 [apply] 共用同一把锁，不会出现「异步 apply 与同步 reconcile」争抢 alias 状态的竞态。
      */
     fun reconcile(ctx: Context, selected: Int) {
-        val appCtx = ctx.applicationContext ?: ctx
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            lock.withLock {
-                runCatching {
-                    retireLegacyPrefs(appCtx)
-                    val target = selected.coerceIn(0, COUNT - 1)
-                    val effective = readEffectiveSet(appCtx)
-                    reconcile(
-                        reader = { effective },
-                        writer = { steps -> applySteps(appCtx, target, steps) },
-                        selected = target,
-                    )
-                }.onFailure { recordDiag(appCtx, it) }
-            }
-        }
+        enqueue(ctx, selected)
     }
 
     /**

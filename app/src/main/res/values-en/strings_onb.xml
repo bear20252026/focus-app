@@ -11,6 +11,7 @@
     <string name="onb_title_icon">Choose your app icon</string>
     <string name="onb_icon_more">More options are available in Settings.</string>
     <string name="onb_icon_opt_desc">App icon option</string>
+    <string name="onb_icon_shuffle_hint">Tap the icon to shuffle its look</string>
 
     <!-- Onboarding: completion -->
     <string name="onb_done_title">All set</string>
