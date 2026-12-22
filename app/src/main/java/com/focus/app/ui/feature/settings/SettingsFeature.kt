@@ -1,10 +1,13 @@
 package com.focus.app.ui.feature.settings
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Immutable
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import com.focus.app.core.LocaleHelper
 import com.focus.app.domain.model.FocusSettings
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.ThemeMode
@@ -79,7 +82,14 @@ class SettingsViewModel(
         viewModelScope.launch {
             when (action) {
                 is SettingsAction.UpdateNotifications -> settingsRepo.updateNotifications(action.enabled)
-                is SettingsAction.UpdateLang -> settingsRepo.updateLang(action.lang)
+                is SettingsAction.UpdateLang -> {
+                    settingsRepo.updateLang(action.lang)
+                    // 切换后立即落地应用内语言；SYSTEM 空标签跟随系统。
+                    val tag = LocaleHelper.languageTag(action.lang)
+                    AppCompatDelegate.setApplicationLocales(
+                        LocaleListCompat.forLanguageTags(tag.ifBlank { null }),
+                    )
+                }
                 is SettingsAction.UpdateGoal -> settingsRepo.updateDailyGoal(action.segments)
                 is SettingsAction.UpdateWeekStart -> settingsRepo.updateWeekStart(action.day)
                 is SettingsAction.UpdateShortBreakMin ->

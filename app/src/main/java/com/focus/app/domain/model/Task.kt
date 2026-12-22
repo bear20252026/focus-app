@@ -30,6 +30,12 @@ data class Task(
 )
 
 /**
+ * 任务分类筛选（全部 / 今日 / 即将到期 / 已完成 / 回收站）。
+ * 领域纯枚举，core/data/ui 共享；WO-6 起从旧 core/Nav.kt 收口到 domain.model。
+ */
+enum class TaskKind { ALL, TODAY, DUE, DONE, DELETED }
+
+/**
  * 已删除任务（回收站条目）；[snapshot] 保留被删前的任务字段，用于恢复。
  */
 data class DeletedTask(

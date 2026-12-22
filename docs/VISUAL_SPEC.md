@@ -250,7 +250,7 @@ bash tools/shots.sh            # 全量截图（需已连上的 adb 模拟器 + 
 ## 9. 真实性验收（优先级高于像素复刻）
 
 **这一条压过所有"看起来像"的要求**：App 必须真能用，设计稿里的数字/日期/文案都是示例数据。
-审计清单见 `docs/HARDCODE_AUDIT.md`，修复记录见 `docs/HARDCODE_FIX.md`。
+硬编码颜色 / 尺寸 / 文案由 `tools/color_gate.py`、`tools/spec_lint.py` 静态闸门把关。
 
 ### 9.1 唯一时间源
 - core 提供 `Clock`（生产 `SystemClock`，测试 `FixedClock`）；固定时间**只能从测试入口注入**，不许进生产路径。

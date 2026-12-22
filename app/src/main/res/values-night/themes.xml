@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 深色主题：windowBackground 与 Tok.bg 一致（OLED #000000），状态栏深色图标。 -->
-    <style name="Theme.FocusApp" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.FocusApp" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#000000</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

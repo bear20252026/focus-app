@@ -1,7 +1,7 @@
 package com.focus.app.ui.shell
 
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

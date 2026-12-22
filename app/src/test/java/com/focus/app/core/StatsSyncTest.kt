@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

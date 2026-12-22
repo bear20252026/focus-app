@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import java.time.ZoneId
 import org.junit.Rule

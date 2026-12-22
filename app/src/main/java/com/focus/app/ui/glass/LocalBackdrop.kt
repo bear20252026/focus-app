@@ -1,7 +1,7 @@
 package com.focus.app.ui.glass
 
 
-import com.focus.app.core.Route
+import com.focus.app.ui.navigation.FocusRoute
 
 /**
  * 内容层安全采样源收口（R19 维度 5 · 5.1.2 / 5.5 P1 三屏嵌套录制层）。
@@ -27,4 +27,4 @@ import com.focus.app.core.Route
  *
  * 一帧录制层数上限 = 外壳 1 层 + 本预算最大值（0）= 1 层；浮层兄弟读外壳采样源，不另建层。
  */
-internal fun innerBackdropBudget(route: Route): Int = 0
+internal fun innerBackdropBudget(route: FocusRoute): Int = 0

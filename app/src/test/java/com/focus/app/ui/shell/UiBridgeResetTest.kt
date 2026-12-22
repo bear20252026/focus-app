@@ -1,9 +1,9 @@
 package com.focus.app.ui.shell
 
-import com.focus.app.core.ActSheet
-import com.focus.app.core.Route
+import com.focus.app.ui.navigation.ActSheet
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,7 +45,7 @@ class UiBridgeResetTest {
     /** 复位后逐字段断言：编辑态 / 气泡 / 丢弃确认 / 计时面板 / 活动弹层回到关闭 / 默认，浮层栈清空。 */
     @Test
     fun reset_clearsEveryPopupField() {
-        val shell = FocusShell(Route.Activity)
+        val shell = FocusShell(FocusRoute.Activity)
         val controller = OverlayController()
         seedOpen(shell, controller)
 
@@ -74,7 +74,7 @@ class UiBridgeResetTest {
      */
     @Test
     fun enterTaskListThenBack_bridgeHasNoOpenPopup() {
-        val shell = FocusShell(Route.Tasks)
+        val shell = FocusShell(FocusRoute.Tasks)
         val controller = OverlayController()
 
         // 进子页前：先把各瞬态开关 / 浮层置脏，模拟子页内操作过气泡 / 滚轮 / 确认框。

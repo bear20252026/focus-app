@@ -1,9 +1,9 @@
 package com.focus.app.ui.shell
 
-import com.focus.app.core.ActSheet
-import com.focus.app.core.Route
+import com.focus.app.ui.navigation.ActSheet
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.ui.components.ExitDecision
 import com.focus.app.ui.components.UiMotion
 import org.junit.Assert.assertEquals
@@ -28,7 +28,7 @@ import org.junit.Test
  */
 class RouteExitMatrixTest {
 
-    private fun shell(): FocusShell = FocusShell(Route.Dashboard)
+    private fun shell(): FocusShell = FocusShell(FocusRoute.Dashboard)
 
     // ------------------------------------------------------------------
     // 1. 返回键：每个可退出路由弹栈归位（二级 / 三级逐层回退到归属 tab）
@@ -38,16 +38,16 @@ class RouteExitMatrixTest {
     @Test
     fun backKey_taskChain_popsToTasksTab() {
         val shell = shell()
-        shell.selectTab(Route.Tasks)
+        shell.selectTab(FocusRoute.Tasks)
 
-        shell.push(Route.TaskList(TaskKind.TODAY))
-        shell.push(Route.Detail("t1", false))
+        shell.push(FocusRoute.TaskList(TaskKind.TODAY))
+        shell.push(FocusRoute.TaskDetail("t1", false))
         assertTrue(shell.canGoBack(false))
 
         shell.pop()
-        assertEquals(Route.TaskList(TaskKind.TODAY), shell.route)
+        assertEquals(FocusRoute.TaskList(TaskKind.TODAY), shell.route)
         shell.pop()
-        assertEquals(Route.Tasks, shell.route)
+        assertEquals(FocusRoute.Tasks, shell.route)
         assertFalse(shell.canGoBack(false))
     }
 
@@ -55,31 +55,31 @@ class RouteExitMatrixTest {
     @Test
     fun backKey_dashboardChain_popsToDashboard() {
         val shell = shell()
-        shell.push(Route.Settings)
-        shell.push(Route.Search)
+        shell.push(FocusRoute.Settings)
+        shell.push(FocusRoute.Search)
 
         shell.pop()
-        assertEquals(Route.Settings, shell.route)
+        assertEquals(FocusRoute.Settings, shell.route)
         shell.pop()
-        assertEquals(Route.Dashboard, shell.route)
+        assertEquals(FocusRoute.Dashboard, shell.route)
     }
 
     /** 活动链：Activity → ActivityAdd → YearOverview → ActivityShare，逐层回 Activity。 */
     @Test
     fun backKey_activityChain_popsToActivityTab() {
         val shell = shell()
-        shell.selectTab(Route.Activity)
+        shell.selectTab(FocusRoute.Activity)
 
-        shell.push(Route.ActivityAdd)
-        shell.push(Route.YearOverview)
-        shell.push(Route.ActivityShare)
+        shell.push(FocusRoute.ActivityAdd)
+        shell.push(FocusRoute.YearOverview)
+        shell.push(FocusRoute.ActivityShare)
 
         shell.pop()
-        assertEquals(Route.YearOverview, shell.route)
+        assertEquals(FocusRoute.YearOverview, shell.route)
         shell.pop()
-        assertEquals(Route.ActivityAdd, shell.route)
+        assertEquals(FocusRoute.ActivityAdd, shell.route)
         shell.pop()
-        assertEquals(Route.Activity, shell.route)
+        assertEquals(FocusRoute.Activity, shell.route)
         assertFalse(shell.canGoBack(false))
     }
 
@@ -92,14 +92,14 @@ class RouteExitMatrixTest {
     fun backKey_taskListEachKind_popsToTasksTab() {
         TaskKind.values().forEach { kind ->
             val shell = shell()
-            shell.selectTab(Route.Tasks)
+            shell.selectTab(FocusRoute.Tasks)
 
-            shell.push(Route.TaskList(kind))
+            shell.push(FocusRoute.TaskList(kind))
             assertTrue("$kind 入栈后应可返回", shell.canGoBack(false))
-            assertEquals(Route.TaskList(kind), shell.route)
+            assertEquals(FocusRoute.TaskList(kind), shell.route)
 
             shell.pop()
-            assertEquals("$kind 弹栈后应回任务总览", Route.Tasks, shell.route)
+            assertEquals("$kind 弹栈后应回任务总览", FocusRoute.Tasks, shell.route)
             assertFalse(shell.canGoBack(false))
         }
     }
@@ -110,25 +110,25 @@ class RouteExitMatrixTest {
         TaskKind.values().forEach { kind ->
             val shell = shell()
             // 防御路径：空栈直接落在 TaskList（等价栈被清空后的收束态），pop 走 fallbackRoute。
-            shell.selectTab(Route.TaskList(kind))
+            shell.selectTab(FocusRoute.TaskList(kind))
 
             shell.pop()
-            assertEquals("$kind 栈空应兜底回 Tasks", Route.Tasks, shell.route)
+            assertEquals("$kind 栈空应兜底回 Tasks", FocusRoute.Tasks, shell.route)
         }
     }
 
-    /** 新建草稿详情：`Route.Detail(null, true)`（FAB 入口）入栈可返回，弹栈回任务总览。 */
+    /** 新建草稿详情：`FocusRoute.TaskDetail(null, true)`（FAB 入口）入栈可返回，弹栈回任务总览。 */
     @Test
     fun backKey_newDraftDetail_nullId_isNew_popsToTasksTab() {
         val shell = shell()
-        shell.selectTab(Route.Tasks)
+        shell.selectTab(FocusRoute.Tasks)
 
-        shell.push(Route.Detail(null, true))
+        shell.push(FocusRoute.TaskDetail(null, true))
         assertTrue("草稿详情入栈后应可返回", shell.canGoBack(false))
-        assertEquals(Route.Detail(null, true), shell.route)
+        assertEquals(FocusRoute.TaskDetail(null, true), shell.route)
 
         shell.pop()
-        assertEquals("草稿详情弹栈后应回任务总览", Route.Tasks, shell.route)
+        assertEquals("草稿详情弹栈后应回任务总览", FocusRoute.Tasks, shell.route)
         assertFalse(shell.canGoBack(false))
     }
 

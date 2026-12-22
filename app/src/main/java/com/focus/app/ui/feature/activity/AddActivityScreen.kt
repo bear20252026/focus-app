@@ -44,7 +44,7 @@ import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
 
 /**
- * 「添加活动」全屏页（Route.ActivityAdd）。无状态：表单值读 [ActivityUiState.draft]，
+ * 「添加活动」全屏页（FocusRoute.ActivityAdd）。无状态：表单值读 [ActivityUiState.draft]，
  * 类型 / 起止 / 任务 / 工作行变更与保存经 [ActivityAction] 上送 VM；浮层菜单 / 滚轮 /
  * 任务选择由 [AddActivityPopups] 在外壳浮层子树挂载。
  */

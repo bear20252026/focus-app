@@ -1,4 +1,7 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.ActSheet
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,13 +63,13 @@ class ArchitectureFacadeTest {
     @Test
     fun navigator_delegatesStackAndRoute() {
         val st = state()
-        st.setTab(Route.Tasks)
-        st.push(Route.TaskList(TaskKind.TODAY))
-        assertEquals(Route.TaskList(TaskKind.TODAY), st.route)
+        st.setTab(FocusRoute.Tasks)
+        st.push(FocusRoute.TaskList(TaskKind.TODAY))
+        assertEquals(FocusRoute.TaskList(TaskKind.TODAY), st.route)
         assertEquals(1, st.backStackList.size)
 
         st.pop()
-        assertEquals(Route.Tasks, st.route)
+        assertEquals(FocusRoute.Tasks, st.route)
         assertTrue(st.backStackList.isEmpty())
         assertFalse(st.canGoBack())
     }

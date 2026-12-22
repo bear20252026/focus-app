@@ -1,4 +1,5 @@
 package com.focus.app.ui.shell
+import com.focus.app.ui.navigation.NavTab
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,7 +14,7 @@ import java.util.Random
  *  I1 当前路由的 ScrollState 摘要存在且 0 ≤ value ≤ max；
  *  I2 转场完成（transition==1）时旧转场 slot 已全部释放（oldSlots 为空）；
  *  I3 回到某路由（tab/push/pop）后手势锁已清（inEdge=false、dragX=0）、无残余全屏拦截层
- *     （切 Tab 后 overlays 为空、编辑态退出）；
+ *     （切 NavTab 后 overlays 为空、编辑态退出）；
  *  I4 停留在当前路由时若有全屏弹层，内容列 scroll.inProgress 必为 false（弹层吃掉触摸）；
  *  I5 tab 根路由与 backStack 自洽：backStack 为空时 route == tabRoot(tab)。
  */
@@ -26,7 +27,7 @@ class ShellInvariantFuzzTest {
         if (m.transition >= 1f && m.oldSlots.isNotEmpty()) return "I2 旧 slot 未释放 ${m.oldSlots}"
         if (m.overlays.isNotEmpty() && s.inProgress) return "I4 全屏弹层下内容列仍在滚 ${m.overlays}"
         if (m.backStack.isEmpty() && m.route != tabRoot(m.tab)) return "I5 route=${m.route} 与 tab=${m.tab} 不一致"
-        // I3：切 Tab / push / pop 或转场 settle 后必须已复位——手势锁清、不带着上一屏的 inProgress、
+        // I3：切 NavTab / push / pop 或转场 settle 后必须已复位——手势锁清、不带着上一屏的 inProgress、
         // 无残余全屏弹层/编辑态进新屏。（纯 EDGE_START 进行中的边缘拖拽本身合法，不在此列。）
         if (last != null) {
             // 以「前后帧路由/tab 是否真的变了」判定切页（no-op POP 不算切页）。
@@ -36,7 +37,7 @@ class ShellInvariantFuzzTest {
             if (switched && m.scrolls.values.any { it.inProgress }) return "切页后残留 inProgress"
             if (switched && before != null && before.tab != m.tab &&
                 (m.overlays.isNotEmpty() || m.dashEditing || m.actEditing))
-                return "切 Tab 后残留浮层/编辑态 overlays=${m.overlays}"
+                return "切 NavTab 后残留浮层/编辑态 overlays=${m.overlays}"
         }
         return null
     }

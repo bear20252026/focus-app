@@ -1,5 +1,6 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.TaskKind
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale

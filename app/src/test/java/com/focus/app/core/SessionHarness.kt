@@ -1,9 +1,13 @@
 package com.focus.app.core
 
 import com.focus.app.domain.model.Lang as DomainLang
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.domain.model.ThemeMode as DomainThemeMode
 import com.focus.app.domain.timer.PhaseKind
 import com.focus.app.domain.timer.TimerCoordinator
+import com.focus.app.ui.navigation.ActSheet
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.fallbackRoute
 import com.focus.app.ui.theme.AccentColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +43,8 @@ class SessionHarness(
         tickerEnabled = false,
     )
 
-    private val navigator = Navigator(onboarded)
+    /** 测试用内存导航栈：复刻旧 `Navigator` 的 push / setTab / pop / 栈语义，类型为 [FocusRoute]。 */
+    private val nav = TestNav(onboarded)
 
     // ---------- 会话级瞬态（排序 / 引导步 / 提示） ----------
     private val sort = mutableMapOf(TaskKind.ALL to SortMode.MANUAL, TaskKind.TODAY to SortMode.EARLIEST, TaskKind.DUE to SortMode.EARLIEST)
@@ -211,18 +216,17 @@ class SessionHarness(
     fun pulse() = coordinator.step()
 
     // ---------- 导航 ----------
-    val route: Route get() = navigator.route
-    val prevRoute: Route? get() = navigator.prevRoute
-    val backStackList: List<Route> get() = navigator.backStackList
+    val route: FocusRoute get() = nav.route
+    val prevRoute: FocusRoute? get() = nav.prevRoute
+    val backStackList: List<FocusRoute> get() = nav.backStack.toList()
 
-    fun push(r: Route) = navigator.push(r)
-    fun setTab(r: Route) = navigator.setTab(r)
+    fun push(r: FocusRoute) = nav.push(r)
+    fun setTab(r: FocusRoute) = nav.setTab(r)
 
     fun canGoBack(): Boolean =
-        navigator.canGoBack(bridge.hasOverlay() || coordinator.isOpen)
+        nav.canGoBack(bridge.hasOverlay() || coordinator.isOpen)
 
-    fun pop() = navigator.pop()
-    val navDirection: NavDirection get() = navigator.direction
+    fun pop() = nav.pop()
 
     // ---------- 会话 UI 态 ----------
     fun sortFor(kind: TaskKind): SortMode = sort[kind] ?: SortMode.MANUAL
@@ -242,3 +246,31 @@ class SessionHarness(
     fun showHint(feature: String) { _hint = feature }
     fun clearHint() { _hint = null }
 }
+
+/** 测试内存导航栈：旧 `Navigator` 的纯 JVM 复刻，不依赖 Compose / Android 回退栈。 */
+private class TestNav(onboarded: Boolean) {
+    var route: FocusRoute = if (onboarded) FocusRoute.Dashboard else FocusRoute.Onboarding
+    var prevRoute: FocusRoute? = null
+    val backStack = mutableListOf<FocusRoute>()
+
+    fun push(r: FocusRoute) {
+        backStack.add(route)
+        prevRoute = route
+        route = r
+    }
+
+    fun setTab(r: FocusRoute) {
+        backStack.clear()
+        prevRoute = null
+        route = r
+    }
+
+    fun canGoBack(hasOverlay: Boolean): Boolean = backStack.isNotEmpty() || hasOverlay
+
+    fun pop() {
+        val target = backStack.removeLastOrNull()
+        prevRoute = route
+        route = target ?: fallbackRoute(route) ?: route
+    }
+}
+

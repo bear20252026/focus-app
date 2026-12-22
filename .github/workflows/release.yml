@@ -137,6 +137,14 @@ jobs:
           echo "--- certificate SHA-256 ---"
           grep -i "SHA-256" /tmp/release-certs.txt || true
 
+          # 红线：release 包绝不能复用 debug 签名（focus-debug.jks / 别名 focus-debug）。
+          # 签名 APK 的 META-INF 内签名文件名以别名命名；出现 focus-debug 即判定误用 debug 证书。
+          if unzip -l "$APK" | grep -iE "META-INF/.*(focus-debug)" ; then
+            echo "::error::release APK 使用了 debug 签名（focus-debug.jks），违反发布红线"
+            exit 1
+          fi
+          echo "release 签名非 focus-debug（debug 证书未被 release 复用）"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

@@ -1,6 +1,6 @@
 package com.focus.app.ui.shell
 
-import com.focus.app.core.Route
+import com.focus.app.ui.navigation.FocusRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,30 +14,30 @@ class FocusShellTest {
 
     @Test
     fun `push keeps current route on backStack and pop returns to it`() {
-        val shell = FocusShell(Route.Activity)
-        shell.push(Route.Settings)
-        assertEquals(Route.Settings, shell.route)
-        assertEquals(listOf(Route.Activity), shell.backStack)
+        val shell = FocusShell(FocusRoute.Activity)
+        shell.push(FocusRoute.Settings)
+        assertEquals(FocusRoute.Settings, shell.route)
+        assertEquals(listOf(FocusRoute.Activity), shell.backStack)
 
         assertTrue(shell.pop())
-        assertEquals(Route.Activity, shell.route)
+        assertEquals(FocusRoute.Activity, shell.route)
         assertTrue(shell.backStack.isEmpty())
     }
 
     @Test
     fun `pop on empty stack returns false and keeps route`() {
-        val shell = FocusShell(Route.Tasks)
+        val shell = FocusShell(FocusRoute.Tasks)
         assertFalse(shell.pop())
-        assertEquals(Route.Tasks, shell.route)
+        assertEquals(FocusRoute.Tasks, shell.route)
     }
 
     @Test
     fun `selectTab clears backStack and switches root route`() {
-        val shell = FocusShell(Route.Activity)
-        shell.push(Route.Detail("t-1", false))
-        shell.push(Route.Settings)
-        shell.selectTab(Route.Tasks)
-        assertEquals(Route.Tasks, shell.route)
+        val shell = FocusShell(FocusRoute.Activity)
+        shell.push(FocusRoute.TaskDetail("t-1", false))
+        shell.push(FocusRoute.Settings)
+        shell.selectTab(FocusRoute.Tasks)
+        assertEquals(FocusRoute.Tasks, shell.route)
         assertTrue(shell.backStack.isEmpty())
     }
 
@@ -60,8 +60,8 @@ class FocusShellTest {
 
     @Test
     fun `resetTransient clears overlay and edit flags but keeps route and hint`() {
-        val shell = FocusShell(Route.Activity)
-        shell.push(Route.Detail("t-2", false))
+        val shell = FocusShell(FocusRoute.Activity)
+        shell.push(FocusRoute.TaskDetail("t-2", false))
         shell.showHint("提示")
         shell.toggleDashEditing()
         shell.setActEditing(true)
@@ -74,8 +74,25 @@ class FocusShellTest {
         assertFalse(shell.actEditing)
         assertFalse(shell.addCardOpen)
         assertFalse(shell.dirty)
-        assertEquals(Route.Detail("t-2", false), shell.route)
-        assertEquals(listOf(Route.Activity), shell.backStack)
+        assertEquals(FocusRoute.TaskDetail("t-2", false), shell.route)
+        assertEquals(listOf(FocusRoute.Activity), shell.backStack)
         assertEquals("提示", shell.hint)
+    }
+
+    @Test
+    fun `syncFromNav mirrors system back pop to previous route`() {
+        val shell = FocusShell(FocusRoute.Activity)
+        shell.push(FocusRoute.Settings)
+        shell.syncFromNav(FocusRoute.Activity)
+        assertEquals(FocusRoute.Activity, shell.route)
+        assertTrue(shell.backStack.isEmpty())
+    }
+
+    @Test
+    fun `syncFromNav replaces stack when restored destination is outside mirror`() {
+        val shell = FocusShell(FocusRoute.Onboarding)
+        shell.syncFromNav(FocusRoute.TaskDetail("t1", false))
+        assertEquals(FocusRoute.TaskDetail("t1", false), shell.route)
+        assertTrue(shell.backStack.isEmpty())
     }
 }

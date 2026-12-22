@@ -30,11 +30,11 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.focus.app.R
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.ui.feature.tasks.TasksAction
 import com.focus.app.ui.theme.LsRole
 import com.focus.app.ui.theme.Motion
-import com.focus.app.core.Route
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
 import com.focus.app.ui.components.CircleBtn
@@ -60,9 +60,9 @@ import com.focus.app.ui.feature.tasks.stickyBarConfig
  */
 @Composable
 internal fun TopActionsOverlay(
-    route: Route,
+    route: FocusRoute,
     scroll: ScrollState,
-    onPush: (Route) -> Unit,
+    onPush: (FocusRoute) -> Unit,
     onPop: () -> Unit,
     dashEditing: Boolean,
     onToggleDashEditing: () -> Unit,
@@ -93,10 +93,10 @@ internal fun TopActionsOverlay(
         .graphicsLayer { alpha = overlayAlpha }
         .semantics { testTag = "top_actions" }
     when (route) {
-        Route.Dashboard -> if (overlayAlpha > 0.01f) {
+        FocusRoute.Dashboard -> if (overlayAlpha > 0.01f) {
             Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 CircleBtn(
-                    onClick = { onPush(Route.Settings) },
+                    onClick = { onPush(FocusRoute.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings).semantics { testTag = "top_user" },
                 ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
                 // R27 设计稿：右上四格图标同样放在白色圆形按钮里（不是圆角方形），图标放大到 24dp。
@@ -107,7 +107,7 @@ internal fun TopActionsOverlay(
                 ) { if (dashEditing) Ico.X(size = 24.dp, tint = focusTokens.ink) else Ico.Grid(size = 24.dp, tint = focusTokens.ink) }
             }
         }
-        is Route.TaskList -> if (overlayAlpha > 0.01f) {
+        is FocusRoute.TaskList -> if (overlayAlpha > 0.01f) {
             val cfg = stickyBarConfig(route.kind)
             Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 CircleBtn(
@@ -127,7 +127,7 @@ internal fun TopActionsOverlay(
                 }
             }
         }
-        is Route.Detail -> if (!route.isNew) {
+        is FocusRoute.TaskDetail -> if (!route.isNew) {
             Row(rowMod, verticalAlignment = Alignment.CenterVertically) {
                 CircleBtn(
                     onClick = onPop,
@@ -135,9 +135,9 @@ internal fun TopActionsOverlay(
                 ) { Ico.Prev(tint = focusTokens.ink) }
             }
         }
-        Route.Settings -> Unit // R27：关闭 × 已收进设置 Sheet 自身头部。
-        Route.Appearance, Route.Accent -> Unit // 外观/强调色页自带返回圆钮与标题。
-        Route.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        FocusRoute.Settings -> Unit // R27：关闭 × 已收进设置 Sheet 自身头部。
+        FocusRoute.Appearance, FocusRoute.Accent -> Unit // 外观/强调色页自带返回圆钮与标题。
+        FocusRoute.YearOverview -> Row(rowMod.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleBtn(
                 onClick = onPop,
                 mod = Modifier.a11y(R.string.common_close).semantics { testTag = "top_close" },
@@ -145,11 +145,11 @@ internal fun TopActionsOverlay(
             ) { Ico.X(tint = focusTokens.ink) }
         }
         // 任务总览：设置钮随 R18 模式提升到浮层（吸顶态由 StickyTopBar 接管，二者按同一阈值互斥）。
-        // R27：设置入口（小人头像）在仪表板 / 任务 / 活动三个主 Tab 统一左上角白圆钮、同坐标同尺寸。
-        Route.Tasks -> if (overlayAlpha > 0.01f) {
+        // R27：设置入口（小人头像）在仪表板 / 任务 / 活动三个主 NavTab 统一左上角白圆钮、同坐标同尺寸。
+        FocusRoute.Tasks -> if (overlayAlpha > 0.01f) {
             Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 CircleBtn(
-                    onClick = { onPush(Route.Settings) },
+                    onClick = { onPush(FocusRoute.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc).semantics { testTag = "top_user" },
                 ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
                 Spacer(Modifier.size(48.dp))
@@ -160,7 +160,7 @@ internal fun TopActionsOverlay(
         // 脏态改由 AddActivityPopups 的白色圆角条（灰底红字「放弃更改」药丸 + 蓝圆 ✓）独自承担，
         // 这里不再渲染标题「添加」/ × / 第二个 ✓，避免两套顶栏叠在一起互相遮盖。
         // R30：单一 topActionInset，不再叠加 screenPadTop 造成 ~90dp 双重顶间隙。
-        Route.ActivityAdd -> if (addDirty || discardAsked) Unit else Row(
+        FocusRoute.ActivityAdd -> if (addDirty || discardAsked) Unit else Row(
             Modifier.fillMaxWidth().statusBarsPadding()
                 .padding(start = focusTokens.screenPadH, end = focusTokens.screenPadH, top = focusTokens.topActionInset),
             verticalAlignment = Alignment.CenterVertically,
@@ -197,9 +197,9 @@ internal fun TopActionsOverlay(
  */
 @Composable
 internal fun StickyTopBar(
-    route: Route,
+    route: FocusRoute,
     scroll: ScrollState,
-    onPush: (Route) -> Unit,
+    onPush: (FocusRoute) -> Unit,
     onPop: () -> Unit,
     dashEditing: Boolean,
     onToggleDashEditing: () -> Unit,
@@ -207,7 +207,7 @@ internal fun StickyTopBar(
     sortModeFor: (TaskKind) -> SortMode,
 ) {
     val eligible = when (route) {
-        Route.Dashboard, Route.Tasks, is Route.TaskList -> true
+        FocusRoute.Dashboard, FocusRoute.Tasks, is FocusRoute.TaskList -> true
         else -> false
     }
     if (!eligible) return
@@ -229,9 +229,9 @@ internal fun StickyTopBar(
     val slidePx = with(density) { 12.dp.toPx() * (1f - alpha) }
 
     val title = when (route) {
-        Route.Dashboard -> stringResource(R.string.dash_title)
-        Route.Tasks -> stringResource(R.string.tasks_title)
-        is Route.TaskList -> stringResource(stickyBarConfig(route.kind).title)
+        FocusRoute.Dashboard -> stringResource(R.string.dash_title)
+        FocusRoute.Tasks -> stringResource(R.string.tasks_title)
+        is FocusRoute.TaskList -> stringResource(stickyBarConfig(route.kind).title)
         else -> ""
     }
 
@@ -276,15 +276,15 @@ internal fun StickyTopBar(
         // 左侧圆钮
         Box(Modifier.align(Alignment.CenterStart).padding(start = focusTokens.screenPadH)) {
             when (route) {
-                Route.Dashboard -> CircleBtn(
-                    onClick = { onPush(Route.Settings) },
+                FocusRoute.Dashboard -> CircleBtn(
+                    onClick = { onPush(FocusRoute.Settings) },
                     mod = Modifier.a11y(R.string.dash_desc_settings).semantics { testTag = "top_user" },
                 ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
-                Route.Tasks -> CircleBtn(
-                    onClick = { onPush(Route.Settings) },
+                FocusRoute.Tasks -> CircleBtn(
+                    onClick = { onPush(FocusRoute.Settings) },
                     mod = Modifier.a11y(R.string.tasks_settings_desc).semantics { testTag = "top_user" },
                 ) { Ico.User(size = 24.dp, tint = focusTokens.ink) }
-                is Route.TaskList -> CircleBtn(
+                is FocusRoute.TaskList -> CircleBtn(
                     onClick = onPop,
                     mod = Modifier.a11y(R.string.tasks_back_desc).semantics { testTag = "top_back" },
                 ) { Ico.Prev(tint = focusTokens.ink) }
@@ -307,15 +307,15 @@ internal fun StickyTopBar(
         Box(Modifier.align(Alignment.CenterEnd).padding(end = focusTokens.screenPadH)) {
             when (route) {
                 // Dashboard 编辑入口在吸顶态仍可访问（切换页内编辑态），与浮层同一动作。
-                Route.Dashboard -> {
+                FocusRoute.Dashboard -> {
                     CircleBtn(
                         onClick = onToggleDashEditing,
                         mod = Modifier.a11y(if (dashEditing) R.string.dash_edit_done else R.string.dash_desc_edit)
                             .semantics { testTag = "top_edit" },
                     ) { if (dashEditing) Ico.X(size = 24.dp, tint = focusTokens.ink) else Ico.Grid(size = 24.dp, tint = focusTokens.ink) }
                 }
-                Route.Tasks -> Spacer(Modifier.size(48.dp))
-                is Route.TaskList -> {
+                FocusRoute.Tasks -> Spacer(Modifier.size(48.dp))
+                is FocusRoute.TaskList -> {
                     val cfg = stickyBarConfig(route.kind)
                     when {
                         cfg.trash -> CircleBtn(

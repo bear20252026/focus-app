@@ -38,8 +38,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_1"
             android:roundIcon="@mipmap/ic_launcher_1_round"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|uiMode" />
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- 计时前台服务：后台保持计时并刷新常驻通知；不对外导出。 -->
         <service

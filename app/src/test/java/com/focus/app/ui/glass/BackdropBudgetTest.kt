@@ -1,7 +1,7 @@
 package com.focus.app.ui.glass
 
-import com.focus.app.core.Route
-import com.focus.app.core.TaskKind
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.domain.model.TaskKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,18 +19,18 @@ class BackdropBudgetTest {
 
     @Test
     fun everyRoute_innerBudgetZero_totalAtMostOne() {
-        val routes: List<Route> = listOf(
-            Route.Onboarding,
-            Route.Dashboard,
-            Route.Tasks,
-            Route.Activity,
-            Route.TaskList(TaskKind.TODAY),
-            Route.Settings,
-            Route.Search,
-            Route.Detail(null, false),
-            Route.ActivityAdd,
-            Route.ActivityShare,
-            Route.YearOverview,
+        val routes: List<FocusRoute> = listOf(
+            FocusRoute.Onboarding,
+            FocusRoute.Dashboard,
+            FocusRoute.Tasks,
+            FocusRoute.Activity,
+            FocusRoute.TaskList(TaskKind.TODAY),
+            FocusRoute.Settings,
+            FocusRoute.Search,
+            FocusRoute.TaskDetail(null, false),
+            FocusRoute.ActivityAdd,
+            FocusRoute.ActivityShare,
+            FocusRoute.YearOverview,
         )
         routes.forEach { route ->
             val inner = innerBackdropBudget(route)
