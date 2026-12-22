@@ -97,7 +97,7 @@ import com.focus.app.ui.feature.activity.ActivityShareScreen
  * - [GlassOverlayLayer]：浮层，状态栏 / 吸顶顶栏 / 底部簇 / FAB / 气泡菜单 / 计时面板 / 提示行。
  *
  * 导航 / 弹层 / 提示等外壳态由 [FocusShell] 持有；领域状态归各特性 ViewModel 与
- * [container] 仓库，外壳不再经 core `AppState` / `UiBridge` 门面读取。
+ * [container] 仓库，外壳直接读 [container] 仓库与特性 VM。
  *
  * 滚动状态按路由注册：路由切换后各自保留，回退时位置不丢；浮层（底栏合并态、吸顶顶栏）
  * 直接读 [ScrollState.value] 驱动。

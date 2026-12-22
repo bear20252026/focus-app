@@ -97,7 +97,7 @@ class R21RepoLogicTest {
 
     @Test
     fun exposedCollectionsAreReadableViewAndFollowRepositoryWrites() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         // 静态类型为只读 List；编译期不可经此句柄 add/remove。
         assertTrue(st.tasks is List<*>)
         assertTrue(st.records is List<*>)
@@ -120,7 +120,7 @@ class R21RepoLogicTest {
     @Test
     fun implausibleRecords_areExcludedFromStats() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val base = c.ms
         st.addRecord(Record("ok", Record.KIND_FOCUS, null, null, base, base + 10 * 60_000L, 600))
         st.addRecord(Record("neg", Record.KIND_FOCUS, null, null, base, base + 60_000L, -30))
@@ -167,7 +167,7 @@ class R21RepoLogicTest {
 
     @Test
     fun toggleMode_resetsRuntimeAndKeepsTaskTotalSec() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addTask(Task(id = "t1", title = "A", minutes = 30))
         st.setTimerTaskId("t1")
         st.setPhase(1) // 进入 focus 相位

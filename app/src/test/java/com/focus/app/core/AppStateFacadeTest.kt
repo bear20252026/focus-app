@@ -15,7 +15,7 @@ class AppStateFacadeTest {
 
     @Test
     fun create_addsActiveTask() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("写报告", estMin = 25)
         assertEquals(1, st.tasks.size)
         assertEquals("写报告", st.tasks.first().title)
@@ -23,7 +23,7 @@ class AppStateFacadeTest {
 
     @Test
     fun toggleTaskDone_completesTask() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("A", estMin = 25)
         val id = st.tasks.first().id
 
@@ -34,7 +34,7 @@ class AppStateFacadeTest {
 
     @Test
     fun uncomplete_reopensTask() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("A", estMin = 25)
         val id = st.tasks.first().id
         st.complete(id)
@@ -46,7 +46,7 @@ class AppStateFacadeTest {
 
     @Test
     fun softDelete_movesToDeletedList() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("A", estMin = 25)
         val id = st.tasks.first().id
 
@@ -57,7 +57,7 @@ class AppStateFacadeTest {
 
     @Test
     fun restoreTask_backToActive() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("A", estMin = 25)
         val id = st.tasks.first().id
         st.softDeleteTask(id)
@@ -69,7 +69,7 @@ class AppStateFacadeTest {
 
     @Test
     fun purgeTask_removesDeleted() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("A", estMin = 25)
         val id = st.tasks.first().id
         st.softDeleteTask(id)
@@ -80,7 +80,7 @@ class AppStateFacadeTest {
 
     @Test
     fun countAll_reflectsActiveTasks() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("A", estMin = 25)
         st.create("B", estMin = 25)
         assertEquals(2, st.count(TaskKind.ALL))
@@ -88,7 +88,7 @@ class AppStateFacadeTest {
 
     @Test
     fun sortedForToday_filtersDueOrOverdue() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.create("逾期", dueMs = epochMs("2026-12-01T09:00:00"), estMin = 25)
         st.create("未来", dueMs = epochMs("2026-12-31T09:00:00"), estMin = 25)
 
@@ -99,7 +99,7 @@ class AppStateFacadeTest {
 
     @Test
     fun addManualRecord_persistsFocusRecord() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addTask(Task(id = "t1", title = "A", minutes = 25))
         st.addManualRecord(
             kind = Record.KIND_FOCUS,
@@ -117,7 +117,7 @@ class AppStateFacadeTest {
 
     @Test
     fun addReadingActivity_persistsReading() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addReadingActivity("读书", 20)
 
         assertEquals(1, st.records.size)
@@ -127,7 +127,7 @@ class AppStateFacadeTest {
 
     @Test
     fun minutesToday_sumsFocusSeconds() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addManualRecord(
             kind = Record.KIND_FOCUS,
             startMs = epochMs("2026-12-13T10:00:00"),
@@ -144,35 +144,35 @@ class AppStateFacadeTest {
 
     @Test
     fun goalSetter_reflectsOnState() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.setGoal(6)
         assertEquals(6, st.goal)
     }
 
     @Test
     fun notificationsSetter_reflectsOnState() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.setNotifications(false)
         assertFalse(st.notifications)
     }
 
     @Test
     fun shortBreakMinSetter_reflectsOnState() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.setShortBreakMin(8)
         assertEquals(8, st.shortBreakMin)
     }
 
     @Test
     fun setPhase_movesPhase() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.setPhase(2)
         assertEquals(2, st.timerPhase)
     }
 
     @Test
     fun toggleTimer_startsRunning() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.setPhase(1)
         st.toggleTimer()
         assertTrue(st.timerRunning)

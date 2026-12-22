@@ -1,7 +1,6 @@
 package com.focus.app
 
 import com.focus.app.core.ActivityRepository
-import com.focus.app.core.AppState
 import com.focus.app.core.FixedClock
 import com.focus.app.core.SettingsRepository
 import com.focus.app.core.Task
@@ -13,7 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,8 +20,10 @@ import org.junit.Test
  *
  * 覆盖新所有权模型：
  * - 计时引擎是进程级 `AppContainer` 持有的唯一 [TimerCoordinator]；
- * - [AppState] / ViewModel 不构造第二份计时器，门面读写都落在注入的共享协调器与同一组仓库上；
+ * - 特性 ViewModel / 外壳不构造第二份计时器，读写都落在注入的共享协调器与同一组仓库上；
  * - 旧的静态镜像 `AppHolder` 已删除，不再存在静态 Activity / 状态桥接。
+ *
+ * 这里直接装配共享仓库与协调器，锁定协调器接收任务绑定 / 运行态；门面委托链路已下沉到特性 VM。
  */
 class AppStateOwnershipTest {
 
@@ -40,42 +40,32 @@ class AppStateOwnershipTest {
             checkpoint = TestCheckpointStore(),
             tickerEnabled = false,
         )
-        val st = AppState(
-            clock = clock,
-            coordinator = coordinator,
-            settings = settings,
-            tasks = tasks,
-            activities = activities,
-        )
-        return Harness(st, coordinator)
+        return Harness(tasks, coordinator)
     }
 
-    private data class Harness(val st: AppState, val coordinator: TimerCoordinator)
+    private data class Harness(val tasks: TaskRepository, val coordinator: TimerCoordinator)
 
     @Test
-    fun appStateDelegatesTimerToInjectedSharedCoordinator() {
+    fun injectedSharedCoordinatorReceivesToggleAndPhase() {
         val h = buildHarness(FixedClock(epoch("2026-12-15T10:00:00")))
 
-        assertFalse(h.coordinator.state.value.running)
-        // 门面操作直接作用在注入的共享协调器上，而不是 AppState 内部第二份计时器。
-        h.st.toggleTimer()
+        // 协调器是注入的共享实例：启停 / 切相位直接作用在它内部状态上。
+        h.coordinator.toggleStartPause()
         assertTrue(h.coordinator.state.value.running)
-        assertEquals(h.st.timerRunning, h.coordinator.state.value.running)
 
-        h.st.setPhase(1)
-        assertEquals(h.coordinator.state.value.phaseIndex, h.st.timerPhase)
+        h.coordinator.setPhase(1)
+        assertEquals(1, h.coordinator.state.value.phaseIndex)
     }
 
     @Test
     fun injectedCoordinatorReceivesTaskLinkAndRunningState() {
         val h = buildHarness(FixedClock(epoch("2026-12-15T10:00:00")))
 
-        h.st.addTask(Task(id = "t1", title = "A", minutes = 25))
-        h.st.setTimerTaskId("t1")
-        h.st.toggleTimer()
+        h.tasks.addTask(Task(id = "t1", title = "A", minutes = 25))
+        h.coordinator.setLinkedTask("t1")
+        h.coordinator.toggleStartPause()
 
         assertTrue(h.coordinator.state.value.running)
         assertEquals("t1", h.coordinator.state.value.linkedTaskId)
-        assertEquals(h.st.timerTaskId, h.coordinator.state.value.linkedTaskId)
     }
 }

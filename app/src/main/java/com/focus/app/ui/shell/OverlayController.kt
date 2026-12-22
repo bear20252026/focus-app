@@ -55,7 +55,7 @@ sealed interface GlassOverlay {
  * 单一 [stack] 只读状态流；所有变更经 [MutableStateFlow.update] 串行化，主线程 / 协程均可安全调用。
  * 栈序即层级序：栈顶（最后一个元素）为最外层浮层，返回键先收栈顶，依次向内。
  *
- * 与旧 `OverlayFacade` / `UiBridge` 的区别：本控制器只管理浮层栈，不持有任何表单草稿，
+ * 与旧门面桥接的区别：本控制器只管理浮层栈，不持有任何表单草稿，
  * 也不反向依赖 core 会话门面；浮层动作回调到拥有它的特性 ViewModel。
  */
 class OverlayController {
@@ -132,7 +132,7 @@ class OverlayController {
  * 提供的桥接浮层收起动作；两者皆空返回 false，由外层继续走 sheet / 路由 / 标签页返回链。
  *
  * 与 AppShell `BackHandler` 链一致：计时面板 / 活动 sheet 属核心路由态，先于本判定处理。
- * 不再直接持有 [UiBridge]：壳侧把桥接收起动作以 lambda 注入，控制器与桥接类型解耦。
+ * 不再直接持有桥接实现：壳侧把桥接收起动作以 lambda 注入，控制器与桥接类型解耦。
  */
 internal fun shellBackConsumed(controller: OverlayController, dismissFallback: () -> Boolean): Boolean =
     controller.dismissTop() || dismissFallback()

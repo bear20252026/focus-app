@@ -14,7 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
  * - 永不绘制灰罩（用户多次要求菜单不压暗页面）；
  * - 全屏透明触点层只负责点外部关闭/退出当前入口态；
  * - 内容由调用方通过 BoxScope 对齐（如右上白卡/白胶囊），本组件不拦截内容区命中；
- * - 与返回键关闭（UiBridge.dismissTopmost）配合。
+ * - 与返回键关闭（OverlayController.dismissTop）配合。
  */
 @Composable
 internal fun NonModalOverlay(

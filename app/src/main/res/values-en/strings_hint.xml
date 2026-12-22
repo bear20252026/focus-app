@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Business-state hints (keys map to AppState.showHint; zh/en paired).
+    <!-- Business-state hints (keys map to showHint; zh/en paired).
          R17: all 20 not-yet-wired placeholder entries were removed along with their hint strings;
          only real business states remain: missing linked task, share failure. -->
     <string name="hint_task_missing">The linked task no longer exists</string>

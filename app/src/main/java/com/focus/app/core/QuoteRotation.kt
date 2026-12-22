@@ -5,7 +5,7 @@ import com.focus.app.domain.model.Quote
 import com.focus.app.domain.usecase.QuoteCatalog
 
 /**
- * 引言轮播：按状态容器实例持有轮换状态，避免进程级全局缓存跨 [AppState] 实例泄漏。
+ * 引言轮播：按状态容器实例持有轮换状态，避免进程级全局缓存跨 外壳状态实例泄漏。
  *
  * 语义：
  * - 首次读取时按当前语言把上次下标（首启缺省 -1）+1 取模回绕，选中 [Quote] 缓存在本实例；

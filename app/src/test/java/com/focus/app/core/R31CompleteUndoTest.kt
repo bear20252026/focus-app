@@ -18,7 +18,7 @@ class R31CompleteUndoTest {
 
     @Test
     fun completingThenUndoRestoresInconsistentStateBackToIncomplete() {
-        val a = AppState(clock())
+        val a = SessionHarness(clock())
         val orig = Task(id = "t1", title = "写报告", minutes = 25)
         a.addTask(orig)
 

@@ -15,7 +15,7 @@ import com.focus.app.core.fallbackRoute
  * 特性 ViewModel 与 `AppContainer` 仓库内，本持有者不持有任何表单草稿或落库数据。
  *
  * 路由 / 栈 / 方向 / 弹层开关用 Compose 快照状态持有，导航动作集中在本类，外壳与转场
- * 直接读本持有者；不再经 core `AppState` 门面。
+ * 直接读本持有者；不再经 core 状态门面。
  */
 internal class FocusShell(initial: Route = Route.Activity) {
 

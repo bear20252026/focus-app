@@ -6,7 +6,7 @@ import com.focus.app.core.Route
 import com.focus.app.ui.shell.FocusShell
 
 /**
- * 外壳生命周期所有者（替换旧 `AppStateViewModel`）。
+ * 外壳生命周期所有者。
  *
  * 配置变更 / `recreate()` 后由 ViewModelStore 原样保留，内存进度不丢失；只有进程退出 /
  * ViewModelStore 销毁时才随宿主释放。

@@ -19,7 +19,7 @@ class InteractionLoopTest {
 
     @Test
     fun createTask_addsTaskToList() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
 
         val t = st.create("写周报", "周五前交", estMin = 30)
 
@@ -31,7 +31,7 @@ class InteractionLoopTest {
 
     @Test
     fun completeTask_flipsDoneAndMovesCount() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("读一章书")
 
         st.complete(t.id)
@@ -45,7 +45,7 @@ class InteractionLoopTest {
 
     @Test
     fun deleteTask_movesToRecycleBin() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("待删除")
 
         st.softDeleteTask(t.id)
@@ -57,7 +57,7 @@ class InteractionLoopTest {
 
     @Test
     fun restoreTask_bringsBackFromBin() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("待恢复")
         st.softDeleteTask(t.id)
 
@@ -69,7 +69,7 @@ class InteractionLoopTest {
 
     @Test
     fun purgeTask_removesFromBinPermanently() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         val t = st.create("彻底删除")
         st.softDeleteTask(t.id)
 
@@ -81,14 +81,14 @@ class InteractionLoopTest {
 
     @Test
     fun switchLanguage_reflectedInMemory() {
-        val a = AppState(clock())
+        val a = SessionHarness(clock())
         a.setLang(Lang.EN)
         assertEquals(Lang.EN, a.lang)
     }
 
     @Test
     fun switchTheme_reflectedInMemory() {
-        val a = AppState(clock())
+        val a = SessionHarness(clock())
         a.setTheme(3)
         assertEquals(3, a.themeIndex)
         assertEquals(AccentColors.ALL[3].accentColor, AccentColors.ALL[a.themeIndex].accentColor)
@@ -96,7 +96,7 @@ class InteractionLoopTest {
 
     @Test
     fun hint_firesForNotWiredEntryAndClears() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         assertNull(st.hint)
 
         st.showHint("subscription")

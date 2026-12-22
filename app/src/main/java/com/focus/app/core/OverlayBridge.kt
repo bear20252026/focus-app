@@ -6,8 +6,8 @@ import androidx.compose.runtime.mutableStateOf
  * 外壳桥接浮层钩子（core 定义接口，shell 侧实现并注入）。
  *
  * 分层红线：core 不得反向依赖 `com.focus.app.ui`；屏幕侧的气泡 / sheet / 滚轮 / 确认胶囊
- * 由外壳 `UiBridge` 持有，启动时把自身注册到 [AppState.overlayBridge]。`canGoBack()` 与
- * 返回拦截链经这一个接口读浮层态，避免在 core 内再写一份 shell 枚举。
+ * 由外壳 FocusShell / OverlayController 持有。返回拦截链经这一个接口读浮层态，
+ * 避免在 core 内再写一份 shell 枚举。
  */
 interface OverlayBridge {
     /** 是否存在任一已展开的浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿 / 活动弹层）。 */

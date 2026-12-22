@@ -32,7 +32,7 @@ class ActivityRangeBarsTest {
     @Test
     fun last10_exactlyTenBars_oldestFirstWindow() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("a", 300, 310, 600, "2026-12-16"))
 
         val buckets = st.dailyBuckets(DateRange.LAST_10)
@@ -46,7 +46,7 @@ class ActivityRangeBarsTest {
     @Test
     fun month_excludesPreviousAndNextMonth() {
         val clock = FixedClock(epoch("2026-03-31T23:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("a", 300, 310, 600, "2026-03-31"))
         st.addRecord(Record("b", 300, 310, 600, "2026-02-28"))
         st.addRecord(Record("c", 300, 310, 600, "2026-04-01"))
@@ -69,7 +69,7 @@ class ActivityRangeBarsTest {
     @Test
     fun week_sevenBars_oldestFirst() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("x", 700, 725, 1500, "2026-12-16"))
         st.addRecord(Record("y", 100, 110, 600, "2026-12-15"))
 
@@ -84,7 +84,7 @@ class ActivityRangeBarsTest {
     @Test
     fun nonFocusRecords_notCountedInBars() {
         val clock = FixedClock(epoch("2026-12-16T10:00:00"))
-        val st = AppState(clock)
+        val st = SessionHarness(clock)
         st.addRecord(Record("s", 300, 310, 300, "2026-12-16").copy(kind = Record.KIND_SHORT))
         st.addRecord(Record("r", 300, 310, 600, "2026-12-16").copy(kind = Record.KIND_READING))
 

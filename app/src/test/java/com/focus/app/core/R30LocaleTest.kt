@@ -22,7 +22,7 @@ class R30LocaleTest {
 
     @Test
     fun defaultLangMatchesSettingsRepository() {
-        val st = AppState(FixedClock(epoch("2026-12-13T10:00:00")))
+        val st = SessionHarness(FixedClock(epoch("2026-12-13T10:00:00")))
         assertEquals(Lang.SYSTEM, st.lang)
     }
 

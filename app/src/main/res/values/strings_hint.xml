@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 业务态提示（key 与 AppState.showHint 一一对应；中英成对）。
+    <!-- 业务态提示（key 与 showHint 一一对应；中英成对）。
          R17：20 个「功能未接入」占位入口已全部删除，对应 hint_* 文案一并移除；
          仅保留真实业务态：关联任务已不存在、分享失败。 -->
     <string name="hint_task_missing">关联任务已不存在</string>

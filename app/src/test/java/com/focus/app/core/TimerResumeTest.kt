@@ -12,12 +12,12 @@ import org.junit.Test
  * 2. 后台 / 锁屏恢复按时间戳重算：冻结期间没有 tick 回调，回来一次脉冲按真实流逝重算，不跳秒、不多扣；
  * 3. 杀进程恢复：持久化快照冷启重建后，相位 / 总时长 / 剩余量与"未被杀直接推进到同一时刻"一致。
  *
- * 口径沿用既有 [TimerEngineTest] / [MigrationPersistenceTest]：AppState(clock) 内存存储，
+ * 口径沿用既有 [TimerEngineTest] / [MigrationPersistenceTest]：SessionHarness(clock) 内存存储，
  * 时间全部从注入时钟取，不触达系统墙钟。
  */
 class TimerResumeTest {
 
-    private fun focusState(clock: Clock) = AppState(clock).apply { setPhase(1) } // focus 25 分钟 = 1500s
+    private fun focusState(clock: Clock) = SessionHarness(clock).apply { setPhase(1) } // focus 25 分钟 = 1500s
 
     // ---------- 语义 1：暂停继续不重置 ----------
 

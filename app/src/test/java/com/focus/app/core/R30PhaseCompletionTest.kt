@@ -13,8 +13,8 @@ class R30PhaseCompletionTest {
 
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
 
-    private fun focusState(c: FixedClock): AppState {
-        val st = AppState(c)
+    private fun focusState(c: FixedClock): SessionHarness {
+        val st = SessionHarness(c)
         st.addTask(Task(id = "t1", title = "A", minutes = 25))
         st.setTimerTaskId("t1")
         st.setPhase(1) // focus 25 分钟

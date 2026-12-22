@@ -18,7 +18,7 @@ class ActivityExtrasTest {
 
     @Test
     fun addReadingActivityPersistsReadingRecord() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addReadingActivity("读一章书", 25)
 
         assertEquals(1, st.records.size)
@@ -40,7 +40,7 @@ class ActivityExtrasTest {
 
     @Test
     fun blankReadingActivityIsIgnored() {
-        val st = AppState(clock())
+        val st = SessionHarness(clock())
         st.addReadingActivity("   ", 25)
         assertTrue(st.records.isEmpty())
     }
@@ -48,7 +48,7 @@ class ActivityExtrasTest {
     @Test
     fun yearOverviewAggregateComesFromCoreYearMonths() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val base = c.ms
         // 1 月 20 分钟、6 月 30 分钟、12 月 10 分钟（测试 fixtures 注入，屏幕层不写死数字）
         st.addRecord(Record("y1", Record.KIND_FOCUS, null, null,
@@ -86,7 +86,7 @@ class ActivityExtrasTest {
     @Test
     fun monthExtrasCountSessionsAndActiveDaysFromRecords() {
         val c = clock()
-        val st = AppState(c)
+        val st = SessionHarness(c)
         val base = c.ms
         st.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
         st.addRecord(Record("b", Record.KIND_FOCUS, null, null, base + 20 * 60_000L, base + 40 * 60_000L, 20 * 60))
