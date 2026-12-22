@@ -38,6 +38,8 @@ import com.focus.app.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.focus.app.core.AppState
 import com.focus.app.core.Route
+import com.focus.app.core.Tab
+import com.focus.app.core.tab
 import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
 import com.focus.app.core.TasksFab
@@ -132,6 +134,11 @@ internal fun GlassOverlayLayer(
     val onToggleDashEditing: () -> Unit = {
         if (dashState.editing) dashVm.onAction(DashboardAction.ExitEdit)
         else dashVm.onAction(DashboardAction.EnterEdit)
+    }
+    // 计时胶囊标题：按绑定任务 id 在活动 / 各任务子页列表中查标题。
+    val taskTitleFor: (String) -> String? = { id ->
+        tasksState.active.firstOrNull { it.id == id }?.title
+            ?: tasksState.lists.values.flatten().firstOrNull { it.id == id }?.title
     }
 
     // 计时面板：核心 coordinator 态驱动控制器栈，控制器槽位挂载 feature TimerScreen。
@@ -253,7 +260,16 @@ internal fun GlassOverlayLayer(
         )
 
         if (!hideCluster && !captureMode) {
-            BottomCluster(st, scroll)
+            BottomCluster(
+                selectedTab = st.route.tab() ?: Tab.DASHBOARD,
+                lang = timerState.lang,
+                timerState = timerState,
+                onTimerAction = onTimerAction,
+                taskTitleFor = taskTitleFor,
+                onSelectTab = { st.setTab(it) },
+                onOpenSearch = { st.push(Route.Search) },
+                scroll = scroll,
+            )
             // R27 悬浮新建钮：任务总览 + 全部任务子页共用同一个双态 FAB（收起=蓝圆白加号，
             // 展开=灰圆 × + 三枚白色圆钮交错绽放）。设置/添加等其它路由不渲染。
             if (st.route is Route.Tasks || st.route is Route.TaskList) {
