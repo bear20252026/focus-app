@@ -93,6 +93,7 @@ internal fun GlassOverlayLayer(
     onCloseActSheet: () -> Unit,
     onAddSave: () -> Unit,
     onActivityHeaderHeight: (Dp) -> Unit,
+    onActAction: (ActivityAction) -> Unit,
 ) {
     val settingsVm: SettingsViewModel = viewModel(
         factory = FeatureViewModelFactory(container)
@@ -124,7 +125,6 @@ internal fun GlassOverlayLayer(
         factory = FeatureViewModelFactory(container)
     )
     val actState by actVm.uiState.collectAsState()
-    val onActAction: (ActivityAction) -> Unit = { actVm.onAction(it) }
     val onActNavigate: (FocusRoute) -> Unit = { _ -> Unit }
 
     // 任务域特性 VM（#18）：排序菜单 / 清空回收站确认 / 回收站条目操作浮层状态与动作。

@@ -126,6 +126,8 @@ data class ActivityUiState(
     val discardAsked: Boolean = false,
     val menuOpen: Boolean = false,
     val addCardOpen: Boolean = false,
+    /** 最近一次草稿落库是否被闸门放行；外壳据此在成功后退出添加路由。 */
+    val saveSucceeded: Boolean = false,
 ) {
     companion object {
         fun emptySummary(): Summary = Summary(
@@ -172,6 +174,8 @@ sealed interface ActivityAction {
     data object CloseAddCardSheet : ActivityAction
     /** 请求展开「放弃更改」确认态（脏草稿关闭前二次确认）。 */
     data object AskDiscard : ActivityAction
+    /** 清除「落库成功」一次性标记（外壳退出添加路由后回收）。 */
+    data object ClearSaveSucceeded : ActivityAction
 }
 
 /**
@@ -211,6 +215,7 @@ class ActivityViewModel(
         val discardAsked: Boolean = false,
         val menuOpen: Boolean = false,
         val addCardOpen: Boolean = false,
+        val saveSucceeded: Boolean = false,
     )
 
     private val transient = MutableStateFlow(TransientState())
@@ -291,6 +296,7 @@ class ActivityViewModel(
             discardAsked = t.discardAsked,
             menuOpen = t.menuOpen,
             addCardOpen = t.addCardOpen,
+            saveSucceeded = t.saveSucceeded,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -333,7 +339,7 @@ class ActivityViewModel(
                 ActivityAction.SaveDraft -> saveDraft()
                 ActivityAction.DiscardDraft -> {
                     draftStore.clear()
-                    updateTransient { copy(dirty = false, discardAsked = false) }
+                    updateTransient { copy(dirty = false, discardAsked = false, saveSucceeded = false) }
                 }
                 ActivityAction.EnterEdit -> updateTransient { copy(editing = true) }
                 ActivityAction.ExitEdit -> updateTransient { copy(editing = false) }
@@ -389,6 +395,7 @@ class ActivityViewModel(
                 ActivityAction.OpenMenu -> updateTransient { copy(menuOpen = true) }
                 ActivityAction.CloseMenu -> updateTransient { copy(menuOpen = false) }
                 ActivityAction.AskDiscard -> updateTransient { copy(discardAsked = true) }
+                ActivityAction.ClearSaveSucceeded -> updateTransient { copy(saveSucceeded = false) }
                 ActivityAction.OpenAddCardSheet ->
                     updateTransient { copy(addCardOpen = true, editing = true) }
                 ActivityAction.CloseAddCardSheet -> updateTransient { copy(addCardOpen = false) }
@@ -420,9 +427,12 @@ class ActivityViewModel(
         when (val result = activityRepo.addValidated(record)) {
             is RecordResult.Accepted -> {
                 draftStore.clear()
-                updateTransient { copy(dirty = false, discardAsked = false) }
+                updateTransient { copy(dirty = false, discardAsked = false, saveSucceeded = true) }
             }
-            is RecordResult.Rejected -> _hint.value = result.reason
+            is RecordResult.Rejected -> {
+                _hint.value = result.reason
+                updateTransient { copy(saveSucceeded = false) }
+            }
         }
     }
 

@@ -44,15 +44,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.focus.app.core.AppState
 import com.focus.app.AppContainer
 import com.focus.app.core.ActSheet
-import com.focus.app.core.RecordResult
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Route
 import com.focus.app.core.NavDirection
@@ -88,6 +85,8 @@ import com.focus.app.ui.feature.tasks.TasksListScreen
 import com.focus.app.ui.feature.tasks.TasksDetailScreen
 import com.focus.app.ui.feature.tasks.TasksViewModel
 import com.focus.app.ui.feature.tasks.TasksAction
+import com.focus.app.ui.feature.timer.TimerViewModel
+import com.focus.app.ui.feature.timer.TimerAction
 import com.focus.app.ui.feature.activity.AddActivityScreen
 import com.focus.app.ui.feature.activity.YearOverviewScreen
 import com.focus.app.ui.feature.activity.ActivityShareScreen
@@ -97,6 +96,9 @@ import com.focus.app.ui.feature.activity.ActivityShareScreen
  * - [ScreenContentLayer]：内容层，只做路由分发 + 转场，滚动由各屏幕自己持有；
  * - [GlassOverlayLayer]：浮层，状态栏 / 吸顶顶栏 / 底部簇 / FAB / 气泡菜单 / 计时面板 / 提示行。
  *
+ * 导航 / 弹层 / 提示等外壳态由 [FocusShell] 持有；领域状态归各特性 ViewModel 与
+ * [container] 仓库，外壳不再经 core `AppState` / `UiBridge` 门面读取。
+ *
  * 滚动状态按路由注册：路由切换后各自保留，回退时位置不丢；浮层（底栏合并态、吸顶顶栏）
  * 直接读 [ScrollState.value] 驱动。
  */
@@ -104,7 +106,6 @@ import com.focus.app.ui.feature.activity.ActivityShareScreen
 internal fun AppShell(
     container: AppContainer,
     shell: FocusShell,
-    legacy: AppState,
     /** 出图专用：内容起始滚动偏移（px），仅测试入口传值，生产恒为 0。 */
     startScroll: Int = 0,
     /** 出图专用：隐藏底部簇与计时面板，便于整页长截图拼接。 */
@@ -112,44 +113,52 @@ internal fun AppShell(
     /** 出图专用：滚动探针回调（A-16）；默认 no-op，不在主代码保留静态调试探针状态。 */
     onScrollProbe: (Int) -> Unit = {},
 ) {
-    // 本切片尚未迁出的遗留门面：导航栈方向 / 计时面板 / 活动弹层 / 提示 / 手工记录闸门。
-    // 收口到 Feature VM / shell 后即删除。
-    val st = legacy
+    // 设置域：语言 / 主题等外壳读取入口。
+    val settingsVm: SettingsViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val settingsState by settingsVm.uiState.collectAsState()
+    // 计时域：面板开关经协调器，外壳态镜像到 shell。
+    val timerVm: TimerViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    // 活动域：草稿 / 脏态 / 丢弃确认 / 落库结果归活动 VM。
+    val actVm: ActivityViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val actState by actVm.uiState.collectAsState()
+    // 活动导航 / 弹层意图：分享走外壳 actSheet，更多菜单进活动 VM；其余落库动作转 VM。
+    val onActAction: (ActivityAction) -> Unit = { action ->
+        when (action) {
+            ActivityAction.OpenShare -> shell.openActSheet(ActSheet.SHARE)
+            ActivityAction.OpenAdd -> actVm.onAction(ActivityAction.OpenMenu)
+            else -> actVm.onAction(action)
+        }
+    }
+    // 仪表板域：编辑态供调试探针读取。
+    val dashVm: DashboardViewModel = viewModel(factory = FeatureViewModelFactory(container))
+    val dashState by dashVm.uiState.collectAsState()
 
     // 每个路由一份滚动状态；路由切换后各自保留，回退时位置不丢。
     val scrollRegistry = remember { mutableMapOf<Route, ScrollState>() }
-    val scroll = scrollRegistry.getOrPut(st.route) { ScrollState(startScroll) }
+    val route = shell.route
+    val scroll = scrollRegistry.getOrPut(route) { ScrollState(startScroll) }
 
-    // 浮层临时 UI 态桥接：气泡菜单由外壳持有，触发控件（内容层）与弹层（浮层）同读一份。
-    val bridge = remember { UiBridge() }
-    // 玻璃浮层栈控制器：一次性弹起容器（sheet / 气泡 / 确认胶囊 / 详情弹层）入栈管理；
-    // 草稿态仍归各特性 VM，不进栈。随外壳收尾逐步替换 bridge 上的等价开关。
+    // 玻璃浮层栈控制器：一次性弹起容器（sheet / 气泡 / 确认胶囊 / 详情弹层）入栈管理。
     val overlayController = remember { OverlayController() }
-    // 注册桥接浮层钩子：core `canGoBack()` 经此接口读 shell 浮层态（core 不反向依赖 shell）。
-    st.overlayBridge = bridge
 
-    val route = st.route
-    // 外壳导航 / 瞬态持有者：先与 `st` 镜像双写，后续 turns 逐步把路由读取切到本持有者。
-    val navPush: (Route) -> Unit = { st.push(it); shell.push(it) }
-    val navPop: () -> Unit = { st.pop(); shell.pop() }
-    val navTab: (Route) -> Unit = { st.setTab(it); shell.selectTab(it) }
+    val navPush: (Route) -> Unit = { shell.push(it) }
+    val navPop: () -> Unit = { shell.pop() }
+    val navTab: (Route) -> Unit = { shell.selectTab(it) }
 
-    // 路由切换后清空残留弹层态（本地 remember 原本随出屏销毁）。
-    // 滚动状态的回收不在此处做：转场中出屏槽位仍在组合/布局，提前清掉其 ScrollState
-    // 会让再次切回时新建状态与仍在出屏旧槽位脱节；改为槽位销毁时回收（见 ScreenContentLayer）。
-    LaunchedEffect(route) { bridge.reset() }
+    // 路由切换后清空残留瞬态弹层 / 编辑态（本地 remember 原本随出屏销毁）。
+    LaunchedEffect(route) { shell.resetTransient() }
 
-    // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层 / 外壳桥接浮层打开时由应用收掉；
+    // 拦截只看真栈与浮层：栈非空或计时面板 / 活动弹层 / 控制器栈打开时由应用收掉；
     // 不再逐路由枚举，Detail / Search / YearOverview / ActivityAdd / ActivityShare 由栈态统一覆盖。
-    // 收浮层优先于弹栈：计时面板 → 活动弹层 → 外壳桥接浮层（气泡 / sheet / 滚轮 / 丢弃确认）→ 路由弹栈。
-    BackHandler(enabled = st.canGoBack()) {
+    // 收浮层优先于弹栈：计时面板 → 活动弹层 → 控制器栈浮层 → 路由弹栈。
+    BackHandler(enabled = shell.canGoBack(overlayController.hasOverlay())) {
         when {
-            st.timerOpen -> st.closeTimer()
-            st.actSheet != ActSheet.NONE -> st.closeActSheet()
+            shell.timerSheetOpen -> {
+                timerVm.onAction(TimerAction.CloseSheet)
+                shell.closeTimer()
+            }
+            shell.actSheet != ActSheet.NONE -> shell.closeActSheet()
             overlayController.dismissTop() -> Unit
-            bridge.dismissTopmost() -> Unit
-            // 添加活动草稿有改动：与页内关闭钮一致，先弹「放弃更改」确认，不直接丢稿。
-            st.route is Route.ActivityAdd && bridge.addDirty.value -> bridge.discardAsked.value = true
             else -> navPop()
         }
     }
@@ -162,11 +171,11 @@ internal fun AppShell(
 
     // 按当前语言包装 Context，供屏幕层日期/星期本地化读取（默认中文，见 LocaleHelper）。
     val ctx = LocalContext.current
-    val localCtx = remember(ctx, st.lang) { LocaleHelper.wrap(ctx, st.lang) }
+    val localCtx = remember(ctx, settingsState.lang) { LocaleHelper.wrap(ctx, settingsState.lang) }
 
     // 计时面板打开时，内容层由 1.0 微缩到 backdropScaleClosed（纯视觉层，不改架构）；关闭反向。
     val backdropScale by animateFloatAsState(
-        targetValue = if (st.timerOpen) UiMotion.backdropScaleClosed else 1f,
+        targetValue = if (shell.timerSheetOpen) UiMotion.backdropScaleClosed else 1f,
         animationSpec = spring(
             dampingRatio = UiMotion.sheetReboundDamping,
             stiffness = UiMotion.sheetReboundStiffness,
@@ -183,20 +192,15 @@ internal fun AppShell(
     // 活动页固定 Header 浮层（R23 #5 由屏内提升到浮层）：测量整带高度回传内容列顶部占位。
     val activityHeaderHeight = remember { mutableStateOf(0.dp) }
 
-    // 「添加活动」唯一保存入口：默认草稿顶栏保存钮与脏态顶栏 ✓ 共用这一条链路——
-    // 闸门放行才落库并退出；被拒（倒挂 / 非法时长 / 超 24h / 重叠）留在页内并经 showHint 反馈原因。
-    val addSave: () -> Unit = {
-        val detail = bridge.addWorkRows.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
-        val result = st.addManualRecord(
-            bridge.addKind.value,
-            bridge.addStartMs.value,
-            bridge.addEndMs.value,
-            bridge.addTaskId.value,
-            detail,
-        )
-        when (result) {
-            is RecordResult.Accepted -> navPop()
-            is RecordResult.Rejected -> st.showHint(result.reason)
+    // 「添加活动」唯一保存入口：草稿闸门由活动 VM 兑现（放行落库 / 拒绝留页并提示原因）；
+    // 落库成功后由 [saveSucceeded] 一次性信号驱动退出添加路由。
+    val addSave: () -> Unit = { actVm.onAction(ActivityAction.SaveDraft) }
+
+    // 落库成功：回收一次性标记并退回活动页；被拒留在页内，原因经活动 VM 提示条展示。
+    LaunchedEffect(actState.saveSucceeded) {
+        if (actState.saveSucceeded) {
+            actVm.onAction(ActivityAction.ClearSaveSucceeded)
+            navPop()
         }
     }
 
@@ -205,16 +209,17 @@ internal fun AppShell(
     CompositionLocalProvider(LocalContext provides localCtx) {
         Box(Modifier.fillMaxSize().background(themeBg)) {
             // 第一层：内容（路由分发 + 转场 + 屏幕自有滚动）；layerBackdrop 包住被缩放层，
-            // 保证录进采样层的是缩放后的最终画面，而不是缩放前的原始尺寸。
-            // 关键结构：录制子树内不挂任何 `drawBackdrop` 消费者——内容侧玻璃走
-            // `Glass.kt` 的 source==null 兜底白罩，不再回读本层录制画面，切断
-            // 「录制层 ↔ 消费层」自引用边（H1 成环点）。
+            // 保证录进采样层的缩放后的最终画面，而不是缩放前的原始尺寸。
             val contentBox: @Composable () -> Unit = {
                 Box(Modifier.graphicsLayer {
                     scaleX = backdropScale
                     scaleY = backdropScale
                 }) {
-                    ScreenContentLayer(container, shell, legacy, scrollRegistry, captureMode, startScroll, bridge, overlayController, activityHeaderHeight.value, addSave, onScrollProbe, navPush, navTab, navPop)
+                    ScreenContentLayer(
+                        container, shell, scrollRegistry, captureMode, startScroll,
+                        overlayController, activityHeaderHeight.value, addSave, onScrollProbe,
+                        navPush, navTab, navPop,
+                    )
                 }
             }
             if (backdrop != null) {
@@ -228,10 +233,10 @@ internal fun AppShell(
                 GlassOverlayLayer(
                     container = container,
                     route = route,
-                    timerOpen = st.timerOpen,
-                    actSheet = st.actSheet,
-                    hint = st.hint,
-                    onClearHint = st::clearHint,
+                    timerOpen = shell.timerSheetOpen,
+                    actSheet = shell.actSheet,
+                    hint = actState.hint ?: shell.hint,
+                    onClearHint = shell::clearHint,
                     scroll = scroll,
                     captureMode = captureMode,
                     hideCluster = hideCluster,
@@ -239,11 +244,11 @@ internal fun AppShell(
                     onPush = navPush,
                     onPop = navPop,
                     onSelectTab = navTab,
-                    onCloseActSheet = st::closeActSheet,
+                    onCloseActSheet = shell::closeActSheet,
                     onAddSave = addSave,
-                ) {
-                    activityHeaderHeight.value = it
-                }
+                    onActivityHeaderHeight = { activityHeaderHeight.value = it },
+                    onActAction = onActAction,
+                )
             }
             // R25 时序压力取证探针（仅 debuggable 构建渲染，release 无影响）：一个 2dp 语义节点，
             // 把「当前路由 / 该路由 ScrollState 的 value/maxValue/isScrollInProgress / 返回栈深度 /
@@ -253,8 +258,8 @@ internal fun AppShell(
                 (dbgCtx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
             }
             if (debuggable) {
-                val cur = scrollRegistry[st.route]
-                val dbg = "dbgstate route=${st.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${st.backStackList.size} dashEdit=${bridge.dashEditing.value} actEdit=${bridge.actEditing.value} actMenu=${bridge.actMenuOpen.value} addOverlay=${bridge.addOverlay.value} discard=${bridge.discardAsked.value}"
+                val cur = scrollRegistry[route]
+                val dbg = "dbgstate route=${shell.route} scroll=${cur?.value ?: -1}/${cur?.maxValue ?: -1}/${cur?.isScrollInProgress == true} stack=${shell.backStack.size} dashEdit=${dashState.editing} actEdit=${actState.editing} actMenu=${actState.menuOpen} addOverlay=${actState.overlay} discard=${actState.discardAsked}"
                 Box(Modifier.width(2.dp).fillMaxHeight(0.01f)
                     // 取证探针保留供 debuggable 构建的 uiautomator dump 读取；从正常无障碍树
                     // 移除（disabled 节点 TalkBack 不聚焦、不播报），不进用户可读语义。
@@ -269,11 +274,9 @@ internal fun AppShell(
 private fun ScreenContentLayer(
     container: AppContainer,
     shell: FocusShell,
-    legacy: AppState,
     scrollRegistry: MutableMap<Route, ScrollState>,
     captureMode: Boolean,
     startScroll: Int,
-    bridge: UiBridge,
     controller: OverlayController,
     activityHeaderHeight: Dp,
     onAddSave: () -> Unit,
@@ -282,9 +285,8 @@ private fun ScreenContentLayer(
     navTab: (Route) -> Unit,
     navPop: () -> Unit,
 ) {
-    // 遗留门面：本切片尚未迁出的导航 / 计时 / 活动弹层读取入口（收口后删除）。
-    val st = legacy
-    val route = st.route
+    val route = shell.route
+    val backStack = shell.backStack
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
@@ -345,10 +347,9 @@ private fun ScreenContentLayer(
         }
     }
 
-    // 冷启动对账：设置晚到 emission 已标记完成引导、且仍在 Onboarding 根页、栈为空时，回 Dashboard；
-    // 与 core State.kt 内收集器同口径，后续 turns 随 State.kt 退役一并收口到本外壳。
+    // 冷启动对账：设置晚到 emission 已标记完成引导、且仍在 Onboarding 根页、栈为空时，回 Dashboard。
     LaunchedEffect(onboardingState.onboarded) {
-        if (onboardingState.onboarded && st.route is Route.Onboarding && st.backStackList.isEmpty()) {
+        if (onboardingState.onboarded && route is Route.Onboarding && backStack.isEmpty()) {
             navTab(Route.Dashboard)
         }
     }
@@ -371,9 +372,15 @@ private fun ScreenContentLayer(
         factory = FeatureViewModelFactory(container)
     )
     val dashState by dashVm.uiState.collectAsState()
+    val timerVm: TimerViewModel = viewModel(
+        factory = FeatureViewModelFactory(container)
+    )
     val onDashAction: (DashboardAction) -> Unit = { action ->
         when (action) {
-            DashboardAction.OpenTimer -> st.openTimer()
+            DashboardAction.OpenTimer -> {
+                timerVm.onAction(TimerAction.OpenSheet)
+                shell.openTimer()
+            }
             is DashboardAction.OpenTask -> navPush(Route.Detail(action.id, false))
             DashboardAction.OpenSearch -> navPush(Route.Search)
             DashboardAction.AddTask -> navPush(Route.Detail(null, true))
@@ -390,8 +397,8 @@ private fun ScreenContentLayer(
     val onActAction: (ActivityAction) -> Unit = { action ->
         when (action) {
             is ActivityAction.OpenTask -> navPush(Route.Detail(action.id, false))
-            ActivityAction.OpenShare -> st.openActSheet(com.focus.app.core.ActSheet.SHARE)
-            ActivityAction.OpenAdd -> bridge.actMenuOpen.value = true
+            ActivityAction.OpenShare -> shell.openActSheet(ActSheet.SHARE)
+            ActivityAction.OpenAdd -> actVm.onAction(ActivityAction.OpenMenu)
             ActivityAction.OpenYearOverview -> navPush(Route.YearOverview)
             else -> actVm.onAction(action)
         }
@@ -437,7 +444,7 @@ private fun ScreenContentLayer(
         AnimatedContent(
             targetState = route,
             transitionSpec = {
-                when (st.navDirection) {
+                when (shell.navDirection) {
                     // PUSH：新进 +100%→0，旧页 0→-25% + 轻微 scrim。
                     NavDirection.PUSH -> slideInHorizontally(
                         spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness), { widthPx },
@@ -466,10 +473,10 @@ private fun ScreenContentLayer(
             val slotScroll = scrollRegistry.getOrPut(current) { ScrollState(startScroll) }
             // 槽位销毁即回收：该路由已不在当前屏也不在返回栈 → 它连同 ScrollState 一并丢弃，
             // 下次进入从顶部新开（切 tab 归零）；返回栈内的路由（push/pop）保留位置。
-            // 必须等槽位真正 dispose 才移除：转场被快速切换打断时旧槽位仍在用旧状态。
+            // 必须等槽位真正 dispose 才移除：转场被快速切换打断时旧槽位仍在在用旧状态。
             DisposableEffect(current) {
                 onDispose {
-                    if (current != st.route && current !in st.backStackList) {
+                    if (current != route && current !in backStack) {
                         scrollRegistry.remove(current)
                     }
                 }
@@ -478,7 +485,7 @@ private fun ScreenContentLayer(
                 LaunchedEffect(startScroll) { slotScroll.scrollTo(startScroll) }
             }
             // 旧页（出屏层）压暗 0.08；新页（入屏层）不挂遮罩。判定：本槽位状态 != 当前路由（转场目标态）。
-            val isOutgoing = current != st.route
+            val isOutgoing = current != route
             val scrimAlpha by animateFloatAsState(
                 targetValue = if (isOutgoing) 0.08f else 0f,
                 animationSpec = spring(0.92f, 360f),
@@ -526,14 +533,9 @@ private fun ScreenContentLayer(
         // 左缘跟手返回：手势罩收窄为左缘 24dp 窄条（UiMotion.edgeZone），仅窄条内起手；
         // 窄条之外的区域不再被水平手势拦截。水平位移 1:1 跟手，只平移顶层屏幕露出父层；
         // 松手判定：位移 > 屏宽 30% 或速度 > 800dp/s 关闭，未达阈值 spring 回弹。
-        // 位移在拖拽事件里同步累积到 dragOffset（不再每事件 scope.launch 写 Animatable 竞态）；
-        // 提交 / 取消两条路径都用弹簧复位 dragOffset——即使本次手势只是关闭 overlay（路由未变，
-        // LaunchedEffect(route) 不触发），屏幕也不会永久偏移。
-        // 速度取自 draggable 的 onDragStopped(velocity: Float)，单位 px/s；
-        // velocityDp = velocityPx / density.density（px/dp）换算成 dp/s，与 closeVelocityDp 比较。
         // 收栈动作经 OnBackPressedDispatcher 派发：由 BackHandler 按 canGoBack 决定收栈，
         // 手势层不直接改路由；dispatcher 缺失（纯预览 / 测试）时回退直接 pop。
-        if (st.canGoBack()) {
+        if (shell.canGoBack(controller.hasOverlay())) {
             var inEdge by remember { mutableStateOf(false) }
             val edgeDragState = rememberDraggableState { delta ->
                 if (!inEdge) return@rememberDraggableState
