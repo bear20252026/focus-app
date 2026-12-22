@@ -62,6 +62,8 @@ import com.focus.app.ui.feature.timer.TimerViewModel
 import com.focus.app.ui.feature.timer.TimerAction
 import com.focus.app.ui.feature.tasks.TasksViewModel
 import com.focus.app.ui.feature.tasks.TasksAction
+import com.focus.app.ui.feature.dashboard.DashboardViewModel
+import com.focus.app.ui.feature.dashboard.DashboardAction
 import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.feature.activity.ActivityHeaderBand
 
@@ -121,6 +123,16 @@ internal fun GlassOverlayLayer(
     )
     val tasksState by tasksVm.uiState.collectAsState()
     val onTasksAction: (TasksAction) -> Unit = { tasksVm.onAction(it) }
+
+    // 仪表板域特性 VM（#18）：顶栏编辑态读 VM，写侧经 EnterEdit / ExitEdit。
+    val dashVm: DashboardViewModel = viewModel(
+        factory = FeatureViewModelFactory(requireNotNull(st.container))
+    )
+    val dashState by dashVm.uiState.collectAsState()
+    val onToggleDashEditing: () -> Unit = {
+        if (dashState.editing) dashVm.onAction(DashboardAction.ExitEdit)
+        else dashVm.onAction(DashboardAction.EnterEdit)
+    }
 
     // 计时面板：核心 coordinator 态驱动控制器栈，控制器槽位挂载 feature TimerScreen。
     LaunchedEffect(st.timerOpen, captureMode) {
@@ -214,14 +226,28 @@ internal fun GlassOverlayLayer(
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
         TopActionsOverlay(
-            st, bridge, scroll, onAddSave,
+            route = st.route,
+            scroll = scroll,
+            onPush = { st.push(it) },
+            onPop = { st.pop() },
+            dashEditing = dashState.editing,
+            onToggleDashEditing = onToggleDashEditing,
+            addDirty = bridge.addDirty.value,
+            discardAsked = bridge.discardAsked.value,
+            onRequestDiscardAsk = { bridge.discardAsked.value = true },
+            onAddSave = onAddSave,
             onTasksAction = onTasksAction,
             sortModeFor = { tasksState.sortByKind[it] ?: SortMode.MANUAL },
         )
 
         // 吸顶顶栏：浮层内落地，背景透明，内容从其下方穿过。
         StickyTopBar(
-            st, bridge, scroll,
+            route = st.route,
+            scroll = scroll,
+            onPush = { st.push(it) },
+            onPop = { st.pop() },
+            dashEditing = dashState.editing,
+            onToggleDashEditing = onToggleDashEditing,
             onTasksAction = onTasksAction,
             sortModeFor = { tasksState.sortByKind[it] ?: SortMode.MANUAL },
         )
