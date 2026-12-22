@@ -32,13 +32,13 @@
 # --- kotlinx-serialization：@Serializable 路由 / 模型的生成序列化器必须保留 ---
 # Navigation Compose 类型安全路由经 kotlinx-serialization 序列化参数与回读；
 # 混淆 / 裁剪不能删掉 `$$serializer` 与 Companion 上的 serializer() 入口。
--keepclassmembers class @kotlinx.serialization.Serializable class com.focus.app.** {
-    *** Companion;
-    @kotlinx.serialization.SerialName <fields>;
-}
 -keep,includedescriptorclasses class com.focus.app.**$$serializer { *; }
--keepclasseswithmembers class com.focus.app.** {
+-keepclassmembers class com.focus.app.** {
+    *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
 }
 
 # --- Navigation Compose：类型安全路由数据类 / 对象及其参数字段保留 ---
