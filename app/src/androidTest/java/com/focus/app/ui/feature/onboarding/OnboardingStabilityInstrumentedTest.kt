@@ -53,7 +53,7 @@ class OnboardingStabilityInstrumentedTest {
             val pfd = inst.uiAutomation.executeShellCommand(
                 "pm grant ${inst.targetContext.packageName} android.permission.POST_NOTIFICATIONS",
             )
-            pfd.commandResult // close stream
+            pfd.close()
         }
     }
 
