@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
 import com.focus.app.R
+import com.focus.app.ui.feature.onboarding.onboardingPreviewRes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

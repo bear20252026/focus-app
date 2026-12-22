@@ -2,7 +2,6 @@ package com.focus.app.core
 
 import android.content.Intent
 import com.focus.app.ui.feature.activity.buildShareSpec
-import com.focus.app.ui.screens.parts.monthExtras
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -94,7 +93,7 @@ class ActivityExtrasTest {
         st.addRecord(Record("c", Record.KIND_FOCUS, null, null,
             base - 320L * 86_400_000L, base - 320L * 86_400_000L + 15 * 60_000L, 15 * 60))
 
-        val extras = monthExtras(st, st.nowDate.year)
+        val extras = st.monthExtras(st.nowDate.year)
         val cur = st.nowDate.month - 1
         assertEquals(2, extras[cur].sessions)
         assertEquals(1, extras[cur].activeDays)

@@ -8,8 +8,8 @@ import com.focus.app.core.ActSheet
 import com.focus.app.core.DeletedTask
 import com.focus.app.core.OverlayBridge
 import com.focus.app.core.Record
-import com.focus.app.ui.screens.AddOverlay
-import com.focus.app.ui.screens.TaskDraft
+import com.focus.app.ui.feature.activity.AddOverlay
+import com.focus.app.ui.feature.tasks.TaskDraft
 
 /**
  * 设置屏底部弹层（与 SettingsScreen 内部状态对齐，外壳持有）。

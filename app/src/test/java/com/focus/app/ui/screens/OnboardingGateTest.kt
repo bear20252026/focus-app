@@ -1,5 +1,6 @@
 package com.focus.app.ui.screens
 
+import com.focus.app.ui.feature.onboarding.onbNextEnabled
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

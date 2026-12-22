@@ -1,6 +1,7 @@
 package com.focus.app.ui.screens
 
-import com.focus.app.core.DeletedTask
+import com.focus.app.domain.model.DeletedTask
+import com.focus.app.ui.feature.tasks.groupDeletedByLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

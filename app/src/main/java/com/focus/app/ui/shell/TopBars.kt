@@ -42,8 +42,8 @@ import com.focus.app.ui.glass.GlassRole
 import com.focus.app.ui.glass.GlassSurface
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.a11y
-import com.focus.app.ui.screens.parts.SaveCheckBtn
-import com.focus.app.ui.screens.stickyBarConfig
+import com.focus.app.ui.feature.activity.SaveCheckBtn
+import com.focus.app.ui.feature.tasks.stickyBarConfig
 
 /**
  * 顶栏浮层（自 [AppShell.kt] 拆出，行为不变）：

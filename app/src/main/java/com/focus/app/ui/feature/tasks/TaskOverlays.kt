@@ -49,7 +49,7 @@ import com.focus.app.ui.theme.focusTokens
  */
 
 /** R27 排序下拉菜单比例（对照设计稿 1170×2532：宽约 230–249dp、3 行×48dp、圆角 28dp）。 */
-private object TaskSortMetrics {
+internal object TaskSortMetrics {
     const val WIDTH_DP = 232f
     const val RADIUS_DP = 28f
     const val ROW_HEIGHT_DP = 48f

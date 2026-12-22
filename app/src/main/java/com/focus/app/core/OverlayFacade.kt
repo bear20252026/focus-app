@@ -1,29 +1,5 @@
 package com.focus.app.core
 
-import androidx.compose.runtime.mutableStateOf
-
-/**
- * core 内置兜底桥：未注入 shell [OverlayBridge]（纯业务 / 测试 / 预览）时承载活动弹层态。
- * 状态封装在桥实现内，门面不再自持第二份活动弹层 [MutableState]（A-03 双轨收口）。
- */
-internal class LocalOverlayBridge : OverlayBridge {
-    private val _actSheet = mutableStateOf(ActSheet.NONE)
-
-    override fun hasOverlay(): Boolean = _actSheet.value != ActSheet.NONE
-
-    override fun dismissTopmost(): Boolean {
-        if (_actSheet.value == ActSheet.NONE) return false
-        _actSheet.value = ActSheet.NONE
-        return true
-    }
-
-    override fun actSheet(): ActSheet = _actSheet.value
-
-    override fun openActSheet(sheet: ActSheet) { _actSheet.value = sheet }
-
-    override fun closeActSheet() { _actSheet.value = ActSheet.NONE }
-}
-
 /**
  * 浮层域：外壳桥接钩子注入点 + 活动弹层读写。
  *

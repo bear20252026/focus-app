@@ -41,7 +41,7 @@ import com.focus.app.core.shiftDay
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.Task
 import com.focus.app.ui.navigation.FocusRoute
-import com.focus.app.ui.screens.Segmented
+import com.focus.app.ui.components.FocusSegmentedControl
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.Chevron
@@ -81,7 +81,7 @@ internal fun SearchScreen(
         ) {
             if (q.isNotEmpty()) {
                 item {
-                    Segmented(
+                    FocusSegmentedControl(
                         options = listOf(
                             stringResource(R.string.search_filter_all),
                             stringResource(R.string.search_filter_open),

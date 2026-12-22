@@ -3,11 +3,11 @@ package com.focus.app.ui.screens
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
-import com.focus.app.ui.screens.parts.wheelIndex
-import com.focus.app.ui.screens.parts.wheelValue
-import com.focus.app.ui.screens.parts.plannedMinutesToSegments
-import com.focus.app.ui.screens.parts.monthDayCount
-import com.focus.app.ui.screens.parts.monthFirstColumn
+import com.focus.app.ui.feature.tasks.wheelIndex
+import com.focus.app.ui.feature.tasks.wheelValue
+import com.focus.app.ui.feature.tasks.plannedMinutesToSegments
+import com.focus.app.ui.feature.tasks.monthDayCount
+import com.focus.app.ui.feature.tasks.monthFirstColumn
 
 /**
  * R30 C 线回归：月历首日星期 / 滚轮索引映射 / Time 模式折算。

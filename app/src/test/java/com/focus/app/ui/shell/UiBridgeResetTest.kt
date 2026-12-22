@@ -3,8 +3,8 @@ package com.focus.app.ui.shell
 import com.focus.app.core.ActSheet
 import com.focus.app.core.DeletedTask
 import com.focus.app.core.Record
-import com.focus.app.ui.screens.AddOverlay
-import com.focus.app.ui.screens.TaskDraft
+import com.focus.app.ui.feature.activity.AddOverlay
+import com.focus.app.ui.feature.tasks.TaskDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

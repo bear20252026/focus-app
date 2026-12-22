@@ -6,7 +6,6 @@ import com.focus.app.domain.model.ThemeMode as DomainThemeMode
 import com.focus.app.domain.repository.ActivityRepository as DomainActivityRepository
 import com.focus.app.domain.repository.SettingsRepository as DomainSettingsRepository
 import com.focus.app.domain.repository.TaskRepository as DomainTaskRepository
-import com.focus.app.domain.timer.TimerCheckpointStore
 import com.focus.app.domain.timer.TimerCoordinator
 import com.focus.app.ui.theme.AccentColor
 import kotlinx.coroutines.CoroutineScope
@@ -14,40 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Calendar
-
-/** 当天日期派生信息；屏幕取数只读，不得再自行取系统时间 / 建日历。 */
-data class DayInfo(
-    val ms: Long,
-    val iso: String,
-    val year: Int,
-    val month: Int,
-    val dayOfMonth: Int,
-    val weekdayIndex: Int,
-)
-
-/**
- * 外壳桥接浮层钩子（core 定义接口，shell 侧实现并注入）。
- *
- * 分层红线：core 不得反向依赖 `com.focus.app.ui`；屏幕侧的气泡 / sheet / 滚轮 / 确认胶囊
- * 由外壳 `UiBridge` 持有，启动时把自身注册到 [AppState.overlayBridge]。`canGoBack()` 与
- * 返回拦截链经这一个接口读浮层态，避免在 core 内再写一份 shell 枚举。
- */
-interface OverlayBridge {
-    /** 是否存在任一已展开的浮层（气泡 / sheet / 滚轮 / 确认胶囊 / 详情草稿 / 活动弹层）。 */
-    fun hasOverlay(): Boolean
-
-    /** 按层级收起当前最外层浮层；true 表示有浮层被收起，false 表示无可收浮层。 */
-    fun dismissTopmost(): Boolean
-
-    /** 活动弹层（添加 / 分享）；[ActSheet.NONE] 表示关闭。 */
-    fun actSheet(): ActSheet
-
-    /** 打开活动弹层。 */
-    fun openActSheet(sheet: ActSheet)
-
-    /** 关闭活动弹层。 */
-    fun closeActSheet()
-}
 
 /**
  * 全局唯一状态容器（组合门面）。
@@ -374,11 +339,4 @@ class AppState(
 
     /** 提示行自动消失 / 手动关闭。 */
     fun clearHint() = session.clearHint()
-}
-
-/** 纯 JVM / 测试用内存检查点存储：每实例持有，不触达磁盘。 */
-internal class InMemoryCheckpointStore : TimerCheckpointStore {
-    private var raw: String? = null
-    override suspend fun loadCheckpoint(): String? = raw
-    override suspend fun saveCheckpoint(checkpoint: String?) { raw = checkpoint }
 }
