@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +43,19 @@ class OnboardingStabilityInstrumentedTest {
 
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    companion object {
+        /** 预先授予通知权限，避免首次启动的系统授权弹窗遮挡引导页导致测试看不到首帧。 */
+        @JvmStatic
+        @BeforeClass
+        fun grantNotificationPermission() {
+            val inst = InstrumentationRegistry.getInstrumentation()
+            val pfd = inst.uiAutomation.executeShellCommand(
+                "pm grant ${inst.targetContext.packageName} android.permission.POST_NOTIFICATIONS",
+            )
+            pfd.commandResult // close stream
+        }
+    }
 
     @Before
     fun waitForFirstFrame() {
