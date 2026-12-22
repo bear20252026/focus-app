@@ -156,10 +156,10 @@ keytool -printcert -jarfile app-debug.apk | grep -A1 SHA256
 
 ## 9. 文档索引
 
+- `docs/ARCHITECTURE.md` —— 分层、AppContainer、持久化与迁移、计时引擎、外壳 / 浮层、导航路由、应用内语言、release/R8、CI 闸门
+- `docs/DESIGN_SYSTEM.md` —— 主题令牌树、液态玻璃管线与三档降级、组件规则、排版 / 间距 / 形状、引言目录、截图矩阵
 - `docs/DEV_SPEC.md` —— 开发规范（技术栈、令牌、状态、组件清单、红线、范围冻结、双语、职责归属）
 - `docs/CONTRACT.md` —— 基础层接口契约（冻结 v1，含全部签名与 40 条公共字符串键）
-- `docs/PROTOTYPE_MAP.md` —— 原型的精确数值地图（行号级溯源，含双语文案键表）
-- `docs/LINT_BASELINE.md` —— 闸门规则说明、基线结果、人工验收清单
-- `docs/evidence/r30_ci.md` —— R30 CI 闸门 / 截图 / 发布流水线实跑证据记录
-- `docs/evidence/r31_ci.md` —— R31 CI 设计（Gradle 瞬时失败重试 wrapper）与实跑记录
+- `docs/LINT_TRIAGE.md` —— 闸门口径与中文 / 文案字面量 triage 说明
+- `docs/VISUAL_SPEC.md` —— 视觉规格补充
 - `docs/README.md` —— 本文

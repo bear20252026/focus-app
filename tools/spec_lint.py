@@ -45,8 +45,6 @@ REGISTERED = [
     ("core/LauncherIcon.kt", "Foundation"),
     ("core/LocaleHelper.kt", "Foundation"),
     ("core/Logger.kt", "Foundation"),
-    ("core/Nav.kt", "Foundation"),
-    ("core/Navigator.kt", "Foundation"),
     ("core/NotifyBuilder.kt", "Foundation"),
     ("core/PanicFlags.kt", "Foundation"),
     ("core/QuoteRotation.kt", "Foundation"),
@@ -120,7 +118,7 @@ REGISTERED = [
     ("ui/shell/GlassOverlayLayer.kt", "Shell"),
     ("ui/shell/FocusShell.kt", "Shell"),
     ("ui/shell/FeatureViewModelFactory.kt", "Shell"),
-    ("ui/navigation/NavTarget.kt", "Shell"),
+    ("ui/navigation/FocusRoute.kt", "Shell"),
     ("ui/feature/dashboard/DashboardFeature.kt", "B"),
     ("ui/feature/tasks/TasksFeature.kt", "C"),
     ("ui/feature/tasks/TaskFormParts.kt", "C"),
@@ -188,6 +186,10 @@ DEP_WHITELIST = {
     "androidx.datastore:datastore-preferences",
     "org.jetbrains.kotlinx:kotlinx-coroutines-test",
     "app.cash.turbine:turbine",
+    # WO-6：Navigation Compose 类型安全路由 + AppCompatDelegate 应用内语言 + 路由序列化
+    "androidx.navigation:navigation-compose",
+    "androidx.appcompat:appcompat",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json",
     # §1.1 已登记产品级依赖（液态玻璃）；Compose 1.13+ / compileSdk 37+
     "io.github.kyant0:backdrop",
     "io.github.kyant0:shapes",
@@ -202,10 +204,9 @@ DEP_WHITELIST = {
     "androidx.test.uiautomator:uiautomator",
 }
 
-# 禁止出现的依赖坐标关键词
+# 禁止出现的依赖坐标关键词（navigation / serialization 已在 WO-6 白名单放行）
 FORBIDDEN_DEP_PARTS = [
-    "material-icons", "navigation", "hilt", "dagger", "accompanist",
-    "serialization",
+    "material-icons", "hilt", "dagger", "accompanist",
 ]
 
 # §1 版本基线
@@ -555,10 +556,6 @@ def rule_timer_single():
 RED_LINE_PATTERNS = [
     ("GlobalScope", re.compile(r"\bGlobalScope\b"),
      "禁止 GlobalScope；协程作用域跟随生命周期。", "改用 lifecycleScope / rememberCoroutineScope。"),
-    ("kotlinx.serialization", re.compile(r"import\s+kotlinx\.serialization"),
-     "禁止引入序列化库（tasks 为手写 json 字符串）。", "删除该 import，按 §4 手写拼接。"),
-    ("androidx.navigation", re.compile(r"import\s+androidx\.navigation"),
-     "禁止 navigation-compose；导航栈用 core/Nav.kt 的 Route。", "删除该 import，改用 Nav.kt 密封类。"),
     ("material-icons", re.compile(r"material-icons(-extended)?"),
      "禁止 material-icons 依赖；图标一律自绘 Ico.*。", "移除该依赖，改用 ui/components/Icons.kt。"),
     ("accompanist", re.compile(r"\baccompanist\b"),
@@ -592,7 +589,7 @@ def rule_red_lines():
         if "CompositionLocalProvider" in text and "LocalConfiguration" in text:
             add(rule, "FAIL", rel, 0,
                 "用 CompositionLocalProvider(LocalConfiguration) 硬改 locale（§9.4 禁止）。",
-                "语言切换走 LocaleHelper.wrap + attachBaseContext / activity.recreate()。")
+                "语言切换走 AppCompatDelegate.setApplicationLocales，不在 Compose 树内覆写 Configuration。")
 
 
 # ---------------------------------------------------------------------------
@@ -1082,22 +1079,32 @@ def rule_language_chain():
     main = SRC_BASE / "MainActivity.kt"
     if main.exists():
         text = "\n".join(read_lines(main) or [])
-        if "attachBaseContext" not in text:
+        # WO-6：应用内语言经 AppCompatDelegate.setApplicationLocales 落地；
+        # 旧的 attachBaseContext / Context 覆写链路已移除，出现即违规。
+        if "attachBaseContext" in text:
             add(rule, "FAIL", "MainActivity.kt", 0,
-                "MainActivity 缺少 attachBaseContext，语言包裹未挂载。",
-                "重写 attachBaseContext，调用 LocaleHelper.wrap(baseContext, st.lang)。")
-        if "LocaleHelper" not in text:
+                "MainActivity 仍覆写 attachBaseContext（旧 Context 覆写链路）。",
+                "删除 attachBaseContext；语言改由 AppCompatDelegate.setApplicationLocales 落地。")
+        if "setApplicationLocales" not in text:
             add(rule, "FAIL", "MainActivity.kt", 0,
-                "MainActivity 未引用 LocaleHelper。",
-                "通过 LocaleHelper.wrap 包裹 Context；禁止 Compose 树内硬改 locale。")
+                "MainActivity 未调用 AppCompatDelegate.setApplicationLocales。",
+                "冷启动时按持久化语言 setApplicationLocales(LocaleListCompat)。")
+        if "LocaleHelper.wrap" in text:
+            add(rule, "FAIL", "MainActivity.kt", 0,
+                "MainActivity 仍使用 LocaleHelper.wrap 覆写 Context。",
+                "删除 wrap；应用内语言统一走 AppCompatDelegate。")
 
-    settings = SRC_BASE / "ui/screens/SettingsScreen.kt"
+    settings = SRC_BASE / "ui/feature/settings/SettingsFeature.kt"
     if settings.exists():
         text = "\n".join(read_lines(settings) or [])
-        if "setLang" not in text:
-            add(rule, "FAIL", "ui/screens/SettingsScreen.kt", 0,
-                "设置页缺少语言切换（setLang）调用。",
-                "提供 跟随系统 / 中文 / English 三选一，切换后更新仓库语言并 activity.recreate()。")
+        if "UpdateLang" not in text:
+            add(rule, "FAIL", "ui/feature/settings/SettingsFeature.kt", 0,
+                "设置 VM 缺少语言切换（UpdateLang）动作。",
+                "提供 跟随系统 / 中文 / English 三选一，持久化后经 setApplicationLocales 落地。")
+        if "setApplicationLocales" not in text:
+            add(rule, "FAIL", "ui/feature/settings/SettingsFeature.kt", 0,
+                "设置 VM 切换语言后未调用 setApplicationLocales。",
+                "UpdateLang 持久化后同步 AppCompatDelegate.setApplicationLocales，立即生效。")
 
 
 # ---------------------------------------------------------------------------

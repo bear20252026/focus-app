@@ -45,8 +45,7 @@ jobs:
         # - API 34：auto（按版本自选 → AGSL）+ static（强制复现 <31 降级档），浅/深各一遍；
         # - API 30：static（真实 <31 设备），浅/深各一遍，核验自绘白/暗罩 + 1dp 亮暗描边
         #   + 高光带，禁止纯灰块。
-        # 判别实验轮（run 49448381054, sha f7deefa）曾临时收成 [static] 单档，结论见
-        # docs/evidence/shots_nav_rewrite.md §9；实验结束已恢复双档。
+        # 历史判别实验轮曾临时收成 [static] 单档；实验结束已恢复 auto + static 双档。
         include:
           - { api-level: 34, glass-tier: auto }
           - { api-level: 34, glass-tier: static }
