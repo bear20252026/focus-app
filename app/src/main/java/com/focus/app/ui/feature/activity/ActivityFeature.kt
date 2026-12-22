@@ -170,6 +170,8 @@ sealed interface ActivityAction {
     data object CloseMenu : ActivityAction
     data object OpenAddCardSheet : ActivityAction
     data object CloseAddCardSheet : ActivityAction
+    /** 请求展开「放弃更改」确认态（脏草稿关闭前二次确认）。 */
+    data object AskDiscard : ActivityAction
 }
 
 /**
@@ -386,6 +388,7 @@ class ActivityViewModel(
                 }
                 ActivityAction.OpenMenu -> updateTransient { copy(menuOpen = true) }
                 ActivityAction.CloseMenu -> updateTransient { copy(menuOpen = false) }
+                ActivityAction.AskDiscard -> updateTransient { copy(discardAsked = true) }
                 ActivityAction.OpenAddCardSheet ->
                     updateTransient { copy(addCardOpen = true, editing = true) }
                 ActivityAction.CloseAddCardSheet -> updateTransient { copy(addCardOpen = false) }

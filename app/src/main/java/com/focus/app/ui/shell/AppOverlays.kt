@@ -2,7 +2,6 @@ package com.focus.app.ui.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -36,7 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.focus.app.R
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.focus.app.core.AppState
+import com.focus.app.AppContainer
 import com.focus.app.core.Route
 import com.focus.app.core.Tab
 import com.focus.app.core.tab
@@ -44,15 +43,16 @@ import com.focus.app.core.SortMode
 import com.focus.app.core.TaskKind
 import com.focus.app.core.TasksFab
 import com.focus.app.core.TasksFabAction
+import com.focus.app.core.ActSheet
+import androidx.compose.ui.unit.Dp
 import com.focus.app.ui.theme.FocusSpacing
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.FocusFab
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.rememberHaptics
+import com.focus.app.ui.components.HintBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.focus.app.core.ActSheet
-import com.focus.app.ui.components.HintBar
 import com.focus.app.ui.feature.activity.AddActivityPopups
 import com.focus.app.ui.feature.activity.ActivityViewModel
 import com.focus.app.ui.feature.activity.ActivityAction
@@ -77,17 +77,25 @@ import com.focus.app.ui.feature.activity.ActivityHeaderBand
 /** 浮层层：所有不随内容滚动的控件集中在此，本轮仍是纯色 / 白底（Glass.kt 编译桩）。 */
 @Composable
 internal fun GlassOverlayLayer(
-    st: AppState,
+    container: AppContainer,
+    route: Route,
+    timerOpen: Boolean,
+    actSheet: ActSheet,
+    hint: String?,
+    onClearHint: () -> Unit,
     scroll: ScrollState,
     captureMode: Boolean,
     hideCluster: Boolean,
-    bridge: UiBridge,
     controller: OverlayController,
+    onPush: (Route) -> Unit,
+    onPop: () -> Unit,
+    onSelectTab: (Route) -> Unit,
+    onCloseActSheet: () -> Unit,
     onAddSave: () -> Unit,
-    onActivityHeaderHeight: (androidx.compose.ui.unit.Dp) -> Unit,
+    onActivityHeaderHeight: (Dp) -> Unit,
 ) {
     val settingsVm: SettingsViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val settingsState by settingsVm.uiState.collectAsState()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->
@@ -98,14 +106,14 @@ internal fun GlassOverlayLayer(
                 controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.THEME))
             SettingsAction.OpenAboutSheet ->
                 controller.replaceTop(GlassOverlay.SettingsModal(SettingsSheetKind.ABOUT))
-            SettingsAction.NavigateBack -> st.pop()
+            SettingsAction.NavigateBack -> onPop()
             else -> settingsVm.onAction(action)
         }
     }
 
     // 计时域特性 VM（#18）：状态流来自协调器，动作转发协调器方法。
     val timerVm: TimerViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val timerState by timerVm.uiState.collectAsState()
     val onTimerAction: (TimerAction) -> Unit = { timerVm.onAction(it) }
@@ -113,7 +121,7 @@ internal fun GlassOverlayLayer(
 
     // 活动域特性 VM（#18）：添加活动表单 / 气泡菜单状态与动作。
     val actVm: ActivityViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val actState by actVm.uiState.collectAsState()
     val onActAction: (ActivityAction) -> Unit = { actVm.onAction(it) }
@@ -121,14 +129,14 @@ internal fun GlassOverlayLayer(
 
     // 任务域特性 VM（#18）：排序菜单 / 清空回收站确认 / 回收站条目操作浮层状态与动作。
     val tasksVm: TasksViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val tasksState by tasksVm.uiState.collectAsState()
     val onTasksAction: (TasksAction) -> Unit = { tasksVm.onAction(it) }
 
     // 仪表板域特性 VM（#18）：顶栏编辑态读 VM，写侧经 EnterEdit / ExitEdit。
     val dashVm: DashboardViewModel = viewModel(
-        factory = FeatureViewModelFactory(requireNotNull(st.container))
+        factory = FeatureViewModelFactory(container)
     )
     val dashState by dashVm.uiState.collectAsState()
     val onToggleDashEditing: () -> Unit = {
@@ -142,8 +150,8 @@ internal fun GlassOverlayLayer(
     }
 
     // 计时面板：核心 coordinator 态驱动控制器栈，控制器槽位挂载 feature TimerScreen。
-    LaunchedEffect(st.timerOpen, captureMode) {
-        if (st.timerOpen && !captureMode) {
+    LaunchedEffect(timerOpen, captureMode) {
+        if (timerOpen && !captureMode) {
             controller.replaceTop(GlassOverlay.TimerSheet)
         } else {
             controller.dismiss { it is GlassOverlay.TimerSheet }
@@ -151,8 +159,8 @@ internal fun GlassOverlayLayer(
     }
 
     // 活动「添加卡片」二级 Sheet：编辑态 + addCardOpen 入控制器栈；否则收起。
-    LaunchedEffect(actState.editing, actState.addCardOpen, st.route) {
-        if (st.route is Route.Activity && actState.editing && actState.addCardOpen) {
+    LaunchedEffect(actState.editing, actState.addCardOpen, route) {
+        if (route is Route.Activity && actState.editing && actState.addCardOpen) {
             controller.replaceTop(GlassOverlay.ActivityAddCardSheet)
         } else {
             controller.dismiss { it is GlassOverlay.ActivityAddCardSheet }
@@ -160,8 +168,8 @@ internal fun GlassOverlayLayer(
     }
 
     // 离开设置路由：收起控制器内的设置弹层。
-    LaunchedEffect(st.route) {
-        if (st.route !is Route.Settings) {
+    LaunchedEffect(route) {
+        if (route !is Route.Settings) {
             controller.dismiss { it is GlassOverlay.SettingsModal }
         }
     }
@@ -190,8 +198,8 @@ internal fun GlassOverlayLayer(
     }
 
     // 添加活动草稿「放弃更改」胶囊：脏标记 / 放弃询问态入栈；离开添加路由或收起。
-    LaunchedEffect(actState.dirty, actState.discardAsked, st.route) {
-        if (st.route is Route.ActivityAdd && (actState.dirty || actState.discardAsked)) {
+    LaunchedEffect(actState.dirty, actState.discardAsked, route) {
+        if (route is Route.ActivityAdd && (actState.dirty || actState.discardAsked)) {
             controller.replaceTop(GlassOverlay.DiscardChangesPill)
         } else {
             controller.dismiss { it is GlassOverlay.DiscardChangesPill }
@@ -214,7 +222,7 @@ internal fun GlassOverlayLayer(
         onSettingsAction = onSettingsAction,
         activityState = actState,
         onActivityAction = onActAction,
-        onActivityDiscard = { actVm.onAction(ActivityAction.DiscardDraft); st.pop() },
+        onActivityDiscard = { actVm.onAction(ActivityAction.DiscardDraft); onPop() },
         onNavigate = onTimerNavigate,
     )
     val overlayCallbacks = object : GlassOverlayCallbacks {
@@ -227,21 +235,21 @@ internal fun GlassOverlayLayer(
 
         // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
         // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
-        if (st.route is Route.Activity) {
+        if (route is Route.Activity) {
             ActivityHeaderBand(actState, onActAction, onActNavigate, onHeight = onActivityHeaderHeight)
         }
 
         // 顶栏操作圆钮（R18）：提升到浮层，与活动页固定 Header 同层，真实采样玻璃（消除白罩）。
         TopActionsOverlay(
-            route = st.route,
+            route = route,
             scroll = scroll,
-            onPush = { st.push(it) },
-            onPop = { st.pop() },
+            onPush = onPush,
+            onPop = onPop,
             dashEditing = dashState.editing,
             onToggleDashEditing = onToggleDashEditing,
-            addDirty = bridge.addDirty.value,
-            discardAsked = bridge.discardAsked.value,
-            onRequestDiscardAsk = { bridge.discardAsked.value = true },
+            addDirty = actState.dirty,
+            discardAsked = actState.discardAsked,
+            onRequestDiscardAsk = { actVm.onAction(ActivityAction.AskDiscard) },
             onAddSave = onAddSave,
             onTasksAction = onTasksAction,
             sortModeFor = { tasksState.sortByKind[it] ?: SortMode.MANUAL },
@@ -249,10 +257,10 @@ internal fun GlassOverlayLayer(
 
         // 吸顶顶栏：浮层内落地，背景透明，内容从其下方穿过。
         StickyTopBar(
-            route = st.route,
+            route = route,
             scroll = scroll,
-            onPush = { st.push(it) },
-            onPop = { st.pop() },
+            onPush = onPush,
+            onPop = onPop,
             dashEditing = dashState.editing,
             onToggleDashEditing = onToggleDashEditing,
             onTasksAction = onTasksAction,
@@ -261,19 +269,19 @@ internal fun GlassOverlayLayer(
 
         if (!hideCluster && !captureMode) {
             BottomCluster(
-                selectedTab = st.route.tab() ?: Tab.DASHBOARD,
+                selectedTab = route.tab() ?: Tab.DASHBOARD,
                 lang = timerState.lang,
                 timerState = timerState,
                 onTimerAction = onTimerAction,
                 taskTitleFor = taskTitleFor,
-                onSelectTab = { st.setTab(it) },
-                onOpenSearch = { st.push(Route.Search) },
+                onSelectTab = onSelectTab,
+                onOpenSearch = { onPush(Route.Search) },
                 scroll = scroll,
             )
             // R27 悬浮新建钮：任务总览 + 全部任务子页共用同一个双态 FAB（收起=蓝圆白加号，
             // 展开=灰圆 × + 三枚白色圆钮交错绽放）。设置/添加等其它路由不渲染。
-            if (st.route is Route.Tasks || st.route is Route.TaskList) {
-                TaskFabCluster(st)
+            if (route is Route.Tasks || route is Route.TaskList) {
+                TaskFabCluster(route, onPush)
             }
         }
 
@@ -282,19 +290,19 @@ internal fun GlassOverlayLayer(
         GlassOverlayLayer(controller, overlayHost, overlayCallbacks)
 
         // 活动扩展弹层：添加活动 / 分享活动（出图快照下同样可见，便于整页对比）。
-        when (st.actSheet) {
-            ActSheet.ADD -> AddReadingSheet(actState, onActAction) { st.closeActSheet() }
-            ActSheet.SHARE -> ActivityShareScreen(actState, onActAction, onActNavigate) { st.closeActSheet() }
+        when (actSheet) {
+            ActSheet.ADD -> AddReadingSheet(actState, onActAction, onCloseActSheet)
+            ActSheet.SHARE -> ActivityShareScreen(actState, onActAction, onActNavigate, onCloseActSheet)
             ActSheet.NONE -> Unit
         }
 
         // 气泡菜单（浮层子树）：任务子页排序 / 删除确认 / 恢复·彻底删除；
         // 详情底部弹层；添加活动类型菜单 / 时间滚轮 / 放弃胶囊；设置偏好弹层。
-        when (val route = st.route) {
+        when (route) {
             Route.ActivityAdd -> AddActivityPopups(
                 actState,
                 onSave = { actVm.onAction(ActivityAction.SaveDraft) },
-                onClose = { actVm.onAction(ActivityAction.DiscardDraft); st.pop() },
+                onClose = { actVm.onAction(ActivityAction.DiscardDraft); onPop() },
                 onAction = actVm::onAction,
                 onNavigate = { _ -> Unit },
             )
@@ -302,7 +310,7 @@ internal fun GlassOverlayLayer(
         }
 
         // 未接入入口的可见提示行（最上层）。
-        HintBar(st)
+        HintBar(hint, onClearHint)
     }
 }
 
@@ -335,10 +343,10 @@ internal object TaskFabMetrics {
  * - 点外部/返回键收起；点任一项进入对应 TaskList 并自动收起；展开层透明不压暗、不遮底栏计时胶囊。
  */
 @Composable
-internal fun TaskFabCluster(st: AppState) {
+internal fun TaskFabCluster(route: Route, onPush: (Route) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     // 路由切换（例如选中项 push 到子页、或点任务卡进子页）立即收起。
-    LaunchedEffect(st.route) { expanded = false }
+    LaunchedEffect(route) { expanded = false }
     BackHandler(enabled = expanded) { expanded = false }
 
     val progresses = remember { List(3) { Animatable(0f) } }
@@ -441,7 +449,7 @@ internal fun TaskFabCluster(st: AppState) {
                                 ) {
                                     clusterHaptics.click()
                                     expanded = false
-                                    st.push(Route.TaskList(kind))
+                                    onPush(Route.TaskList(kind))
                                 } else Modifier
                             ),
                         contentAlignment = Alignment.Center,
@@ -451,9 +459,9 @@ internal fun TaskFabCluster(st: AppState) {
                 if (!expanded) {
                     FocusFab(
                         onClick = {
-                            when (val act = TasksFab.tap(st.route)) {
+                            when (val act = TasksFab.tap(route)) {
                                 TasksFabAction.ExpandFlower -> expanded = true
-                                is TasksFabAction.NewTask -> st.push(Route.Detail(null, true, act.dueSeed))
+                                is TasksFabAction.NewTask -> onPush(Route.Detail(null, true, act.dueSeed))
                                 TasksFabAction.Ignore -> Unit
                             }
                         },

@@ -21,11 +21,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.AppState
 import com.focus.app.ui.theme.focusTokens
 
 /**
- * 业务态提示键 → 文案资源映射。键与 [AppState.showHint] 对应，文案走 string 资源（中英成对）。
+ * 业务态提示键 → 文案资源映射。键与外壳 showHint 对应，文案走 string 资源（中英成对）。
  * R17：所有「功能未接入」占位入口已删，提示通道只保留真实业务态（关联任务缺失 / 分享失败）；
  * 未知键返回空串，不把内部 id 直接显示给用户。
  */
@@ -50,7 +49,7 @@ internal object HintBarSpec {
 }
 
 /**
- * 全局提示行：挂在外壳最上层，[AppState.hint] 非空时可见，约 2.2s 后自动消失。
+ * 全局提示行：挂在外壳最上层，提示键非空时可见，约 2.2s 后自动消失。
  *
  * 实现约定（R17 修复黑胶囊）：
  * - 尺寸由文案 + 内边距决定，外层 [wrapContentSize] 顶居中，不挂任何 fillMaxSize；
@@ -58,13 +57,13 @@ internal object HintBarSpec {
  * - 外层 Box 不消费触摸事件，只有胶囊本体大小的区域可见，其余位置点击穿透。
  */
 @Composable
-fun HintBar(st: AppState, modifier: Modifier = Modifier) {
-    val key = st.hint ?: return
+fun HintBar(hint: String?, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    val key = hint ?: return
     var visible by remember(key) { mutableStateOf(true) }
     LaunchedEffect(key) {
         kotlinx.coroutines.delay(2200)
         visible = false
-        st.clearHint()
+        onClear()
     }
     if (!visible) return
     Box(

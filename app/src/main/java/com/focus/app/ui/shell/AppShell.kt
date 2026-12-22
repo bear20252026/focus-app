@@ -219,7 +219,23 @@ internal fun AppShell(
             // 第二层：浮层（状态栏 / 吸顶顶栏 / 底部簇 / FAB / 弹层 / 提示行）；
             // 采样源仅在此兄弟子树内提供，浮层玻璃保持真采样。
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                GlassOverlayLayer(st, scroll, captureMode, hideCluster, bridge, overlayController, addSave) {
+                GlassOverlayLayer(
+                    container = requireNotNull(st.container),
+                    route = route,
+                    timerOpen = st.timerOpen,
+                    actSheet = st.actSheet,
+                    hint = st.hint,
+                    onClearHint = st::clearHint,
+                    scroll = scroll,
+                    captureMode = captureMode,
+                    hideCluster = hideCluster,
+                    controller = overlayController,
+                    onPush = navPush,
+                    onPop = navPop,
+                    onSelectTab = navTab,
+                    onCloseActSheet = st::closeActSheet,
+                    onAddSave = addSave,
+                ) {
                     activityHeaderHeight.value = it
                 }
             }
