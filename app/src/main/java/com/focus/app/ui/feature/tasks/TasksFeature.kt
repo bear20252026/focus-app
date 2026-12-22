@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
 import com.focus.app.core.Repo
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.core.TasksFab
 import com.focus.app.core.localDateIso
 import com.focus.app.core.shiftDay

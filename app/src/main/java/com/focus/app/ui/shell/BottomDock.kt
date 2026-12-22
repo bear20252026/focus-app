@@ -53,8 +53,8 @@ import com.focus.app.domain.timer.PhaseKind
 import com.focus.app.ui.feature.timer.TimerUiState
 import com.focus.app.ui.feature.timer.TimerAction
 import com.focus.app.ui.theme.Motion
-import com.focus.app.core.Route
-import com.focus.app.core.Tab
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.NavTab
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.glass.GlassRole
 import com.focus.app.ui.glass.GlassSurface
@@ -160,12 +160,12 @@ internal fun clusterStateFor(scroll: Int, threshold: Int, hysteresis: Int, wasCo
 
 @Composable
 internal fun BottomCluster(
-    selectedTab: Tab,
+    selectedTab: NavTab,
     lang: Lang,
     timerState: TimerUiState,
     onTimerAction: (TimerAction) -> Unit,
     taskTitleFor: (String) -> String?,
-    onSelectTab: (Route) -> Unit,
+    onSelectTab: (FocusRoute) -> Unit,
     onOpenSearch: () -> Unit,
     scroll: ScrollState,
 ) {
@@ -200,7 +200,7 @@ internal fun BottomCluster(
     val morphAnim = remember { Animatable(1f) }
     // R27 水光脉冲：切换瞬间 1→0（约 360ms 回落）；与 morphAnim 并行、共用同一个 LaunchedEffect。
     // 两个 Animatable 都只在 graphicsLayer lambda 里读取 → 动画帧不重组整条底栏。
-    // 再次切 Tab / 离开底栏时 LaunchedEffect 取消会同时停掉两条动画（结构化并发）。
+    // 再次切 NavTab / 离开底栏时 LaunchedEffect 取消会同时停掉两条动画（结构化并发）。
     val pulseAnim = remember { Animatable(0f) }
     LaunchedEffect(selectedIdx) {
         if (selectedIdx != fromIdx) {
@@ -289,11 +289,11 @@ internal fun BottomCluster(
             if (compact) {
                 // 合并态（R25 做小做轻）：当前 tab 单圆钮 42dp，实底白圆 + 发丝描边（不走玻璃采样，
                 // 消除圆钮被裁 / 毛玻璃拖影糊边）+ 弹性空隙把搜索钮推到右缘。
-                val activeTab = Tab.values().getOrElse(selectedIdx) { Tab.DASHBOARD }
+                val activeTab = NavTab.values().getOrElse(selectedIdx) { NavTab.DASHBOARD }
                 val activeLabel = when (activeTab) {
-                    Tab.DASHBOARD -> R.string.nav_dashboard
-                    Tab.TASKS -> R.string.nav_tasks
-                    Tab.ACTIVITY -> R.string.nav_activity
+                    NavTab.DASHBOARD -> R.string.nav_dashboard
+                    NavTab.TASKS -> R.string.nav_tasks
+                    NavTab.ACTIVITY -> R.string.nav_activity
                 }
                 Box(
                     Modifier.size(smallBtn),
@@ -340,25 +340,25 @@ internal fun BottomCluster(
                         // R30：每个 tab 槽位 weight(1f) 等分宽度，指示器与 tab 中心在 ZH/EN 下锁定同一坐标系；
                         // 整槽可点（不再只点内部图标/文字）。
                         NavItem(
-                            Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard,
+                            NavTab.DASHBOARD, FocusRoute.Dashboard, R.string.nav_dashboard,
                             testTag = "tab_dashboard",
-                            active = selectedTab == Tab.DASHBOARD,
+                            active = selectedTab == NavTab.DASHBOARD,
                             lang = lang,
                             onClick = onSelectTab,
                             mod = Modifier.weight(1f),
                         )
                         NavItem(
-                            Tab.TASKS, Route.Tasks, R.string.nav_tasks,
+                            NavTab.TASKS, FocusRoute.Tasks, R.string.nav_tasks,
                             testTag = "tab_tasks",
-                            active = selectedTab == Tab.TASKS,
+                            active = selectedTab == NavTab.TASKS,
                             lang = lang,
                             onClick = onSelectTab,
                             mod = Modifier.weight(1f),
                         )
                         NavItem(
-                            Tab.ACTIVITY, Route.Activity, R.string.nav_activity,
+                            NavTab.ACTIVITY, FocusRoute.Activity, R.string.nav_activity,
                             testTag = "tab_activity",
-                            active = selectedTab == Tab.ACTIVITY,
+                            active = selectedTab == NavTab.ACTIVITY,
                             lang = lang,
                             onClick = onSelectTab,
                             mod = Modifier.weight(1f),
@@ -402,16 +402,16 @@ internal fun BottomCluster(
                     base = focusTokens.glassBase,
                 ) {
                     Column(Modifier.padding(vertical = 10.dp)) {
-                        TabMenuRow(Tab.DASHBOARD, Route.Dashboard, R.string.nav_dashboard, "tab_dashboard",
-                            active = selectedTab == Tab.DASHBOARD) {
+                        TabMenuRow(NavTab.DASHBOARD, FocusRoute.Dashboard, R.string.nav_dashboard, "tab_dashboard",
+                            active = selectedTab == NavTab.DASHBOARD) {
                             onSelectTab(it); tabMenuOpen = false
                         }
-                        TabMenuRow(Tab.TASKS, Route.Tasks, R.string.nav_tasks, "tab_tasks",
-                            active = selectedTab == Tab.TASKS) {
+                        TabMenuRow(NavTab.TASKS, FocusRoute.Tasks, R.string.nav_tasks, "tab_tasks",
+                            active = selectedTab == NavTab.TASKS) {
                             onSelectTab(it); tabMenuOpen = false
                         }
-                        TabMenuRow(Tab.ACTIVITY, Route.Activity, R.string.nav_activity, "tab_activity",
-                            active = selectedTab == Tab.ACTIVITY) {
+                        TabMenuRow(NavTab.ACTIVITY, FocusRoute.Activity, R.string.nav_activity, "tab_activity",
+                            active = selectedTab == NavTab.ACTIVITY) {
                             onSelectTab(it); tabMenuOpen = false
                         }
                     }

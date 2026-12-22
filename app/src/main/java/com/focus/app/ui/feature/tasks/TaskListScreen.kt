@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.LocaleHelper
 import com.focus.app.domain.model.DeletedTask
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.core.isoToMs
 import com.focus.app.domain.model.Task
 import com.focus.app.ui.components.Chevron

@@ -74,7 +74,7 @@ internal object UiMotion {
     /** 打开时下层内容微缩到该比例，关闭反向。 */
     const val backdropScaleClosed = 0.96f
 
-    // B4 Tab 液态滑块。
+    // B4 NavTab 液态滑块。
     const val tabDampingRatio = 0.76f
     const val tabStiffness = 350f
 

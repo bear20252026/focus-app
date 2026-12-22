@@ -24,7 +24,6 @@ import com.focus.app.ui.feature.tasks.TasksUiState
 import com.focus.app.ui.feature.timer.TimerAction
 import com.focus.app.ui.feature.timer.TimerUiState
 import com.focus.app.ui.feature.timer.TimerScreen
-import com.focus.app.ui.navigation.FocusRoute
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -55,14 +54,14 @@ import androidx.compose.ui.unit.dp
 import com.focus.app.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.focus.app.AppContainer
-import com.focus.app.core.Route
-import com.focus.app.core.Tab
-import com.focus.app.core.tab
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.NavTab
+import com.focus.app.ui.navigation.tab
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.core.TasksFab
 import com.focus.app.core.TasksFabAction
-import com.focus.app.core.ActSheet
+import com.focus.app.ui.navigation.ActSheet
 import androidx.compose.ui.unit.Dp
 import com.focus.app.ui.theme.FocusSpacing
 import com.focus.app.ui.theme.focusTokens
@@ -248,7 +247,7 @@ private fun PlaceholderSlot() {
 @Composable
 internal fun GlassOverlayLayer(
     container: AppContainer,
-    route: Route,
+    route: FocusRoute,
     timerOpen: Boolean,
     actSheet: ActSheet,
     hint: String?,
@@ -257,9 +256,9 @@ internal fun GlassOverlayLayer(
     captureMode: Boolean,
     hideCluster: Boolean,
     controller: OverlayController,
-    onPush: (Route) -> Unit,
+    onPush: (FocusRoute) -> Unit,
     onPop: () -> Unit,
-    onSelectTab: (Route) -> Unit,
+    onSelectTab: (FocusRoute) -> Unit,
     onCloseActSheet: () -> Unit,
     onAddSave: () -> Unit,
     onActivityHeaderHeight: (Dp) -> Unit,
@@ -330,7 +329,7 @@ internal fun GlassOverlayLayer(
 
     // 活动「添加卡片」二级 Sheet：编辑态 + addCardOpen 入控制器栈；否则收起。
     LaunchedEffect(actState.editing, actState.addCardOpen, route) {
-        if (route is Route.Activity && actState.editing && actState.addCardOpen) {
+        if (route is FocusRoute.Activity && actState.editing && actState.addCardOpen) {
             controller.replaceTop(GlassOverlay.ActivityAddCardSheet)
         } else {
             controller.dismiss { it is GlassOverlay.ActivityAddCardSheet }
@@ -339,7 +338,7 @@ internal fun GlassOverlayLayer(
 
     // 离开设置路由：收起控制器内的设置弹层。
     LaunchedEffect(route) {
-        if (route !is Route.Settings) {
+        if (route !is FocusRoute.Settings) {
             controller.dismiss { it is GlassOverlay.SettingsModal }
         }
     }
@@ -369,7 +368,7 @@ internal fun GlassOverlayLayer(
 
     // 添加活动草稿「放弃更改」胶囊：脏标记 / 放弃询问态入栈；离开添加路由或收起。
     LaunchedEffect(actState.dirty, actState.discardAsked, route) {
-        if (route is Route.ActivityAdd && (actState.dirty || actState.discardAsked)) {
+        if (route is FocusRoute.ActivityAdd && (actState.dirty || actState.discardAsked)) {
             controller.replaceTop(GlassOverlay.DiscardChangesPill)
         } else {
             controller.dismiss { it is GlassOverlay.DiscardChangesPill }
@@ -405,7 +404,7 @@ internal fun GlassOverlayLayer(
 
         // 活动页固定 Header 浮层（R23 #5）：顶栏 / 大标题 / 日期条 / 渐变羽化；外壳兄弟子树
         // 直接采样外壳录制层，屏内不再自建录制层。仅 Activity 路由显示。
-        if (route is Route.Activity) {
+        if (route is FocusRoute.Activity) {
             ActivityHeaderBand(actState, onActAction, onActNavigate, onHeight = onActivityHeaderHeight)
         }
 
@@ -439,18 +438,18 @@ internal fun GlassOverlayLayer(
 
         if (!hideCluster && !captureMode) {
             BottomCluster(
-                selectedTab = route.tab() ?: Tab.DASHBOARD,
+                selectedTab = route.tab() ?: NavTab.DASHBOARD,
                 lang = timerState.lang,
                 timerState = timerState,
                 onTimerAction = onTimerAction,
                 taskTitleFor = taskTitleFor,
                 onSelectTab = onSelectTab,
-                onOpenSearch = { onPush(Route.Search) },
+                onOpenSearch = { onPush(FocusRoute.Search) },
                 scroll = scroll,
             )
             // R27 悬浮新建钮：任务总览 + 全部任务子页共用同一个双态 FAB（收起=蓝圆白加号，
             // 展开=灰圆 × + 三枚白色圆钮交错绽放）。设置/添加等其它路由不渲染。
-            if (route is Route.Tasks || route is Route.TaskList) {
+            if (route is FocusRoute.Tasks || route is FocusRoute.TaskList) {
                 TaskFabCluster(route, onPush)
             }
         }
@@ -469,7 +468,7 @@ internal fun GlassOverlayLayer(
         // 气泡菜单（浮层子树）：任务子页排序 / 删除确认 / 恢复·彻底删除；
         // 详情底部弹层；添加活动类型菜单 / 时间滚轮 / 放弃胶囊；设置偏好弹层。
         when (route) {
-            Route.ActivityAdd -> AddActivityPopups(
+            FocusRoute.ActivityAdd -> AddActivityPopups(
                 actState,
                 onSave = { actVm.onAction(ActivityAction.SaveDraft) },
                 onClose = { actVm.onAction(ActivityAction.DiscardDraft); onPop() },
@@ -513,7 +512,7 @@ internal object TaskFabMetrics {
  * - 点外部/返回键收起；点任一项进入对应 TaskList 并自动收起；展开层透明不压暗、不遮底栏计时胶囊。
  */
 @Composable
-internal fun TaskFabCluster(route: Route, onPush: (Route) -> Unit) {
+internal fun TaskFabCluster(route: FocusRoute, onPush: (FocusRoute) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     // 路由切换（例如选中项 push 到子页、或点任务卡进子页）立即收起。
     LaunchedEffect(route) { expanded = false }
@@ -619,7 +618,7 @@ internal fun TaskFabCluster(route: Route, onPush: (Route) -> Unit) {
                                 ) {
                                     clusterHaptics.click()
                                     expanded = false
-                                    onPush(Route.TaskList(kind))
+                                    onPush(FocusRoute.TaskList(kind))
                                 } else Modifier
                             ),
                         contentAlignment = Alignment.Center,
@@ -631,7 +630,7 @@ internal fun TaskFabCluster(route: Route, onPush: (Route) -> Unit) {
                         onClick = {
                             when (val act = TasksFab.tap(route)) {
                                 TasksFabAction.ExpandFlower -> expanded = true
-                                is TasksFabAction.NewTask -> onPush(Route.Detail(null, true, act.dueSeed))
+                                is TasksFabAction.NewTask -> onPush(FocusRoute.TaskDetail(null, true, act.dueSeed))
                                 TasksFabAction.Ignore -> Unit
                             }
                         },

@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -24,6 +25,7 @@ android {
 
     signingConfigs {
         // 固定 debug 签名：本地与 CI 产出的 debug APK 同签名，覆盖安装无需卸载。
+        // 该 keystore 仅供 debug 构建使用，release 构建绝不引用它。
         val debugConfig = findByName("debug") ?: create("debug")
         debugConfig.apply {
             storeFile = rootProject.file("keystore/focus-debug.jks")
@@ -33,8 +35,8 @@ android {
         }
 
         // Release 签名：仅当四个环境变量/CI Secrets 齐全时才创建 release signingConfig。
-        // 任一缺失则不挂签名配置（release 产出未签名包），且绝不影响 debug 构建与单测。
-        // release 私钥/keystore 只经 CI Secrets 注入临时文件，不写入本仓库。
+        // 任一缺失则不挂签名配置（release 产出未签名包），且绝不回退到 focus-debug.jks，
+        // 也不影响 debug 构建与单测。release 私钥/keystore 只经 CI Secrets 注入临时文件，不入库。
         val releaseKeystoreFile = System.getenv("RELEASE_KEYSTORE_FILE")
         val releaseStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
         val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
@@ -57,11 +59,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            // 开启代码混淆/R8。资源裁剪（shrinkResources）本轮先关闭：需在 release 包
-            // CI 跑通并复核图标、activity-alias、字体等资源未被裁剪后再评估开启。
+            // R8 代码混淆 + 资源裁剪同时开启；keep 规则见 proguard-rules.pro。
             isMinifyEnabled = true
-            isShrinkResources = false
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 仅在 release 签名材料齐全时挂 release 配置；缺失则产出未签名 release 包。
+            // 显式不引用 debug signingConfig，杜绝 release 误用 focus-debug.jks。
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -98,6 +101,12 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     // DataStore Preferences：设置 / 布局 / 引导态 / 计时检查点的异步原子持久化。
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+    // WO-6：Navigation Compose 类型安全路由 + 原生 Predictive Back。
+    implementation("androidx.navigation:navigation-compose:2.10.2")
+    // WO-6：kotlinx-serialization-json（@Serializable 路由序列化器由编译器插件生成）。
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // WO-6：AppCompatDelegate.setApplicationLocales 按应用内语言切换 ZH/EN/SYSTEM。
+    implementation("androidx.appcompat:appcompat:1.8.0")
     // WO-5：特性 ViewModel + SavedStateHandle 草稿存活（配置变更 / 进程死亡）。
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")

@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.SortMode
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.ui.components.BubbleOverlay
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.NonModalOverlay

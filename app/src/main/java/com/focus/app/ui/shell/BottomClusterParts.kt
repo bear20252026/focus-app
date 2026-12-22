@@ -44,8 +44,8 @@ import com.focus.app.domain.model.Lang
 import com.focus.app.ui.theme.LsRole
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.Motion
-import com.focus.app.core.Route
-import com.focus.app.core.Tab
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.NavTab
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
 import com.focus.app.core.LocaleHelper
@@ -199,7 +199,7 @@ internal fun NavCircleBtn(
  *  §5.2：恢复 GlassSurface 并显式填满父槽（父槽 `.size(smallBtn)`），避免 wrap-content 缩玻璃面。 */
 @Composable
 internal fun CompactNavButton(
-    activeTab: Tab,
+    activeTab: NavTab,
     labelRes: Int,
     testTag: String,
     onClick: () -> Unit,
@@ -220,9 +220,9 @@ internal fun CompactNavButton(
         base = focusTokens.glassBase,
     ) {
         when (activeTab) {
-            Tab.DASHBOARD -> Ico.Home(tint = iconTint)
-            Tab.TASKS -> Ico.Tasks(tint = iconTint)
-            Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+            NavTab.DASHBOARD -> Ico.Home(tint = iconTint)
+            NavTab.TASKS -> Ico.Tasks(tint = iconTint)
+            NavTab.ACTIVITY -> Ico.Bars(tint = iconTint)
         }
     }
 }
@@ -230,13 +230,13 @@ internal fun CompactNavButton(
 /** 展开态单个底部 tab：图标 + 标签；选中图标取 accent，未选中取主题未激活灰；选中底由 GlassTabIndicator 统一绘制。 */
 @Composable
 internal fun NavItem(
-    tab: Tab,
-    target: Route,
+    tab: NavTab,
+    target: FocusRoute,
     labelRes: Int,
     testTag: String,
     active: Boolean,
     lang: Lang,
-    onClick: (Route) -> Unit,
+    onClick: (FocusRoute) -> Unit,
     mod: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
@@ -272,9 +272,9 @@ internal fun NavItem(
         ) {
             Box(Modifier.padding(bottom = gap)) {
                 when (tab) {
-                    Tab.DASHBOARD -> Ico.Home(tint = iconTint)
-                    Tab.TASKS -> Ico.Tasks(tint = iconTint)
-                    Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+                    NavTab.DASHBOARD -> Ico.Home(tint = iconTint)
+                    NavTab.TASKS -> Ico.Tasks(tint = iconTint)
+                    NavTab.ACTIVITY -> Ico.Bars(tint = iconTint)
                 }
             }
             Text(
@@ -291,12 +291,12 @@ internal fun NavItem(
 /** 合并态 tab 切换面板行：图标 + 标签；当前 tab 高亮 accent，点击切 tab 并关闭面板。 */
 @Composable
 internal fun TabMenuRow(
-    tab: Tab,
-    target: Route,
+    tab: NavTab,
+    target: FocusRoute,
     labelRes: Int,
     testTag: String,
     active: Boolean,
-    onPick: (Route) -> Unit,
+    onPick: (FocusRoute) -> Unit,
 ) {
     val palette = LocalPalette.current
     val rowHaptics = rememberHaptics()
@@ -320,9 +320,9 @@ internal fun TabMenuRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (tab) {
-            Tab.DASHBOARD -> Ico.Home(tint = iconTint)
-            Tab.TASKS -> Ico.Tasks(tint = iconTint)
-            Tab.ACTIVITY -> Ico.Bars(tint = iconTint)
+            NavTab.DASHBOARD -> Ico.Home(tint = iconTint)
+            NavTab.TASKS -> Ico.Tasks(tint = iconTint)
+            NavTab.ACTIVITY -> Ico.Bars(tint = iconTint)
         }
         Text(
             text = stringResource(labelRes),

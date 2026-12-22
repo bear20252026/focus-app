@@ -29,7 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.theme.FocusSpacing
 import com.focus.app.ui.theme.LsRole

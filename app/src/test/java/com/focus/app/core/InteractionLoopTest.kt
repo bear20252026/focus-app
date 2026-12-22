@@ -1,4 +1,5 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
 
 import com.focus.app.domain.model.Lang
 import com.focus.app.ui.theme.*

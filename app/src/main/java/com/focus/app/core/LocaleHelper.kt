@@ -1,10 +1,8 @@
 package com.focus.app.core
 
 import android.content.Context
-import android.content.res.Configuration
 import com.focus.app.R
 import com.focus.app.domain.model.Lang as DomainLang
-import java.io.File
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
@@ -15,8 +13,11 @@ import java.util.TimeZone
 typealias Lang = DomainLang
 
 /**
- * 语言与本地化唯一入口。屏幕层禁止自行拼日期、星期、时长文案（DEV_SPEC §9.3）。
- * 时间优先传毫秒数（来自 now）；旧的 [Date] 重载仅为待迁移屏幕保留。
+ * 语言与本地化纯格式化入口。屏幕层禁止自行拼日期、星期、时长文案（DEV_SPEC §9.3）。
+ *
+ * WO-6 起不再做 Context 覆写（旧 `wrap` / `configFor` / `createConfigurationContext` 与
+ * 入口 Context 注入覆写已移除）：应用内语言由 `AppCompatDelegate.setApplicationLocales` 统一落地，
+ * 本对象只负责 Lang → Locale / 语言标签映射与日期、星期、时长的纯格式化。
  */
 object LocaleHelper {
 
@@ -27,39 +28,13 @@ object LocaleHelper {
     }
 
     /**
-     * 读取已保存语言（B-12 单一来源）：以 Store 文件快照 `filesDir/focus/lang` 为准，
-     * 旧 SharedPreferences 仅作 v1/v2 迁移回退；未保存时跟随系统（默认 SYSTEM）。
-     * attachBaseContext 早于外壳状态构造，直接读文件盘面，与仓库落库口径一致。
+     * [AppCompatDelegate.setApplicationLocales] 使用的语言标签。
+     * SYSTEM 返回空标签，交由系统语言解析；ZH 取简体中文，EN 取英文。
      */
-    fun readSavedLang(ctx: Context): Lang {
-        val fileValue = runCatching {
-            File(ctx.filesDir, "focus/lang").takeIf { it.exists() }?.readText()?.trim()
-        }.getOrNull()
-        if (!fileValue.isNullOrBlank()) {
-            return runCatching { Lang.valueOf(fileValue) }.getOrDefault(Lang.SYSTEM)
-        }
-        val v = runCatching {
-            ctx.getSharedPreferences("focus", Context.MODE_PRIVATE).getString("lang", null)
-        }.getOrNull() ?: return Lang.SYSTEM
-        return runCatching { Lang.valueOf(v) }.getOrDefault(Lang.SYSTEM)
-    }
-
-    /** 目标语言的 Configuration；SYSTEM 或与当前一致时返回 null（调用方据此跳过任何替换）。 */
-    fun configFor(base: Context, lang: Lang): Configuration? {
-        if (lang == Lang.SYSTEM) return null
-        val target = toLocale(lang)
-        val cur = base.resources.configuration.locales
-        val current = if (cur.isEmpty()) Locale.getDefault() else cur[0]
-        if (current.language == target.language) return null
-        return Configuration(base.resources.configuration).apply { setLocale(target) }
-    }
-
-    /** 用目标语言包装 Context；不引入 appcompat，不在 Compose 树内改 locale。
-     *  SYSTEM / 与当前一致时**原样返回 base**，绝不无条件 createConfigurationContext
-     *  ——替换 Activity 的 baseContext 会丢 Display/主题资源关联，是启动崩溃的头号原因。 */
-    fun wrap(base: Context, lang: Lang): Context {
-        val cfg = configFor(base, lang) ?: return base
-        return runCatching { base.createConfigurationContext(cfg) }.getOrNull() ?: base
+    fun languageTag(lang: Lang): String = when (lang) {
+        Lang.ZH -> "zh-CN"
+        Lang.EN -> "en"
+        Lang.SYSTEM -> ""
     }
 
     private fun localeOf(ctx: Context): Locale {

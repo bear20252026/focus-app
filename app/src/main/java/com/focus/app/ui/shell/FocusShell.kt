@@ -2,10 +2,9 @@ package com.focus.app.ui.shell
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import com.focus.app.core.ActSheet
-import com.focus.app.core.NavDirection
-import com.focus.app.core.Route
-import com.focus.app.core.fallbackRoute
+import com.focus.app.ui.navigation.ActSheet
+import com.focus.app.ui.navigation.FocusRoute
+import com.focus.app.ui.navigation.fallbackRoute
 
 /**
  * 外壳导航 / 瞬态状态持有者（#18 最终收口）。
@@ -17,22 +16,18 @@ import com.focus.app.core.fallbackRoute
  * 路由 / 栈 / 方向 / 弹层开关用 Compose 快照状态持有，导航动作集中在本类，外壳与转场
  * 直接读本持有者；不再经 core 状态门面。
  */
-internal class FocusShell(initial: Route = Route.Activity) {
+internal class FocusShell(initial: FocusRoute = FocusRoute.Activity) {
 
     private val _route = mutableStateOf(initial)
     /** 当前路由；栈内其余条目经 [backStack] 保留。 */
-    var route: Route
+    var route: FocusRoute
         get() = _route.value
         private set(value) { _route.value = value }
 
-    private val _backStack = mutableStateListOf<Route>()
+    private val _backStack = mutableStateListOf<FocusRoute>()
 
     /** 返回栈：栈底在前，栈顶在末位；[pop] 取末位回到上一路由。 */
-    val backStack: List<Route> get() = _backStack.toList()
-
-    private val _direction = mutableStateOf(NavDirection.TAB)
-    /** 最近一次导航的转场方向：PUSH 推入 / POP 退回 / TAB 切底部页签。 */
-    val navDirection: NavDirection get() = _direction.value
+    val backStack: List<FocusRoute> get() = _backStack.toList()
 
     private val _hint = mutableStateOf<String?>(null)
     /** 全局提示消息（如保存被拒原因）；null 表示无提示。 */
@@ -81,10 +76,9 @@ internal class FocusShell(initial: Route = Route.Activity) {
     // ---------- 导航 ----------
 
     /** 推入路由：当前路由压入返回栈。 */
-    fun push(route: Route) {
+    fun push(route: FocusRoute) {
         _backStack.add(this.route)
         this.route = route
-        _direction.value = NavDirection.PUSH
     }
 
     /**
@@ -99,15 +93,13 @@ internal class FocusShell(initial: Route = Route.Activity) {
             val fallback = fallbackRoute(route)
             if (fallback != null) route = fallback
         }
-        _direction.value = NavDirection.POP
         return target != null
     }
 
     /** 切到根 tab 路由：清空返回栈。 */
-    fun selectTab(route: Route) {
+    fun selectTab(route: FocusRoute) {
         _backStack.clear()
         this.route = route
-        _direction.value = NavDirection.TAB
     }
 
     /**

@@ -2,7 +2,7 @@ package com.focus.app
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import com.focus.app.core.Route
+import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.shell.FocusShell
 
 /**
@@ -25,7 +25,7 @@ internal class ShellViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val c = (app as FocusApplication).container
         container = c
-        val initial = if (c.settingsRepository.settings.value.onboarded) Route.Dashboard else Route.Onboarding
+        val initial = if (c.settingsRepository.settings.value.onboarded) FocusRoute.Dashboard else FocusRoute.Onboarding
         shell = FocusShell(initial)
     }
 }

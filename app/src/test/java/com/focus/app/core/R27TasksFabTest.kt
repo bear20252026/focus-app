@@ -1,4 +1,6 @@
 package com.focus.app.core
+import com.focus.app.domain.model.TaskKind
+import com.focus.app.ui.navigation.FocusRoute
 
 import java.time.ZoneId
 import org.junit.Rule
@@ -15,16 +17,16 @@ class R27TasksFabTest {
     private val zone: ZoneId get() = TEST_ZONE
 
     @Test fun overviewTapExpandsFlower() {
-        assertEquals(TasksFabAction.ExpandFlower, TasksFab.tap(Route.Tasks))
+        assertEquals(TasksFabAction.ExpandFlower, TasksFab.tap(FocusRoute.Tasks))
     }
 
     @Test fun subpageTapCreatesWithSeededDue() {
-        assertEquals(TasksFabAction.NewTask("today"), TasksFab.tap(Route.TaskList(TaskKind.TODAY)))
-        assertEquals(TasksFabAction.NewTask("tomorrow"), TasksFab.tap(Route.TaskList(TaskKind.DUE)))
-        assertEquals(TasksFabAction.NewTask(null), TasksFab.tap(Route.TaskList(TaskKind.ALL)))
-        assertEquals(TasksFabAction.NewTask(null), TasksFab.tap(Route.TaskList(TaskKind.DONE)))
-        assertEquals(TasksFabAction.NewTask(null), TasksFab.tap(Route.TaskList(TaskKind.DELETED)))
-        assertEquals(TasksFabAction.Ignore, TasksFab.tap(Route.Dashboard))
+        assertEquals(TasksFabAction.NewTask("today"), TasksFab.tap(FocusRoute.TaskList(TaskKind.TODAY)))
+        assertEquals(TasksFabAction.NewTask("tomorrow"), TasksFab.tap(FocusRoute.TaskList(TaskKind.DUE)))
+        assertEquals(TasksFabAction.NewTask(null), TasksFab.tap(FocusRoute.TaskList(TaskKind.ALL)))
+        assertEquals(TasksFabAction.NewTask(null), TasksFab.tap(FocusRoute.TaskList(TaskKind.DONE)))
+        assertEquals(TasksFabAction.NewTask(null), TasksFab.tap(FocusRoute.TaskList(TaskKind.DELETED)))
+        assertEquals(TasksFabAction.Ignore, TasksFab.tap(FocusRoute.Dashboard))
     }
 
     @Test fun seedDueResolvesTodayTomorrowAndNone() {

@@ -1,6 +1,6 @@
 package com.focus.app.ui.feature.tasks
 
-import com.focus.app.core.TaskKind
+import com.focus.app.domain.model.TaskKind
 
 /**
  * 任务表单 / 到期日历纯派生函数（从旧 `ui/screens/parts/TaskSheets*Parts.kt` 迁入，行为等价）。

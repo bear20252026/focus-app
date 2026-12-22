@@ -1,6 +1,7 @@
 package com.focus.app.core
 
 import androidx.compose.runtime.mutableStateListOf
+import com.focus.app.domain.model.TaskKind
 import com.focus.app.domain.repository.TaskRepository as DomainTaskRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

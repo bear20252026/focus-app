@@ -12,7 +12,6 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import com.focus.app.core.LocaleHelper
 import com.focus.app.core.NotifyBuilder
 import com.focus.app.core.NotificationSpec
 import com.focus.app.core.ServicePolicy
@@ -117,8 +116,8 @@ class TimerService : Service() {
             text = getString(R.string.timer_title),
         )
 
-    /** 按应用语言包装的上下文：通知文案跟随应用内语言，而不是系统区域。 */
-    private fun themedCtx(): Context = LocaleHelper.wrap(this, container.coreSettings.lang)
+    /** 通知上下文：应用内语言由 AppCompatDelegate 落地，服务资源跟随应用配置。 */
+    private fun themedCtx(): Context = this
 
     // ---------- 通知构造 ----------
 
