@@ -95,12 +95,24 @@ class OnboardingStabilityInstrumentedTest {
     @Test
     fun colorSwatch_10000Switches_doesNotCrash() {
         val desc = ctx.getString(R.string.onb_color_desc)
-        val centers = centersOf(desc)
-        assertEquals("引导页应有 12 枚色板", 12, centers.size)
+        val topCenters = centersOf(desc)
+        assertTrue("首屏应至少可见 6 枚色板，实际 ${topCenters.size}", topCenters.size >= 6)
         val scenario = scenarioRule.scenario
         val inst = InstrumentationRegistry.getInstrumentation()
-        repeat(10_000) { i ->
-            tap(scenario, centers[i % centers.size])
+        repeat(5_000) { i ->
+            tap(scenario, topCenters[i % topCenters.size])
+            if (i % 100 == 0) inst.waitForIdleSync()
+            if (i % 500 == 0) {
+                scenario.onActivity { assertFalse("Activity 不应在切换色板时结束", it.isFinishing) }
+            }
+        }
+        // 小屏（320dp 宽）下半屏色板在折叠区；上滑后再压 5000 次覆盖剩余色板。
+        device.swipe(160, 500, 160, 180, 12)
+        inst.waitForIdleSync()
+        val bottomCenters = centersOf(desc)
+        assertTrue("滚动后应至少可见 3 枚色板，实际 ${bottomCenters.size}", bottomCenters.size >= 3)
+        repeat(5_000) { i ->
+            tap(scenario, bottomCenters[i % bottomCenters.size])
             if (i % 100 == 0) inst.waitForIdleSync()
             if (i % 500 == 0) {
                 scenario.onActivity { assertFalse("Activity 不应在切换色板时结束", it.isFinishing) }
