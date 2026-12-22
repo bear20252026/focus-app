@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavHostController
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -105,16 +105,6 @@ internal fun AppShell(
     // 活动域：草稿 / 脏态 / 丢弃确认 / 落库结果归活动 VM。
     val actVm: ActivityViewModel = viewModel(factory = FeatureViewModelFactory(container))
     val actState by actVm.uiState.collectAsState()
-    // 活动导航 / 弹层意图：分享走外壳 actSheet，更多菜单进活动 VM；其余落库动作转 VM。
-    val onActAction: (ActivityAction) -> Unit = { action ->
-        when (action) {
-            is ActivityAction.OpenTask -> navPush(FocusRoute.TaskDetail(action.id, false))
-            ActivityAction.OpenShare -> shell.openActSheet(ActSheet.SHARE)
-            ActivityAction.OpenAdd -> actVm.onAction(ActivityAction.OpenMenu)
-            ActivityAction.OpenYearOverview -> navPush(FocusRoute.YearOverview)
-            else -> actVm.onAction(action)
-        }
-    }
     // 仪表板域：编辑态供调试探针读取。
     val dashVm: DashboardViewModel = viewModel(factory = FeatureViewModelFactory(container))
     val dashState by dashVm.uiState.collectAsState()
@@ -136,15 +126,22 @@ internal fun AppShell(
     }
     val navTab: (FocusRoute) -> Unit = { r ->
         shell.selectTab(r)
-        navController.navigate(r) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
+        navController.navigate(r) { launchSingleTop = true }
     }
     val navPop: () -> Unit = {
         shell.pop()
         navController.popBackStack()
+    }
+
+    // 活动导航 / 弹层意图：分享走外壳 actSheet，更多菜单进活动 VM；其余落库动作转 VM。
+    val onActAction: (ActivityAction) -> Unit = { action ->
+        when (action) {
+            is ActivityAction.OpenTask -> navPush(FocusRoute.TaskDetail(action.id, false))
+            ActivityAction.OpenShare -> shell.openActSheet(ActSheet.SHARE)
+            ActivityAction.OpenAdd -> actVm.onAction(ActivityAction.OpenMenu)
+            ActivityAction.OpenYearOverview -> navPush(FocusRoute.YearOverview)
+            else -> actVm.onAction(action)
+        }
     }
 
     // 路由切换后清空残留瞬态弹层 / 编辑态（本地 remember 原本随出屏销毁）。
@@ -420,22 +417,22 @@ private fun FocusNavHost(
         enterTransition = {
             slideInHorizontally(
                 spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness),
-            ) { it.width } + fadeIn(tween(0))
+            ) { it } + fadeIn(tween(0))
         },
         exitTransition = {
             slideOutHorizontally(
                 spring(dampingRatio = UiMotion.pushDampingRatio, stiffness = UiMotion.pushStiffness),
-            ) { -it.width / 4 } + fadeOut(tween(0))
+            ) { -it / 4 } + fadeOut(tween(0))
         },
         popEnterTransition = {
             slideInHorizontally(
                 spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness),
-            ) { -it.width / 4 } + fadeIn(tween(0))
+            ) { -it / 4 } + fadeIn(tween(0))
         },
         popExitTransition = {
             slideOutHorizontally(
                 spring(dampingRatio = UiMotion.popDampingRatio, stiffness = UiMotion.popStiffness),
-            ) { it.width } + fadeOut(tween(0))
+            ) { it } + fadeOut(tween(0))
         },
     ) {
         composable<FocusRoute.Onboarding> {
