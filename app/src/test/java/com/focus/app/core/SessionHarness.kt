@@ -26,7 +26,7 @@ import java.util.UUID
  * 测试用内存会话组合：直接装配生产 [TimerCoordinator] 与 `domain.repository` 内存假仓库
  * （[FakeSettingsRepository] / [FakeTaskRepository] / [FakeActivityRepository]），统计聚合复用 [Repo] 纯函数。
  *
- * PR3 退役 `core/*Repository` Compose 镜像后，本测试夹具不再包装任何 main 侧镜像仓库；
+ * PR3 退役 core 三大 Compose 镜像仓库后，本测试夹具不再包装任何 main 侧镜像仓库；
  * 对外的会话式便捷方法仅供既有 JVM 断言调用，不在生产源码出现。
  */
 class SessionHarness(

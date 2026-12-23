@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  * 单一持久化与状态源（WO-3 / PR3 收口）：
  * - Room（任务 / 回收站 / 活动记录）+ DataStore Preferences（设置 / 检查点 / 引导态）是唯一持久化源；
  * - 对外只暴露 `domain.repository` 领域仓库（Room / DataStore 后端，Kotlin Flow / StateFlow 读侧）；
- *   不再保留 `core/*Repository` Compose 快照镜像，UI ViewModel 与 TimerCoordinator 直接依赖领域仓库；
+ *   不再保留 core 三大 Compose 快照镜像仓库，UI ViewModel 与 TimerCoordinator 直接依赖领域仓库；
  * - 一次性 v3→v4 迁移在后台 IO 线程执行，冷启动构造期不做主线程同步磁盘读。
  */
 class AppContainer(context: Context) {
