@@ -14,7 +14,7 @@ class R34PaletteSanitizeTest {
     @Test
     fun malformedOrShortHex_neverThrows_andFallsBackToDefaultPalette() {
         val default = Palette.of("#55A5F8")
-        val bad = listOf("", "#", "abc", "#GGGGGG", "12345", "#1234567", "#12", "zzzzzz", "  ", "#FFFFFFFF")
+        val bad = listOf("", "#", "#GGGGGG", "12345", "#1234567", "#12", "zzzzzz", "  ", "#FFFFFFFF", "12G")
         bad.forEach { raw ->
             val p = Palette.of(raw)
             assertEquals("malformed=$raw 应回退默认蓝", default.accent, p.accent)
