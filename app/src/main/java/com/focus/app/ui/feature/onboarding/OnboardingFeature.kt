@@ -48,6 +48,9 @@ class OnboardingViewModel(
     private val settingsRepo = container.settingsRepository
     private val _step = MutableStateFlow(savedStateHandle.get<Int>(KEY_STEP) ?: 0)
 
+    /** 用户在图标步最近一次选中的图标下标；Finish 时据此切一次桌面 alias（随机预览连点不刷 IPC）。 */
+    private var latestIcon: Int? = null
+
     // 高频连点保护：颜色 / 图标点击进入 CONFLATED 通道，单一协程串行写 DataStore。
     // 一万次快速切换只保留最新待落盘值，避免堆积一万个写协程导致卡顿 / ANR。
     private val pendingAccent = Channel<String>(Channel.CONFLATED)
@@ -91,15 +94,18 @@ class OnboardingViewModel(
                 savedStateHandle[KEY_STEP] = prev
             }
             OnboardingAction.Finish -> viewModelScope.launch {
+                val icon = latestIcon ?: settingsRepo.settings.value.appIcon
+                // 完成引导即用户显式确认所选图标：此时落库并切换一次桌面 alias。
+                settingsRepo.updateAppIcon(icon)
                 settingsRepo.markOnboarded()
+                LauncherIcon.apply(container.appContext, icon)
                 _step.value = 0
                 savedStateHandle[KEY_STEP] = 0
             }
             is OnboardingAction.UpdateAccentHex -> pendingAccent.trySend(action.hex)
             is OnboardingAction.UpdateAppIcon -> {
                 val index = FocusSettings.clampAppIcon(action.index)
-                // 用户显式点选图标：立即合并入队切 alias（非阻塞 trySend），DataStore 写入走 CONFLATED 串行队列。
-                LauncherIcon.apply(container.appContext, index)
+                latestIcon = index
                 pendingIcon.trySend(index)
             }
         }
