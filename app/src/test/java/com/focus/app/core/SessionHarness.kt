@@ -246,7 +246,7 @@ class SessionHarness(
         else -> Repo.filter(tasks, kind, today)
     }
 
-    fun sortedFor(kind: TaskKind, mode: SortMode): List<Task> = Repo.sort(filter(kind), mode)
+    fun sortedFor(kind: TaskKind): List<Task> = Repo.sort(filter(kind), sortFor(kind))
 
     // ---------- 活动记录 ----------
     fun addRecord(r: Record): RecordResult {
