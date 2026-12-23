@@ -28,6 +28,31 @@ $ADB exec-out screencap -p > screen1.png 2>/dev/null || true
 echo "phase1 pid=$(cat pid1.txt)"
 grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.focus.app" logcat1.txt | head -20 || true
 cat crash1.txt | head -80 || true
+# 1b) 真实点击系统权限弹窗 Allow（不是 pm grant 绕过）
+$ADB shell uiautomator dump /sdcard/ui_allow.xml >/dev/null 2>&1 || true
+$ADB pull /sdcard/ui_allow.xml ui_allow.xml >/dev/null 2>&1 || true
+if [ -f ui_allow.xml ]; then
+  AC="$(python3 - <<'PYY'
+import re
+s=open('ui_allow.xml',encoding='utf-8',errors='ignore').read()
+for t in ('Allow','允许'):
+ m=re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"'%t,s)
+ if m:
+  print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2); break
+PYY
+)"
+  echo "allow_coord=$AC"
+  [ -n "$AC" ] && $ADB shell input tap $AC
+fi
+sleep 6
+$ADB shell pidof com.focus.app > pid1_after_allow.txt 2>&1 || true
+$ADB shell dumpsys activity activities > act1_after_allow.txt 2>&1 || true
+$ADB logcat -d -v threadtime > logcat1_after_allow.txt 2>&1 || true
+$ADB logcat -b crash -d -v threadtime > crash1_after_allow.txt 2>&1 || true
+$ADB exec-out screencap -p > screen1_after_allow.png 2>/dev/null || true
+echo "phase1_after_allow pid=$(cat pid1_after_allow.txt)"
+grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.focus.app" logcat1_after_allow.txt | head -30 || true
+cat crash1_after_allow.txt | head -80 || true
 # 2) 后置授权（模拟用户在系统权限弹窗点允许）后冷启进入引导页
 $ADB shell pm grant com.focus.app android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 $ADB shell am force-stop com.focus.app
@@ -56,7 +81,7 @@ echo "phase3 pid=$(cat pid3.txt)"
 grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.focus.app" logcat3.txt | head -30 || true
 cat crash3.txt | head -80 || true
 # 汇总 FATAL
-if grep -q "FATAL EXCEPTION" logcat1.txt logcat2.txt logcat3.txt crash1.txt crash2.txt crash3.txt 2>/dev/null; then
+if grep -q "FATAL EXCEPTION" logcat1.txt logcat1_after_allow.txt logcat2.txt logcat3.txt crash1.txt crash1_after_allow.txt crash2.txt crash3.txt 2>/dev/null; then
   echo "FATAL_FOUND=1" | tee summary.txt
 else
   echo "FATAL_FOUND=0" | tee summary.txt
