@@ -118,13 +118,17 @@ class OnboardingStabilityInstrumentedTest {
             inst.sendPointerSync(down)
             inst.sendPointerSync(up)
         } catch (e: Throwable) {
-            // 注入失败时保留现场：当前焦点窗口 + 末尾 logcat（区分 ANR / 系统弹窗 / 任务被关闭）。
-            val focus = runCatching {
-                device.executeShellCommand("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
+            // 注入失败时保留现场：当前焦点 activity/task + 过滤后的 logcat（含失败前的状态迁移）。
+            val top = runCatching {
+                device.executeShellCommand("dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity|mFocusedApp|Task id' | head -25")
             }.getOrDefault("")
-            val log = runCatching { device.executeShellCommand("logcat -d -t 200") }.getOrDefault("")
+            val log = runCatching {
+                device.executeShellCommand(
+                    "logcat -d -v time -t 3000 | grep -E 'ActivityTaskManager|ActivityScenario|LifecycleMonitor|AndroidRuntime|InputDispatcher|PackageManager|focus\\.app|NexusLauncher|LauncherIcon|wm_on' | tail -120",
+                )
+            }.getOrDefault("")
             throw AssertionError(
-                "sendTap failed at (${p.x},${p.y}) focus=[$focus]\nLOGCAT:\n${log.takeLast(8000)}\nCAUSE: $e",
+                "sendTap failed at (${p.x},${p.y})\nTOP:\n$top\nLOGCAT:\n${log.takeLast(9000)}\nCAUSE: $e",
             )
         } finally {
             down.recycle(); up.recycle()
