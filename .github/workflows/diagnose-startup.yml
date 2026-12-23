@@ -1,0 +1,71 @@
+name: diagnose-startup
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build APK run id to download the exact delivered artifact from"
+        required: true
+        default: "51169413003"
+      artifact:
+        description: "Artifact name"
+        required: true
+        default: "focus-app-debug"
+      expected_md5:
+        description: "Expected MD5 of app-debug.apk"
+        required: true
+        default: "91444643dddd9a64284ad6ecea413809"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnose:
+    name: diag API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 33, 34, 35, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact delivered APK artifact and verify md5
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT: ${{ inputs.artifact }}
+          EXPECTED_MD5: ${{ inputs.expected_md5 }}
+        run: |
+          set -e
+          mkdir -p apk
+          gh run download "$RUN_ID" -R "$REPO" -n "$ARTIFACT" -D apk
+          APK="$(find apk -name '*.apk' | head -1)"
+          echo "APK=$APK"; md5sum "$APK" | tee md5.txt
+          ACTUAL="$(md5sum "$APK" | awk '{print $1}')"
+          [ "$ACTUAL" = "$EXPECTED_MD5" ]
+          echo "APK_PATH=$PWD/$APK" >> "$GITHUB_ENV"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot clean emulator and launch via launcher icon
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          emulator-boot-timeout: 900
+          script: |
+            APK="$APK_PATH" OUT="diag-api-${{ matrix.api }}" bash tools/diag_startup.sh || true
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnose-api-${{ matrix.api }}
+          path: diag-api-${{ matrix.api }}/
+          if-no-files-found: warn
