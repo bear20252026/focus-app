@@ -117,11 +117,12 @@ internal fun OnboardingScreen(
                     .padding(top = 64.dp),
             ) {
                 // 内容层提示胶囊使用纯色面，不在采样层内部调用 GlassSurface（Invariant #1）。
+                // 不用 Modifier.shadow（RenderNode 阴影在模拟器软件 GPU 上高频重绘易触发 ANR）。
                 Box(
                     Modifier
-                        .shadow(8.dp, RoundedCornerShape(999.dp))
                         .clip(RoundedCornerShape(999.dp))
-                        .background(focusTokens.card),
+                        .background(focusTokens.card)
+                        .border(1.dp, focusTokens.hair, RoundedCornerShape(999.dp)),
                 ) {
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
