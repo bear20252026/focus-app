@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.focus.app.data.local.FocusDatabase
 import com.focus.app.data.local.LegacyV3Migrator
 import com.focus.app.data.local.SettingsDataStore
+import com.focus.app.domain.model.FocusSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -97,6 +98,53 @@ class LegacyV3MigratorInstrumentedTest {
         assertEquals(1, db.taskDao().getActive().size)
         assertEquals(1, db.taskDao().getDeletedAll().size)
         assertEquals(1, db.activityDao().getAll().size)
+    }
+
+    @Test
+    fun r31FileStoreSettings_andCorruptAccent_areMigratedSafely() = runBlocking {
+        // R31 生产用 files/focus/<key>（FileStore），不是 SharedPreferences("focus")。
+        val dir = File(ctx.filesDir, "focus").apply { mkdirs() }
+        File(dir, "themeHex").writeText("GARBAGE-HEX")
+        File(dir, "themeMode").writeText("DARK")
+        File(dir, "appIcon").writeText("2")
+        File(dir, "onboarded").writeText("true")
+        File(dir, "onboardStep").writeText("2")
+        File(dir, "goal").writeText("6")
+        File(dir, "weekStart").writeText("2")
+        File(dir, "notifications").writeText("false")
+        File(dir, "lang").writeText("ZH")
+        // 主文件缺失时回退 R31 的 .bak，且损坏 accent 必须回退默认蓝而非落入 DataStore。
+        File(dir, "themeHex.bak").writeText("#7E17ED")
+        File(dir, "appIcon.bak").writeText("2")
+
+        val migrator = LegacyV3Migrator(ctx, db, settingsDataStore)
+        migrator.migrate()
+        org.junit.Assert.assertNull("migration must not throw: ${migrator.lastError}", migrator.lastError)
+
+        val s = settingsDataStore.settings.first()
+        assertEquals(FocusSettings.DEFAULT_ACCENT_HEX, s.accentHex)
+        assertEquals(com.focus.app.domain.model.ThemeMode.DARK, s.themeMode)
+        assertEquals(2, s.appIcon)
+        assertTrue(s.onboarded)
+        assertEquals(2, s.onboardStep)
+        assertEquals(6, s.dailyGoal)
+        assertEquals(2, s.weekStart)
+        assertEquals(false, s.notifications)
+        assertEquals(com.focus.app.domain.model.Lang.ZH, s.lang)
+    }
+
+    @Test
+    fun r31FileStore_validAccentFromMainFile_winsOverBackup() = runBlocking {
+        val dir = File(ctx.filesDir, "focus").apply { mkdirs() }
+        File(dir, "themeHex").writeText("#E0406A")
+        File(dir, "themeHex.bak").writeText("#7E17ED")
+        File(dir, "appIcon").writeText("1")
+        val migrator = LegacyV3Migrator(ctx, db, settingsDataStore)
+        migrator.migrate()
+        org.junit.Assert.assertNull(migrator.lastError)
+        val s = settingsDataStore.settings.first()
+        assertEquals("#E0406A", s.accentHex)
+        assertEquals(1, s.appIcon)
     }
 
     private fun writeLegacyFiles() {

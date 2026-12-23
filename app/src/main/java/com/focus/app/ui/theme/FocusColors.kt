@@ -12,6 +12,22 @@ import kotlin.math.roundToInt
  * 界面不得自行算色。旧 `SettingsRepository.palette`（恒浅色混合）已移除；板只在 [FocusTheme]
  * 组合期按 `accentHex + dark` 构建。
  */
+/** 安全解析 #RGB / #RRGGBB；损坏 / 越界返回 null（调用方回退默认色，绝不让 substring 崩溃）。 */
+internal fun parseHexRgb(raw: String?): Triple<Int, Int, Int>? {
+    val h = raw?.trim()?.removePrefix("#") ?: return null
+    val full = when (h.length) {
+        3 -> h.map { "$it$it" }.joinToString("")
+        6 -> h
+        else -> return null
+    }
+    if (!full.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+    return Triple(
+        full.substring(0, 2).toIntOrNull(16) ?: return null,
+        full.substring(2, 4).toIntOrNull(16) ?: return null,
+        full.substring(4, 6).toIntOrNull(16) ?: return null,
+    )
+}
+
 data class Palette(
     val accent: Color,
     val accentDark: Color,
@@ -22,6 +38,8 @@ data class Palette(
     val accentShadow: Color,
 ) {
     companion object {
+        private const val DEFAULT_HEX = "#55A5F8"
+
         /** WCAG 相对亮度（sRGB → 线性空间）。 */
         fun relativeLuminance(r: Int, g: Int, b: Int): Double {
             fun lin(c: Int): Double {
@@ -44,10 +62,7 @@ data class Palette(
          * onAccent 用 WCAG 相对亮度在白墨 / 深墨(#141414) 间取对比度更高者。
          */
         fun of(hex: String, dark: Boolean = false): Palette {
-            val h = hex.removePrefix("#")
-            val r = h.substring(0, 2).toInt(16)
-            val g = h.substring(2, 4).toInt(16)
-            val b = h.substring(4, 6).toInt(16)
+            val (r, g, b) = parseHexRgb(hex) ?: parseHexRgb(DEFAULT_HEX) ?: Triple(0x55, 0xA5, 0xF8)
             // 深色暗卡表面 #1C1C1E；浅色白 255。
             val tr = if (dark) 0x1C else 255
             val tg = if (dark) 0x1C else 255
@@ -81,10 +96,7 @@ val LocalPalette = staticCompositionLocalOf<Palette> { error("Palette not provid
 enum class AccentGroup { SEASONAL, DEFAULT, SOFT }
 
 private fun hexToColor(hex: String): Color {
-    val h = hex.removePrefix("#")
-    val r = h.substring(0, 2).toInt(16)
-    val g = h.substring(2, 4).toInt(16)
-    val b = h.substring(4, 6).toInt(16)
+    val (r, g, b) = parseHexRgb(hex) ?: Triple(0x55, 0xA5, 0xF8)
     return Color(r, g, b)
 }
 
@@ -149,8 +161,10 @@ object AccentColors {
     fun normalizeLegacyHex(raw: String?): String? {
         val v = raw?.trim().orEmpty()
         if (v.isEmpty()) return null
-        val upper = v.uppercase()
-        return LEGACY_HEX_FIXUPS[upper] ?: upper
+        val upper = v.uppercase().let { if (it.startsWith("#")) it else "#$it" }
+        val fixed = LEGACY_HEX_FIXUPS[upper] ?: upper
+        val (r, g, b) = parseHexRgb(fixed) ?: return null
+        return "#%02X%02X%02X".format(r, g, b)
     }
 
     /** hex → 全量表索引；未知 / 损坏回退默认色索引 3。 */

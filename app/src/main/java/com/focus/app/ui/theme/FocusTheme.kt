@@ -205,7 +205,7 @@ fun FocusTheme(
 
     // 深色下按 dark 标志重建强调色板：mid/ring/light 混向 #1C1C1E；无 hex 时回退默认蓝。
     val resolvedPalette = Palette.of(
-        accentHex.ifEmpty { AccentColors.DEFAULT.hex },
+        AccentColors.normalizeLegacyHex(accentHex) ?: AccentColors.DEFAULT.hex,
         dark = dark,
     )
 
