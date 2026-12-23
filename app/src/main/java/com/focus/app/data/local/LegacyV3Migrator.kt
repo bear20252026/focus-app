@@ -60,12 +60,12 @@ class LegacyV3Migrator(
 
     private suspend fun runMigration() {
         lastError = null
-        val alreadyMigrated = settingsDataStore.migratedV3().first()
-        if (alreadyMigrated) {
-            Log.i(TAG, "already migrated, skip")
-            return
-        }
         try {
+            val alreadyMigrated = runCatching { settingsDataStore.migratedV3().first() }.getOrDefault(false)
+            if (alreadyMigrated) {
+                Log.i(TAG, "already migrated, skip")
+                return
+            }
             backupLegacyDir()
 
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -221,32 +221,60 @@ class LegacyV3Migrator(
         return prefs.getString(KEY_TIMER, null)
     }
 
+    /** R31 FileStore 每个键落 `files/focus/<key>`；主文件缺失/损坏回退 `.bak`，再回退旧 SharedPreferences。 */
+    private fun legacyString(key: String, prefs: android.content.SharedPreferences): String? {
+        val dir = File(context.filesDir, LEGACY_DIR)
+        sequenceOf(File(dir, key), File(dir, "$key.bak")).forEach { f ->
+            val v = runCatching { if (f.exists()) f.readText().trim() else null }.getOrNull()
+            if (!v.isNullOrEmpty()) return v
+        }
+        return runCatching { prefs.all[key]?.toString() }.getOrNull()
+    }
+
+    private fun legacyInt(key: String, prefs: android.content.SharedPreferences, def: Int): Int =
+        legacyString(key, prefs)?.toIntOrNull() ?: def
+
+    private fun legacyBool(key: String, prefs: android.content.SharedPreferences, def: Boolean): Boolean =
+        legacyString(key, prefs)?.toBooleanStrictOrNull() ?: def
+
     private suspend fun applyLegacySettings(prefs: android.content.SharedPreferences) {
         val themeMode = runCatching {
-            ThemeMode.valueOf(prefs.getString("themeMode", null) ?: FocusSettings().themeMode.name)
+            ThemeMode.valueOf(legacyString("themeMode", prefs) ?: FocusSettings().themeMode.name)
         }.getOrDefault(ThemeMode.LIGHT)
         val lang = runCatching {
-            Lang.valueOf(prefs.getString("lang", null) ?: Lang.SYSTEM.name)
+            Lang.valueOf(legacyString("lang", prefs) ?: Lang.SYSTEM.name)
         }.getOrDefault(Lang.SYSTEM)
-        val accentHex = prefs.getString("themeHex", null)
-            ?: legacyThemeHex(prefs.getInt("theme", 3))
+        val rawAccent = legacyString("themeHex", prefs)
+            ?: legacyThemeHex(legacyInt("theme", prefs, 3))
+        val accentHex = normalizeAccentHex(rawAccent)
         settingsDataStore.update { current ->
             current.copy(
                 themeMode = themeMode,
-                accentHex = accentHex ?: FocusSettings.DEFAULT_ACCENT_HEX,
-                shortBreakMin = prefs.getInt("shortBreakMin", FocusSettings.DEFAULT_SHORT_BREAK),
-                longBreakMin = prefs.getInt("longBreakMin", FocusSettings.DEFAULT_LONG_BREAK),
-                dailyGoal = prefs.getInt("goal", FocusSettings.DEFAULT_GOAL),
-                weekStart = prefs.getInt("weekStart", 0),
-                notifications = prefs.getBoolean("notifications", true),
-                preventSleep = prefs.getBoolean("preventSleep", false),
-                appIcon = prefs.getInt("appIcon", 0),
+                accentHex = accentHex,
+                shortBreakMin = legacyInt("shortBreakMin", prefs, FocusSettings.DEFAULT_SHORT_BREAK).coerceIn(1, 120),
+                longBreakMin = legacyInt("longBreakMin", prefs, FocusSettings.DEFAULT_LONG_BREAK).coerceIn(1, 120),
+                dailyGoal = legacyInt("goal", prefs, FocusSettings.DEFAULT_GOAL).coerceAtLeast(1),
+                weekStart = legacyInt("weekStart", prefs, 0).coerceIn(0, 6),
+                notifications = legacyBool("notifications", prefs, legacyBool("reminders", prefs, true)),
+                preventSleep = legacyBool("preventSleep", prefs, false),
+                appIcon = legacyInt("appIcon", prefs, 0).coerceIn(0, 2),
                 lang = lang,
-                onboarded = prefs.getBoolean("onboarded", false),
-                onboardStep = prefs.getInt("onboardStep", 0),
-                quoteIndex = prefs.getInt("quoteIndex", -1),
+                onboarded = legacyBool("onboarded", prefs, false),
+                onboardStep = legacyInt("onboardStep", prefs, 0).coerceIn(0, 2),
+                quoteIndex = legacyInt("quoteIndex", prefs, -1),
             )
         }
+    }
+
+    private fun normalizeAccentHex(raw: String?): String {
+        val v = raw?.trim()?.uppercase()?.let { if (it.startsWith("#")) it else "#$it" } ?: return FocusSettings.DEFAULT_ACCENT_HEX
+        val full = when (v.length) {
+            4 -> "#" + v.drop(1).map { "$it$it" }.joinToString("")
+            7 -> v
+            else -> return FocusSettings.DEFAULT_ACCENT_HEX
+        }
+        val fixed = when (full) { "#FFFFFF" -> "#DDE1E7"; "#000000" -> "#1F2430"; else -> full }
+        return if (Regex("^#[0-9A-F]{6}$").matches(fixed)) fixed else FocusSettings.DEFAULT_ACCENT_HEX
     }
 
     private fun legacyThemeHex(index: Int): String? =

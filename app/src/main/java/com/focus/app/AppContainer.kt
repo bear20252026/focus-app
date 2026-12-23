@@ -14,11 +14,12 @@ import com.focus.app.data.repository.RoomActivityRepository
 import com.focus.app.data.repository.RoomTaskRepository
 import com.focus.app.domain.timer.TimerCoordinator
 import com.focus.app.domain.repository.ActivityRepository as DomainActivityRepository
-import com.focus.app.domain.repository.SettingsRepository as DomainSettingsRepository
 import com.focus.app.domain.repository.TaskRepository as DomainTaskRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -47,7 +48,7 @@ class AppContainer(context: Context) {
     val settingsDataStore: SettingsDataStore = SettingsDataStore(context)
 
     /** 设置领域仓库（DataStore 后端）。 */
-    val settingsRepository: DomainSettingsRepository =
+    val settingsRepository: DataStoreSettingsRepository =
         DataStoreSettingsRepository(settingsDataStore, appScope)
 
     /** 任务 / 回收站领域仓库（Room 后端）。 */
@@ -83,10 +84,14 @@ class AppContainer(context: Context) {
         checkpoint = settingsDataStore,
     )
 
+    private val _migrationDone = MutableStateFlow(false)
+    /** v3→v4 迁移结束（成功或失败）后才允许按 appIcon 对账 alias，避免默认 0 误切老用户图标。 */
+    val migrationDone: StateFlow<Boolean> get() = _migrationDone
+
     init {
         // 迁移在后台 IO 线程执行，不阻塞冷启动；幂等标记防止重复导入。
         appScope.launch(Dispatchers.IO) {
-            legacyMigrator.migrate()
+            try { legacyMigrator.migrate() } finally { _migrationDone.value = true }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.focus.app.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,12 +10,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import com.focus.app.domain.model.ActivityCompareFlags
 import com.focus.app.domain.model.FocusSettings
 import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.ThemeMode
 import com.focus.app.domain.timer.TimerCheckpointStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -37,8 +40,11 @@ class SettingsDataStore(
      */
     private val dataStore: DataStore<Preferences> = storeFor(name, context)
 
+    /** 损坏 / 读盘失败兜底为默认空设置，绝不让异常从后台流冒出杀死进程。 */
+    private val safeData: Flow<Preferences> = dataStore.data.catch { emit(emptyPreferences()) }
+
     /** 当前全部设置的可观察流。 */
-    val settings: Flow<FocusSettings> = dataStore.data.map { it.toSettings() }
+    val settings: Flow<FocusSettings> = safeData.map { it.toSettings() }
 
     /** 以当前值为底做一次变更并持久化；[mutate] 为纯变换。 */
     suspend fun update(mutate: (FocusSettings) -> FocusSettings) {
@@ -58,7 +64,7 @@ class SettingsDataStore(
     }
 
     /** 计时检查点流。 */
-    fun checkpoint(): Flow<String?> = dataStore.data.map { it[KEY_CHECKPOINT] }
+    fun checkpoint(): Flow<String?> = safeData.map { it[KEY_CHECKPOINT] }
 
     // ---- TimerCheckpointStore 契约（#13 §4.3） ----
 
@@ -72,7 +78,7 @@ class SettingsDataStore(
         dataStore.edit { it[KEY_MIGRATED] = flag }
     }
 
-    fun migratedV3(): Flow<Boolean> = dataStore.data.map { it[KEY_MIGRATED] ?: false }
+    fun migratedV3(): Flow<Boolean> = safeData.map { it[KEY_MIGRATED] ?: false }
 
     // ---- Preferences ↔ FocusSettings 映射 ----
 
@@ -85,17 +91,17 @@ class SettingsDataStore(
         val actOrder = decodeList(this[KEY_ACT_ORDER]).ifEmpty { FocusSettings.DEFAULT_ACT_ORDER }
         return FocusSettings(
             themeMode = themeMode,
-            accentHex = this[KEY_ACCENT_HEX] ?: FocusSettings.DEFAULT_ACCENT_HEX,
-            shortBreakMin = this[KEY_SHORT_BREAK] ?: FocusSettings.DEFAULT_SHORT_BREAK,
-            longBreakMin = this[KEY_LONG_BREAK] ?: FocusSettings.DEFAULT_LONG_BREAK,
-            dailyGoal = this[KEY_GOAL] ?: FocusSettings.DEFAULT_GOAL,
-            weekStart = this[KEY_WEEK_START] ?: 0,
+            accentHex = normalizeStoredAccentHex(this[KEY_ACCENT_HEX]),
+            shortBreakMin = (this[KEY_SHORT_BREAK] ?: FocusSettings.DEFAULT_SHORT_BREAK).coerceIn(1, 120),
+            longBreakMin = (this[KEY_LONG_BREAK] ?: FocusSettings.DEFAULT_LONG_BREAK).coerceIn(1, 120),
+            dailyGoal = (this[KEY_GOAL] ?: FocusSettings.DEFAULT_GOAL).coerceAtLeast(1),
+            weekStart = (this[KEY_WEEK_START] ?: 0).coerceIn(0, 6),
             notifications = this[KEY_NOTIFICATIONS] ?: true,
             preventSleep = this[KEY_PREVENT_SLEEP] ?: false,
-            appIcon = this[KEY_APP_ICON] ?: 0,
+            appIcon = (this[KEY_APP_ICON] ?: 0).coerceIn(0, 2),
             lang = lang,
             onboarded = this[KEY_ONBOARDED] ?: false,
-            onboardStep = this[KEY_ONBOARD_STEP] ?: 0,
+            onboardStep = (this[KEY_ONBOARD_STEP] ?: 0).coerceIn(0, 2),
             dashOrder = dashOrder,
             dashHidden = decodeList(this[KEY_DASH_HIDDEN]).toSet(),
             actOrder = actOrder,
@@ -161,10 +167,27 @@ class SettingsDataStore(
         private val stores = mutableMapOf<String, DataStore<Preferences>>()
         private val storeLock = Any()
 
+        private fun normalizeStoredAccentHex(raw: String?): String {
+            val v = raw?.trim()?.uppercase()?.let { if (it.startsWith("#")) it else "#$it" } ?: return FocusSettings.DEFAULT_ACCENT_HEX
+            val full = when (v.length) {
+                4 -> "#" + v.drop(1).map { "$it$it" }.joinToString("")
+                7 -> v
+                else -> return FocusSettings.DEFAULT_ACCENT_HEX
+            }
+            val fixed = when (full) {
+                "#FFFFFF" -> "#DDE1E7"
+                "#000000" -> "#1F2430"
+                else -> full
+            }
+            return if (Regex("^#[0-9A-F]{6}$").matches(fixed)) fixed else FocusSettings.DEFAULT_ACCENT_HEX
+        }
+
         private fun storeFor(name: String, context: Context): DataStore<Preferences> =
             synchronized(storeLock) {
                 stores.getOrPut(name) {
                     PreferenceDataStoreFactory.create(
+                        // 损坏 / 截断 / 非 Preferences 文件：替换为空设置重新启动，避免 CorruptionException 杀进程。
+                        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
                         produceFile = {
                             File(context.applicationContext.filesDir, "datastore/$name.preferences_pb")
                         },

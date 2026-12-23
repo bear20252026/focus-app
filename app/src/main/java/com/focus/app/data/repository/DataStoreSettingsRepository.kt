@@ -7,7 +7,9 @@ import com.focus.app.domain.model.Lang
 import com.focus.app.domain.model.ThemeMode
 import com.focus.app.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
@@ -17,8 +19,14 @@ class DataStoreSettingsRepository(
     scope: CoroutineScope,
 ) : SettingsRepository {
 
+    private val _loaded = MutableStateFlow(false)
+
+    /** 首次真实读盘 emission 完成前为 false，启动对账不得用默认快照覆盖用户已选图标 / 主题。 */
+    val loaded: StateFlow<Boolean> get() = _loaded
+
     override val settings: StateFlow<FocusSettings> =
-        store.settings.stateIn(scope, SharingStarted.Eagerly, FocusSettings())
+        store.settings.onEach { _loaded.value = true }
+            .stateIn(scope, SharingStarted.Eagerly, FocusSettings())
 
     override suspend fun updateThemeMode(mode: ThemeMode) =
         store.update { it.copy(themeMode = mode) }
