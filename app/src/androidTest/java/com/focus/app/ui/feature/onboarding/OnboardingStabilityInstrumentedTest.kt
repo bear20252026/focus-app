@@ -61,12 +61,12 @@ class OnboardingStabilityInstrumentedTest {
             app().container.settingsRepository.settings.first { it.accentHex == "#55A5F8" }
         }
         LauncherIcon.apply(ctx, 0)
-        SystemClock.sleep(300)
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            setClassName(ctx.packageName, "${ctx.packageName}.Launcher1")
+        val deadline = SystemClock.uptimeMillis() + 5_000
+        while (SystemClock.uptimeMillis() < deadline && LauncherIcon.readEffectiveSet(ctx) != setOf(0)) {
+            SystemClock.sleep(100)
         }
-        scenario = ActivityScenario.launch(intent)
+        assertTrue("启动前 Launcher1 应已启用，effective=${LauncherIcon.readEffectiveSet(ctx)}", LauncherIcon.readEffectiveSet(ctx).contains(0))
+        scenario = launchCurrentLauncher()
         handleNotificationDialogIfShown()
         waitForOnboarding()
     }
@@ -134,6 +134,19 @@ class OnboardingStabilityInstrumentedTest {
     private fun currentScenario(): ActivityScenario<MainActivity> =
         scenario ?: throw AssertionError("scenario not launched")
 
+    /** 模拟桌面：解析当前真正启用的 alias 并以其为入口启动（不硬编码 Launcher1）。 */
+    private fun launchCurrentLauncher(): ActivityScenario<MainActivity> {
+        val icon = LauncherIcon.readEffectiveSet(ctx).firstOrNull() ?: 0
+        val alias = "${ctx.packageName}.Launcher${icon + 1}"
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setClassName(ctx.packageName, alias)
+        }
+        val resolved = ctx.packageManager.resolveActivity(intent, 0)
+        assertTrue("当前 alias $alias 应可解析为桌面入口", resolved != null)
+        return ActivityScenario.launch(intent)
+    }
+
     @Test
     fun colorSwatch_10000Switches_lightFastDarkFastAndSlow_survivesRestart() {
         val desc = ctx.getString(R.string.onb_color_desc)
@@ -178,10 +191,7 @@ class OnboardingStabilityInstrumentedTest {
 
         // 关闭并重新走桌面 alias 启动，验证落盘值跨 Activity 重启保留且 UI 可交互。
         currentScenario().close()
-        scenario = ActivityScenario.launch(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setClassName(ctx.packageName, "${ctx.packageName}.Launcher1"),
-        )
+        scenario = launchCurrentLauncher()
         waitForOnboarding()
         val afterRestart = runBlocking { app().container.settingsRepository.settings.first().accentHex }
         assertEquals("重启后 accentHex 应从 DataStore 恢复", saved, afterRestart)
@@ -233,10 +243,7 @@ class OnboardingStabilityInstrumentedTest {
 
         // 关闭并重新通过桌面 alias 启动，确认图标选择落盘并保留。
         currentScenario().close()
-        scenario = ActivityScenario.launch(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setClassName(ctx.packageName, "${ctx.packageName}.Launcher1"),
-        )
+        scenario = launchCurrentLauncher()
         waitForOnboarding()
         val afterRestart = runBlocking { app().container.settingsRepository.settings.first().appIcon }
         assertEquals("重启后 appIcon 应从 DataStore 恢复", finalIcon, afterRestart)

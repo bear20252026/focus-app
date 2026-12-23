@@ -1,8 +1,6 @@
 name: diagnose-startup
 
 on:
-  push:
-    branches: [ r34/startup-fix ]
   workflow_dispatch:
     inputs:
       run_id:

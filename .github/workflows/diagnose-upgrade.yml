@@ -1,7 +1,5 @@
 name: diagnose-upgrade
 on:
-  push:
-    branches: [ r34/startup-fix ]
   workflow_dispatch:
 permissions:
   contents: read

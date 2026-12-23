@@ -228,7 +228,7 @@ class LegacyV3Migrator(
             val v = runCatching { if (f.exists()) f.readText().trim() else null }.getOrNull()
             if (!v.isNullOrEmpty()) return v
         }
-        return runCatching { prefs.getString(key, null) }.getOrNull()
+        return runCatching { prefs.all[key]?.toString() }.getOrNull()
     }
 
     private fun legacyInt(key: String, prefs: android.content.SharedPreferences, def: Int): Int =
