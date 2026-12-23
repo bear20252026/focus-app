@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -238,7 +237,6 @@ private fun IconStep(
     onSwitchToast: (Int) -> Unit,
 ) {
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
-    val context = LocalContext.current
     var chosen by remember { mutableStateOf<Int?>(null) }
     val shown = chosen ?: state.appIcon.coerceIn(0, LauncherIcon.COUNT - 1)
     Column(Modifier.fillMaxSize()) {
@@ -254,7 +252,8 @@ private fun IconStep(
                     val next = randomOtherIcon(chosen ?: state.appIcon)
                     chosen = next
                     onAction(OnboardingAction.UpdateAppIcon(next))
-                    LauncherIcon.apply(context, next)
+                    // 随机预览连点只写 DataStore；切桌面 alias 推迟到 Finish（显式确认所选图标），
+                    // 避免禁用当前启动 alias 导致系统直接结束当前任务。
                     onSwitchToast(next)
                 }, Modifier.size(112.dp)) { AppIcon(shown) }
             }
