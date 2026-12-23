@@ -37,9 +37,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          RUN_ID: ${{ inputs.run_id }}
-          ARTIFACT: ${{ inputs.artifact }}
-          EXPECTED_MD5: ${{ inputs.expected_md5 }}
+          RUN_ID: ${{ inputs.run_id || '51169413003' }}
+          ARTIFACT: ${{ inputs.artifact || 'focus-app-debug' }}
+          EXPECTED_MD5: ${{ inputs.expected_md5 || '91444643dddd9a64284ad6ecea413809' }}
         run: |
           set -e
           mkdir -p apk
