@@ -27,70 +27,59 @@ class R21RepoLogicTest {
     private fun clock() = FixedClock(epoch("2026-12-13T10:00:00"))
     private val zone: ZoneId get() = TEST_ZONE
 
-    // ---------- 1. 排序下沉仓库 ----------
+    // ---------- 1. 排序（生产 TasksFilters，UI 列表实际使用） ----------
+
+    private fun dTask(id: String, title: String, due: String? = null) =
+        com.focus.app.domain.model.Task(id = id, title = title, due = due, minutes = 25)
 
     @Test
     fun sortedFor_nameOrder_sortsByTitle() {
-        val repo = TaskRepository(clock = clock())
-        repo.create("乙", estMin = 25)
-        repo.create("甲", estMin = 25)
-        repo.create("丙", estMin = 25)
-
-        val byName = repo.sortedFor(TaskKind.ALL, SortMode.NAME)
+        val list = listOf(dTask("1", "乙"), dTask("2", "甲"), dTask("3", "丙"))
+        val byName = com.focus.app.ui.feature.tasks.TasksFilters.sort(list, SortMode.NAME)
         assertEquals(listOf("丙", "甲", "乙").sorted(), byName.map { it.title })
         assertEquals(listOf("丙", "甲", "乙").sorted().first(), byName.first().title)
     }
 
     @Test
     fun sortedFor_earliestOrder_sortsByDueAscending() {
-        val repo = TaskRepository(clock = clock())
-        repo.create("晚", dueMs = epoch("2026-12-20T09:00:00"))
-        repo.create("早", dueMs = epoch("2026-12-14T09:00:00"))
-
-        val earliest = repo.sortedFor(TaskKind.ALL, SortMode.EARLIEST)
+        val list = listOf(
+            dTask("1", "晚", "2026-12-20"),
+            dTask("2", "早", "2026-12-14"),
+        )
+        val earliest = com.focus.app.ui.feature.tasks.TasksFilters.sort(list, SortMode.EARLIEST)
         assertEquals("早", earliest.first().title)
         assertEquals("晚", earliest.last().title)
     }
 
     @Test
     fun sortedFor_manualOrder_keepsInsertion() {
-        val repo = TaskRepository(clock = clock())
-        repo.create("A", estMin = 25)
-        repo.create("B", estMin = 25)
-        repo.create("C", estMin = 25)
-        // addTask 插入队首，MANUAL 保持仓库内顺序，不做二次排序。
-        val manual = repo.sortedFor(TaskKind.ALL, SortMode.MANUAL)
-        assertEquals(listOf("C", "B", "A"), manual.map { it.title })
+        val list = listOf(dTask("1", "A"), dTask("2", "B"), dTask("3", "C"))
+        val manual = com.focus.app.ui.feature.tasks.TasksFilters.sort(list, SortMode.MANUAL)
+        assertEquals(listOf("A", "B", "C"), manual.map { it.title })
     }
 
     @Test
     fun sortedFor_latestOrder_reversesList() {
-        val repo = TaskRepository(clock = clock())
-        repo.create("A", estMin = 25)
-        repo.create("B", estMin = 25)
-        // 仓库内顺序为 [B, A]（队首插入）；LATEST 取反 → [A, B]。
-        val latest = repo.sortedFor(TaskKind.ALL, SortMode.LATEST)
-        assertEquals(listOf("A", "B"), latest.map { it.title })
+        val list = listOf(dTask("1", "A"), dTask("2", "B"))
+        val latest = com.focus.app.ui.feature.tasks.TasksFilters.sort(list, SortMode.LATEST)
+        assertEquals(listOf("B", "A"), latest.map { it.title })
     }
 
-    // ---------- 2. 月度归并下沉仓库 ----------
+    // ---------- 2. 月度归并（生产 Repo.monthExtras） ----------
 
     @Test
     fun monthExtras_countsSessionsAndActiveDays() {
         val c = clock()
-        val repo = ActivityRepository(clock = c)
         val base = c.ms
-        // 当月两条 focus 同一活跃日；去年一条 focus 不计入 2026 年。
-        repo.addRecord(Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60))
-        repo.addRecord(Record("b", Record.KIND_FOCUS, null, null, base + 20 * 60_000L, base + 40 * 60_000L, 20 * 60))
-        repo.addRecord(Record("c", Record.KIND_FOCUS, null, null,
-            base - 400L * 86_400_000L, base - 400L * 86_400_000L + 15 * 60_000L, 15 * 60))
-
-        val extras = repo.monthExtras(2026)
-        // 时钟 2026-12-13 → 当月下标 11。
+        val records = listOf(
+            Record("a", Record.KIND_FOCUS, null, null, base, base + 20 * 60_000L, 20 * 60),
+            Record("b", Record.KIND_FOCUS, null, null, base + 20 * 60_000L, base + 40 * 60_000L, 20 * 60),
+            Record("c", Record.KIND_FOCUS, null, null,
+                base - 400L * 86_400_000L, base - 400L * 86_400_000L + 15 * 60_000L, 15 * 60),
+        )
+        val extras = Repo.monthExtras(records, 2026, zone)
         assertEquals(2, extras[11].sessions)
         assertEquals(1, extras[11].activeDays)
-        // 去年条目不污染 2026 年任何月份。
         assertTrue(extras.dropLast(1).all { it.sessions == 0 && it.activeDays == 0 })
     }
 

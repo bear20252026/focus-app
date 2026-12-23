@@ -1,11 +1,14 @@
 package com.focus.app.domain.timer
 
-import com.focus.app.core.ActivityRepository
 import com.focus.app.core.FixedClock
-import com.focus.app.core.SettingsRepository
-import com.focus.app.core.Task
-import com.focus.app.core.TaskRepository
 import com.focus.app.core.epoch
+import com.focus.app.domain.model.Task
+import com.focus.app.domain.repository.ActivityRepository
+import com.focus.app.domain.repository.FakeActivityRepository
+import com.focus.app.domain.repository.FakeSettingsRepository
+import com.focus.app.domain.repository.FakeTaskRepository
+import com.focus.app.domain.repository.SettingsRepository
+import com.focus.app.domain.repository.TaskRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,14 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 检查点契约与计时完成语义回归锁（纯 JVM，注入 [FixedClock] + 内存检查点）。
- *
- * 覆盖：
- * - 空 / 损坏检查点回退默认焦点段；
- * - [TimerCoordinator.ensureRestored] 幂等，重复恢复不重复落库；
- * - 实时剩余 / 进度在两次脉冲之间按墙钟现算；
- * - 自然跑满才产生 [PhaseCompletion]，手动提前结束 / 切段 / 上下段不产生完成事件；
- * - 暂停态被杀后恢复，累计已过时长保留、死亡期间流逝不计入。
+ * 检查点契约与计时完成语义回归锁（纯 JVM，注入 [FixedClock] + 内存检查点 + 领域假仓库）。
  */
 class TimerCheckpointContractTest {
 
@@ -44,18 +40,20 @@ class TimerCheckpointContractTest {
         tickerEnabled = false,
     )
 
-    private fun repos(clock: FixedClock): Triple<SettingsRepository, TaskRepository, ActivityRepository> {
-        val settings = SettingsRepository()
-        val tasks = TaskRepository(clock = clock)
-        val activities = ActivityRepository(clock = clock, settings = settings)
+    private fun repos(): Triple<SettingsRepository, TaskRepository, ActivityRepository> {
+        val settings = FakeSettingsRepository()
+        val tasks = FakeTaskRepository()
+        val activities = FakeActivityRepository()
         return Triple(settings, tasks, activities)
     }
+
+    private fun allRecords(activities: ActivityRepository) = (activities as FakeActivityRepository).all()
 
     @Test
     fun emptyCheckpoint_restoresFocusDefaults() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         runBlocking { coordinator.ensureRestored() }
@@ -73,7 +71,7 @@ class TimerCheckpointContractTest {
         val checkpoint = TestCheckpointStore()
         checkpoint.raw = "##not-a-checkpoint##"
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         runBlocking { coordinator.ensureRestored() }
@@ -88,23 +86,22 @@ class TimerCheckpointContractTest {
     fun ensureRestored_isIdempotent_doesNotDuplicateRecords() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val first = build(clock, settings, tasks, activities, checkpoint)
         first.setPhase(1)
         first.toggleStartPause()
         clock.ms += 120_000L
-        first.toggleStartPause() // 暂停，累计 120s
+        first.toggleStartPause()
 
         val second = build(clock, settings, tasks, activities, checkpoint)
         runBlocking { second.ensureRestored() }
-        val recordsAfterFirstRestore = activities.records.size
+        val recordsAfterFirstRestore = allRecords(activities).size
         val leftAfterFirstRestore = second.state.value.leftSec
 
-        // 重复恢复：状态保持，不重复补记。
         runBlocking { second.ensureRestored() }
         runBlocking { second.ensureRestored() }
 
-        assertEquals(recordsAfterFirstRestore, activities.records.size)
+        assertEquals(recordsAfterFirstRestore, allRecords(activities).size)
         assertEquals(leftAfterFirstRestore, second.state.value.leftSec)
         assertFalse(second.state.value.running)
     }
@@ -113,7 +110,7 @@ class TimerCheckpointContractTest {
     fun liveLeftSec_reflectsClockBetweenTicks() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
@@ -129,14 +126,14 @@ class TimerCheckpointContractTest {
     fun liveProgress_advancesWithElapsedTime() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
         coordinator.toggleStartPause()
         assertEquals(0f, coordinator.liveProgress(), 0.001f)
 
-        clock.ms += 750_000L // 半程
+        clock.ms += 750_000L
         assertEquals(0.5f, coordinator.liveProgress(), 0.001f)
     }
 
@@ -144,14 +141,14 @@ class TimerCheckpointContractTest {
     fun naturalFinish_emitsCompletionAndRecordsSession() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
-        tasks.addTask(Task(id = "t1", title = "A", minutes = 25))
+        val (settings, tasks, activities) = repos()
+        runBlocking { tasks.upsert(Task(id = "t1", title = "A", minutes = 25)) }
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
         coordinator.setLinkedTask("t1")
         coordinator.toggleStartPause()
-        clock.ms += 1_500_000L // 跑满 25 分钟
+        clock.ms += 1_500_000L
         coordinator.step()
 
         val event = coordinator.pollCompletion()
@@ -159,15 +156,15 @@ class TimerCheckpointContractTest {
         assertEquals(1, event?.completedPhase)
         assertEquals("focus", event?.completedKind)
         assertEquals(2, event?.nextPhase)
-        assertEquals(1, activities.records.size)
-        assertEquals("t1", activities.records.first().taskId)
+        assertEquals(1, allRecords(activities).size)
+        assertEquals("t1", allRecords(activities).first().taskId)
     }
 
     @Test
     fun finishEarly_doesNotEmitCompletionEvent() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
@@ -182,7 +179,7 @@ class TimerCheckpointContractTest {
     fun prevPhase_doesNotEmitCompletionEvent() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
@@ -197,7 +194,7 @@ class TimerCheckpointContractTest {
     fun nextPhase_doesNotEmitCompletionEvent() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
@@ -212,7 +209,7 @@ class TimerCheckpointContractTest {
     fun setPhase_jump_doesNotEmitCompletionEvent() {
         val checkpoint = TestCheckpointStore()
         val clock = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings, tasks, activities) = repos(clock)
+        val (settings, tasks, activities) = repos()
         val coordinator = build(clock, settings, tasks, activities, checkpoint)
 
         coordinator.setPhase(1)
@@ -227,18 +224,17 @@ class TimerCheckpointContractTest {
     fun pausedRestore_keepsAccumulatedElapsed() {
         val checkpoint = TestCheckpointStore()
         val c1 = FixedClock(epoch("2026-12-13T10:00:00"))
-        val (settings1, tasks1, activities1) = repos(c1)
+        val (settings1, tasks1, activities1) = repos()
         val first = build(c1, settings1, tasks1, activities1, checkpoint)
 
         first.setPhase(1)
         first.toggleStartPause()
         c1.ms += 200_000L
-        first.toggleStartPause() // 暂停，累计 200s
+        first.toggleStartPause()
         assertEquals(1300, first.state.value.leftSec)
 
-        // 暂停态被杀；5 分钟后冷启动，死亡期间流逝不计入。
         val c2 = FixedClock(epoch("2026-12-13T10:05:00"))
-        val (settings2, tasks2, activities2) = repos(c2)
+        val (settings2, tasks2, activities2) = repos()
         val second = build(c2, settings2, tasks2, activities2, checkpoint)
         runBlocking { second.ensureRestored() }
 

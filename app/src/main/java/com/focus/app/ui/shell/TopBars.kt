@@ -39,7 +39,9 @@ import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.theme.Type
 import com.focus.app.ui.components.CircleBtn
 import com.focus.app.ui.glass.GlassRole
+import com.focus.app.ui.glass.GlassState
 import com.focus.app.ui.glass.GlassSurface
+import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.a11y
 import com.focus.app.ui.feature.activity.SaveCheckBtn
@@ -177,7 +179,14 @@ internal fun TopActionsOverlay(
                     color = focusTokens.ink,
                 )
             }
-            SaveCheckBtn(onClick = onAddSave)
+            GlassSurface(
+                shape = RoundedCornerShape(999.dp),
+                role = GlassRole.SmallButton,
+                base = LocalPalette.current.accent,
+                state = GlassState.Selected,
+            ) {
+                SaveCheckBtn(onClick = onAddSave)
+            }
         }
         else -> Unit
     }

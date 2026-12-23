@@ -31,9 +31,10 @@ class R30PaletteTest {
     fun defaultTheme_matchesSettingsRepositoryDefault() {
         assertEquals("#55A5F8", AccentColors.DEFAULT.hex)
         assertEquals(3, AccentColors.ofHex(AccentColors.DEFAULT.hex))
-        val repo = SettingsRepository()
-        assertEquals(3, repo.themeIndex)
-        assertEquals(AccentColors.DEFAULT.hex, AccentColors.ALL[repo.themeIndex].hex)
+        val defaultSettings = com.focus.app.domain.model.FocusSettings()
+        val themeIndex = AccentColors.ofHex(defaultSettings.accentHex)
+        assertEquals(3, themeIndex)
+        assertEquals(AccentColors.DEFAULT.hex, AccentColors.ALL[themeIndex].hex)
     }
 
     @Test

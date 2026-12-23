@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import com.focus.app.core.LauncherIcon
 import com.focus.app.core.LocaleHelper
 import com.focus.app.domain.model.FocusSettings
 import com.focus.app.domain.model.Lang
@@ -98,7 +99,12 @@ class SettingsViewModel(
                     settingsRepo.updateBreakDurations(uiState.value.shortBreakMin, action.min)
                 is SettingsAction.UpdateThemeMode -> settingsRepo.updateThemeMode(action.mode)
                 is SettingsAction.UpdatePreventSleep -> settingsRepo.updatePreventSleep(action.enabled)
-                is SettingsAction.UpdateAppIcon -> settingsRepo.updateAppIcon(action.index)
+                is SettingsAction.UpdateAppIcon -> {
+                    val index = com.focus.app.domain.model.FocusSettings.clampAppIcon(action.index)
+                    settingsRepo.updateAppIcon(index)
+                    // 只在用户显式点选图标时切桌面 alias（冷启动绝不自动对账，避免 OEM 杀进程）。
+                    LauncherIcon.apply(container.appContext, index)
+                }
                 is SettingsAction.UpdateAccentHex -> settingsRepo.updateAccentHex(action.hex)
                 // 跳转 / 弹层意图由外壳兑现，VM 不落库。
                 SettingsAction.OpenAppearance,

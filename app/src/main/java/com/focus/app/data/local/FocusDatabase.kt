@@ -26,6 +26,8 @@ abstract class FocusDatabase : RoomDatabase() {
                 context.applicationContext,
                 FocusDatabase::class.java,
                 "focus.db",
-            ).build()
+            )
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
     }
 }

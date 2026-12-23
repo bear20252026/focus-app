@@ -219,9 +219,6 @@ sealed interface Route {
 | 令牌 | `core/Tokens.kt` | Foundation |
 | 状态门面：`AppState` + `AppViewModel` 组合 | `core/State.kt` | Foundation |
 | 计时控制器：相位 / 剩余 / 启停 / 跳过 / 时间戳模型 / 快照 | `core/TimerController.kt` | Foundation |
-| 任务仓库：任务列表 + 回收站 + 增删改查 + 迁移 | `core/TaskRepository.kt` | Foundation |
-| 活动仓库：记录列表 + 区间聚合查询 + 迁移 | `core/ActivityRepository.kt` | Foundation |
-| 设置仓库：休息时长 / 主题 / 语言 / 目标 / 周起始 / 提醒 / 图标 + Dashboard 编辑态 | `core/SettingsRepository.kt` | Foundation |
 | 编解码接口 + 纯 Kotlin 兜底实现 | `core/Json.kt` | Foundation |
 | 日志出口：JVM 单测吞掉 `android.util.Log` 桩异常，设备上照常打 warning | `core/Logger.kt` | Foundation |
 | org.json 生产适配（仅设备运行） | `core/OrgJson.kt` | Foundation |

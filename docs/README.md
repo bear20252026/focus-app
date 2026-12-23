@@ -28,37 +28,26 @@
 | compileSdk | 37（minor 2） |
 | targetSdk | 36 |
 | minSdk | 24 |
-| versionCode / versionName | 10 / 1.9（基线 `2e72687`；R31 集成收口由 organizer 统一升 **11 / 2.0**，本分支不改版本号） |
-| 主源码 Kotlin | 96 个（`app/src/main/java`） |
-| 测试源码 Kotlin | 91 个 JVM 单测 + 4 个 androidTest 仪器化测试 |
+| versionCode / versionName | 14 / 3.0.2（`main` @ R34 基线；本分支不额外改版本号） |
+| 主源码 Kotlin | 124 个（`app/src/main/java`） |
+| 测试源码 Kotlin | 117 个 JVM 单测 + 9 个 androidTest 仪器化测试 |
 
 ---
 
-## 2. 工程结构（一文件一主人）
+## 2. 工程结构（单一状态源，PR3 收口）
 
-> 行数与文件清单以 `git ls-files 'app/src/main/java/**/*.kt'` 实测为准；完整归属表见 `DEV_SPEC §8.1`。
+> 完整分层与约束见 `docs/ARCHITECTURE.md`；文件清单以 `git ls-files 'app/src/main/java/**/*.kt'` 实测为准。
 
-| 文件 | 职责 |
+| 路径 | 职责 |
 |---|---|
-| `MainActivity.kt` | 入口、主题挂载、`attachBaseContext` 语言包装、计时驱动挂载 |
-| `core/Tokens.kt` | 颜色/尺寸/字号/字重/字距/动效令牌，`Palette.of` 12 主题推导 |
-| `core/State.kt` | 唯一状态容器 `AppState`、数据模型、持久化、**唯一计时引擎** |
-| `core/Nav.kt` | `Route` / `TaskKind` / 导航栈与返回语义 |
-| `core/LocaleHelper.kt` | `Lang`、locale 包装、日期/星期/时长格式化 |
-| `core/TimerService.kt` | 计时前台服务：常驻 Chronometer 通知、相位完成提醒、STICKY 重建 |
-| `core/NotifyBuilder.kt` | 通知纯描述模型（渠道 / 优先级 / 倒计时 / 模板插值） |
-| `ui/common/Atoms.kt` | `Card / CircleBtn / SquareBtn / Pill / SectionHead / Chevron / PressableRow` |
-| `ui/common/Icons.kt` | 统一 SF-like stroke 图标 API |
-| `ui/shell/AppShell.kt` | 屏幕分发、滚动归属、tab/push 转场、`BackHandler` |
-| `ui/shell/BottomCluster.kt` | 底部导航 + 计时胶囊 + **合并动效唯一实现** |
-| `ui/shell/TimerSheet.kt` | 全屏计时面板、下拉关闭 |
-| `ui/screens/Onboarding.kt` | 引导三步：选色 → 选图标 → 完成 |
-| `ui/screens/Dashboard.kt` | 仪表板：引语、活动概要、时间线 |
-| `ui/screens/TasksOverview.kt` | 任务总览：2×2 统计卡、已删除入口、FAB |
-| `ui/screens/TaskListScreens.kt` | 5 个任务子页 + `SortSheet` + `PopOverlay` |
-| `ui/screens/ActivityScreen.kt` | 活动页组装、近期活动卡、任务活动卡 |
-| `ui/screens/ActivityParts.kt` | 活动页纯展示块（日期条/环/柱/时间线/底部胶囊） |
-| `ui/screens/SettingsScreen.kt` | 设置页 + 语言三选一 |
+| `MainActivity.kt` / `ShellViewModel.kt` / `ui/shell/FocusShell.kt` | 入口启动门禁（等 `settingsLoaded` + IO 线程玻璃熔断检查）、外壳生命周期、导航栈镜像与计时 / 活动弹层开关 |
+| `AppContainer.kt` / `FocusApplication.kt` | 进程级核心图：Room + DataStore 领域仓库与唯一 `TimerCoordinator`（已删除 core 镜像仓库） |
+| `domain/` | 纯 Kotlin：模型、`domain/repository` 接口、`TimerCoordinator`、`RecordValidator` / 统计 / 时间线用例 |
+| `data/local/` / `data/repository/` | Room 实体 / DAO / `FocusDatabase`（含 `fallbackToDestructiveMigration`）、DataStore、领域仓库实现、v3→v4 事务迁移器 |
+| `core/` | 时钟、格式化、`CrashLog`、`PanicFlags` 持久化熔断标志、`LauncherIcon` alias 切换、`Repo` 纯聚合函数 |
+| `ui/shell/` | `AppShell`（不可变 `startDestination` + 显式 `hasRoute` 路由匹配）、`GlassOverlayLayer`、顶栏 / 底栏簇、`OverlayController` |
+| `ui/feature/<name>/` | 7 个特性 ViewModel（Dashboard / Tasks / Activity / Timer / Settings / Search / Onboarding）与无状态屏幕 |
+| `ui/glass/` / `ui/theme/` / `ui/components/` / `ui/navigation/` | 液态玻璃管线与熔断、设计令牌、公共组件、类型安全路由 `FocusRoute` |
 
 字符串资源 8 对（`strings.xml` / `strings_common` / `strings_hint` / `strings_onb` / `strings_dash` / `strings_tasks` / `strings_act` / `strings_set`），中英键集合逐对一致；键前缀与归属见 `DEV_SPEC §9.2`。
 
@@ -92,7 +81,7 @@
 - **仪表板**：用户/网格双入口、固定引语卡、活动概要（大号时段数 + FOCUS/休息统计）、8:00–20:00 真实时间线（条目按 `startMin` 与秒数映射高度）。
 - **任务**：四张彩色统计卡（今日/即将到期/全部/已完成）、已删除入口、FAB；5 个子页各自的标题、副标题、排序项、空态；排序浮层与删除确认共用同一浮层容器。
 - **活动**：190dp 进度环（跟随主题）、周柱状图（真实相对高度 + 零值弱化）、7 天日期条（真实日期）、区间摘要、纵轴刻度、任务活动卡、时间线、底部双胶囊。
-- **设置**：分组列表、**语言三选一（跟随系统/中文/English，切换后 `recreate()` 立即整体刷新）**。
+- **设置**：分组列表、**语言三选一（跟随系统/中文/English，经 `AppCompatDelegate.setApplicationLocales` 即时刷新；冷启动由 Manifest `autoStoreLocales` 自动恢复）**。
 - **外壳**：tab 切换入场（alpha + translateY）、push 转场、`BackHandler` 按栈回退、edge-to-edge insets 消费。
 - **计时**：单点引擎（按「开始时间戳 + 总时长」重算），暂停冻结、切模式复位、延长分钟、阶段切换、全屏面板下拉关闭。
 

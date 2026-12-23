@@ -81,56 +81,53 @@ class R21LocaleSettingsTest {
         assertEquals(Locale("en"), LocaleHelper.toLocale(Lang.EN))
     }
 
-    // ---- SettingsRepository 读写往返（MemoryStore 注入） ----
+    // ---- 领域设置仓库读写往返（FakeSettingsRepository + FocusSettings 清洗规则） ----
 
     @Test
-    fun settings_scalarRoundTrip_heldInMemory() {
-        val repo = SettingsRepository()
+    fun settings_scalarRoundTrip_heldInMemory() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeSettingsRepository()
+        val hex3 = com.focus.app.ui.theme.AccentColors.ALL[3].hex
+        repo.updateAccentHex(hex3)
+        repo.updateLang(Lang.EN)
+        repo.updateDailyGoal(5)
+        repo.updateWeekStart(3)
+        repo.updateNotifications(true)
+        repo.updateAppIcon(2)
+        repo.updateBreakDurations(8, 15)
 
-        repo.setTheme(3)
-        repo.setLang(Lang.EN)
-        repo.setGoal(5)
-        repo.setWeekStart(3)
-        repo.setNotifications(true)
-        repo.setAppIcon(2)
-        repo.setShortBreakMin(8)
-        repo.setLongBreakMin(15)
-
-        assertEquals(3, repo.themeIndex)
-        assertEquals(Lang.EN, repo.lang)
-        assertEquals(5, repo.goal)
-        assertEquals(3, repo.weekStart)
-        assertTrue(repo.notifications)
-        assertEquals(2, repo.appIcon)
-        assertEquals(8, repo.shortBreakMin)
-        assertEquals(15, repo.longBreakMin)
+        val s = repo.settings.value
+        assertEquals(3, com.focus.app.ui.theme.AccentColors.ofHex(s.accentHex))
+        assertEquals(Lang.EN, s.lang)
+        assertEquals(5, s.dailyGoal)
+        assertEquals(3, s.weekStart)
+        assertTrue(s.notifications)
+        assertEquals(2, s.appIcon)
+        assertEquals(8, s.shortBreakMin)
+        assertEquals(15, s.longBreakMin)
     }
 
     @Test
-    fun settings_coerceOutOfRangeValues() {
-        val repo = SettingsRepository()
+    fun settings_coerceOutOfRangeValues() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeSettingsRepository()
+        val lastHex = com.focus.app.ui.theme.AccentColors.ALL.last().hex
+        repo.updateAccentHex(lastHex)
+        repo.updateDailyGoal(0)
+        repo.updateWeekStart(9)
+        repo.updateBreakDurations(0, -4)
 
-        repo.setTheme(99) // 20 色强调色表（季节 3 + 默认 10 + 柔和 7），合法上限 19
-        assertEquals(19, repo.themeIndex)
-
-        repo.setGoal(0) // 每日目标至少 1
-        assertEquals(1, repo.goal)
-
-        repo.setWeekStart(9) // 0..6
-        assertEquals(6, repo.weekStart)
-
-        repo.setShortBreakMin(0) // 休息时长至少 1
-        assertEquals(1, repo.shortBreakMin)
-
-        repo.setLongBreakMin(-4)
-        assertEquals(1, repo.longBreakMin)
+        val s = repo.settings.value
+        assertEquals(com.focus.app.ui.theme.AccentColors.ALL.lastIndex, com.focus.app.ui.theme.AccentColors.ofHex(s.accentHex))
+        assertEquals(1, s.dailyGoal)
+        assertEquals(6, s.weekStart)
+        assertEquals(1, s.shortBreakMin)
+        assertEquals(1, s.longBreakMin)
     }
 
     @Test
-    fun settings_notificationsDefaultOnAndToggle() {
-        val repo = SettingsRepository()
-        assertTrue(repo.notifications)
-        repo.setNotifications(false)
-        assertFalse(repo.notifications)
+    fun settings_notificationsDefaultOnAndToggle() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeSettingsRepository()
+        assertTrue(repo.settings.value.notifications)
+        repo.updateNotifications(false)
+        assertFalse(repo.settings.value.notifications)
     }
 }

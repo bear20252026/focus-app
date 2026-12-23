@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import com.focus.app.core.LauncherIcon
+import com.focus.app.domain.model.FocusSettings
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -94,7 +96,12 @@ class OnboardingViewModel(
                 savedStateHandle[KEY_STEP] = 0
             }
             is OnboardingAction.UpdateAccentHex -> pendingAccent.trySend(action.hex)
-            is OnboardingAction.UpdateAppIcon -> pendingIcon.trySend(action.index)
+            is OnboardingAction.UpdateAppIcon -> {
+                val index = FocusSettings.clampAppIcon(action.index)
+                // 用户显式点选图标：立即合并入队切 alias（非阻塞 trySend），DataStore 写入走 CONFLATED 串行队列。
+                LauncherIcon.apply(container.appContext, index)
+                pendingIcon.trySend(index)
+            }
         }
     }
 }

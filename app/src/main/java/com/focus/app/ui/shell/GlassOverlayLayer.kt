@@ -3,7 +3,7 @@ package com.focus.app.ui.shell
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.focus.app.ui.feature.activity.ActivityAction
@@ -56,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.focus.app.AppContainer
 import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.navigation.NavTab
+import com.focus.app.ui.navigation.isTab
 import com.focus.app.ui.navigation.tab
 import com.focus.app.core.SortMode
 import com.focus.app.domain.model.TaskKind
@@ -83,15 +84,10 @@ import com.focus.app.ui.feature.dashboard.DashboardAction
 import com.focus.app.ui.feature.activity.ActivityHeaderBand
 
 /**
- * 浮层动作回调到拥有该浮层的特性 ViewModel（#13 §4.4 / §4.5）。
- *
- * 分层约束：浮层层不直接改业务态；点击 / 选择 / 确认等动作经 [onActivate] 上送 VM，
- * 关闭经 [onDismiss] 路由回控制器。表单草稿不在浮层内自持，由所属 VM 的 SavedStateHandle 持有。
+ * 浮层关闭回调（#13 §4.4 / §4.5）。浮层内的选择 / 确认等业务动作由 [OverlaySlot]
+ * 直接派发给 [OverlayHost] 中对应特性 VM 的 onAction；关闭请求经 [onDismiss] 收控制器栈项。
  */
 interface GlassOverlayCallbacks {
-    /** 浮层内动作（排序选中、确认清空、恢复 / 删除、卡片新增等）上送 VM。 */
-    fun onActivate(overlay: GlassOverlay)
-
     /** 请求关闭指定浮层；控制器据此弹出对应栈项。 */
     fun onDismiss(overlay: GlassOverlay)
 }
@@ -127,7 +123,7 @@ internal fun GlassOverlayLayer(
     callbacks: GlassOverlayCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val stack by controller.stack.collectAsState()
+    val stack by controller.stack.collectAsStateWithLifecycle()
 
     Box(modifier.fillMaxSize()) {
         stack.forEach { overlay ->
@@ -138,8 +134,8 @@ internal fun GlassOverlayLayer(
 
 /**
  * 单个浮层槽位：按浮层类型把激活 / 关闭事件回调给所属 VM，并组合对应特性屏渲染器。
- * 已接入特性：计时面板、设置弹层（时段 / 主题 / 关于）、活动「添加卡片」二级 Sheet。
- * 待接入：任务排序菜单 / 清空回收站确认 / 回收站条目操作、活动「更多」菜单、放弃更改胶囊。
+ * 已接入特性：计时面板、任务排序 / 清空回收站确认 / 回收站条目操作、设置弹层（时段 / 主题 / 关于）、
+ * 活动「更多」菜单、「添加卡片」二级 Sheet 与放弃更改胶囊，动作均上送对应特性 VM。
  */
 @Composable
 private fun OverlaySlot(
@@ -263,11 +259,14 @@ internal fun GlassOverlayLayer(
     onAddSave: () -> Unit,
     onActivityHeaderHeight: (Dp) -> Unit,
     onActAction: (ActivityAction) -> Unit,
+    onTasksAction: (TasksAction) -> Unit,
+    onOpenTimer: () -> Unit,
+    onCloseTimer: () -> Unit,
 ) {
     val settingsVm: SettingsViewModel = viewModel(
         factory = FeatureViewModelFactory(container)
     )
-    val settingsState by settingsVm.uiState.collectAsState()
+    val settingsState by settingsVm.uiState.collectAsStateWithLifecycle()
     val onSettingsAction: (SettingsAction) -> Unit = { action ->
         when (action) {
             SettingsAction.OpenSessionSheet ->
@@ -285,29 +284,42 @@ internal fun GlassOverlayLayer(
     val timerVm: TimerViewModel = viewModel(
         factory = FeatureViewModelFactory(container)
     )
-    val timerState by timerVm.uiState.collectAsState()
-    val onTimerAction: (TimerAction) -> Unit = { timerVm.onAction(it) }
-    val onTimerNavigate: (FocusRoute) -> Unit = { _ -> Unit }
+    val timerState by timerVm.uiState.collectAsStateWithLifecycle()
+    // 计时面板显隐单一出口：OpenSheet / CloseSheet 同步外壳 timerSheetOpen 与协调器 isOpen，
+    // 保证底部计时胶囊点开面板、面板关闭钮 / 遮罩关面板都即时生效。
+    val onTimerAction: (TimerAction) -> Unit = { action ->
+        timerVm.onAction(action)
+        when (action) {
+            TimerAction.OpenSheet -> onOpenTimer()
+            TimerAction.CloseSheet -> onCloseTimer()
+            else -> Unit
+        }
+    }
 
     // 活动域特性 VM（#18）：添加活动表单 / 气泡菜单状态与动作。
     val actVm: ActivityViewModel = viewModel(
         factory = FeatureViewModelFactory(container)
     )
-    val actState by actVm.uiState.collectAsState()
-    val onActNavigate: (FocusRoute) -> Unit = { _ -> Unit }
+    val actState by actVm.uiState.collectAsStateWithLifecycle()
 
-    // 任务域特性 VM（#18）：排序菜单 / 清空回收站确认 / 回收站条目操作浮层状态与动作。
+    // 任务域：与 AppShell 共享同一 Activity ViewModelStore 下的 tasksVm；onTasksAction 用外壳统一派发器。
     val tasksVm: TasksViewModel = viewModel(
         factory = FeatureViewModelFactory(container)
     )
-    val tasksState by tasksVm.uiState.collectAsState()
-    val onTasksAction: (TasksAction) -> Unit = { tasksVm.onAction(it) }
+    val tasksState by tasksVm.uiState.collectAsStateWithLifecycle()
 
     // 仪表板域特性 VM（#18）：顶栏编辑态读 VM，写侧经 EnterEdit / ExitEdit。
     val dashVm: DashboardViewModel = viewModel(
         factory = FeatureViewModelFactory(container)
     )
-    val dashState by dashVm.uiState.collectAsState()
+    val dashState by dashVm.uiState.collectAsStateWithLifecycle()
+
+    // 浮层统一跳转：根 tab 走 onSelectTab，其余子页走 onPush；供计时面板 / 活动顶栏 / 添加气泡共用。
+    val navigateFromOverlay: (FocusRoute) -> Unit = { target ->
+        if (target.isTab()) onSelectTab(target) else onPush(target)
+    }
+    val onTimerNavigate: (FocusRoute) -> Unit = navigateFromOverlay
+    val onActNavigate: (FocusRoute) -> Unit = navigateFromOverlay
     val onToggleDashEditing: () -> Unit = {
         if (dashState.editing) dashVm.onAction(DashboardAction.ExitEdit)
         else dashVm.onAction(DashboardAction.EnterEdit)
@@ -392,10 +404,11 @@ internal fun GlassOverlayLayer(
         activityState = actState,
         onActivityAction = onActAction,
         onActivityDiscard = { actVm.onAction(ActivityAction.DiscardDraft); onPop() },
+        tasksState = tasksState,
+        onTasksAction = onTasksAction,
         onNavigate = onTimerNavigate,
     )
     val overlayCallbacks = object : GlassOverlayCallbacks {
-        override fun onActivate(overlay: GlassOverlay) {}
         override fun onDismiss(overlay: GlassOverlay) { controller.dismiss { it == overlay } }
     }
 
@@ -473,7 +486,7 @@ internal fun GlassOverlayLayer(
                 onSave = { actVm.onAction(ActivityAction.SaveDraft) },
                 onClose = { actVm.onAction(ActivityAction.DiscardDraft); onPop() },
                 onAction = actVm::onAction,
-                onNavigate = { _ -> Unit },
+                onNavigate = navigateFromOverlay,
             )
             else -> Unit
         }

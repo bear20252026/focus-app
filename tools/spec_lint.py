@@ -35,7 +35,6 @@ REGISTERED = [
     ("ShellViewModel.kt", "Foundation"),
     ("TimerService.kt", "Foundation"),
     ("core/ActivityDateTitle.kt", "Foundation"),
-    ("core/ActivityRepository.kt", "Foundation"),
     ("core/Clock.kt", "Foundation"),
     ("core/CrashLog.kt", "Foundation"),
     ("core/DataModels.kt", "Foundation"),
@@ -50,8 +49,6 @@ REGISTERED = [
     ("core/QuoteRotation.kt", "Foundation"),
     ("core/ServiceDecision.kt", "Foundation"),
     ("core/ServicePolicy.kt", "Foundation"),
-    ("core/SettingsRepository.kt", "Foundation"),
-    ("core/TaskRepository.kt", "Foundation"),
     ("core/TasksFab.kt", "Foundation"),
     ("core/TimelineLayout.kt", "Foundation"),
     ("domain/timer/TimerCoordinator.kt", "Foundation"),
@@ -250,7 +247,7 @@ def add(rule, severity, rel, line, message, fix):
 
 def rel_of(path: Path) -> str:
     try:
-        return str(path.relative_to(ROOT))
+        return path.relative_to(ROOT).as_posix()
     except ValueError:
         return str(path)
 
@@ -308,7 +305,7 @@ def rule_inventory():
 
     # 1b. 未登记源码 / 临时文件
     for path in all_source_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         if path.suffix not in (".kt", ".java") and path.suffix not in TEMP_SUFFIXES:
             continue
         if rel in REGISTERED_SET or rel in OPTIONAL_SPLIT:
@@ -374,7 +371,7 @@ COLOR_DECL_RE = re.compile(r"^\s*private val \w+\s*(:\s*Color)?\s*=\s*Color\(0x[
 def rule_hardcoded_color():
     rule = "3 写死颜色"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         if rel in COLOR_ALLOWED:
             continue
         # data/ 与 domain/ 下的 "#RRGGBB" 是强调色标识 / 迁移映射常量，不是 Compose 颜色绘制；
@@ -406,7 +403,7 @@ DEFAULT_PARAM_RE = re.compile(r"\b(?:Dp|TextUnit)\s*=\s*\d")
 def rule_hardcoded_size():
     rule = "4 写死尺寸"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         if not ui_relative(rel):
             continue
         for lineno, raw in code_lines(path):
@@ -446,7 +443,7 @@ def _is_comment_line(raw: str) -> bool:
 def rule_hardcoded_motion():
     rule = "5 写死动效"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         if rel in ("ui/theme/FocusGlass.kt", "ui/theme/FocusTypography.kt", "ui/theme/FocusTheme.kt"):
             continue
         for lineno, raw in code_lines(path):
@@ -480,7 +477,7 @@ def rule_duplicate():
     rule = "6 重复实现"
     defs = {name: [] for name in FROZEN_COMPONENTS}
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         for lineno, raw in code_lines(path):
             m = FUN_DEF_RE.search(raw)
             if m:
@@ -493,7 +490,7 @@ def rule_duplicate():
                     "删除本处副本，复用 components/FocusCard.kt / 对应 shell 文件中的唯一实现；缺能力先改清单。")
 
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         in_common = rel.startswith("ui/glass/") or rel.startswith("ui/components/")
         lines = code_lines(path)
         text = "\n".join(raw for _, raw in lines)
@@ -532,7 +529,7 @@ def rule_timer_single():
     rule = "7 计时器单点"
     timer_drivers = {"domain/timer/TimerCoordinator.kt"}
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         in_driver = rel in timer_drivers
         for lineno, raw in code_lines(path):
             if not in_driver:
@@ -570,7 +567,7 @@ RED_LINE_PATTERNS = [
 def rule_red_lines():
     rule = "8 编码红线"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         lines = code_lines(path)
         text = "\n".join(raw for _, raw in lines)
         for lineno, raw in lines:
@@ -671,7 +668,7 @@ A11Y_RE = re.compile(r"\b(Icon|Image|Canvas)\s*\(")
 def rule_accessibility():
     rule = "10 可访问性"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         lines = read_lines(path)
         if lines is None:
             continue
@@ -727,7 +724,7 @@ def rule_key_existence():
 def rule_persistence_scope():
     rule = "12 持久化收口"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         if not ui_relative(rel):
             continue
         for lineno, raw in code_lines(path):
@@ -748,7 +745,7 @@ MATERIAL_ICON_ANY_RE = re.compile(r"\bIcons\.")
 def rule_material_icons():
     rule = "13 material 图标混用"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         if not ui_relative(rel):
             continue
         for lineno, raw in code_lines(path):
@@ -782,7 +779,7 @@ DEF_RE = re.compile(r"(?:fun|val|var|class|object|interface)\s+(\w+)")
 def rule_symbol_imports():
     rule = "14 符号引用弱校验"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         lines = read_lines(path)
         if lines is None:
             continue
@@ -807,7 +804,7 @@ PAINTER_RESOURCE_RE = re.compile(r"painterResource\s*\(")
 def rule_painter_mipmap():
     rule = "22 painterResource 禁用 mipmap"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         for lineno, raw in code_lines(path):
             if PAINTER_RESOURCE_RE.search(raw) and "R.mipmap." in raw:
                 add(rule, "FAIL", rel, lineno,
@@ -895,7 +892,7 @@ def check_cjk_lines(rel: str, lines: list[str]) -> None:
 def rule_cjk_leak():
     rule = "15 中文泄漏"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         lines = read_lines(path)
         if lines is None:
             continue
@@ -946,7 +943,7 @@ def check_literal_text_lines(rel: str, lines: list[str]) -> None:
 def rule_literal_text():
     rule = "16 文案字面量直出"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         check_literal_text_lines(rel, read_lines(path) or [])
 
 
@@ -1024,7 +1021,7 @@ LOCALE_DATE_PATTERNS = ('"M月d日"', '"yyyy年M月d日"')
 def rule_hardcoded_date_unit():
     rule = "19 硬编码日期/单位"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         in_locale_helper = rel == "core/LocaleHelper.kt"
         for lineno, raw in code_lines(path):
             if DATE_FMT_RE.search(raw) and not in_locale_helper:
@@ -1066,7 +1063,7 @@ def check_letter_spacing_lines(rel: str, lines: list[str]) -> None:
 def rule_letter_spacing():
     rule = "20 letterSpacing 收口"
     for path in all_kt_files():
-        rel = str(path.relative_to(SRC_BASE))
+        rel = path.relative_to(SRC_BASE).as_posix()
         check_letter_spacing_lines(rel, read_lines(path) or [])
 
 

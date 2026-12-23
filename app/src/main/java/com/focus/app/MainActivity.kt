@@ -7,26 +7,35 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import android.view.WindowManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focus.app.core.CrashLog
-import com.focus.app.ui.theme.FocusTheme
-import com.focus.app.ui.theme.isDark
-import com.focus.app.core.LauncherIcon
 import com.focus.app.ui.glass.GlassConfig
 import com.focus.app.ui.shell.AppShell
+import com.focus.app.ui.theme.FocusTheme
+import com.focus.app.ui.theme.LocalFocusColors
+import com.focus.app.ui.theme.isDark
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** 入口：应用内语言（AppCompatDelegate）→ 主题挂载（含 Noto Sans SC 排版）→ 唯一计时驱动 → 屏幕外壳。 */
+/** 入口：应用内语言（AppCompatDelegate）→ 主题挂载 → 唯一计时协调器 → 屏幕外壳。 */
 class MainActivity : AppCompatActivity() {
 
     /** 外壳容器的生命周期所有者；配置变更 / recreate() 后由 ViewModelStore 原样保留。 */
@@ -41,18 +50,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // 应用内语言由 AppCompatDelegate 持久化存储（Manifest autoStoreLocales + API33+ 系统 LocaleManager）
         // 自动恢复，仅在用户切换语言时显式写入；绝不在 onCreate 重复写入，避免首帧重建导致闪退。
-        // 熔断判定必须先于任何 Compose 绘制：上次若因玻璃圆角 NaN 崩溃，本次直接跳过采样绘制，
-        // 保证「至少能启动」。升级到新版本会自动解除熔断重试。
-        GlassConfig.checkPanic(applicationContext)
         // 玻璃档位 / 采样摘除：进组合前一次性解析 Intent extra 与系统属性（组合期不再 per-mount 读取）。
         GlassConfig.applyTierFromIntent(intent?.extras)
         GlassConfig.applyTierFromSystemProperty()
         GlassConfig.applyBackdropFromIntent(intent?.extras)
         GlassConfig.applyBackdropFromSystemProperty()
-        // 设置 / 计时态直接读容器内共享仓库与 TimerCoordinator，不再经 core 门面。
-        val settings = vm.container.settingsRepository.settings.value
-        val timerRunning = vm.container.timerCoordinator.state.value.running
         // 冷启首帧前按已保存 themeMode + 系统暗色解析栏图标明暗，避免深色主题首帧白闪。
+        val settings = vm.container.settingsRepository.settings.value
         val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val coldDark = settings.themeMode.isDark(sysDark)
@@ -63,15 +67,20 @@ class MainActivity : AppCompatActivity() {
             navigationBarStyle = if (coldDark) SystemBarStyle.dark(Color.TRANSPARENT)
             else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        // 杀进程重启恢复由下方单一 LaunchedEffect(timerRunning) 统一 start/stop，
-        // 此处不再重复 start，避免双次拉起前台服务。
         setContent {
             // 持续观察设置与计时态：引导页/设置页切换颜色、主题、语言或开始计时后即时全局联动。
-            val liveSettings by vm.container.settingsRepository.settings.collectAsState()
-            val settingsLoaded by vm.container.settingsRepository.loaded.collectAsState()
-            val migrationDone by vm.container.migrationDone.collectAsState()
-            val timerState by vm.container.timerCoordinator.state.collectAsState()
+            val liveSettings by vm.container.settingsRepository.settings.collectAsStateWithLifecycle()
+            val settingsLoaded by vm.container.settingsRepository.loaded.collectAsStateWithLifecycle()
+            val timerState by vm.container.timerCoordinator.state.collectAsStateWithLifecycle()
             val timerRunning = timerState.running
+
+            // 玻璃熔断检查需读 crash/last.txt 与持久化标志：放 IO 线程执行，且在挂载任何玻璃组合前完成。
+            var panicChecked by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                withContext(Dispatchers.IO) { GlassConfig.checkPanic(applicationContext) }
+                panicChecked = true
+            }
+
             val sysDarkTheme = isSystemInDarkTheme()
             val dark = liveSettings.themeMode.isDark(sysDarkTheme)
             FocusTheme(
@@ -79,15 +88,12 @@ class MainActivity : AppCompatActivity() {
                 systemDark = sysDarkTheme,
                 accentHex = liveSettings.accentHex,
             ) {
-                // 首帧后再弹上次崩溃提示 / 申请通知权限：不在 Activity.onCreate 抢窗口 token，
-                // 也不让旧 crash/last.txt 在启动链里阻塞引导页。
-                LaunchedEffect(Unit) { CrashLog.showLastIfAny(this@MainActivity) }
-                LaunchedEffect(Unit) { requestNotificationPermissionIfNeeded() }
-                // 等 DataStore 真实读盘后再对账 alias：避免用初始默认 appIcon=0 把升级用户
-                // 正在使用的 Launcher2/3 误禁用（会改掉桌面图标甚至中断当前任务）。
-                LaunchedEffect(settingsLoaded, migrationDone, liveSettings.appIcon) {
-                    if (settingsLoaded && migrationDone) {
-                        runCatching { LauncherIcon.reconcile(this@MainActivity, liveSettings.appIcon) }
+                val ready = settingsLoaded && panicChecked
+                // 首帧（启动门禁放行）后再弹上次崩溃提示 / 申请通知权限：不遮加载底色块，不抢窗口 token。
+                LaunchedEffect(ready) {
+                    if (ready) {
+                        CrashLog.showLastIfAny(this@MainActivity)
+                        requestNotificationPermissionIfNeeded()
                     }
                 }
                 val view = LocalView.current
@@ -108,7 +114,13 @@ class MainActivity : AppCompatActivity() {
                     if (timerRunning) TimerService.start(this@MainActivity)
                     else TimerService.stop(this@MainActivity)
                 }
-                AppShell(container = vm.container, shell = vm.shell)
+                // 设置 DataStore 首次读盘与熔断检查都完成前只画纯色底，绝不先挂 Onboarding 再跳 Dashboard。
+                // 桌面 alias 不在冷启动对账：只在用户主动在引导 / 设置里换图标时切换。
+                if (!ready) {
+                    Box(Modifier.fillMaxSize().background(LocalFocusColors.current.bg))
+                } else {
+                    AppShell(container = vm.container, shell = vm.shell)
+                }
             }
         }
     }

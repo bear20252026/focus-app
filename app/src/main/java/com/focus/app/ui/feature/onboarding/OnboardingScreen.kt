@@ -55,8 +55,6 @@ import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.AccentSwatch
-import com.focus.app.ui.glass.GlassRole
-import com.focus.app.ui.glass.GlassSurface
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.Pill
 import kotlinx.coroutines.delay
@@ -118,10 +116,12 @@ internal fun OnboardingScreen(
                     .statusBarsPadding()
                     .padding(top = 64.dp),
             ) {
-                GlassSurface(
-                    shape = RoundedCornerShape(999.dp),
-                    role = GlassRole.Capsule,
-                    base = focusTokens.card,
+                // 内容层提示胶囊使用纯色面，不在采样层内部调用 GlassSurface（Invariant #1）。
+                Box(
+                    Modifier
+                        .shadow(8.dp, RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(focusTokens.card),
                 ) {
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

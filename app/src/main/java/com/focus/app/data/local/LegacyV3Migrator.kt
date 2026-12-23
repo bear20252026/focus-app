@@ -2,6 +2,7 @@ package com.focus.app.data.local
 
 import android.content.Context
 import android.util.Log
+import androidx.room.withTransaction
 import com.focus.app.data.local.DeletedTaskEntity
 import com.focus.app.data.local.TaskEntity
 import com.focus.app.data.local.ActivityRecordEntity
@@ -76,14 +77,17 @@ class LegacyV3Migrator(
             val legacyDeleted = readLegacyDeleted()
             val legacyRecords = readLegacyRecords()
 
-            legacyTasks.forEachIndexed { index, task ->
-                taskDao.upsert(task.toEntity(index))
-            }
-            legacyDeleted.forEach { deleted ->
-                taskDao.upsertDeleted(deleted)
-            }
-            legacyRecords.forEach { record ->
-                recordDao.upsert(record)
+            // 单事务批量写入：避免逐条提交触发 Room Flow 连续失效风暴。
+            database.withTransaction {
+                legacyTasks.forEachIndexed { index, task ->
+                    taskDao.upsert(task.toEntity(index))
+                }
+                legacyDeleted.forEach { deleted ->
+                    taskDao.upsertDeleted(deleted)
+                }
+                legacyRecords.forEach { record ->
+                    recordDao.upsert(record)
+                }
             }
 
             applyLegacySettings(prefs)

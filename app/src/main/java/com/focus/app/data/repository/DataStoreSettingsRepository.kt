@@ -55,19 +55,21 @@ class DataStoreSettingsRepository(
         store.update { it.copy(preventSleep = enabled) }
 
     override suspend fun updateAppIcon(index: Int) =
-        store.update { it.copy(appIcon = index) }
+        store.update { it.copy(appIcon = FocusSettings.clampAppIcon(index)) }
 
     override suspend fun updateDashboardLayout(order: List<String>, hidden: Set<String>) {
-        val valid = FocusSettings.DEFAULT_DASH_ORDER
-        val cleanedOrder = order.filter { it in valid }.distinct().ifEmpty { valid }
-        val cleanedHidden = hidden.filter { it in valid }.toSet()
-        store.update { it.copy(dashOrder = cleanedOrder, dashHidden = cleanedHidden) }
+        store.update {
+            it.copy(
+                dashOrder = FocusSettings.cleanDashOrder(order),
+                dashHidden = FocusSettings.cleanDashHidden(hidden),
+            )
+        }
     }
 
     override suspend fun updateActivityCards(order: List<String>, compareFlags: ActivityCompareFlags) {
-        val valid = FocusSettings.ACT_ALL_CARD_KEYS
-        val cleanedOrder = order.filter { it in valid }.distinct().ifEmpty { FocusSettings.DEFAULT_ACT_ORDER }
-        store.update { it.copy(actOrder = cleanedOrder, compareFlags = compareFlags) }
+        store.update {
+            it.copy(actOrder = FocusSettings.cleanActOrder(order), compareFlags = compareFlags)
+        }
     }
 
     override suspend fun markOnboarded() =

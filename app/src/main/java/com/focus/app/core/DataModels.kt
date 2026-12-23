@@ -129,6 +129,24 @@ data class TimelineSegment(
     val label: String? = null,
 )
 
+/** 任务分类纯谓词（纯 Kotlin，供筛选与纯 JVM 单测共用）。 */
+object TaskPredicates {
+    /** 今天到期或已逾期：未完成、有到期日，且到期日 <= 今天（ISO 字典序可比）。 */
+    fun isDueTodayOrOverdue(t: Task, today: String): Boolean {
+        val due = t.due ?: return false
+        return !t.done && due <= today
+    }
+
+    /** 已逾期：未完成、到期日早于今天。 */
+    fun isOverdue(t: Task, today: String): Boolean {
+        val due = t.due ?: return false
+        return !t.done && due < today
+    }
+
+    /** 是否应在完成后提供撤销：仅「未完成 → 完成」可撤销；取消完成不弹撤销。 */
+    fun shouldOfferDoneUndo(wasDone: Boolean): Boolean = !wasDone
+}
+
 /** 排序方式；展示文案由屏幕按资源翻译，状态层只存枚举。 */
 enum class SortMode { MANUAL, EARLIEST, LATEST, NAME }
 
