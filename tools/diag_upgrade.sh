@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# 升级路径诊断：先装旧 APK 真实启动并完成/跳过引导，再 -r 覆盖安装 vc13，保留 data 后按桌面 alias 启动
+# 升级路径诊断：先装旧 APK 真实启动并完成/跳过引导，再 -r 覆盖安装新 APK，保留 data 后按桌面 alias 启动
 set -u
-OLD_APK="${OLD_APK:?}"; NEW_APK="${NEW_APK:?}"; OUT="${OUT:-diag-upgrade}"; SERIAL="${ANDROID_SERIAL:-emulator-5554}"
-ADB="adb -s $SERIAL"; mkdir -p "$OUT"; cd "$OUT" || exit 1
-OLD_APK="$(cd .. && realpath "$OLD_APK")"; NEW_APK="$(cd .. && realpath "$NEW_APK")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OLD_APK="${OLD_APK:?}"; NEW_APK="${NEW_APK:?}"; OUT="${OUT:-diag-upgrade}"
+export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"; SERIAL="$ANDROID_SERIAL"
+ADB="adb -s $SERIAL"
+OLD_APK="$(realpath "$OLD_APK")"; NEW_APK="$(realpath "$NEW_APK")"
+mkdir -p "$OUT"; cd "$OUT" || exit 1
+OUT_ABS="$(pwd)"
 $ADB shell settings put global window_animation_scale 0 || true
 $ADB shell settings put global transition_animation_scale 0 || true
 $ADB shell settings put global animator_duration_scale 0 || true
@@ -46,3 +50,4 @@ $ADB exec-out screencap -p > screen_new.png 2>/dev/null || true
 echo "old_pid=$(cat old_pid.txt) new_pid=$(cat new_pid.txt)"
 grep -E "FATAL EXCEPTION|Process: com.focus.app|Caused by:" logcat_new.txt crash_new.txt | head -40 || true
 if grep -q "FATAL EXCEPTION" logcat_new.txt crash_new.txt 2>/dev/null; then echo FATAL_FOUND=1 | tee summary.txt; else echo FATAL_FOUND=0 | tee summary.txt; fi
+python3 "$SCRIPT_DIR/diag_gate.py" upgrade "$OUT_ABS"

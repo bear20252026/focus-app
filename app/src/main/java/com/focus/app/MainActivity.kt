@@ -2,6 +2,7 @@ package com.focus.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -119,7 +120,11 @@ class MainActivity : AppCompatActivity() {
                 if (!ready) {
                     Box(Modifier.fillMaxSize().background(LocalFocusColors.current.bg))
                 } else {
-                    AppShell(container = vm.container, shell = vm.shell)
+                    AppShell(
+                        container = vm.container,
+                        shell = vm.shell,
+                        onOnboardingRelaunch = ::relaunchMainActivityClean,
+                    )
                 }
             }
         }
@@ -128,6 +133,17 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         // 持久化由领域仓库经 DataStore / Room 在后台协程完成，退后台无需主线程排空队列。
+    }
+
+    /**
+     * Finish 切 alias 后走显式 .MainActivity（非 alias 组件）重建单 Activity 任务：
+     * 即使旧 .LauncherN 的 ActivityRecord 因组件被禁用被系统回收，也不会带走新 Dashboard。
+     */
+    private fun relaunchMainActivityClean() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        startActivity(intent)
     }
 
     private fun requestNotificationPermissionIfNeeded() {

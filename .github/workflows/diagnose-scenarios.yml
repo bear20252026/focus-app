@@ -1,28 +1,58 @@
 name: diagnose-scenarios
+
 on:
   workflow_dispatch:
+    inputs:
+      new_run_id:
+        description: "待测 Build APK run id（留空自动取当前 commit 最近一次成功的 Build APK）"
+        required: false
+        default: ""
+
 permissions:
   contents: read
   actions: read
+
 jobs:
   scenarios:
-    name: UI interactions + corrupt datastore API 34
+    name: UI interactions + Finish + corrupt datastore API 34
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: Download exact vc13 APK
-        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Download current commit Build APK artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          INPUT_RUN_ID: ${{ inputs.new_run_id }}
         run: |
-          set -e; mkdir -p apk
-          gh run download 51169413003 -R bear20252026/focus-app -n focus-app-debug -D apk
-          APK="$(find apk -name '*.apk' | head -1)"; md5sum "$APK"; echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
+          set -euo pipefail
+          mkdir -p apk
+          RUN_ID="$INPUT_RUN_ID"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?per_page=30" | python3 -c '
+          import json, sys, os
+          sha = os.environ["SHA"]
+          for r in json.load(sys.stdin)["workflow_runs"]:
+              if (r["head_sha"] == sha and r["status"] == "completed"
+                      and r["conclusion"] == "success"):
+                  print(r["id"]); break
+          ')"
+          fi
+          [ -n "$RUN_ID" ] || { echo "::error::未找到当前 commit 成功的 Build APK run"; exit 1; }
+          echo "下载 Build APK run $RUN_ID"
+          gh run download "$RUN_ID" -R "$REPO" -n focus-app-debug -D apk
+          APK="$(find apk -name '*.apk' | head -1)"
+          [ -n "$APK" ]
+          md5sum "$APK"
+          echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -31,7 +61,10 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           script: |
-            OUT="diag-scenarios-34" bash tools/diag_scenarios.sh || true
+            OUT="diag-scenarios-34" bash tools/diag_scenarios.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: diagnose-scenarios-34, path: diag-scenarios-34/, if-no-files-found: warn }
+        with:
+          name: diagnose-scenarios-34
+          path: diag-scenarios-34/
+          if-no-files-found: warn

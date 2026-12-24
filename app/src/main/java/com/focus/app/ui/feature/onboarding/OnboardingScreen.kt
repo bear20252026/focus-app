@@ -227,7 +227,7 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
 
 /**
  * 步骤 1：单枚大图标卡，每次点击从当前图标之外的另外两枚中**等概率随机**切换
- * （连续两次绝不重复），同步写入全局 appIcon、即时切换桌面 alias 并更新预览。
+ * （连续两次绝不重复），同步写入 DataStore 并更新预览；桌面 alias 推迟到 Finish 统一确认切换。
  */
 @Composable
 private fun IconStep(

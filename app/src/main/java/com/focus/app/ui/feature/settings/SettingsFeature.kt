@@ -102,8 +102,9 @@ class SettingsViewModel(
                 is SettingsAction.UpdateAppIcon -> {
                     val index = com.focus.app.domain.model.FocusSettings.clampAppIcon(action.index)
                     settingsRepo.updateAppIcon(index)
-                    // 只在用户显式点选图标时切桌面 alias（冷启动绝不自动对账，避免 OEM 杀进程）。
-                    LauncherIcon.apply(container.appContext, index)
+                    // 只在用户显式点选图标时切桌面 alias（冷启动绝不自动对账，避免 OEM 杀进程）；
+                    // 等待本次切换串行完成，并以仓库当前最新值为准收敛，避免并发点击乱序覆盖。
+                    LauncherIcon.applyNow(container.appContext, settingsRepo.settings.value.appIcon)
                 }
                 is SettingsAction.UpdateAccentHex -> settingsRepo.updateAccentHex(action.hex)
                 // 跳转 / 弹层意图由外壳兑现，VM 不落库。

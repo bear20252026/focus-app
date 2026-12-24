@@ -11,7 +11,7 @@ name: crash-check
 
 on:
   push:
-    branches: [ main, 'r*/**', 'integrate/**' ]
+    branches: [ main, 'r*/**', 'integrate/**', 'fix/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:

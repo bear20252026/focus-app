@@ -167,8 +167,8 @@ internal fun AppearanceScreen(
                                     .background(if (sel) palette.accent else focusTokens.panel)
                                     .border(2.dp, if (sel) palette.accentDark else focusTokens.hair, CircleShape)
                                     .clickable {
+                                        // 切 alias 统一由 SettingsViewModel 处理，UI 不重复直调 LauncherIcon。
                                         onAction(SettingsAction.UpdateAppIcon(idx))
-                                        LauncherIcon.apply(ctx, idx)
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {

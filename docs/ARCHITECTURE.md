@@ -138,8 +138,13 @@ Predictive Back（API 34+ 原生生效），不再自写边缘拖拽手势罩。
 - `MainActivity` 在 `settingsLoaded` 与玻璃熔断检查完成前只渲染纯色 `Box` 门禁；`AppShell` 的
   `startDestination` 经 `remember` 固定一次，绝不绑定可变的 `shell.route`；栈顶路由经各具体路由类
   `hasRoute` / 具体类 `toRoute` 显式还原（禁用基类多态 `toRoute`）。
-- 桌面 `Launcher` alias 只在用户于引导页或设置页显式点选图标时由 ViewModel 调 `LauncherIcon.apply`
-  触发切换，冷启动绝不自动 reconcile（规避 OEM 禁用当前 alias 杀进程）。
+- 桌面 `Launcher` alias 冷启动绝不自动 reconcile（规避 OEM 禁用当前 alias 杀进程）；只在引导页
+  Finish 或设置页显式点选图标时由 ViewModel 经挂起 `LauncherIcon.applyNow`（与 `apply` 共用同一
+  `Mutex` FIFO）串行切换一次。引导页图标随机预览只写 DataStore、不切 alias；`OnboardingSession`
+  在 Finish 开始时取消并 `cancelAndJoin` 预览写入协程，先落盘 `appIcon` 与 `onboarded=true`，
+  再执行 `applyNow` 切 alias，完成后发 `finishCompleted` 由外壳跳转；若发生了 alias 切换，
+  `MainActivity` 用显式 `.MainActivity` Intent（`NEW_TASK | CLEAR_TASK`）重建干净任务直达 Dashboard，
+  避免禁用当前 `.LauncherN` 时连带结束旧 alias 的 ActivityRecord 把用户退回桌面。
 - `TaskKind` 枚举位于 `domain/model/Task.kt`，core / data / ui 共享，无反向依赖。
 
 ## 7. 应用内语言（Per-app Locale）
