@@ -11,6 +11,12 @@ APK="$(realpath "$APK")"
 mkdir -p "$OUT"; cd "$OUT" || exit 1
 OUT_ABS="$(pwd)"
 echo "=== diag api=$(adb -s $SERIAL shell getprop ro.build.version.sdk | tr -d '\r') model=$(adb -s $SERIAL shell getprop ro.product.model | tr -d '\r') ==="
+$ADB wait-for-device
+for _ in $(seq 1 60); do
+  [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 20
 $ADB shell settings put global window_animation_scale 0 || true
 $ADB shell settings put global transition_animation_scale 0 || true
 $ADB shell settings put global animator_duration_scale 0 || true

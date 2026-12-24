@@ -12,8 +12,20 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_crash_check import app_crash_blocks, app_fatal_lines  # noqa: E402
 
+APP_PKG = "com.focus.app"
 DASH_TITLE_RE = re.compile(r'text="(仪表板|Dashboard)"')
 ONB_NODE_RE = re.compile(r'(颜色选项|Color option|应用图标选项|App icon option)')
+# crash buffer 断线时 adb 会只输出 "- waiting for device -" 这类状态行，不能算作崩溃块。
+CRASH_MARKER_RE = re.compile(r"(FATAL EXCEPTION|Process:|Fatal signal|backtrace:|Abort message|Cmd line:)")
+ANR_RE = re.compile(r"\bANR in\b.*" + re.escape(APP_PKG))
+
+
+def _real_app_crashes(text: str) -> list[str]:
+    return [b for b in app_crash_blocks(text) if CRASH_MARKER_RE.search(b)]
+
+
+def _app_anr_lines(text: str) -> list[str]:
+    return [ln for ln in text.splitlines() if ANR_RE.search(ln)]
 
 
 def _read(out: Path, name: str) -> str:
@@ -30,9 +42,12 @@ def _check_no_app_fatal(out: Path, patterns: tuple[str, ...], reasons: list[str]
         for p in sorted(out.glob(pat)):
             text = p.read_text(encoding="utf-8", errors="replace")
             fatals = app_fatal_lines(text) if p.name.startswith("logcat") else []
-            crashes = app_crash_blocks(text) if p.name.startswith("crash") else []
+            anrs = _app_anr_lines(text) if p.name.startswith("logcat") else []
+            crashes = _real_app_crashes(text) if p.name.startswith("crash") else []
             if fatals or crashes:
                 reasons.append(f"{p.name} 含本应用崩溃/FATAL（{len(fatals) + len(crashes)} 处）")
+            if anrs:
+                reasons.append(f"{p.name} 含本应用 ANR 无响应记录（{len(anrs)} 处）")
 
 
 def check_startup(out: Path) -> list[str]:

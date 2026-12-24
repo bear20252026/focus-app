@@ -59,6 +59,20 @@ jobs:
             ACTUAL="$(md5sum "$APK" | awk '{print $1}')"
             [ "$ACTUAL" = "$EXPECTED_MD5" ]
           fi
+      - name: Check KVM hardware acceleration (fail fast on non-KVM runners)
+        # /dev/kvm 文件存在不代表 CPU 支持虚拟化（实测无 KVM runner 残留该节点，内核报 no hardware support for kvm_intel/amd）。
+        # 必须同时满足 /dev/kvm 可写且 /proc/cpuinfo 含 vmx/svm 硬件虚拟化标志。
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            if [ -w /dev/kvm ] && grep -qE '\b(vmx|svm)\b' /proc/cpuinfo; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::当前 runner 不支持硬件虚拟化（CPU 无 vmx/svm 或 /dev/kvm 不可用），模拟器纯软件模拟必卡死/ANR；快速失败，请 rerun --failed 更换 runner。"
+            exit 1
+          fi
+          ls -l /dev/kvm
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

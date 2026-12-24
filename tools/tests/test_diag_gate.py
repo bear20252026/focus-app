@@ -90,6 +90,27 @@ class DiagGateTest(unittest.TestCase):
         write(self.d, "states.txt", "STEP_FAILED=finish_button\n")
         self.assertTrue(check_scenarios(self.d))
 
+    def test_crash_buffer_adb_waiting_for_device_not_false_positive(self):
+        self._seed_upgrade_ok()
+        write(self.d, "crash_new.txt", "- waiting for device -\n")
+        self.assertEqual(check_upgrade(self.d), [])
+
+    def test_crash_buffer_real_app_crash_still_fails(self):
+        self._seed_upgrade_ok()
+        block = "--------- beginning of crash\nFATAL EXCEPTION: main\nProcess: com.focus.app, PID: 200\njava.lang.RuntimeException: boom\n"
+        write(self.d, "crash_new.txt", block)
+        self.assertTrue(check_upgrade(self.d))
+
+    def test_anr_in_focus_app_fails_gate(self):
+        self._seed_upgrade_ok()
+        write(self.d, "logcat_new.txt", "12-24 10:12:51.284 516 4112 E ActivityManager: ANR in com.focus.app (com.focus.app/.Launcher1)\n")
+        self.assertTrue(any("ANR" in r for r in check_upgrade(self.d)))
+
+    def test_anr_in_other_process_ignored(self):
+        self._seed_upgrade_ok()
+        write(self.d, "logcat_new.txt", "12-24 10:12:51.284 516 4112 E ActivityManager: ANR in com.google.android.apps.nexuslauncher\n")
+        self.assertEqual(check_upgrade(self.d), [])
+
 
 if __name__ == "__main__":
     unittest.main()

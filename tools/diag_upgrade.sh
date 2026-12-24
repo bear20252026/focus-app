@@ -8,6 +8,12 @@ ADB="adb -s $SERIAL"
 OLD_APK="$(realpath "$OLD_APK")"; NEW_APK="$(realpath "$NEW_APK")"
 mkdir -p "$OUT"; cd "$OUT" || exit 1
 OUT_ABS="$(pwd)"
+$ADB wait-for-device
+for _ in $(seq 1 60); do
+  [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 20
 $ADB shell settings put global window_animation_scale 0 || true
 $ADB shell settings put global transition_animation_scale 0 || true
 $ADB shell settings put global animator_duration_scale 0 || true
@@ -44,8 +50,13 @@ $ADB shell monkey -p com.focus.app -c android.intent.category.LAUNCHER 1 > new_l
 sleep 10
 $ADB shell pidof com.focus.app > new_pid.txt 2>&1 || true
 $ADB shell dumpsys activity activities > act_new.txt 2>&1 || true
-$ADB logcat -d -v threadtime > logcat_new.txt 2>&1 || true
-$ADB logcat -b crash -d -v threadtime > crash_new.txt 2>&1 || true
+for _ in 1 2 3; do
+  $ADB wait-for-device
+  $ADB logcat -d -v threadtime > logcat_new.txt 2>&1 || true
+  $ADB logcat -b crash -d -v threadtime > crash_new.txt 2>&1 || true
+  grep -q "waiting for device" logcat_new.txt crash_new.txt || break
+  sleep 3
+done
 $ADB exec-out screencap -p > screen_new.png 2>/dev/null || true
 echo "old_pid=$(cat old_pid.txt) new_pid=$(cat new_pid.txt)"
 grep -E "FATAL EXCEPTION|Process: com.focus.app|Caused by:" logcat_new.txt crash_new.txt | head -40 || true

@@ -9,6 +9,13 @@ APK="$(realpath "$APK")"
 mkdir -p "$OUT"; cd "$OUT" || exit 1
 OUT_ABS="$(pwd)"
 
+# 等开机完成并避开 BOOT_COMPLETED 后 GMS/Settings 集中自启的 CPU/IO 风暴（实测 load 飙到 19+ 会引发冷启 ANR）。
+$ADB wait-for-device
+for _ in $(seq 1 60); do
+  [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 20
 $ADB shell settings put global window_animation_scale 0 || true
 $ADB shell settings put global transition_animation_scale 0 || true
 $ADB shell settings put global animator_duration_scale 0 || true
@@ -16,12 +23,14 @@ $ADB uninstall com.focus.app >/dev/null 2>&1 || true
 $ADB install "$APK" > install.txt 2>&1 || true
 $ADB logcat -c; $ADB logcat -b crash -c
 
-# 模拟器在系统权限弹窗/窗口过渡期间 uiautomator dump 偶发返回空 <hierarchy/>：重试 3 次再判定节点缺失。
+# 模拟器在系统权限弹窗/窗口过渡期间 uiautomator dump 偶发返回空 <hierarchy/>：重试 5 次再判定节点缺失。
+# 若遇 ANR 弹窗遮挡，先点「等待/Wait」恢复交互；ANR 本身仍由 diag_gate 扫描 logcat 严格判红（绝不掩盖）。
 tap_ui_retry() {
   local label="$1" cn="$2" en="$3"
-  for _ in 1 2 3; do
+  for _ in 1 2 3 4 5; do
     if python3 "$ROOT/tools/ci_ui_nav.py" tap "$cn" "$en"; then return 0; fi
-    sleep 1
+    python3 "$ROOT/tools/ci_ui_nav.py" tap "等待" "Wait" >/dev/null 2>&1 || true
+    sleep 2
   done
   echo "STEP_FAILED=$label" >> "$OUT_ABS/states.txt"
   return 1
@@ -41,8 +50,13 @@ dump_state() {
   local s="$1"
   $ADB shell pidof com.focus.app > "pid_$s.txt" 2>&1 || true
   $ADB shell dumpsys activity activities > "act_$s.txt" 2>&1 || true
-  $ADB logcat -d -v threadtime > "logcat_$s.txt" 2>&1 || true
-  $ADB logcat -b crash -d -v threadtime > "crash_$s.txt" 2>&1 || true
+  for _ in 1 2 3; do
+    $ADB wait-for-device
+    $ADB logcat -d -v threadtime > "logcat_$s.txt" 2>&1 || true
+    $ADB logcat -b crash -d -v threadtime > "crash_$s.txt" 2>&1 || true
+    grep -q "waiting for device" "logcat_$s.txt" "crash_$s.txt" || break
+    sleep 3
+  done
   $ADB exec-out screencap -p > "screen_$s.png" 2>/dev/null || true
   echo "state=$s pid=$(cat pid_$s.txt)" | tee -a states.txt
 }
