@@ -73,7 +73,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           script: |
-            OUT="diag-api-${{ matrix.api }}" bash tools/diag_startup.sh
+            APK="$APK_PATH" OUT="diag-api-${{ matrix.api }}" bash tools/diag_startup.sh
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
