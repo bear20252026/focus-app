@@ -56,7 +56,6 @@ class OnboardingSessionFinishTest {
             applyAlias = { icon ->
                 applied.add(icon)
                 aliasGate.await()
-                true
             },
         )
 
@@ -69,7 +68,7 @@ class OnboardingSessionFinishTest {
         session.previewIcon(1)
         advanceUntilIdle()
         aliasGate.complete(Unit)
-        assertTrue(finishJob.await().executed)
+        assertTrue(finishJob.await())
         advanceUntilIdle()
 
         assertEquals(listOf(2), applied)
@@ -97,7 +96,7 @@ class OnboardingSessionFinishTest {
         ).awaitAll()
         advanceUntilIdle()
 
-        assertEquals(1, results.count { it.executed })
+        assertEquals(1, results.count { it })
         assertEquals(listOf(1), applied)
         scope.cancel()
     }
@@ -130,7 +129,7 @@ class OnboardingSessionFinishTest {
         val job = async { restored.finish(fallbackIcon = repo.settings.value.appIcon) }
         advanceUntilIdle()
 
-        assertTrue(job.await().executed)
+        assertTrue(job.await())
         assertEquals(2, repo.settings.value.appIcon)
         assertEquals(listOf(2), applied)
         secondScope.cancel()
@@ -145,10 +144,9 @@ class OnboardingSessionFinishTest {
             settingsRepo = repo,
             scope = scope,
             applyAlias = { icon ->
-                assertTrue("切 alias 前 appIcon 必须已落盘", repo.settings.value.appIcon == icon)
-                assertTrue("切 alias 前 onboarded 必须已落盘", repo.settings.value.onboarded)
+                assertTrue("启用目标 alias 前 appIcon 必须已落盘", repo.settings.value.appIcon == icon)
+                assertTrue("启用目标 alias 前 onboarded 必须已落盘", repo.settings.value.onboarded)
                 events.add("alias:$icon")
-                true
             },
         )
         session.previewIcon(2)
@@ -158,7 +156,7 @@ class OnboardingSessionFinishTest {
         val job = async { session.finish(fallbackIcon = 0) }
         advanceUntilIdle()
 
-        assertTrue(job.await().executed)
+        assertTrue(job.await())
         assertEquals(listOf("icon:2", "onboarded", "alias:2"), events)
         scope.cancel()
     }

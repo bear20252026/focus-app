@@ -214,6 +214,53 @@ object LauncherIcon {
         }
     }
 
+    /**
+     * 仅启用目标 alias（DONT_KILL_APP），绝不禁用当前生效的其它 alias。
+     * 供用户显式确认换图标（Finish / 设置点选）时立即调用：不触碰正在前台承载 ActivityRecord 的
+     * 旧 alias，避免系统因禁用当前组件连带回收整个任务把用户踢回桌面。旧 alias 由 [retireStaleAliases] 退后台时再退役。
+     */
+    suspend fun enableAliasNow(context: Context, index: Int) {
+        val appCtx = context.applicationContext ?: context
+        val target = index.coerceIn(0, COUNT - 1)
+        lock.withLock {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    retireLegacyPrefs(appCtx)
+                    if (target in readEffectiveSet(appCtx)) return@runCatching
+                    appCtx.packageManager.setComponentEnabledSetting(
+                        aliasComponent(appCtx, target),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }.onFailure { recordDiag(appCtx, it) }
+            }
+        }
+    }
+
+    /**
+     * 退后台（MainActivity.onStop）安全退役旧 alias：只保留 [selected] 一个生效。
+     *
+     * 安全门（三条同时满足才写）：
+     *  ① [selected] 当前已在生效集合中——证明用户已显式确认过该图标（排除仅预览写 DataStore 或外部改库）；
+     *  ② 生效集合尚未收敛为仅 [selected]；
+     *  ③ 与 [enableAliasNow] 共用同一 [lock] FIFO 且排在先前排队的启用请求之后执行，绝不出现零启用窗口。
+     * 冷启动绝不调用本方法；调用方在配置变更（旋转）的 onStop 中也不调用。
+     */
+    fun retireStaleAliases(context: Context, selected: Int) {
+        val appCtx = context.applicationContext ?: context
+        val target = selected.coerceIn(0, COUNT - 1)
+        applyScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            lock.withLock {
+                withContext(Dispatchers.IO) {
+                    val effective = readEffectiveSet(appCtx)
+                    if (target in effective && effective != setOf(target)) {
+                        switchLocked(appCtx, target)
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun switchLocked(appCtx: Context, target: Int): Boolean {
         var changed = false
         runCatching {

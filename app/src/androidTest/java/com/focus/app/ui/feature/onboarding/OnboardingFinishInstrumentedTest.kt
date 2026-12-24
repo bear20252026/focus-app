@@ -29,14 +29,15 @@ import org.junit.runner.RunWith
 /**
  * R35 Finish 真机链路验收（走桌面 LAUNCHER alias 启动，不经 MainActivity 直启）：
  *
- * 用例 1（图标非默认 → 切 alias → 显式 MainActivity 重启分支）：
+ * 用例 1（非默认图标 → 先启用新 alias 原地进 Dashboard → 退后台退役旧 alias）：
  *  - 图标步随机预览期间桌面 alias 保持 {0} 不变；
- *  - 点「打开 Focus / Open Focus」Finish 后：落盘 onboarded=true、DataStore appIcon == 唯一生效 alias（非 0）；
- *  - App 停留在前台 Dashboard（不被禁用旧 .LauncherN 连带退回桌面）、无 FATAL；
- *  - 关闭 Activity 后经当前生效的新桌面 alias 重进直达 Dashboard，图标与落盘值仍一致。
+ *  - 点「打开 Focus / Open Focus」Finish 后：落盘 onboarded=true 与 appIcon=非默认目标，目标 alias 立即启用，
+ *    App 原地进入 Dashboard 并连续 3 秒保持前台（不被禁用旧 alias 连带回收任务）、无 FATAL；
+ *  - 用户按 Home 回桌面后：旧 alias 被安全退役，系统生效集合收敛为仅 {目标}；
+ *  - 经新桌面 alias 重新进入直达 Dashboard，图标与落盘值仍一致。
  *  注：进程级 am force-stop 冷启由宿主侧 tools/diag_scenarios.sh 在 runner 进程外执行（同进程强杀会杀掉测试 runner）。
  *
- * 用例 2（未改图标 / Skip → 原地 navTab 分支）：
+ * 用例 2（未改图标 / Skip）：
  *  - 不改图标点 Skip 完成引导：alias 保持 {0}，原地进入 Dashboard，onboarded=true。
  */
 @RunWith(AndroidJUnit4::class)
@@ -84,7 +85,7 @@ class OnboardingFinishInstrumentedTest {
     }
 
     @Test
-    fun finishAfterIconShuffle_switchesToNonDefaultAlias_landsAndColdStartsOnDashboard() {
+    fun finishAfterIconShuffle_enablesTargetInPlace_retiresOldAliasOnHome_andRelaunchesOnDashboard() {
         // 先主动点一次色板启用颜色步 Next，再进入图标步。
         device.clickOnDesc(ctx.getString(R.string.onb_color_desc))
         sleepMs(200)
@@ -104,7 +105,7 @@ class OnboardingFinishInstrumentedTest {
         sleepMs(500)
         assertEquals("预览连点期间不得切换桌面 alias", setOf(0), LauncherIcon.readEffectiveSet(ctx))
 
-        // 确保最终所选图标为非默认（非 0），真正走一次「禁用当前 Launcher1」的切换。
+        // 确保最终所选图标为非默认（非 0），真正验证一次切换非默认图标。
         var chosen = app().container.settingsRepository.settings.value.appIcon
         repeat(6) {
             if (chosen != 0) return@repeat
@@ -124,47 +125,53 @@ class OnboardingFinishInstrumentedTest {
         val crashedBefore = crashLogCount()
         device.clickOnText(ctx.getString(R.string.onb_open))
 
-        // Finish 完成后应停留在前台 Dashboard（等持久化与 alias 切换 + 必要时显式 MainActivity 重启）。
+        // Finish 完成后原地进入 Dashboard，且连续 3 秒保持前台（不被切图标连带退回桌面）。
         val dashTitle = ctx.getString(R.string.dash_title)
         val sawDash = device.wait(Until.hasObject(By.text(dashTitle)), 20_000)
         assertTrue("Finish 后未出现 Dashboard；现场=${foregroundSummary()}", sawDash)
         assertFalse("Finish 后不应再有引导页色板", device.hasObject(By.descContains(ctx.getString(R.string.onb_color_desc))))
-
-        // 防“闪现后退回桌面”：alias 禁用触发的异步任务清理由系统后台执行，连续 3 秒观察必须始终在前台。
         repeat(6) {
             sleepMs(500)
-            val topNow = device.executeShellCommand("dumpsys activity activities | grep topResumedActivity | head -1")
-            assertTrue("Finish 后未稳定保持前台（第 $it 次，$((it + 1) * 500)ms）：$topNow", topNow.contains(ctx.packageName))
+            val topNow = topResumedLine()
+            assertTrue("Finish 后未稳定保持前台（第 $it 次，${(it + 1) * 500}ms）：$topNow", topNow.contains(ctx.packageName))
         }
 
-        val topLine = device.executeShellCommand(
-            "dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | head -2",
-        )
-        assertTrue("Finish 后前台仍应是本应用而非桌面 launcher，实际=$topLine", topLine.contains(ctx.packageName))
-
-        val effective = LauncherIcon.readEffectiveSet(ctx)
-        assertEquals("Finish 后系统生效 alias 必须恰为所选非默认图标集合", setOf(chosen), effective)
-
+        // 当下目标 alias 已启用（允许旧 alias 在用户离开前暂时并存，绝不出现零启用）；落盘值与目标一致。
+        val effectiveOnFinish = LauncherIcon.readEffectiveSet(ctx)
+        assertTrue("Finish 后目标 alias $chosen 应立即启用，当前生效=$effectiveOnFinish", chosen in effectiveOnFinish)
+        assertTrue("Finish 后必须至少有一个 alias 启用", effectiveOnFinish.isNotEmpty())
         val persistedIcon = runBlocking {
             withTimeout(5_000) { app().container.settingsRepository.settings.first { it.onboarded }.appIcon }
         }
-        assertEquals("Finish 后落盘 appIcon 必须与系统生效 alias 完全一致", persistedIcon, effective.first())
         assertEquals(chosen, persistedIcon)
         assertCrashFreeSince(crashedBefore, "Finish 后")
 
-        // 关闭 Activity（模拟用户回桌面后点新图标），经当前生效的新桌面 alias 重新进入。
+        // 用户按 Home 回桌面 → onStop 安全退役旧 alias，桌面生效集合必须收敛为仅 {chosen}。
+        assertTrue("UiDevice.pressHome 应成功", device.pressHome())
+        val deadline = android.os.SystemClock.uptimeMillis() + 10_000
+        while (android.os.SystemClock.uptimeMillis() < deadline &&
+            LauncherIcon.readEffectiveSet(ctx) != setOf(chosen)
+        ) {
+            sleepMs(250)
+        }
+        assertEquals(
+            "退后台后旧 alias 应退役、仅剩新图标集合 {${chosen}}",
+            setOf(chosen),
+            LauncherIcon.readEffectiveSet(ctx),
+        )
+
+        // 用户从桌面点击新图标进入：直达 Dashboard。
         runCatching { scenario?.close() }
         scenario = null
-        sleepMs(500)
-
-        launchViaAlias(persistedIcon)
+        sleepMs(300)
+        launchViaAlias(chosen)
         val relaunchedDash = device.wait(Until.hasObject(By.text(dashTitle)), 20_000)
         assertTrue("经新桌面 alias 重进未出现 Dashboard；现场=${foregroundSummary()}", relaunchedDash)
         assertFalse(
             "已完成引导用户经新 alias 重进不得回到 Onboarding",
             device.hasObject(By.descContains(ctx.getString(R.string.onb_color_desc))),
         )
-        assertEquals("重进后生效 alias 集合不变", setOf(persistedIcon), LauncherIcon.readEffectiveSet(ctx))
+        assertEquals("重进后生效 alias 集合不变", setOf(chosen), LauncherIcon.readEffectiveSet(ctx))
         val afterRebootIcon = runBlocking { app().container.settingsRepository.settings.first().appIcon }
         assertEquals(persistedIcon, afterRebootIcon)
         assertNotNull("重进后进程应存活", pidOfApp())
@@ -203,6 +210,12 @@ class OnboardingFinishInstrumentedTest {
         inst.waitForIdleSync()
     }
 
+    private fun topResumedLine(): String =
+        device.executeShellCommand("dumpsys activity activities")
+            .lineSequence()
+            .firstOrNull { it.contains("topResumedActivity") }
+            ?: ""
+
     private fun pidOfApp(): String? =
         device.executeShellCommand("pidof com.focus.app").trim().takeIf { it.isNotEmpty() }
 
@@ -216,7 +229,11 @@ class OnboardingFinishInstrumentedTest {
 
     private fun foregroundSummary(): String {
         val top = runCatching {
-            device.executeShellCommand("dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity|mFocusedApp' | head -5")
+            device.executeShellCommand("dumpsys activity activities")
+                .lineSequence()
+                .filter { it.contains("ResumedActivity") || it.contains("mFocusedApp") }
+                .take(5)
+                .joinToString("\n")
         }.getOrDefault("")
         val pid = runCatching { device.executeShellCommand("pidof com.focus.app") }.getOrDefault("")
         val crashes = runCatching { device.executeShellCommand("logcat -b crash -d -t 80") }.getOrDefault("")
@@ -224,7 +241,6 @@ class OnboardingFinishInstrumentedTest {
     }
 
     private fun sleepMs(ms: Long) = android.os.SystemClock.sleep(ms)
-
 
     private fun UiDevice.clickOnText(text: String) {
         val obj = wait(Until.findObject(By.text(text)), 8_000)

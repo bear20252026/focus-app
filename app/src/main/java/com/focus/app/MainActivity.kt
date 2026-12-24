@@ -2,9 +2,7 @@ package com.focus.app
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -29,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focus.app.core.CrashLog
+import com.focus.app.core.LauncherIcon
 import com.focus.app.ui.glass.GlassConfig
 import com.focus.app.ui.shell.AppShell
 import com.focus.app.ui.theme.FocusTheme
@@ -117,15 +116,11 @@ class MainActivity : AppCompatActivity() {
                     else TimerService.stop(this@MainActivity)
                 }
                 // 设置 DataStore 首次读盘与熔断检查都完成前只画纯色底，绝不先挂 Onboarding 再跳 Dashboard。
-                // 桌面 alias 不在冷启动对账：只在用户主动在引导 / 设置里换图标时切换。
+                // 桌面 alias 不在冷启动对账：只在用户显式确认换图标时启用新 alias，旧 alias 退后台时再退役。
                 if (!ready) {
                     Box(Modifier.fillMaxSize().background(LocalFocusColors.current.bg))
                 } else {
-                    AppShell(
-                        container = vm.container,
-                        shell = vm.shell,
-                        onOnboardingRelaunch = ::relaunchMainActivityClean,
-                    )
+                    AppShell(container = vm.container, shell = vm.shell)
                 }
             }
         }
@@ -134,18 +129,10 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         // 持久化由领域仓库经 DataStore / Room 在后台协程完成，退后台无需主线程排空队列。
-    }
-
-    /**
-     * Finish 切 alias 后走显式 .MainActivity（非 alias 组件）+ 唯一 data 新建独立任务：
-     * 同亲和性下仅用 CLEAR_TASK 会复用根组件为旧 .LauncherN 的旧任务槽位，被系统按禁用组件整任务回收。
-     */
-    private fun relaunchMainActivityClean() {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            data = Uri.parse("focusapp://finish/${System.currentTimeMillis()}")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // 用户已切到后台且非旋转重建时，安全退役未生效的旧桌面 alias（方法内部再校验目标已启用，绝不零启用）。
+        if (!isChangingConfigurations) {
+            LauncherIcon.retireStaleAliases(this, vm.container.settingsRepository.settings.value.appIcon)
         }
-        startActivity(intent)
     }
 
     private fun requestNotificationPermissionIfNeeded() {

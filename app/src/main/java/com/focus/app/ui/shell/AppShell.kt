@@ -91,8 +91,6 @@ import com.focus.app.ui.feature.activity.ActivityShareScreen
 internal fun AppShell(
     container: AppContainer,
     shell: FocusShell,
-    /** 引导 Finish 发生桌面 alias 切换后的收尾：由 Activity 用显式 MainActivity 重启到干净 Dashboard。 */
-    onOnboardingRelaunch: () -> Unit = {},
     /** 出图专用：内容起始滚动偏移（px），仅测试入口传值，生产恒为 0。 */
     startScroll: Int = 0,
     /** 出图专用：隐藏底部簇与计时面板，便于整页长截图拼接。 */
@@ -209,11 +207,9 @@ internal fun AppShell(
         }
     }
 
-    // Finish 等持久化（onboarded/appIcon）与 alias 切换完成后再跳转：避免未落盘跳 Dashboard 后被切 alias 杀回桌面。
+    // Finish 等持久化（onboarded/appIcon）与启用目标 alias 完成后原地跳 Dashboard；旧 alias 由退后台 onStop 退役。
     LaunchedEffect(onboardingVm) {
-        onboardingVm.finishCompleted.collect { aliasChanged ->
-            if (aliasChanged) onOnboardingRelaunch() else navTab(FocusRoute.Dashboard)
-        }
+        onboardingVm.finishCompleted.collect { navTab(FocusRoute.Dashboard) }
     }
 
     val onOnboardingAction: (OnboardingAction) -> Unit = { action ->

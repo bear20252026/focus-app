@@ -83,9 +83,11 @@ tap_ui_retry "finish_button" "打开 Focus" "Open Focus" || true
 sleep 6
 dump_state after_finish
 dump_ui ui_after_finish.xml
-$ADB shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.focus.app > resolve_after_finish.txt 2>&1 || true
 
-# 4) 宿主侧 am force-stop 真正杀进程 → 经当前生效的桌面 LAUNCHER category 冷启 → 校验直达 Dashboard
+# 4) 用户回桌面触发 onStop 退役旧 alias → 宿主侧 am force-stop 杀进程 → 经桌面 LAUNCHER category 冷启 → 校验直达 Dashboard
+$ADB shell input keyevent KEYCODE_HOME || true
+sleep 4
+$ADB shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.focus.app > resolve_after_finish.txt 2>&1 || true
 $ADB shell am force-stop com.focus.app; sleep 2
 $ADB logcat -c; $ADB logcat -b crash -c
 $ADB shell monkey -p com.focus.app -c android.intent.category.LAUNCHER 1 > launch_after_finish.txt 2>&1 || true

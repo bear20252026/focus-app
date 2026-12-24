@@ -62,14 +62,14 @@ class OnboardingViewModel(
     private val iconSession = OnboardingSession(
         settingsRepo = settingsRepo,
         scope = viewModelScope,
-        applyAlias = { icon -> LauncherIcon.applyNow(container.appContext, icon) },
+        applyAlias = { icon -> LauncherIcon.enableAliasNow(container.appContext, icon) },
         initialLatestIcon = savedStateHandle.get<Int>(KEY_ICON),
         onLatestIconSaved = { icon -> savedStateHandle[KEY_ICON] = icon },
     )
-    private val finishEvents = Channel<Boolean>(Channel.BUFFERED)
+    private val finishEvents = Channel<Unit>(Channel.BUFFERED)
 
-    /** Finish 完成事件：载荷为是否发生了桌面 alias 切换（决定原地 navTab 还是显式 MainActivity 重启）。 */
-    val finishCompleted: Flow<Boolean> = finishEvents.receiveAsFlow()
+    /** Finish 完成事件：持久化与目标 alias 启用完成后通知外壳原地进入 Dashboard。 */
+    val finishCompleted: Flow<Unit> = finishEvents.receiveAsFlow()
 
     // 高频连点保护：颜色进入 CONFLATED 通道，单一协程串行写 DataStore。
     // 一万次快速切换只保留最新待落盘值，避免堆积一万个写协程导致卡顿 / ANR。
@@ -110,11 +110,11 @@ class OnboardingViewModel(
                 savedStateHandle[KEY_STEP] = prev
             }
             OnboardingAction.Finish -> viewModelScope.launch {
-                val result = iconSession.finish(settingsRepo.settings.value.appIcon)
-                if (result.executed) {
+                val executed = iconSession.finish(settingsRepo.settings.value.appIcon)
+                if (executed) {
                     _step.value = 0
                     savedStateHandle[KEY_STEP] = 0
-                    finishEvents.send(result.aliasChanged)
+                    finishEvents.send(Unit)
                 }
             }
             is OnboardingAction.UpdateAccentHex -> pendingAccent.trySend(action.hex)
@@ -123,24 +123,18 @@ class OnboardingViewModel(
     }
 }
 
-/** Finish 结果：本次调用是否真正执行了 Finish；执行时是否切换了桌面 alias。 */
-internal data class OnboardingFinishResult(
-    val executed: Boolean,
-    val aliasChanged: Boolean,
-)
-
 /**
  * 引导图标预览写入与 Finish 落盘的纯 Kotlin 会话（不依赖 Android Context，供 JVM 单测直接驱动）。
  *
  * 不变量：
  *  - Finish 一旦开始即屏蔽后续预览动作，并取消且 `cancelAndJoin` 预览写入协程，杜绝双写者；
- *  - `appIcon` 与 `onboarded=true` 先于 alias 切换原子落盘（切 alias 杀 Activity / 杀进程也不回引导页）；
- *  - 并发 / 连点 Finish 只有一个执行者，其余返回 `executed = false`（不重复发完成事件）。
+ *  - `appIcon` 与 `onboarded=true` 先于 [applyAlias]（仅启用目标 alias、禁用旧 alias 延后到退后台）原子落盘；
+ *  - 并发 / 连点 Finish 只有一个执行者，其余返回 `false`（不重复发完成事件）。
  */
 internal class OnboardingSession(
     private val settingsRepo: SettingsRepository,
     scope: CoroutineScope,
-    private val applyAlias: suspend (Int) -> Boolean,
+    private val applyAlias: suspend (Int) -> Unit,
     initialLatestIcon: Int? = null,
     private val onLatestIconSaved: (Int) -> Unit = {},
 ) {
@@ -168,20 +162,21 @@ internal class OnboardingSession(
         pendingIcon.trySend(indexClamped)
     }
 
-    suspend fun finish(fallbackIcon: Int): OnboardingFinishResult = finishMutex.withLock {
-        if (finished) return@withLock OnboardingFinishResult(executed = false, aliasChanged = false)
+    /** @return 本次调用是否真正执行了 Finish（并发/重复调用返回 false）。 */
+    suspend fun finish(fallbackIcon: Int): Boolean = finishMutex.withLock {
+        if (finished) return@withLock false
         finishing = true
         pendingIcon.cancel()
         iconWorker.cancelAndJoin()
 
         val icon = FocusSettings.clampAppIcon(latestIcon ?: fallbackIcon)
-        // 不可取消落盘：保证即便随后 alias 切换结束当前 Activity，onboarded/appIcon 也已写入磁盘。
+        // 不可取消落盘：保证 Finish 返回或进程异常终止前 onboarded/appIcon 均已写入磁盘。
         withContext(NonCancellable) {
             settingsRepo.updateAppIcon(icon)
             settingsRepo.markOnboarded()
         }
-        val aliasChanged = applyAlias(icon)
+        applyAlias(icon)
         finished = true
-        OnboardingFinishResult(executed = true, aliasChanged = aliasChanged)
+        true
     }
 }
