@@ -174,12 +174,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           emulator-boot-timeout: 900
-          script: |
-            if [ -n "${{ inputs.android_test_class }}" ]; then
-              bash tools/gradlew_retry.sh :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=${{ inputs.android_test_class }}' --no-daemon --stacktrace
-            else
-              bash tools/gradlew_retry.sh :app:connectedDebugAndroidTest --no-daemon --stacktrace
-            fi
+          script: if [ -n "${{ inputs.android_test_class }}" ]; then bash tools/gradlew_retry.sh :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=${{ inputs.android_test_class }}" --no-daemon --stacktrace; else bash tools/gradlew_retry.sh :app:connectedDebugAndroidTest --no-daemon --stacktrace; fi
       - name: Upload androidTest results
         if: always()
         uses: actions/upload-artifact@v4
