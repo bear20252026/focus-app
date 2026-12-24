@@ -11,7 +11,7 @@ name: crash-check
 
 on:
   push:
-    branches: [ main, 'r*/**', 'integrate/**' ]
+    branches: [ main, 'r*/**', 'integrate/**', 'fix/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -82,6 +82,16 @@ jobs:
           fi
           find app/build/outputs/apk/debug -name '*.apk'
 
+      - name: Check KVM hardware acceleration (fail fast on non-KVM runners)
+        # 内核 kvm_intel/kvm_amd 报 "no hardware support" 即 CPU 无 VMX/SVM；此时 /dev/kvm 字符节点仍可能存在。
+        # 唯一可靠判据是 /proc/cpuinfo 的 vmx 或 svm 标志；不查 -w 权限（Enable KVM 的 udev 规则才负责放权）。
+        run: |
+          if ! grep -qw vmx /proc/cpuinfo && ! grep -qw svm /proc/cpuinfo; then
+            echo "::error::当前 runner CPU 无 vmx/svm 硬件虚拟化标志（模拟器纯软件模拟必卡死/ANR）；快速失败，请 rerun --failed 更换 runner。"
+            exit 1
+          fi
+          echo "CPU virtualization flag OK:"
+          grep -m1 -E '\b(vmx|svm)\b' /proc/cpuinfo | cut -c1-120
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

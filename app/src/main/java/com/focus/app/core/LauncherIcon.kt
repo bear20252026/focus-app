@@ -4,14 +4,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -38,12 +38,8 @@ object LauncherIcon {
     /** 串行化所有 alias 读写：并发切换排队执行，后写不覆盖先写的组件状态。 */
     private val lock = Mutex()
 
-    /**
-     * 请求合并队列（CONFLATED）：连点 / 随机图标快速切换只保留最新目标，
-     * 单一 IO worker 串行落 PackageManager，避免为每次点击新建协程 / 堆积大量 IPC 写。
-     */
-    private val requests = Channel<Pair<Context, Int>>(Channel.CONFLATED)
-    private val workerStarted = AtomicBoolean(false)
+    /** fire-and-forget [apply] 的承载作用域：UNDISPATCHED 启动立即挂到同一 [lock] FIFO 队尾。 */
+    private val applyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** 一次切换计划中的单步：[index] 为 alias 下标，[enabled] 为目标状态。 */
     data class SwitchStep(val index: Int, val enabled: Boolean)
@@ -194,49 +190,102 @@ object LauncherIcon {
      *     仍失败则记录诊断文件——**不等待下次冷启动**；
      *  ⑤ 已选下标不落旧 prefs，单一数据源为 [SettingsRepository] 的 `appIcon`。
      *
-     * 全程在 IO 线程经单一 [lock] 串行化；异常只写独立诊断文件，不进 [CrashLog] 的 last.txt，
+     * 全程在 IO 线程经单一 [lock] FIFO 串行化；异常只写独立诊断文件，不进 [CrashLog] 的 last.txt，
      * 不会在下次启动误弹「应用崩溃」对话框。
+     * [apply] 为 fire-and-forget（测试预置等非关键路径）；关键路径用可等待的 [applyNow]。
      */
     fun apply(context: Context, index: Int) {
-        enqueue(context, index)
-    }
-
-    /** 合并入队：同一时刻只保留最新目标，由唯一 worker 串行执行并保证幂等。 */
-    private fun enqueue(context: Context, index: Int) {
         val appCtx = context.applicationContext ?: context
-        ensureWorker()
-        requests.trySend(appCtx to index.coerceIn(0, COUNT - 1))
+        // UNDISPATCHED 保证协程同步执行到 lock.withLock 并入队（或立即持锁），调用顺序即执行顺序。
+        applyScope.launch(start = CoroutineStart.UNDISPATCHED) { applyNow(appCtx, index) }
     }
 
-    private fun ensureWorker() {
-        if (!workerStarted.compareAndSet(false, true)) return
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            for ((appCtx, target) in requests) {
-                lock.withLock {
-                    runCatching {
-                        retireLegacyPrefs(appCtx)
-                        val effective = readEffectiveSet(appCtx)
-                        if (effective == setOf(target)) return@withLock
+    /**
+     * 挂起执行一次 alias 切换并等待回读完成；与 [apply] 共用同一 [lock] 严格 FIFO，后调用绝不先执行。
+     *
+     * @return `true` 表示本次相对初始生效集合执行了切换尝试（调用方若担心当前 alias 被禁用连带结束
+     *  ActivityRecord，可据此做显式 MainActivity 重启）；`false` 表示初始已恰好只有目标生效、无需变更。
+     */
+    suspend fun applyNow(context: Context, index: Int): Boolean {
+        val appCtx = context.applicationContext ?: context
+        val target = index.coerceIn(0, COUNT - 1)
+        return lock.withLock {
+            withContext(Dispatchers.IO) { switchLocked(appCtx, target) }
+        }
+    }
 
-                        applySteps(appCtx, target, planSwitch(effective, target))
+    /**
+     * 仅启用目标 alias（DONT_KILL_APP），绝不禁用当前生效的其它 alias。
+     * 供用户显式确认换图标（Finish / 设置点选）时立即调用：不触碰正在前台承载 ActivityRecord 的
+     * 旧 alias，避免系统因禁用当前组件连带回收整个任务把用户踢回桌面。旧 alias 由 [retireStaleAliases] 退后台时再退役。
+     */
+    suspend fun enableAliasNow(context: Context, index: Int) {
+        val appCtx = context.applicationContext ?: context
+        val target = index.coerceIn(0, COUNT - 1)
+        lock.withLock {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    retireLegacyPrefs(appCtx)
+                    if (target in readEffectiveSet(appCtx)) return@runCatching
+                    appCtx.packageManager.setComponentEnabledSetting(
+                        aliasComponent(appCtx, target),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }.onFailure { recordDiag(appCtx, it) }
+            }
+        }
+    }
 
-                        // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
-                        var verified = readEffectiveSet(appCtx) == setOf(target)
-                        if (!verified) {
-                            delay(300)
-                            forceOnlyTarget(appCtx, target)
-                            verified = readEffectiveSet(appCtx) == setOf(target)
-                        }
-                        if (!verified) {
-                            recordDiag(
-                                appCtx,
-                                IllegalStateException("alias $target 切换后生效集合=${readEffectiveSet(appCtx)}，期望仅 {$target}"),
-                            )
-                        }
-                    }.onFailure { recordDiag(appCtx, it) }
+    /**
+     * 退后台（MainActivity.onStop）安全退役旧 alias：只保留 [selected] 一个生效。
+     *
+     * 安全门（三条同时满足才写）：
+     *  ① [selected] 当前已在生效集合中——证明用户已显式确认过该图标（排除仅预览写 DataStore 或外部改库）；
+     *  ② 生效集合尚未收敛为仅 [selected]；
+     *  ③ 与 [enableAliasNow] 共用同一 [lock] FIFO 且排在先前排队的启用请求之后执行，绝不出现零启用窗口。
+     * 冷启动绝不调用本方法；调用方在配置变更（旋转）的 onStop 中也不调用。
+     */
+    fun retireStaleAliases(context: Context, selected: Int) {
+        val appCtx = context.applicationContext ?: context
+        val target = selected.coerceIn(0, COUNT - 1)
+        applyScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            lock.withLock {
+                withContext(Dispatchers.IO) {
+                    val effective = readEffectiveSet(appCtx)
+                    if (target in effective && effective != setOf(target)) {
+                        switchLocked(appCtx, target)
+                    }
                 }
             }
         }
+    }
+
+    private suspend fun switchLocked(appCtx: Context, target: Int): Boolean {
+        var changed = false
+        runCatching {
+            retireLegacyPrefs(appCtx)
+            val effective = readEffectiveSet(appCtx)
+            if (effective == setOf(target)) return@runCatching
+            changed = true
+
+            applySteps(appCtx, target, planSwitch(effective, target))
+
+            // 回读确认；不满足则短等后重试一轮，绝不等下次冷启动。
+            var verified = readEffectiveSet(appCtx) == setOf(target)
+            if (!verified) {
+                delay(300)
+                forceOnlyTarget(appCtx, target)
+                verified = readEffectiveSet(appCtx) == setOf(target)
+            }
+            if (!verified) {
+                recordDiag(
+                    appCtx,
+                    IllegalStateException("alias $target 切换后生效集合=${readEffectiveSet(appCtx)}，期望仅 {$target}"),
+                )
+            }
+        }.onFailure { recordDiag(appCtx, it) }
+        return changed
     }
 
     /**
@@ -282,7 +331,7 @@ object LauncherIcon {
      * 与 [apply] 共用同一把锁，不会出现「异步 apply 与同步 reconcile」争抢 alias 状态的竞态。
      */
     fun reconcile(ctx: Context, selected: Int) {
-        enqueue(ctx, selected)
+        apply(ctx, selected)
     }
 
     /**

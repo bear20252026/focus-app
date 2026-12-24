@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,9 +39,6 @@ import com.focus.app.R
 import com.focus.app.core.LocaleHelper
 import com.focus.app.core.Record
 import com.focus.app.core.localDateIso
-import com.focus.app.ui.glass.GlassRole
-import com.focus.app.ui.glass.GlassState
-import com.focus.app.ui.glass.GlassSurface
 import com.focus.app.ui.components.FocusWheelPicker
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.a11y
@@ -149,25 +147,18 @@ internal fun TimelineDraft(startMs: Long, endMs: Long, kind: String, zone: ZoneI
     }
 }
 
-private val WheelCardH = 150.dp
+internal val WheelCardH = 150.dp
 private val WheelRowH = 40.dp
 private val WheelFadeH = 46.dp
 
-/** 双列循环滚轮（小时 0–23 / 分钟 0–59，首尾相接闭环）。 */
+/** 双列循环滚轮内容（小时 0–23 / 分钟 0–59，首尾相接闭环）；玻璃外壳由浮层调用方包裹。 */
 @Composable
 internal fun TimeWheel(current: Long, zone: ZoneId, onPick: (Long) -> Unit, modifier: Modifier = Modifier) {
     val initial = zonedAt(current, zone)
     var hour by remember { mutableStateOf(initial.hour) }
     var minute by remember { mutableStateOf(initial.minute) }
 
-    GlassSurface(
-        mod = modifier.fillMaxWidth().padding(horizontal = focusTokens.screenPadH).height(WheelCardH)
-            .a11y(R.string.act_add_wheel_desc)
-            .semantics { testTag = "add_time_wheel" },
-        shape = RoundedCornerShape(26.dp),
-        role = GlassRole.Capsule,
-        base = Color.Transparent,
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         Box(
             Modifier.align(Alignment.Center).padding(horizontal = 12.dp).fillMaxWidth()
                 .height(WheelRowH)
@@ -227,7 +218,7 @@ internal fun MenuOption(label: String, onClick: () -> Unit) {
     }
 }
 
-/** 保存钮：46 圆、accent 实心 + 玻璃轻档高光，白色对勾。 */
+/** 保存钮内容：46 圆可点热区 + 白色对勾；外层玻璃壳由浮层顶栏包裹。 */
 @Composable
 internal fun SaveCheckBtn(onClick: () -> Unit) {
     val palette = LocalPalette.current
@@ -235,10 +226,7 @@ internal fun SaveCheckBtn(onClick: () -> Unit) {
         .clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        GlassSurface(shape = RoundedCornerShape(999.dp), role = GlassRole.SmallButton,
-            base = palette.accent, state = GlassState.Selected) {
-            Ico.Check(size = 24.dp, tint = palette.onAccent)
-        }
+        Ico.Check(size = 24.dp, tint = palette.onAccent)
     }
 }
 

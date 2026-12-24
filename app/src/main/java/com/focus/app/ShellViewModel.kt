@@ -25,7 +25,8 @@ internal class ShellViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val c = (app as FocusApplication).container
         container = c
-        val initial = if (c.settingsRepository.settings.value.onboarded) FocusRoute.Dashboard else FocusRoute.Onboarding
-        shell = FocusShell(initial)
+        // 不在 ViewModel 构造期同步读未就绪的 DataStore；真实起始路由由 AppShell 在
+        // settingsLoaded 后一次性计算并交给 NavHost，shell 随后经 syncFromNav 镜像真实栈顶。
+        shell = FocusShell(FocusRoute.Dashboard)
     }
 }

@@ -1,12 +1,12 @@
 package com.focus.app.domain.timer
 
-import com.focus.app.core.ActivityRepository
-import com.focus.app.core.Clock
-import com.focus.app.core.Record
-import com.focus.app.core.RecordResult
-import com.focus.app.core.SettingsRepository
-import com.focus.app.core.TaskRepository
-import com.focus.app.core.WarnLog
+import com.focus.app.domain.clock.Clock
+import com.focus.app.domain.model.ActivityRecord
+import com.focus.app.domain.model.Task
+import com.focus.app.domain.model.RecordResult
+import com.focus.app.domain.repository.ActivityRepository
+import com.focus.app.domain.repository.SettingsRepository
+import com.focus.app.domain.repository.TaskRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -34,10 +34,10 @@ import java.util.UUID
  * [TimerCheckpointStore] 契约持久化，不直接持有文件存储 / JSON 编解码。
  *
  * @param scope 进程级协程作用域；内部节拍器在其上运行
- * @param clock 唯一时间源
- * @param settings 设置内存持有者（休息时长同步读侧）
- * @param tasks 任务内存持有者（绑定任务分钟数 / 段数累加）
- * @param activities 活动记录内存持有者（相位落库同步读侧）
+ * @param clock 唯一时间源（领域 Clock）
+ * @param settings 领域设置仓库（`settings` StateFlow 同步读休息时长）
+ * @param tasks 领域任务仓库（绑定任务分钟数 / 段数累加）
+ * @param activities 领域活动记录仓库（相位落库经 `addValidated` 闸门）
  * @param checkpoint 检查点持久化契约（生产为 DataStore 后端，测试为内存实现）
  * @param tickerEnabled 是否启动内部节拍协程；纯引擎单测可关闭，由测试直接驱动 [step]
  */
@@ -79,6 +79,10 @@ class TimerCoordinator(
 
     private var restored = false
 
+    /** 活动任务纯 Kotlin 快照缓存（Flow 回灌，@Volatile 跨线程可见；非 Compose Snapshot）。 */
+    @Volatile
+    private var activeTasksCache: List<Task> = emptyList()
+
     // ---------- 对外可观察状态 ----------
     // 注意：状态流初始化在引擎字段之后，buildSnapshot 读取的相位 / 任务字段均已就绪。
 
@@ -89,6 +93,7 @@ class TimerCoordinator(
     val completions: SharedFlow<PhaseCompletion> = _completions.asSharedFlow()
 
     init {
+        scope.launch { tasks.observeActiveTasks().collect { activeTasksCache = it } }
         if (tickerEnabled) startTicker()
         scope.launch { restoreFromCheckpoint() }
     }
@@ -99,15 +104,16 @@ class TimerCoordinator(
 
     /** 计时阶段定义：break / Focus / 短休 / 长休；休息时长来自设置项，Focus 时长取绑定任务分钟。 */
     private fun phases(): List<PhaseDef> = listOf(
-        PhaseDef("break", settings.shortBreakMin),
+        PhaseDef("break", settings.settings.value.shortBreakMin),
         PhaseDef("focus", focusMinutes()),
-        PhaseDef("short", settings.shortBreakMin),
-        PhaseDef("long", settings.longBreakMin),
+        PhaseDef("short", settings.settings.value.shortBreakMin),
+        PhaseDef("long", settings.settings.value.longBreakMin),
     )
 
     /** 绑定任务的 Focus 时长（分钟）：任务分钟缺省 25，钳制 1..[MAX_FOCUS_MIN]。 */
     private fun focusMinutes(): Int =
-        (tasks.taskById(taskId)?.minutes ?: DEFAULT_FOCUS_MIN).coerceIn(1, MAX_FOCUS_MIN)
+        (activeTasksCache.firstOrNull { it.id == taskId }?.minutes ?: DEFAULT_FOCUS_MIN)
+            .coerceIn(1, MAX_FOCUS_MIN)
 
     fun phaseKind(index: Int): String =
         phases()[((index % phases().size) + phases().size) % phases().size].kind
@@ -179,7 +185,7 @@ class TimerCoordinator(
         restoreTimer(raw)
     }
 
-    private fun restoreTimer(raw: String?) {
+    private suspend fun restoreTimer(raw: String?) {
         val snap = raw?.let(::decodeCheckpoint) ?: run { emitSnapshot(); return }
 
         phaseIndex = snap.phaseIndex.coerceIn(0, phases().size - 1)
@@ -343,8 +349,18 @@ class TimerCoordinator(
     /** 绑定任务 id；软删 / 不存在的任务不留悬空 id：传入空串清空，任务不存在时同样清空。 */
     fun setLinkedTask(taskId: String?) {
         val clean = taskId.orEmpty().ifBlank { "" }
-        val exists = clean.isEmpty() || tasks.taskById(clean) != null
-        this.taskId = if (exists) clean else ""
+        if (clean.isEmpty() || activeTasksCache.any { it.id == clean }) {
+            applyLinkedTask(clean)
+        } else {
+            scope.launch {
+                val exists = tasks.observeTask(clean).first() != null
+                applyLinkedTask(if (exists) clean else "")
+            }
+        }
+    }
+
+    private fun applyLinkedTask(clean: String) {
+        this.taskId = clean
         persistTimer()
         syncReported()
     }
@@ -437,56 +453,60 @@ class TimerCoordinator(
 
     /**
      * 结束当前相位并按实际已过秒数落库：focus / short / long 均写记录；sec<1 不写。
-     * @return 写入闸门结果；只有 [RecordResult.Accepted] 才允许 bump 任务段数。
+     * 计时状态迁移保持同步即时生效；写库与段数累加经领域仓库挂起接口在 scope 后台执行
+     * （测试注入 Unconfined + 内存假仓库时立即完成）。只有 Accepted 才允许 bump 任务段数。
      */
-    private fun recordCurrentPhase(): RecordResult {
+    private fun recordCurrentPhase() {
         // R19-P1：杀进程 / 跨夜长间隔恢复时，落库秒数封顶到相位总时长，避免超长记录污染统计。
         val elapsedSec = (elapsedMs() / 1000).toInt().coerceAtMost(totalSec)
-        if (elapsedSec < 1) return RecordResult.Rejected(com.focus.app.core.RecordGateReason.INVALID)
+        if (elapsedSec < 1) return
         val phase = phases()[phaseIndex]
         val kind = when (phase.kind) {
-            "focus" -> Record.KIND_FOCUS
-            "long" -> Record.KIND_LONG
-            else -> Record.KIND_SHORT
+            "focus" -> ActivityRecord.KIND_FOCUS
+            "long" -> ActivityRecord.KIND_LONG
+            else -> ActivityRecord.KIND_SHORT
         }
         val end = clock.nowMs()
         // 起止以时间戳模型为准：结束时刻减实际已过毫秒；暂停间隔已被 elapsedMs 排除，不造成假重叠。
         val start = end - elapsedSec * 1000L
-        val result = activities.addRecord(Record(
+        val record = ActivityRecord(
             id = UUID.randomUUID().toString(),
             kind = kind,
             label = null,
-            taskId = if (kind == Record.KIND_FOCUS) taskId.ifEmpty { null } else null,
+            taskId = if (kind == ActivityRecord.KIND_FOCUS) taskId.ifEmpty { null } else null,
             startMs = start,
             endMs = end,
             sec = elapsedSec,
-        ))
-        if (result == RecordResult.Accepted && phase.kind == "focus") {
-            tasks.bumpSegments(taskId)
+        )
+        val bumpTaskId = if (phase.kind == "focus") taskId else ""
+        val phaseMin = phase.min
+        scope.launch {
+            val result = activities.addValidated(record)
+            if (result == RecordResult.Accepted && bumpTaskId.isNotEmpty()) {
+                tasks.incrementCompletedSegment(bumpTaskId, phaseMin)
+            }
         }
-        return result
     }
 
     /** 进程死亡后恢复：把已跑完的相位补记一次；拒绝（重叠 / 非法）不 bump 任务段数。 */
-    private fun recordRestoredCompletion(phaseIndex: Int, startMs: Long, endMs: Long) {
+    private suspend fun recordRestoredCompletion(phaseIndex: Int, startMs: Long, endMs: Long) {
         val phase = phases()[phaseIndex]
         val kind = when (phase.kind) {
-            "focus" -> Record.KIND_FOCUS
-            "long" -> Record.KIND_LONG
-            else -> Record.KIND_SHORT
+            "focus" -> ActivityRecord.KIND_FOCUS
+            "long" -> ActivityRecord.KIND_LONG
+            else -> ActivityRecord.KIND_SHORT
         }
-        val sec = totalSec
-        val result = activities.addRecord(Record(
+        val result = activities.addValidated(ActivityRecord(
             id = UUID.randomUUID().toString(),
             kind = kind,
             label = null,
-            taskId = if (kind == Record.KIND_FOCUS) taskId.ifEmpty { null } else null,
+            taskId = if (kind == ActivityRecord.KIND_FOCUS) taskId.ifEmpty { null } else null,
             startMs = startMs,
             endMs = endMs,
-            sec = sec,
+            sec = totalSec,
         ))
-        if (result == RecordResult.Accepted && phase.kind == "focus") {
-            tasks.bumpSegments(taskId)
+        if (result == RecordResult.Accepted && phase.kind == "focus" && taskId.isNotEmpty()) {
+            tasks.incrementCompletedSegment(taskId, phase.min)
         }
     }
 

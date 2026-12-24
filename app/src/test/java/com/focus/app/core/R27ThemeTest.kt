@@ -47,24 +47,26 @@ class R27ThemeTest {
         assertEquals(AccentColors.ofHex("#55a5f8"), AccentColors.ofHex("#55A5F8"))
     }
 
-    @Test fun themeModeAndAccentHeldInMemory() {
-        val repo = SettingsRepository()
-        repo.setTheme(AccentColors.ofHex("#7E17ED"))
-        repo.setThemeMode(ThemeMode.DARK)
-        repo.setPreventSleep(true)
-        assertEquals("#7E17ED", AccentColors.ALL[repo.themeIndex].hex)
-        assertEquals(ThemeMode.DARK, repo.themeMode)
-        assertTrue(repo.preventSleep)
+    @Test fun themeModeAndAccentHeldInMemory() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeSettingsRepository()
+        repo.updateAccentHex(AccentColors.ALL[AccentColors.ofHex("#7E17ED")].hex)
+        repo.updateThemeMode(ThemeMode.DARK)
+        repo.updatePreventSleep(true)
+        val s = repo.settings.value
+        assertEquals("#7E17ED", AccentColors.ALL[AccentColors.ofHex(s.accentHex)].hex)
+        assertEquals(ThemeMode.DARK, s.themeMode)
+        assertTrue(s.preventSleep)
     }
 
-    @Test fun setThemeByHexAndColor_matchPalette() {
-        val repo = SettingsRepository()
-        repo.setTheme("#EC6865")
-        assertEquals("#EC6865", AccentColors.ALL[repo.themeIndex].hex)
-        repo.setTheme(AccentColors.forHex("#55A5F8"))
-        assertEquals("#55A5F8", AccentColors.ALL[repo.themeIndex].hex)
-        // 未知 hex 回退默认蓝，不越界。
-        repo.setTheme("#NOTACOLOR")
-        assertEquals(3, repo.themeIndex)
+    @Test fun setThemeByHexAndColor_matchPalette() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeSettingsRepository()
+        repo.updateAccentHex(AccentColors.forHex("#EC6865").hex)
+        assertEquals("#EC6865", AccentColors.ALL[AccentColors.ofHex(repo.settings.value.accentHex)].hex)
+        repo.updateAccentHex(AccentColors.forHex("#55A5F8").hex)
+        assertEquals("#55A5F8", AccentColors.ALL[AccentColors.ofHex(repo.settings.value.accentHex)].hex)
+        // 未知 hex 回退默认色，不越界。
+        repo.updateAccentHex(AccentColors.forHex("#NOTACOLOR").hex)
+        assertEquals(AccentColors.ofHex(AccentColors.DEFAULT.hex), AccentColors.ofHex(repo.settings.value.accentHex))
+        assertEquals(3, AccentColors.ofHex(AccentColors.DEFAULT.hex))
     }
 }

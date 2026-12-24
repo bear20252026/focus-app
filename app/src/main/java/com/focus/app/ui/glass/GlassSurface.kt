@@ -252,7 +252,10 @@ internal fun GlassSurface(
                     val minR = runCatching { outline.minCornerRadiusPx() }.getOrDefault(0f).coerceAtLeast(0f)
                     val h = lensHeightPx.coerceAtMost(minR)
                     // lens(refractionHeight, refractionAmount, depthEffect, chromaticAberration)
-                    lens(h, lensWidthPx, depthEffect = true, chromaticAberration = ca)
+                    // 0 圆角（h <= 0，含 NaN 时 h > 0f 为 false）不传 refractionHeight=0f 给 backdrop shader。
+                    if (h > 0f && lensWidthPx > 0f) {
+                        lens(h, lensWidthPx, depthEffect = true, chromaticAberration = ca)
+                    }
                 }
 
                 // ④ 后模糊 tint：压在 blur / vibrancy / lens 之后，不再 pre-blur 乳白 washout。

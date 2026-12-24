@@ -12,7 +12,8 @@ ui/        Compose 屏幕、外壳、浮层、特性 ViewModel、导航路由、
            ↓ 只依赖 domain / data 暴露的接口与不可变状态
 domain/    纯 Kotlin：模型、仓库接口、计时协调器、用例；禁止 android.* / androidx.compose.*
 data/      Room + DataStore 实现、领域仓库后端、一次性 v3→v4 迁移
-core/      跨层同步读侧（内存持有者、时钟、格式化、浮层桥），不持有落库草稿
+core/      平台适配与纯工具（时钟接口、格式化、崩溃现场、玻璃熔断标志、图标 alias、纯聚合函数）；
+           不再持有 Compose 状态镜像仓库
 ```
 
 - **domain 纯度**：`com.focus.app.domain.*` 不得 import `android.*` 或 `androidx.compose.*`；
@@ -37,15 +38,18 @@ core/      跨层同步读侧（内存持有者、时钟、格式化、浮层桥
   - `settingsRepository`（`DataStoreSettingsRepository`）
   - `taskRepository`（`RoomTaskRepository`，任务 / 回收站）
   - `activityRepository`（`RoomActivityRepository`，活动记录）
-- `legacyMigrator: LegacyV3Migrator`：一次性 v3→v4 迁移。
-- core 同步读侧持有者：`coreSettings` / `coreTasks` / `coreActivities`，乐观更新本地态后
-  在后台转发领域仓库，领域流回灌刷新列表。
-- `timerCoordinator: TimerCoordinator`：全应用唯一计时协调器，Activity / ViewModel / 前台服务共享。
+- `legacyMigrator: LegacyV3Migrator`：一次性 v3→v4 迁移（Room 写入包在单事务 `withTransaction` 中）。
+- `appContext`：应用上下文（供显式用户图标切换等非 UI 副作用使用）。
+- `timerCoordinator: TimerCoordinator`：全应用唯一计时协调器，直接依赖上述 `domain.repository`
+  接口；Activity / ViewModel / 前台服务共享。已删除 `coreSettings` / `coreTasks` / `coreActivities`
+  与 `core/SettingsRepository.kt`、`core/TaskRepository.kt`、`core/ActivityRepository.kt`
+  三个 Compose 快照镜像层，UI ViewModel 与计时引擎统一读写领域仓库。
 
 ## 3. 持久化：Room + DataStore，v3→v4 无损迁移
 
 - **Room（SQLite）**：任务、回收站、活动记录。实体在 `data/local/`，DAO 暴露 Flow 查询；
-  领域模型在 `domain/model/`，后端经 `data/repository/` 适配。
+  领域模型在 `domain/model/`，后端经 `data/repository/` 适配；开启
+  `fallbackToDestructiveMigration(dropAllTables = true)` 防开发版 schema 漂移卡死启动。
 - **DataStore Preferences**：设置、计时检查点、引导态、布局顺序 / 隐藏卡片。
 - **一次性迁移 `LegacyV3Migrator`**：
   - 读旧 v3 JSON（任务 / 回收站 / 活动记录 / 检查点）与旧 SharedPreferences 设置；
@@ -130,15 +134,28 @@ Predictive Back（API 34+ 原生生效），不再自写边缘拖拽手势罩。
 - 屏幕只经 `onNavigate: (FocusRoute) -> Unit` 表达跳转意图，不在屏幕内持有 `NavController`。
 - 扩展助手：`FocusRoute.isTab()`、`FocusRoute.tab()`、`fallbackRoute(route)`。
 - 旧 `core/Nav.kt`、`core/Navigator.kt` 与 Compose 状态自管栈已删除；返回栈由 `NavController`
-  持有，`FocusShell` 仅镜像当前路由供浮层层与探针读取。
+  持有，`FocusShell` 仅镜像当前路由与计时 / 活动面板开关供浮层层与返回链读取（不重复持有页内编辑态）。
+- `MainActivity` 在 `settingsLoaded` 与玻璃熔断检查完成前只渲染纯色 `Box` 门禁；`AppShell` 的
+  `startDestination` 经 `remember` 固定一次，绝不绑定可变的 `shell.route`；栈顶路由经各具体路由类
+  `hasRoute` / 具体类 `toRoute` 显式还原（禁用基类多态 `toRoute`）。
+- 桌面 `Launcher` alias 冷启动绝不自动 reconcile；用户显式确认换图标（引导 Finish 或设置点选）
+  当下只调挂起 `LauncherIcon.enableAliasNow` **启用目标 alias**（`DONT_KILL_APP`，绝不禁用旧 alias），
+  避免禁用当前前台承载 ActivityRecord 的 `.LauncherN` 触发系统连带回收任务把用户踢回桌面。
+  旧 alias 在 `MainActivity.onStop`（退后台且 `!isChangingConfigurations`）经
+  `LauncherIcon.retireStaleAliases` 退役：内部三重安全门（目标已启用 / 未收敛 / 与启用共用同一
+  `Mutex` FIFO）保证绝不留零启用，冷启动也不写 PackageManager。
+- 引导页图标随机预览只写 DataStore、不动 alias；`OnboardingSession` 在 Finish 开始时屏蔽后续预览并
+  `cancelAndJoin` 预览写入协程，先原子落盘 `appIcon` 与 `onboarded=true`，再执行 `enableAliasNow`，
+  最后发 `finishCompleted` 由外壳原地 `navTab(Dashboard)`。
 - `TaskKind` 枚举位于 `domain/model/Task.kt`，core / data / ui 共享，无反向依赖。
 
 ## 7. 应用内语言（Per-app Locale）
 
 - 语言选择为 `ZH` / `EN` / `SYSTEM`，持久化到设置仓库。
-- 落地方式：`AppCompatDelegate.setApplicationLocales(LocaleListCompat)`，
-  冷启动在 `MainActivity.onCreate` 早于 `setContent` 按持久化语言应用；
-  设置页 `UpdateLang` 持久化后立即调用同一 API，即时刷新 UI、通知与引言。
+- 落地方式：`AppCompatDelegate.setApplicationLocales(LocaleListCompat)`。
+  冷启动由 Manifest `AppLocalesMetadataHolderService`（`autoStoreLocales=true`）+ 系统 LocaleManager
+  自动恢复，**不在 `MainActivity.onCreate` 重复写入**（避免首帧 recreate 闪退）；仅在设置页
+  `UpdateLang` 持久化后由 `SettingsViewModel` 调用 `setApplicationLocales` 立即刷新 UI、通知与引言。
 - **不再使用** `attachBaseContext` 覆写、`createConfigurationContext` 包裹或
   `applyOverrideConfiguration`；Manifest 已移除 `configChanges`。
 - `core/LocaleHelper.kt` 仅保留 Lang→Locale / 语言标签映射与日期、星期、时长纯格式化，

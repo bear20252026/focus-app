@@ -30,11 +30,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focus.app.R
 import com.focus.app.core.Record
 import com.focus.app.ui.components.BubbleOverlay
+import com.focus.app.ui.components.a11y
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.SheetShadow
 import com.focus.app.ui.glass.GlassRole
@@ -93,16 +96,29 @@ internal fun AddActivityPopups(
         onDismiss = { onAction(ActivityAction.SetOverlay(AddOverlay.NONE)) },
         anchor = Alignment.TopCenter,
     ) {
-        TimeWheel(
-            current = if (overlay == AddOverlay.WHEEL_START) startMs else endMs,
-            zone = state.zone,
-            onPick = { picked ->
-                if (overlay == AddOverlay.WHEEL_START) onAction(ActivityAction.SetStart(picked))
-                else onAction(ActivityAction.SetEnd(picked))
-                onAction(ActivityAction.SetOverlay(AddOverlay.NONE))
-            },
-            modifier = Modifier.padding(top = focusTokens.screenPadTop + focusTokens.btnSize + 8.dp),
-        )
+        // 玻璃外壳在浮层子树包裹 TimeWheel（LocalBackdrop 可用），滚轮本体保持纯内容。
+        GlassSurface(
+            mod = Modifier
+                .padding(top = focusTokens.screenPadTop + focusTokens.btnSize + 8.dp)
+                .fillMaxWidth()
+                .padding(horizontal = focusTokens.screenPadH)
+                .height(WheelCardH)
+                .a11y(R.string.act_add_wheel_desc),
+            shape = RoundedCornerShape(26.dp),
+            role = GlassRole.Capsule,
+            base = Color.Transparent,
+        ) {
+            TimeWheel(
+                current = if (overlay == AddOverlay.WHEEL_START) startMs else endMs,
+                zone = state.zone,
+                onPick = { picked ->
+                    if (overlay == AddOverlay.WHEEL_START) onAction(ActivityAction.SetStart(picked))
+                    else onAction(ActivityAction.SetEnd(picked))
+                    onAction(ActivityAction.SetOverlay(AddOverlay.NONE))
+                },
+                modifier = Modifier.semantics { testTag = "add_time_wheel" },
+            )
+        }
     }
 
     // ---- 浮层：关联任务选择（仅 Focus） ----

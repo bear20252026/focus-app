@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # 真机路径启动诊断：不清权限、不预授权、不指定 .MainActivity；走桌面 LAUNCHER alias（monkey）
 set -u
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APK="${APK:-app-debug.apk}"
 OUT="${OUT:-diag}"
-SERIAL="${ANDROID_SERIAL:-emulator-5554}"
+export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
+SERIAL="$ANDROID_SERIAL"
 ADB="adb -s $SERIAL"
+APK="$(realpath "$APK")"
 mkdir -p "$OUT"; cd "$OUT" || exit 1
-APK="$(cd .. && realpath "$APK")"
+OUT_ABS="$(pwd)"
 echo "=== diag api=$(adb -s $SERIAL shell getprop ro.build.version.sdk | tr -d '\r') model=$(adb -s $SERIAL shell getprop ro.product.model | tr -d '\r') ==="
+$ADB wait-for-device
+for _ in $(seq 1 60); do
+  [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 20
 $ADB shell settings put global window_animation_scale 0 || true
 $ADB shell settings put global transition_animation_scale 0 || true
 $ADB shell settings put global animator_duration_scale 0 || true
@@ -86,3 +95,4 @@ if grep -q "FATAL EXCEPTION" logcat1.txt logcat1_after_allow.txt logcat2.txt log
 else
   echo "FATAL_FOUND=0" | tee summary.txt
 fi
+python3 "$SCRIPT_DIR/diag_gate.py" startup "$OUT_ABS"

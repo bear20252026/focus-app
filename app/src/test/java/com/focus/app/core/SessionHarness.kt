@@ -1,27 +1,33 @@
 package com.focus.app.core
 
+import com.focus.app.domain.model.FocusSettings
 import com.focus.app.domain.model.Lang as DomainLang
 import com.focus.app.domain.model.TaskKind
 import com.focus.app.domain.model.ThemeMode as DomainThemeMode
+import com.focus.app.domain.repository.FakeActivityRepository
+import com.focus.app.domain.repository.FakeSettingsRepository
+import com.focus.app.domain.repository.FakeTaskRepository
 import com.focus.app.domain.timer.PhaseKind
 import com.focus.app.domain.timer.TimerCoordinator
 import com.focus.app.ui.navigation.ActSheet
 import com.focus.app.ui.navigation.FocusRoute
 import com.focus.app.ui.navigation.fallbackRoute
 import com.focus.app.ui.theme.AccentColor
+import com.focus.app.ui.theme.AccentColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.util.Calendar
+import java.util.UUID
 
 /**
- * 测试用内存会话组合（WO-5 E5）：替代旧 core `AppState` 门面，直接装配生产保留单元——
- * [SettingsRepository] / [TaskRepository] / [ActivityRepository] / [TimerCoordinator] /
- * [Navigator]——并自持会话级瞬态（排序 / 引导步 / 提示 / 活动弹层）。
+ * 测试用内存会话组合：直接装配生产 [TimerCoordinator] 与 `domain.repository` 内存假仓库
+ * （[FakeSettingsRepository] / [FakeTaskRepository] / [FakeActivityRepository]），统计聚合复用 [Repo] 纯函数。
  *
- * 不进 main 源码：main 侧外壳 / 特性 VM 经 `AppContainer` 仓库与特性状态读写；本组合仅供
- * JVM 单测锁定仓库 / 协调器 / 导航的既有行为断言，API 与旧门面委托口径逐一对齐。
+ * PR3 退役 core 三大 Compose 镜像仓库后，本测试夹具不再包装任何 main 侧镜像仓库；
+ * 对外的会话式便捷方法仅供既有 JVM 断言调用，不在生产源码出现。
  */
 class SessionHarness(
     val clock: Clock = SystemClock,
@@ -29,42 +35,39 @@ class SessionHarness(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
-    val settings: SettingsRepository = SettingsRepository(scope = scope)
-    val taskRepo: TaskRepository = TaskRepository(clock = clock, scope = scope)
-    val activities: ActivityRepository = ActivityRepository(clock = clock, settings = settings, scope = scope)
+    private val settingsRepo = FakeSettingsRepository()
+    private val tasksDomain = FakeTaskRepository()
+    private val activitiesDomain = FakeActivityRepository()
 
     val coordinator: TimerCoordinator = TimerCoordinator(
         scope = scope,
         clock = clock,
-        settings = settings,
-        tasks = taskRepo,
-        activities = activities,
+        settings = settingsRepo,
+        tasks = tasksDomain,
+        activities = activitiesDomain,
         checkpoint = InMemoryCheckpointStore(),
         tickerEnabled = false,
     )
 
-    /** 测试用内存导航栈：复刻旧 `Navigator` 的 push / setTab / pop / 栈语义，类型为 [FocusRoute]。 */
     private val nav = TestNav(onboarded)
 
-    // ---------- 会话级瞬态（排序 / 引导步 / 提示） ----------
     private val sort = mutableMapOf(TaskKind.ALL to SortMode.MANUAL, TaskKind.TODAY to SortMode.EARLIEST, TaskKind.DUE to SortMode.EARLIEST)
     private var _onboardStep: Int = 0
     private var _hint: String? = null
+    private var _recordsVersion: Int = 0
 
-    // ---------- 浮层桥接 ----------
     var overlayBridge: OverlayBridge? = null
     private val localBridge = LocalOverlayBridge()
     private val bridge: OverlayBridge get() = overlayBridge ?: localBridge
 
-    private val quoteRotation = QuoteRotation(langProvider = { settings.lang })
+    private val quoteRotation = QuoteRotation(langProvider = { settingsRepo.settings.value.lang })
+
+    private val curSettings: FocusSettings get() = settingsRepo.settings.value
 
     // ---------- 时钟派生 ----------
     val now: Long get() = clock.nowMs()
-
     private val calendar: Calendar get() = calendarOf(now, clock.zone())
-
     val today: String get() = isoDate(calendar)
-
     val weekdayIndex: Int get() = calendar.get(Calendar.DAY_OF_WEEK) - 1
 
     val nowDate: DayInfo get() {
@@ -81,103 +84,250 @@ class SessionHarness(
     }
 
     val monthStart: String get() = today.substring(0, 7) + "-01"
-
     val quote: com.focus.app.domain.model.Quote get() = quoteRotation.current()
 
-    // ---------- 设置域转发 ----------
-    val shortBreakMin: Int get() = settings.shortBreakMin
-    fun setShortBreakMin(min: Int) = settings.setShortBreakMin(min)
-    val longBreakMin: Int get() = settings.longBreakMin
-    fun setLongBreakMin(min: Int) = settings.setLongBreakMin(min)
-    val themeIndex: Int get() = settings.themeIndex
-    fun setTheme(i: Int) = settings.setTheme(i)
-    fun setTheme(color: AccentColor) = settings.setTheme(color)
-    fun setTheme(hex: String) = settings.setTheme(hex)
-    val themeMode: DomainThemeMode get() = settings.themeMode
-    fun setThemeMode(m: DomainThemeMode) = settings.setThemeMode(m)
-    val preventSleep: Boolean get() = settings.preventSleep
-    fun setPreventSleep(b: Boolean) = settings.setPreventSleep(b)
-    val lang: DomainLang get() = settings.lang
-    fun setLang(l: DomainLang) = settings.setLang(l)
-    val goal: Int get() = settings.goal
-    fun setGoal(n: Int) = settings.setGoal(n)
-    val weekStart: Int get() = settings.weekStart
-    fun setWeekStart(i: Int) = settings.setWeekStart(i)
-    val notifications: Boolean get() = settings.notifications
-    fun setNotifications(b: Boolean) = settings.setNotifications(b)
-    val appIcon: Int get() = settings.appIcon
-    fun setAppIcon(i: Int) = settings.setAppIcon(i)
+    // ---------- 设置域 ----------
+    val shortBreakMin: Int get() = curSettings.shortBreakMin
+    fun setShortBreakMin(min: Int) = runBlocking {
+        settingsRepo.updateBreakDurations(min, curSettings.longBreakMin)
+    }
 
-    val dashOrder: List<String> get() = settings.dashOrder
-    val dashHidden: Set<String> get() = settings.dashHidden
-    fun setDashOrder(order: List<String>) = settings.setDashOrder(order)
-    fun setDashHidden(hidden: Set<String>) = settings.setDashHidden(hidden)
-    fun toggleDashHidden(key: String) = settings.toggleDashHidden(key)
+    val longBreakMin: Int get() = curSettings.longBreakMin
+    fun setLongBreakMin(min: Int) = runBlocking {
+        settingsRepo.updateBreakDurations(curSettings.shortBreakMin, min)
+    }
 
-    val actOrder: List<String> get() = settings.actOrder
-    fun setActOrder(order: List<String>) = settings.setActOrder(order)
-    fun addActCard(key: String) = settings.addActCard(key)
-    fun removeActCard(key: String) = settings.removeActCard(key)
-    fun moveActCard(key: String, dir: Int) = settings.moveActCard(key, dir)
-    val actCompareWeek: Boolean get() = settings.actCompareWeek
-    fun setActCompareWeek(v: Boolean) = settings.setActCompareWeek(v)
-    val actCompareSlots: Boolean get() = settings.actCompareSlots
-    fun setActCompareSlots(v: Boolean) = settings.setActCompareSlots(v)
-    val actCompareFocusTime: Boolean get() = settings.actCompareFocusTime
-    fun setActCompareFocusTime(v: Boolean) = settings.setActCompareFocusTime(v)
+    val themeIndex: Int get() = AccentColors.ofHex(curSettings.accentHex)
+    fun setTheme(i: Int) {
+        val clamped = i.coerceIn(0, AccentColors.ALL.size - 1)
+        setTheme(AccentColors.ALL[clamped])
+    }
+    fun setTheme(color: AccentColor) = runBlocking { settingsRepo.updateAccentHex(color.hex) }
+    fun setTheme(hex: String) = setTheme(AccentColors.forHex(hex))
 
-    // ---------- 任务 / 活动记录转发 ----------
-    val tasks: List<Task> get() = taskRepo.tasks
-    val records: List<Record> get() = activities.records
-    val recordsVersion: Int get() = activities.recordsVersion
-    val deleted: List<DeletedTask> get() = taskRepo.deleted
+    val themeMode: DomainThemeMode get() = curSettings.themeMode
+    fun setThemeMode(m: DomainThemeMode) = runBlocking { settingsRepo.updateThemeMode(m) }
+    val preventSleep: Boolean get() = curSettings.preventSleep
+    fun setPreventSleep(b: Boolean) = runBlocking { settingsRepo.updatePreventSleep(b) }
+    val lang: DomainLang get() = curSettings.lang
+    fun setLang(l: DomainLang) = runBlocking { settingsRepo.updateLang(l) }
+    val goal: Int get() = curSettings.dailyGoal
+    fun setGoal(n: Int) = runBlocking { settingsRepo.updateDailyGoal(n) }
+    val weekStart: Int get() = curSettings.weekStart
+    fun setWeekStart(i: Int) = runBlocking { settingsRepo.updateWeekStart(i) }
+    val notifications: Boolean get() = curSettings.notifications
+    fun setNotifications(b: Boolean) = runBlocking { settingsRepo.updateNotifications(b) }
+    val appIcon: Int get() = curSettings.appIcon
+    fun setAppIcon(i: Int) = runBlocking { settingsRepo.updateAppIcon(i) }
 
-    fun addTask(t: Task) = taskRepo.addTask(t)
-    fun create(title: String, note: String = "", dueMs: Long? = null, slot: String? = null, estMin: Int = 25): Task =
-        taskRepo.create(title, note, dueMs, slot, estMin)
-    fun toggleTaskDone(id: String) = taskRepo.toggleTaskDone(id)
-    fun complete(id: String) = taskRepo.complete(id)
-    fun uncomplete(id: String) = taskRepo.uncomplete(id)
-    fun softDeleteTask(id: String) = taskRepo.softDeleteTask(id)
-    fun restoreTask(id: String) = taskRepo.restoreTask(id)
-    fun purgeTask(id: String) = taskRepo.purgeTask(id)
-    fun clearDeleted() = taskRepo.clearDeleted()
-    fun updateTask(id: String, patch: Task) = taskRepo.updateTask(id, patch)
-    fun updateTitle(id: String, title: String) = taskRepo.updateTitle(id, title)
-    fun move(id: String, targetIndex: Int) = taskRepo.move(id, targetIndex)
-    fun taskById(id: String): Task? = taskRepo.taskById(id)
-    fun count(kind: TaskKind): Int = taskRepo.count(kind)
-    fun filter(kind: TaskKind): List<Task> = taskRepo.filter(kind)
-    fun sortedFor(kind: TaskKind): List<Task> = taskRepo.sortedFor(kind, sortFor(kind))
+    private val dashKeys: List<String> = FocusSettings.DEFAULT_DASH_ORDER
+    val dashOrder: List<String> get() = curSettings.dashOrder
+    val dashHidden: Set<String> get() = curSettings.dashHidden
+    fun setDashOrder(order: List<String>) {
+        val cleaned = order.filter { it in dashKeys }.distinct()
+        val missing = dashKeys.filter { it !in cleaned }
+        runBlocking { settingsRepo.updateDashboardLayout(cleaned + missing, curSettings.dashHidden) }
+    }
+    fun setDashHidden(hidden: Set<String>) = runBlocking {
+        settingsRepo.updateDashboardLayout(curSettings.dashOrder, hidden)
+    }
+    fun toggleDashHidden(key: String) {
+        val next = if (key in dashHidden) dashHidden - key else dashHidden + key
+        setDashHidden(next)
+    }
 
-    fun addRecord(r: Record) = activities.addRecord(r)
-    fun monthExtras(year: Int): List<MonthExtra> = activities.monthExtras(year)
-    fun addReadingActivity(label: String, minutes: Int): RecordResult = activities.addReadingActivity(label, minutes)
+    val actOrder: List<String> get() = curSettings.actOrder
+    fun setActOrder(order: List<String>) = runBlocking {
+        settingsRepo.updateActivityCards(order.filter { it in ACT_ALL_CARD_KEYS }.distinct(), curSettings.compareFlags)
+    }
+    fun addActCard(key: String) { if (key !in actOrder) setActOrder(actOrder + key) }
+    fun removeActCard(key: String) = setActOrder(actOrder.filter { it != key })
+    fun moveActCard(key: String, dir: Int) {
+        val idx = actOrder.indexOf(key)
+        if (idx < 0) return
+        val j = (idx + dir).coerceIn(0, actOrder.lastIndex)
+        if (j == idx) return
+        val list = actOrder.toMutableList()
+        list.add(j, list.removeAt(idx))
+        setActOrder(list)
+    }
+    private val _actFlags get() = curSettings.compareFlags
+    val actCompareWeek: Boolean get() = _actFlags.week
+    fun setActCompareWeek(v: Boolean) = runBlocking {
+        settingsRepo.updateActivityCards(curSettings.actOrder, _actFlags.copy(week = v))
+    }
+    val actCompareSlots: Boolean get() = _actFlags.slots
+    fun setActCompareSlots(v: Boolean) = runBlocking {
+        settingsRepo.updateActivityCards(curSettings.actOrder, _actFlags.copy(slots = v))
+    }
+    val actCompareFocusTime: Boolean get() = _actFlags.focusTime
+    fun setActCompareFocusTime(v: Boolean) = runBlocking {
+        settingsRepo.updateActivityCards(curSettings.actOrder, _actFlags.copy(focusTime = v))
+    }
+
+    // ---------- 任务 / 回收站 ----------
+    private fun activeList(): List<Task> =
+        runBlocking { tasksDomain.observeActiveTasks().first() }.map { it.toCore() }
+
+    private fun deletedList(): List<DeletedTask> =
+        runBlocking { tasksDomain.observeDeletedTasks().first() }.map { it.toCore() }
+
+    private fun recordsList(): List<Record> =
+        runBlocking { activitiesDomain.observeRecords(0L, Long.MAX_VALUE).first() }.map { it.toCore() }
+
+    val tasks: List<Task> get() = activeList()
+    val records: List<Record> get() = recordsList()
+    val recordsVersion: Int get() = _recordsVersion
+    val deleted: List<DeletedTask> get() = deletedList()
+
+    fun addTask(t: Task) = runBlocking {
+        val oldOrder = tasksDomain.observeActiveTasks().first().map { it.id }.filter { it != t.id }
+        tasksDomain.upsert(t.toDomain())
+        tasksDomain.reorder(listOf(t.id) + oldOrder)
+    }
+
+    fun create(title: String, note: String = "", dueMs: Long? = null, slot: String? = null, estMin: Int = 25): Task {
+        val due = dueMs?.let { isoDate(calendarOf(it, clock.zone())) }
+        val t = Task(
+            id = UUID.randomUUID().toString(), title = title.trim(), note = note, due = due, slot = slot,
+            segments = 0, minutes = estMin.coerceAtLeast(1),
+        )
+        addTask(t)
+        return t
+    }
+
+    fun toggleTaskDone(id: String) = runBlocking { tasksDomain.toggleDone(id) }
+    fun complete(id: String) = setDone(id, true)
+    fun uncomplete(id: String) = setDone(id, false)
+    private fun setDone(id: String, done: Boolean) = runBlocking {
+        val cur = tasksDomain.observeActiveTasks().first().firstOrNull { it.id == id } ?: return@runBlocking
+        if (cur.done != done) tasksDomain.toggleDone(id)
+    }
+
+    fun softDeleteTask(id: String) = runBlocking { tasksDomain.softDelete(id) }
+    fun restoreTask(id: String) = runBlocking { tasksDomain.restore(id) }
+    fun purgeTask(id: String) = runBlocking { tasksDomain.purge(id) }
+    fun clearDeleted() = runBlocking { tasksDomain.clearTrash() }
+
+    fun updateTask(id: String, patch: Task) = runBlocking {
+        if (patch.id != id) return@runBlocking
+        val beforeIds = tasksDomain.observeActiveTasks().first().map { it.id }
+        if (id !in beforeIds) return@runBlocking
+        tasksDomain.upsert(patch.toDomain())
+        tasksDomain.reorder(beforeIds)
+    }
+
+    fun updateTitle(id: String, title: String) = runBlocking {
+        val cur = tasksDomain.observeActiveTasks().first().firstOrNull { it.id == id } ?: return@runBlocking
+        val ids = tasksDomain.observeActiveTasks().first().map { it.id }
+        tasksDomain.upsert(cur.copy(title = title.trim()))
+        tasksDomain.reorder(ids)
+    }
+
+    fun move(id: String, targetIndex: Int) = runBlocking {
+        val ids = tasksDomain.observeActiveTasks().first().map { it.id }.toMutableList()
+        val i = ids.indexOf(id)
+        if (i < 0) return@runBlocking
+        val item = ids.removeAt(i)
+        ids.add(targetIndex.coerceIn(0, ids.size), item)
+        tasksDomain.reorder(ids)
+    }
+
+    fun taskById(id: String): Task? = activeList().firstOrNull { it.id == id }
+
+    fun count(kind: TaskKind): Int = when (kind) {
+        TaskKind.DELETED -> deleted.size
+        TaskKind.TODAY -> filter(TaskKind.TODAY).size
+        else -> Repo.count(tasks, kind, deleted.size, today)
+    }
+
+    fun filter(kind: TaskKind): List<Task> = when (kind) {
+        TaskKind.TODAY -> tasks.filter { TaskPredicates.isDueTodayOrOverdue(it, today) }
+        else -> Repo.filter(tasks, kind, today)
+    }
+
+    fun sortedFor(kind: TaskKind): List<Task> = Repo.sort(filter(kind), sortFor(kind))
+
+    // ---------- 活动记录 ----------
+    fun addRecord(r: Record): RecordResult {
+        val res = runBlocking { activitiesDomain.addValidated(r.toDomain()) }
+        return when (res) {
+            is com.focus.app.domain.model.RecordResult.Accepted -> {
+                _recordsVersion++
+                RecordResult.Accepted
+            }
+            is com.focus.app.domain.model.RecordResult.Rejected -> RecordResult.Rejected(res.reason)
+        }
+    }
+
+    fun monthExtras(year: Int): List<MonthExtra> = Repo.monthExtras(records, year, clock.zone())
+
+    fun addReadingActivity(label: String, minutes: Int): RecordResult {
+        val name = label.trim()
+        if (name.isEmpty()) return RecordResult.Rejected(RecordGateReason.INVALID)
+        val mins = minutes.coerceIn(1, 180)
+        val end = clock.nowMs()
+        return addRecord(
+            Record(
+                id = UUID.randomUUID().toString(),
+                kind = Record.KIND_READING,
+                label = name,
+                taskId = null,
+                startMs = end - mins * 60_000L,
+                endMs = end,
+                sec = mins * 60,
+            ),
+        )
+    }
+
     fun addManualRecord(
         kind: String,
         startMs: Long,
         endMs: Long,
         taskId: String? = null,
         detail: String? = null,
-    ): RecordResult = activities.addManualRecord(kind, startMs, endMs, taskId, detail)
+    ): RecordResult {
+        val clampedEnd = maxOf(startMs, endMs)
+        val sec = ((clampedEnd - startMs) / 1000).toInt().coerceAtLeast(1)
+        val cleanDetail = detail?.trim().orEmpty().ifEmpty { null }
+        return addRecord(
+            Record(
+                id = UUID.randomUUID().toString(),
+                kind = kind,
+                label = null,
+                taskId = taskId?.takeIf { kind == Record.KIND_FOCUS },
+                startMs = startMs,
+                endMs = clampedEnd,
+                sec = sec,
+                detail = cleanDetail,
+            ),
+        )
+    }
 
-    val stats: Stats get() = activities.stats
-    fun segmentsToday(): Int = activities.segmentsToday()
-    fun minutes(range: DateRange): Int = activities.minutes(range)
-    fun weekBars(): List<Int> = activities.weekBars()
-    fun alignedWeekBars(): List<DayBucket> = activities.alignedWeekBars()
-    fun timelineToday(): List<TimelineSegment> = activities.timelineToday()
-    fun yearMonths(year: Int): List<Int> = activities.yearMonths(year)
-    fun rangeSummary(range: DateRange): Summary = activities.rangeSummary(range)
-    fun summaryOf(day: DayInfo): Summary = activities.summaryOf(day)
-    fun rangeStats(range: DateRange): Stats = activities.rangeStats(range)
-    fun dailyBuckets(range: DateRange): List<DayBucket> = activities.dailyBuckets(range)
-    fun alignedWeekMinuteBars(): List<DayBucket> = activities.alignedWeekMinuteBars()
-    fun dailyMinuteBuckets(range: DateRange): List<DayBucket> = activities.dailyMinuteBuckets(range)
-    fun alignedWeekStats(): Stats = activities.alignedWeekStats()
-    fun rangeStartIso(range: DateRange): String = activities.rangeStartIso(range)
+    val stats: Stats get() = Repo.rangeStats(records, DateRange.ALL, today, clock.zone())
+    fun segmentsToday(): Int = Repo.sessions(records, DateRange.TODAY, today, clock.zone())
+    fun minutes(range: DateRange): Int = Repo.minutes(records, range, today, clock.zone())
+    fun weekBars(): List<Int> = Repo.weekBars(records, today, clock.zone())
+    fun alignedWeekBars(): List<DayBucket> =
+        Repo.alignedWeekBars(records, today, clock.zone(), weekStart)
+    fun timelineToday(): List<TimelineSegment> = Repo.timelineToday(records, today, clock.zone())
+    fun yearMonths(year: Int): List<Int> = Repo.yearMonths(records, year, clock.zone())
+    fun rangeSummary(range: DateRange): Summary =
+        Repo.summarize(records) { Repo.inRange(it, range, today, clock.zone()) }
+    fun summaryOf(day: DayInfo): Summary =
+        Repo.summarize(records) { Repo.recordDate(it, clock.zone()) == day.iso }
+    fun rangeStats(range: DateRange): Stats = Repo.rangeStats(records, range, today, clock.zone())
+    fun dailyBuckets(range: DateRange): List<DayBucket> =
+        Repo.dailyBuckets(records, range, today, clock.zone())
+    fun alignedWeekMinuteBars(): List<DayBucket> =
+        Repo.alignedWeekMinutes(records, today, clock.zone(), weekStart)
+    fun dailyMinuteBuckets(range: DateRange): List<DayBucket> =
+        Repo.dailyBucketMinutes(records, range, today, clock.zone())
+    fun alignedWeekStats(): Stats =
+        Repo.alignedWeekStats(records, today, clock.zone(), weekStart)
+    fun rangeStartIso(range: DateRange): String = Repo.rangeStartIso(range, today, clock.zone())
 
-    // ---------- 计时转发 ----------
+    // ---------- 计时 ----------
     val timerPhase: Int get() = coordinator.state.value.phaseIndex
     val timerTotalSec: Int get() = coordinator.state.value.totalSec
     val timerTick: Long get() = coordinator.tick
@@ -235,9 +385,6 @@ class SessionHarness(
     val onboardStep: Int get() = _onboardStep
     fun setOnboardStep(i: Int) { _onboardStep = i }
 
-    fun markOnboarded() { /* 纯内存测试：无持久化 */ }
-
-    // ---------- 浮层 ----------
     fun openActSheet(s: ActSheet) = bridge.openActSheet(s)
     fun closeActSheet() = bridge.closeActSheet()
     val actSheet: ActSheet get() = bridge.actSheet()
@@ -247,7 +394,7 @@ class SessionHarness(
     fun clearHint() { _hint = null }
 }
 
-/** 测试内存导航栈：旧 `Navigator` 的纯 JVM 复刻，不依赖 Compose / Android 回退栈。 */
+/** 测试内存导航栈：纯 JVM 栈语义，不依赖 Compose / Android 回退栈。 */
 private class TestNav(onboarded: Boolean) {
     var route: FocusRoute = if (onboarded) FocusRoute.Dashboard else FocusRoute.Onboarding
     var prevRoute: FocusRoute? = null
@@ -273,4 +420,3 @@ private class TestNav(onboarded: Boolean) {
         route = target ?: fallbackRoute(route) ?: route
     }
 }
-

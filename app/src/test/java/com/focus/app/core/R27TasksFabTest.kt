@@ -2,6 +2,7 @@ package com.focus.app.core
 import com.focus.app.domain.model.TaskKind
 import com.focus.app.ui.navigation.FocusRoute
 
+import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 import org.junit.Rule
 import org.junit.Assert.assertEquals
@@ -35,13 +36,15 @@ class R27TasksFabTest {
         assertNull(TasksFab.seedDue("2026-12-17", null, zone))
     }
 
-    @Test fun createdTaskKeepsDueSegmentsMinutes() {
-        val clock = FixedClock(epoch("2026-12-17T10:00:00"))
-        val repo = TaskRepository(clock = clock)
-        val dueMs = isoToMs("2026-12-18", zone)
-        val created = repo.create("写周报", note = "n", dueMs = dueMs, estMin = 40)
-        repo.updateTask(created.id, created.copy(segments = 3))
-        val t = repo.tasks.first { it.id == created.id }
+    @Test fun createdTaskKeepsDueSegmentsMinutes() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeTaskRepository()
+        val created = com.focus.app.domain.model.Task(
+            id = "t-week", title = "写周报", note = "n", due = "2026-12-18", minutes = 40,
+        )
+        repo.upsert(created)
+        repo.upsert(created.copy(segments = 3))
+        val t = repo.observeActiveTasks().first { it.any { task -> task.id == created.id } }
+            .first { it.id == created.id }
         assertEquals("2026-12-18", t.due)
         assertEquals(3, t.segments)
         assertEquals(40, t.minutes)

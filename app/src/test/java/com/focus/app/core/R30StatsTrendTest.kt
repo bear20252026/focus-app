@@ -1,5 +1,6 @@
 package com.focus.app.core
 
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,18 +102,21 @@ class R30StatsTrendTest {
     }
 
     @Test
-    fun recordsVersion_bumpsOnWrite_viewIdentityStable() {
-        val repo = ActivityRepository(clock = clock())
-        val before = repo.recordsVersion
-        val view: List<Record> = repo.records
-        repo.addRecord(Record(
-            id = "r-x", kind = Record.KIND_FOCUS,
-            startMs = 0L, endMs = 60_000L, sec = 60,
-        ))
-        assertEquals(before + 1, repo.recordsVersion)
-        assertEquals(1, view.size)
-        // 同一包装对象复用，不随写入新建。
-        assertTrue(view === repo.records)
+    fun recordsFlow_emitsUpdatedImmutableListOnWrite() = kotlinx.coroutines.runBlocking {
+        val repo = com.focus.app.domain.repository.FakeActivityRepository()
+        val view: List<com.focus.app.domain.model.ActivityRecord> =
+            repo.observeRecords(0L, Long.MAX_VALUE).first { true }
+        assertEquals(0, view.size)
+        repo.addValidated(
+            com.focus.app.domain.model.ActivityRecord(
+                id = "r-x", kind = com.focus.app.domain.model.ActivityRecord.KIND_FOCUS,
+                startMs = 0L, endMs = 60_000L, sec = 60,
+            ),
+        )
+        val after = repo.observeRecords(0L, Long.MAX_VALUE).first { true }
+        assertEquals(1, after.size)
+        // 领域 Flow 快照为不可变列表：旧引用保持空快照，不被原地改写。
+        assertEquals(0, view.size)
     }
 
     @Test

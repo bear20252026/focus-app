@@ -5,13 +5,25 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.focus.app.AppContainer
+import com.focus.app.core.LauncherIcon
+import com.focus.app.domain.model.FocusSettings
+import com.focus.app.domain.repository.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** 引导页不可变快照。 */
 @Immutable
@@ -32,11 +44,12 @@ sealed interface OnboardingAction {
 }
 
 private const val KEY_STEP = "onboard_step"
+private const val KEY_ICON = "onboard_latest_icon"
 private const val MAX_STEP = 2
 
 /**
- * 引导 ViewModel（#13 §4.5）。步序存 `SavedStateHandle`（配置变更存活）；
- * 完成后经设置仓库持久化 `onboarded`，冷启不再进引导页。
+ * 引导 ViewModel（#13 §4.5）。步序与最近预览图标存 `SavedStateHandle`（配置变更 / 进程重建存活）；
+ * Finish 由 [OnboardingSession] 串行完成落盘与桌面 alias 切换后发出 `finishCompleted`，外壳才跳转。
  */
 class OnboardingViewModel(
     private val container: AppContainer,
@@ -46,17 +59,25 @@ class OnboardingViewModel(
     private val settingsRepo = container.settingsRepository
     private val _step = MutableStateFlow(savedStateHandle.get<Int>(KEY_STEP) ?: 0)
 
-    // 高频连点保护：颜色 / 图标点击进入 CONFLATED 通道，单一协程串行写 DataStore。
+    private val iconSession = OnboardingSession(
+        settingsRepo = settingsRepo,
+        scope = viewModelScope,
+        applyAlias = { icon -> LauncherIcon.enableAliasNow(container.appContext, icon) },
+        initialLatestIcon = savedStateHandle.get<Int>(KEY_ICON),
+        onLatestIconSaved = { icon -> savedStateHandle[KEY_ICON] = icon },
+    )
+    private val finishEvents = Channel<Unit>(Channel.BUFFERED)
+
+    /** Finish 完成事件：持久化与目标 alias 启用完成后通知外壳原地进入 Dashboard。 */
+    val finishCompleted: Flow<Unit> = finishEvents.receiveAsFlow()
+
+    // 高频连点保护：颜色进入 CONFLATED 通道，单一协程串行写 DataStore。
     // 一万次快速切换只保留最新待落盘值，避免堆积一万个写协程导致卡顿 / ANR。
     private val pendingAccent = Channel<String>(Channel.CONFLATED)
-    private val pendingIcon = Channel<Int>(Channel.CONFLATED)
 
     init {
         viewModelScope.launch {
             for (hex in pendingAccent) settingsRepo.updateAccentHex(hex)
-        }
-        viewModelScope.launch {
-            for (index in pendingIcon) settingsRepo.updateAppIcon(index)
         }
     }
 
@@ -89,12 +110,73 @@ class OnboardingViewModel(
                 savedStateHandle[KEY_STEP] = prev
             }
             OnboardingAction.Finish -> viewModelScope.launch {
-                settingsRepo.markOnboarded()
-                _step.value = 0
-                savedStateHandle[KEY_STEP] = 0
+                val executed = iconSession.finish(settingsRepo.settings.value.appIcon)
+                if (executed) {
+                    _step.value = 0
+                    savedStateHandle[KEY_STEP] = 0
+                    finishEvents.send(Unit)
+                }
             }
             is OnboardingAction.UpdateAccentHex -> pendingAccent.trySend(action.hex)
-            is OnboardingAction.UpdateAppIcon -> pendingIcon.trySend(action.index)
+            is OnboardingAction.UpdateAppIcon -> iconSession.previewIcon(action.index)
         }
+    }
+}
+
+/**
+ * 引导图标预览写入与 Finish 落盘的纯 Kotlin 会话（不依赖 Android Context，供 JVM 单测直接驱动）。
+ *
+ * 不变量：
+ *  - Finish 一旦开始即屏蔽后续预览动作，并取消且 `cancelAndJoin` 预览写入协程，杜绝双写者；
+ *  - `appIcon` 与 `onboarded=true` 先于 [applyAlias]（仅启用目标 alias、禁用旧 alias 延后到退后台）原子落盘；
+ *  - 并发 / 连点 Finish 只有一个执行者，其余返回 `false`（不重复发完成事件）。
+ */
+internal class OnboardingSession(
+    private val settingsRepo: SettingsRepository,
+    scope: CoroutineScope,
+    private val applyAlias: suspend (Int) -> Unit,
+    initialLatestIcon: Int? = null,
+    private val onLatestIconSaved: (Int) -> Unit = {},
+) {
+    private val pendingIcon = Channel<Int>(Channel.CONFLATED)
+    private val iconWorker: Job
+    private var latestIcon: Int? = initialLatestIcon?.let(FocusSettings::clampAppIcon)
+
+    @Volatile
+    private var finishing = false
+
+    private val finishMutex = Mutex()
+    private var finished = false
+
+    init {
+        iconWorker = scope.launch {
+            for (index in pendingIcon) settingsRepo.updateAppIcon(index)
+        }
+    }
+
+    fun previewIcon(index: Int) {
+        if (finishing) return
+        val indexClamped = FocusSettings.clampAppIcon(index)
+        latestIcon = indexClamped
+        onLatestIconSaved(indexClamped)
+        pendingIcon.trySend(indexClamped)
+    }
+
+    /** @return 本次调用是否真正执行了 Finish（并发/重复调用返回 false）。 */
+    suspend fun finish(fallbackIcon: Int): Boolean = finishMutex.withLock {
+        if (finished) return@withLock false
+        finishing = true
+        pendingIcon.cancel()
+        iconWorker.cancelAndJoin()
+
+        val icon = FocusSettings.clampAppIcon(latestIcon ?: fallbackIcon)
+        // 不可取消落盘：保证 Finish 返回或进程异常终止前 onboarded/appIcon 均已写入磁盘。
+        withContext(NonCancellable) {
+            settingsRepo.updateAppIcon(icon)
+            settingsRepo.markOnboarded()
+        }
+        applyAlias(icon)
+        finished = true
+        true
     }
 }

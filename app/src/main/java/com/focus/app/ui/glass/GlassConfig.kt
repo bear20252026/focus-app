@@ -127,14 +127,14 @@ object GlassConfig {
         private set
 
     /**
-     * 启动早期调用（早于 setContent）。
+     * 启动早期调用（必须在玻璃组合挂载前完成，且在 IO 线程调用：会读取崩溃现场文件）。
      *
-     * 判定依据：上次崩溃栈命中收窄后的玻璃签名（圆角 NaN `Corner size in Px` / AGSL 异常）。
-     * 命中则**当前版本**熔断；熔断态由 [PanicFlags] 按版本记录，升级到别的 versionCode 后自动解除，
+     * 判定依据：上次崩溃栈命中玻璃签名（圆角 NaN `Corner size in Px` / AGSL /
+     * `com.kyant.backdrop` / `RenderEffect` / `RuntimeShader`）。
+     * 命中则**当前版本**熔断；熔断态由 [PanicFlags] 按版本持久化记录，升级到别的 versionCode 后自动解除，
      * 给修复后的代码一次机会。不再删除崩溃现场文件，避免抢在 [CrashLog] 弹窗前清掉记录。
      *
-     * 持久化走 core 的 [PanicFlags]（core 所有），ui 层不直接构造第二份持久化存储、
-     * 也不直接碰平台偏好设置。键名保持 `glass_panic_disabled` / `glass_panic_version` 不变。
+     * 持久化走 core 的 [PanicFlags]（core 所有），ui 层不直接构造第二份持久化存储。
      * 版本号经 `PackageInfoCompat.getLongVersionCode` 读取（API 24–27 回退整型 versionCode；
      * 本工程未开启 BuildConfig 生成，packageManager 是当前可用的版本号来源）。
      */
@@ -176,15 +176,18 @@ object GlassConfig {
     }
 
     /**
-     * 收窄后的玻璃熔断签名：只认背景自身的圆角 NaN 与 AGSL 着色器异常。
-     * 不再匹配泛化的 `GlassSurface` / `Glass.kt` / `drawBackdrop` 子串——
+     * 玻璃熔断签名：覆盖背景自身的圆角 NaN、AGSL / RuntimeShader 着色器异常、
+     * backdrop 渲染栈帧与 RenderEffect GPU 绘制崩溃。
+     * 仍不匹配泛化的 `GlassSurface` / `Glass.kt` / `drawBackdrop` 子串——
      * [GlassSurface] 包裹任意子组合 lambda，子级无关崩溃（空指针、状态错误等）
-     * 不应触发玻璃熔断、更不应清掉崩溃现场。
+     * 不应触发玻璃熔断。
      */
-    private fun isGlassPanicSignature(text: String): Boolean {
-        val cornerNan = text.contains("Corner size in Px")
-        val agsl = text.contains("AGSL")
-        return cornerNan || agsl
+    internal fun isGlassPanicSignature(text: String): Boolean {
+        return text.contains("Corner size in Px") ||
+            text.contains("AGSL") ||
+            text.contains("com.kyant.backdrop") ||
+            text.contains("RenderEffect") ||
+            text.contains("RuntimeShader")
     }
 }
 

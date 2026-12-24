@@ -1,12 +1,24 @@
 name: diagnose-upgrade
+
 on:
   workflow_dispatch:
+    inputs:
+      old_run_id:
+        description: "旧版 Build APK run id（留空自动取 main 分支最近一次成功的 Build APK）"
+        required: false
+        default: ""
+      new_run_id:
+        description: "新版 Build APK run id（留空自动取当前 commit 最近一次成功的 Build APK）"
+        required: false
+        default: ""
+
 permissions:
   contents: read
   actions: read
+
 jobs:
   upgrade:
-    name: upgrade R31 -> vc13 API ${{ matrix.api }}
+    name: upgrade main -> current API ${{ matrix.api }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -15,21 +27,58 @@ jobs:
         api: [30, 33, 34, 35, 36]
     steps:
       - uses: actions/checkout@v4
-      - name: Download R31 and vc13 exact artifacts
+      - name: Download old (main) and new (current commit) APK artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          OLD_RUN_INPUT: ${{ inputs.old_run_id }}
+          NEW_RUN_INPUT: ${{ inputs.new_run_id }}
         run: |
-          set -e
-          mkdir -p apk
-          gh run download 50536382188 -R bear20252026/focus-app -n focus-app-debug -D apk/r31
-          gh run download 51169413003 -R bear20252026/focus-app -n focus-app-debug -D apk/vc13
-          OLD="$(find apk/r31 -name '*.apk' | head -1)"
-          NEW="$(find apk/vc13 -name '*.apk' | head -1)"
+          set -euo pipefail
+          mkdir -p apk/old apk/new
+          OLD_RUN="$OLD_RUN_INPUT"
+          if [ -z "$OLD_RUN" ]; then
+            OLD_RUN="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?branch=main&per_page=20" | python3 -c '
+          import json, sys
+          for r in json.load(sys.stdin)["workflow_runs"]:
+              if r["status"] == "completed" and r["conclusion"] == "success":
+                  print(r["id"]); break
+          ')"
+          fi
+          NEW_RUN="$NEW_RUN_INPUT"
+          if [ -z "$NEW_RUN" ]; then
+            NEW_RUN="$(gh api "repos/$REPO/actions/workflows/build.yml/runs?per_page=30" | python3 -c '
+          import json, sys, os
+          sha = os.environ["SHA"]
+          for r in json.load(sys.stdin)["workflow_runs"]:
+              if (r["head_sha"] == sha and r["status"] == "completed"
+                      and r["conclusion"] == "success"):
+                  print(r["id"]); break
+          ')"
+          fi
+          [ -n "$OLD_RUN" ] && [ -n "$NEW_RUN" ] || { echo "::error::未解析到新旧 Build APK run"; exit 1; }
+          echo "升级区间：run $OLD_RUN (main) -> run $NEW_RUN (current)"
+          gh run download "$OLD_RUN" -R "$REPO" -n focus-app-debug -D apk/old
+          gh run download "$NEW_RUN" -R "$REPO" -n focus-app-debug -D apk/new
+          OLD="$(find apk/old -name '*.apk' | head -1)"
+          NEW="$(find apk/new -name '*.apk' | head -1)"
+          [ -n "$OLD" ] && [ -n "$NEW" ]
           md5sum "$OLD" "$NEW"
           echo "OLD_APK=$PWD/$OLD" >> "$GITHUB_ENV"
           echo "NEW_APK=$PWD/$NEW" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - name: Check KVM hardware acceleration (fail fast on non-KVM runners)
+        # 内核 kvm_intel/kvm_amd 报 "no hardware support" 即 CPU 无 VMX/SVM；此时 /dev/kvm 字符节点仍可能存在。
+        # 唯一可靠判据是 /proc/cpuinfo 的 vmx 或 svm 标志；不查 -w 权限（Enable KVM 的 udev 规则才负责放权）。
+        run: |
+          if ! grep -qw vmx /proc/cpuinfo && ! grep -qw svm /proc/cpuinfo; then
+            echo "::error::当前 runner CPU 无 vmx/svm 硬件虚拟化标志（模拟器纯软件模拟必卡死/ANR）；快速失败，请 rerun --failed 更换 runner。"
+            exit 1
+          fi
+          echo "CPU virtualization flag OK:"
+          grep -m1 -E '\b(vmx|svm)\b' /proc/cpuinfo | cut -c1-120
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -44,7 +93,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 900
           script: |
-            OUT="diag-upgrade-${{ matrix.api }}" bash tools/diag_upgrade.sh || true
+            OUT="diag-upgrade-${{ matrix.api }}" bash tools/diag_upgrade.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:

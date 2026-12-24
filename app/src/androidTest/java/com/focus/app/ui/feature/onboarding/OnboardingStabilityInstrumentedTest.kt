@@ -114,9 +114,25 @@ class OnboardingStabilityInstrumentedTest {
         val t = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, p.x.toFloat(), p.y.toFloat(), 0)
         val up = MotionEvent.obtain(t, t + 16, MotionEvent.ACTION_UP, p.x.toFloat(), p.y.toFloat(), 0)
-        inst.sendPointerSync(down)
-        inst.sendPointerSync(up)
-        down.recycle(); up.recycle()
+        try {
+            inst.sendPointerSync(down)
+            inst.sendPointerSync(up)
+        } catch (e: Throwable) {
+            // 注入失败时保留现场：当前焦点 activity/task + 过滤后的 logcat（含失败前的状态迁移）。
+            val top = runCatching {
+                device.executeShellCommand("dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity|mFocusedApp|Task id' | head -25")
+            }.getOrDefault("")
+            val log = runCatching {
+                device.executeShellCommand(
+                    "logcat -d -v time -t 3000 | grep -E 'ActivityTaskManager|ActivityScenario|LifecycleMonitor|AndroidRuntime|InputDispatcher|PackageManager|focus\\.app|NexusLauncher|LauncherIcon|wm_on' | tail -120",
+                )
+            }.getOrDefault("")
+            throw AssertionError(
+                "sendTap failed at (${p.x},${p.y})\nTOP:\n$top\nLOGCAT:\n${log.takeLast(9000)}\nCAUSE: $e",
+            )
+        } finally {
+            down.recycle(); up.recycle()
+        }
     }
 
     private fun findTextCenter(text: String): Point {

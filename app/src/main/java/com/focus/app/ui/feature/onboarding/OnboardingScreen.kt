@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,8 +54,6 @@ import com.focus.app.ui.theme.AccentColors
 import com.focus.app.ui.theme.LocalPalette
 import com.focus.app.ui.theme.focusTokens
 import com.focus.app.ui.components.AccentSwatch
-import com.focus.app.ui.glass.GlassRole
-import com.focus.app.ui.glass.GlassSurface
 import com.focus.app.ui.components.Ico
 import com.focus.app.ui.components.Pill
 import kotlinx.coroutines.delay
@@ -118,10 +115,13 @@ internal fun OnboardingScreen(
                     .statusBarsPadding()
                     .padding(top = 64.dp),
             ) {
-                GlassSurface(
-                    shape = RoundedCornerShape(999.dp),
-                    role = GlassRole.Capsule,
-                    base = focusTokens.card,
+                // 内容层提示胶囊使用纯色面，不在采样层内部调用 GlassSurface（Invariant #1）。
+                // 不用 Modifier.shadow（RenderNode 阴影在模拟器软件 GPU 上高频重绘易触发 ANR）。
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(focusTokens.card)
+                        .border(1.dp, focusTokens.hair, RoundedCornerShape(999.dp)),
                 ) {
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -227,7 +227,7 @@ private fun RowScope.Swatch(color: Color, selected: Boolean, desc: String, onCli
 
 /**
  * 步骤 1：单枚大图标卡，每次点击从当前图标之外的另外两枚中**等概率随机**切换
- * （连续两次绝不重复），同步写入全局 appIcon、即时切换桌面 alias 并更新预览。
+ * （连续两次绝不重复），同步写入 DataStore 并更新预览；桌面 alias 推迟到 Finish 统一确认切换。
  */
 @Composable
 private fun IconStep(
@@ -237,7 +237,6 @@ private fun IconStep(
     onSwitchToast: (Int) -> Unit,
 ) {
     val iconDesc = stringResource(R.string.onb_icon_opt_desc)
-    val context = LocalContext.current
     var chosen by remember { mutableStateOf<Int?>(null) }
     val shown = chosen ?: state.appIcon.coerceIn(0, LauncherIcon.COUNT - 1)
     Column(Modifier.fillMaxSize()) {
@@ -253,7 +252,8 @@ private fun IconStep(
                     val next = randomOtherIcon(chosen ?: state.appIcon)
                     chosen = next
                     onAction(OnboardingAction.UpdateAppIcon(next))
-                    LauncherIcon.apply(context, next)
+                    // 随机预览连点只写 DataStore；切桌面 alias 推迟到 Finish（显式确认所选图标），
+                    // 避免禁用当前启动 alias 导致系统直接结束当前任务。
                     onSwitchToast(next)
                 }, Modifier.size(112.dp)) { AppIcon(shown) }
             }

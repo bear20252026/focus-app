@@ -67,4 +67,19 @@ class GlassConfigParseTest {
             GlassConfig.backdropDisabled = false
         }
     }
+
+    @Test
+    fun glassPanicSignature_coversBackdropAndShaderAndRenderEffect() {
+        assertTrue(GlassConfig.isGlassPanicSignature("IllegalArgumentException: Corner size in Px must be finite"))
+        assertTrue(GlassConfig.isGlassPanicSignature("RuntimeException: AGSL compilation failed"))
+        assertTrue(GlassConfig.isGlassPanicSignature("java.lang.RuntimeException: GPU draw failed\n\tat com.kyant.backdrop.effects.BlurKt.draw"))
+        assertTrue(GlassConfig.isGlassPanicSignature("RuntimeException: RenderEffect creation failed on Vulkan"))
+        assertTrue(GlassConfig.isGlassPanicSignature("java.lang.IllegalStateException: RuntimeShader native crash"))
+    }
+
+    @Test
+    fun glassPanicSignature_ignoresUnrelatedCrashesInsideGlassSlot() {
+        assertFalse(GlassConfig.isGlassPanicSignature("java.lang.NullPointerException at GlassSurface content lambda"))
+        assertFalse(GlassConfig.isGlassPanicSignature("java.lang.IllegalStateException: Room database corruption"))
+    }
 }
