@@ -70,19 +70,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Check KVM hardware acceleration (fail fast on non-KVM runners)
-        # /dev/kvm 文件存在不代表 CPU 支持虚拟化（实测无 KVM runner 残留该节点，内核报 no hardware support for kvm_intel/amd）。
-        # 必须同时满足 /dev/kvm 可写且 /proc/cpuinfo 含 vmx/svm 硬件虚拟化标志。
+        # 内核 kvm_intel/kvm_amd 报 "no hardware support" 即 CPU 无 VMX/SVM；此时 /dev/kvm 字符节点仍可能存在。
+        # 唯一可靠判据是 /proc/cpuinfo 的 vmx 或 svm 标志；不查 -w 权限（Enable KVM 的 udev 规则才负责放权）。
         run: |
-          ok=0
-          for i in 1 2 3; do
-            if [ -w /dev/kvm ] && grep -qE '\b(vmx|svm)\b' /proc/cpuinfo; then ok=1; break; fi
-            sleep 1
-          done
-          if [ "$ok" != "1" ]; then
-            echo "::error::当前 runner 不支持硬件虚拟化（CPU 无 vmx/svm 或 /dev/kvm 不可用），模拟器纯软件模拟必卡死/ANR；快速失败，请 rerun --failed 更换 runner。"
+          if ! grep -qw vmx /proc/cpuinfo && ! grep -qw svm /proc/cpuinfo; then
+            echo "::error::当前 runner CPU 无 vmx/svm 硬件虚拟化标志（模拟器纯软件模拟必卡死/ANR）；快速失败，请 rerun --failed 更换 runner。"
             exit 1
           fi
-          ls -l /dev/kvm
+          echo "CPU virtualization flag OK:"
+          grep -m1 -E '\b(vmx|svm)\b' /proc/cpuinfo | cut -c1-120
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
