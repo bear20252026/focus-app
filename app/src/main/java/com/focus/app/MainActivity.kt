@@ -141,7 +141,8 @@ class MainActivity : AppCompatActivity() {
      * 同亲和性下仅用 CLEAR_TASK 会复用根组件为旧 .LauncherN 的旧任务槽位，被系统按禁用组件整任务回收。
      */
     private fun relaunchMainActivityClean() {
-        val intent = Intent(this, MainActivity::class.java, Uri.parse("focusapp://finish/${System.currentTimeMillis()}")).apply {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            data = Uri.parse("focusapp://finish/${System.currentTimeMillis()}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         startActivity(intent)
