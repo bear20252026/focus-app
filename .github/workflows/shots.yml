@@ -73,6 +73,17 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x gradlew
 
+      - name: Check /dev/kvm availability (fail fast on non-KVM runners)
+        # 部分 GitHub runner 未挂载 KVM，模拟器退化为纯软件模拟导致桌面 ANR、75 分钟超时才暴露。
+        # 前置硬检查让此类 runner 在 1 分钟内失败，rerun --failed 换 runner 成本从 75 分钟降到分钟级。
+        run: |
+          for i in 1 2 3 4 5; do [ -e /dev/kvm ] && break; sleep 1; done
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::当前 runner 无 /dev/kvm（硬件加速不可用），快速失败避免模拟器纯软件模拟空转；请 rerun --failed 更换 runner。"
+            exit 1
+          fi
+          ls -l /dev/kvm
+
       - name: Lint icon paths
         # 非法 path 分隔符会让 PathParser 抛异常 → 首帧闪退。
         run: python3 tools/path_lint.py

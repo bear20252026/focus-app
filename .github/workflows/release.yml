@@ -44,6 +44,15 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x gradlew
 
+      - name: Check /dev/kvm availability (fail fast on non-KVM runners)
+        run: |
+          for i in 1 2 3 4 5; do [ -e /dev/kvm ] && break; sleep 1; done
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::当前 runner 无 /dev/kvm，无法可靠执行 release 冷启冒烟；快速失败，rerun --failed 更换 runner。"
+            exit 1
+          fi
+          ls -l /dev/kvm
+
       - name: Resolve versionName from app/build.gradle.kts
         id: version
         run: |
