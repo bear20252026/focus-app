@@ -130,6 +130,13 @@ class OnboardingFinishInstrumentedTest {
         assertTrue("Finish 后未出现 Dashboard；现场=${foregroundSummary()}", sawDash)
         assertFalse("Finish 后不应再有引导页色板", device.hasObject(By.descContains(ctx.getString(R.string.onb_color_desc))))
 
+        // 防“闪现后退回桌面”：alias 禁用触发的异步任务清理由系统后台执行，连续 3 秒观察必须始终在前台。
+        repeat(6) {
+            sleepMs(500)
+            val topNow = device.executeShellCommand("dumpsys activity activities | grep topResumedActivity | head -1")
+            assertTrue("Finish 后未稳定保持前台（第 $it 次，$((it + 1) * 500)ms）：$topNow", topNow.contains(ctx.packageName))
+        }
+
         val topLine = device.executeShellCommand(
             "dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | head -2",
         )

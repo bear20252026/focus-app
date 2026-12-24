@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -136,11 +137,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Finish 切 alias 后走显式 .MainActivity（非 alias 组件）重建单 Activity 任务：
-     * 即使旧 .LauncherN 的 ActivityRecord 因组件被禁用被系统回收，也不会带走新 Dashboard。
+     * Finish 切 alias 后走显式 .MainActivity（非 alias 组件）+ 唯一 data 新建独立任务：
+     * 同亲和性下仅用 CLEAR_TASK 会复用根组件为旧 .LauncherN 的旧任务槽位，被系统按禁用组件整任务回收。
      */
     private fun relaunchMainActivityClean() {
-        val intent = Intent(this, MainActivity::class.java).apply {
+        val intent = Intent(this, MainActivity::class.java, Uri.parse("focusapp://finish/${System.currentTimeMillis()}")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         startActivity(intent)
